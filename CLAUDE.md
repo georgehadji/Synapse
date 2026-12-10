@@ -1,0 +1,37 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Overview
+
+Synapse is a static single-page web app: the user describes a dilemma, picks 3–5 historical thinkers ("Council"), and the app has OpenAI generate a debate between them followed by a final verdict. UI is bilingual (English/Greek).
+
+No build step, package manager, linter, or tests. Everything is `index.html` + `app.js` + `style.css`, loaded directly by the browser. Only external dependencies are Chart.js 4.4.0 (jsDelivr CDN) and Google Fonts (Inter, Playfair Display), both linked from `index.html`.
+
+## Running locally
+
+Serve the folder over HTTP and open it in a browser:
+
+```bash
+python -m http.server 8000
+# then open http://localhost:8000
+```
+
+The OpenAI key is read by `getApiKey()` in this order: `localStorage['synapse_api_key']` (set via the Settings modal), then `CONFIG.API_KEY`. For development, `?api_key=...` in the URL is copied into localStorage on load if none is stored. Keep `CONFIG.API_KEY` empty in committed code; `api key.txt` is git-ignored.
+
+## Architecture (app.js)
+
+- **`CONFIG`** (top of file): API URL, model (`gpt-4`), min/max thinkers, typewriter speed.
+- **`translations`** `{EN, GR}`: UI strings. Elements in `index.html` carry `data-i18n="<key>"`; `setLanguage()` swaps them and persists `selectedLang` in localStorage. Any new UI text needs both EN and GR entries. Prompts sent to the model also branch on the active language.
+- **`THINKERS`**: the thinker roster (id, name, era, field, CSS color var `--color-N`, quote). Adding a thinker means adding an entry here plus a matching `--color-N` in `style.css`. The `era` string format matters: `getThinkerEra()` parses it with regexes (`BCE`, `CE`, `YYYY-YYYY`, `present`).
+- **`state`** / **`elements`**: single global state object and cached DOM refs.
+- **Phase flow**: four `<section class="phase">` blocks in `index.html` (`question-phase` → `selection-phase` → `debate-phase` → `verdict-phase`), switched by `showPhase()`. Each has an `init*Phase()` wired up from `init()`.
+- **Debate**: `startDebate()` → `generateDebate()` calls the API directly from the browser (no backend) → `displayDebate()` parses the reply line by line. The prompt and the parser are coupled: the model must answer as `[THINKER_NAME]: text` (or `NAME: text`), and the name must resolve via `findThinkerByName()`; otherwise parsing throws.
+- **Verdict**: `generateVerdict()` is a second API call; `displayVerdict()` extracts the `FINAL VERDICT:` section. `analyzeDebateDimensions()` scores the debate with keyword counts (logic/ethics/empathy/action), and `createInsightChart()` renders it with Chart.js.
+- **Export**: `exportToPDF()` builds a standalone HTML document (inline styles, inline copy of the logo SVG) for printing, so visual changes to the verdict may need mirroring there.
+- **Reset**: `resetApp()` / `performReset()` restore all phases and state for a "New Inquiry".
+
+## Other folders
+
+- `Thinkers/*.md`: Greek-language persona notes (rules/principles per thinker). They are reference material only and are not loaded by the app.
+- `Backup/`: an older snapshot of `index.html`/`app.js`/`style.css`/`logo.svg`. It is not used by the live app; edit the root files.
