@@ -3,229 +3,6 @@
    ============================================ */
 
 // ============================================
-// Configuration
-// ============================================
-
-const CONFIG = {
-    // API Key: Set this manually, or pass via URL parameter (?api_key=YOUR_KEY)
-    // For production, consider using a backend proxy to keep keys secure
-    API_KEY: '', 
-    API_URL: 'https://api.openai.com/v1/chat/completions',
-    MODEL: 'gpt-6.1-terra', // default; Settings can override it (localStorage['synapse_model'])
-    MIN_THINKERS: 3,
-    MAX_THINKERS: 5,
-    TYPEWRITER_DELAY: 20, // milliseconds per rendered text piece, only while the screen is behind the stream
-    // A request is abandoned when no response or stream chunk arrives for this long.
-    // shortcut: one value for all models; raise it if slow reasoning models time out.
-    REQUEST_IDLE_TIMEOUT_MS: 90000,
-};
-
-// ============================================
-// Translations (Greek/English)
-// ============================================
-
-const translations = {
-    EN: {
-        placeholder: "Describe your dilemma or strategic challenge...",
-        magic_button: "Magic Start",
-        analyze_button: "Analyze",
-        about_title: "ABOUT SYNAPSE",
-        mission_title: "MISSION",
-        mission_text: "To accelerate human decision-making by synthesizing classical wisdom with modern strategic thought.",
-        process_title: "THE PROCESS",
-        process_text: "1. Input Dilemma. 2. Select Council. 3. Synthesize Verdict.",
-        settings_title: "API SETTINGS",
-        save_key: "Save Key",
-        clear_key: "Clear",
-        key_status: "Status",
-        new_inquiry: "New Inquiry",
-        export_pdf: "Export PDF",
-        final_verdict: "Final Verdict",
-        questionLabel: "Enter Your Question",
-        questionSubmit: "Proceed to Council Selection",
-        selectionTitle: "Choose 3⁠–⁠5 thinkers for your council",
-        selected_count: "{n} / {max} selected",
-        notice_wait_verdict: "Please wait for the final verdict before printing.",
-        confirm_leave_debate: "Are you sure you want to go back? The current debate will be lost.",
-        confirm_clear_key: "Are you sure you want to clear your API key?",
-        status_linked: "Linked",
-        status_not_linked: "Not Linked",
-        cleared: "Cleared!",
-        copy_failed: "Couldn't copy. Select the text and copy it by hand.",
-        pdf_challenge: "The Challenge:",
-        pdf_debate: "The Debate:",
-        pdf_verdict: "The Final Verdict:",
-        pdf_no_debate: "No debate content available.",
-        pdf_no_verdict: "Verdict not available.",
-        notice_allow_popups: "Allow pop-ups to print the document.",
-        notice_print_failed: "Couldn't create the print document. Please try again.",
-        notice_invalid_key: "Please enter a valid API key.",
-        notice_save_failed: "Couldn't save the API key. Please try again.",
-        notice_clear_failed: "Couldn't clear the API key. Please try again.",
-        error_label: "Error",
-        error_no_key: "Add your OpenAI API key in Settings to begin.",
-        error_invalid_key: "OpenAI rejected the API key. Check it in Settings.",
-        error_quota: "Your OpenAI account is out of credit. Check your plan and billing.",
-        error_rate_limit: "Too many requests. Wait a moment and try again.",
-        error_timeout: "The model stopped responding. Please try again.",
-        error_model_unavailable: "The selected model isn't available for this API key.",
-        error_server: "OpenAI had a server problem. Please try again.",
-        error_network: "Couldn't reach OpenAI. Check your connection and try again.",
-        error_truncated: "The reply was cut off at the length limit.",
-        error_format: "The reply wasn't in the expected format. Please try again.",
-        error_unknown: "The request failed.",
-        status_debating: "Council is debating...",
-        status_speaking: "Speaking",
-        round_label: "Round",
-        verdict_safety: "Please note",
-        verdict_recommendation: "Recommendation",
-        verdict_reasoning: "Why",
-        verdict_strongest_for: "Strongest case for",
-        verdict_strongest_against: "Strongest case against",
-        verdict_disagreement: "Where the council split",
-        verdict_next_step: "Next step",
-        verdict_would_change: "What would change this",
-        verdict_fallback_note: "The verdict came back in an unexpected format, so it is shown as written, without scores.",
-        dim_logic: "Logic",
-        dim_ethics: "Ethics",
-        dim_empathy: "Empathy",
-        dim_action: "Action",
-        disclaimer_ai: "AI interpretation of each thinker's ideas. These are not their real statements.",
-        copy: "Copy",
-        copied: "Copied!",
-        status_complete: "Debate complete",
-        
-        preset_disruptor: "Disruptor Mode",
-        preset_wisdom: "Wisdom Mode",
-        preset_logic: "Logic Mode",
-        back_button: "Back",
-        consensusLabel: "Council agreement",
-        dimensions_title: "Analytical Dimensions",
-        change_council: "Change council",
-        status_initializing: "Initializing debate...",
-        status_verdict: "Generating verdict...",
-        pause: "Pause",
-        resume: "Resume",
-        apiKeyLabel: "OpenAI API Key",
-        model_label: "Model",
-        model_note: "Leave empty to use the default model.",
-        notice_invalid_model: "Enter a model id such as gpt-6.1-terra.",
-        notice_model_save_failed: "Couldn't save the model. Please try again.",
-        notice_setting_save_failed: "Couldn't save the setting. Please try again.",
-        deeper_label: "Deeper debate",
-        deeper_note: "Each thinker answers the debate so far in a separate request. Slower, and uses about 3 to 5 times the tokens.",
-        settingsNote: "Your key is stored locally on your device and never touches our servers.",
-        privacyTooltip: "Your key is stored locally in your browser (LocalStorage). It never touches our servers and is used only to communicate directly with OpenAI/Anthropic."
-    },
-    GR: {
-        placeholder: "Περιγράψτε το δίλημμα ή τη στρατηγική σας πρόκληση...",
-        magic_button: "ΑΥΤΟΜΑΤΗ ΕΠΙΛΟΓΗ",
-        analyze_button: "ΑΝΑΛΥΣΗ",
-        about_title: "ΣΧΕΤΙΚΑ ΜΕ ΤΟ SYNAPSE",
-        mission_title: "ΑΠΟΣΤΟΛΗ",
-        mission_text: "Η ΕΠΙΤΑΧΥΝΣΗ ΤΗΣ ΑΝΘΡΩΠΙΝΗΣ ΛΗΨΗΣ ΑΠΟΦΑΣΕΩΝ ΜΕΣΩ ΤΗΣ ΣΥΝΘΕΣΗΣ ΤΗΣ ΚΛΑΣΙΚΗΣ ΣΟΦΙΑΣ ΜΕ ΤΗ ΣΥΓΧΡΟΝΗ ΣΤΡΑΤΗΓΙΚΗ ΣΚΕΨΗ.",
-        process_title: "Η ΔΙΑΔΙΚΑΣΙΑ",
-        process_text: "1. ΕΙΣΑΓΩΓΗ ΔΙΛΗΜΜΑΤΟΣ. 2. ΕΠΙΛΟΓΗ ΣΥΜΒΟΥΛΙΟΥ. 3. ΣΥΝΘΕΣΗ ΕΤΥΜΗΓΟΡΙΑΣ.",
-        settings_title: "ΡΥΘΜΙΣΕΙΣ API",
-        save_key: "ΑΠΟΘΗΚΕΥΣΗ",
-        clear_key: "ΔΙΑΓΡΑΦΗ",
-        key_status: "ΚΑΤΑΣΤΑΣΗ",
-        new_inquiry: "ΝΕΑ ΕΡΩΤΗΣΗ",
-        export_pdf: "ΕΞΑΓΩΓΗ PDF",
-        final_verdict: "ΤΕΛΙΚΗ ΕΤΥΜΗΓΟΡΙΑ",
-        questionLabel: "Εισάγετε την ερώτησή σας",
-        questionSubmit: "ΣΥΝΕΧΕΙΑ ΣΤΗΝ ΕΠΙΛΟΓΗ ΣΥΜΒΟΥΛΙΟΥ",
-        selectionTitle: "Επιλέξτε 3⁠–⁠5 στοχαστές για το συμβούλιό σας",
-        selected_count: "{n} / {max} επιλεγμένοι",
-        notice_wait_verdict: "Περιμένετε την τελική ετυμηγορία πριν την εκτύπωση.",
-        confirm_leave_debate: "Θέλετε σίγουρα να επιστρέψετε; Η τρέχουσα αντιπαράθεση θα χαθεί.",
-        confirm_clear_key: "Θέλετε σίγουρα να διαγράψετε το κλειδί API;",
-        status_linked: "Συνδεδεμένο",
-        status_not_linked: "Μη συνδεδεμένο",
-        cleared: "Διαγράφηκε!",
-        copy_failed: "Η αντιγραφή απέτυχε. Επιλέξτε το κείμενο και αντιγράψτε το χειροκίνητα.",
-        pdf_challenge: "Το ερώτημα:",
-        pdf_debate: "Η αντιπαράθεση:",
-        pdf_verdict: "Η τελική ετυμηγορία:",
-        pdf_no_debate: "Δεν υπάρχει περιεχόμενο αντιπαράθεσης.",
-        pdf_no_verdict: "Η ετυμηγορία δεν είναι διαθέσιμη.",
-        notice_allow_popups: "Επιτρέψτε τα αναδυόμενα παράθυρα για να εκτυπώσετε το έγγραφο.",
-        notice_print_failed: "Δεν ήταν δυνατή η δημιουργία του εγγράφου εκτύπωσης. Δοκιμάστε ξανά.",
-        notice_invalid_key: "Εισαγάγετε ένα έγκυρο κλειδί API.",
-        notice_save_failed: "Δεν ήταν δυνατή η αποθήκευση του κλειδιού API. Δοκιμάστε ξανά.",
-        notice_clear_failed: "Δεν ήταν δυνατή η διαγραφή του κλειδιού API. Δοκιμάστε ξανά.",
-        error_label: "Σφάλμα",
-        error_no_key: "Προσθέστε το κλειδί API του OpenAI στις Ρυθμίσεις για να ξεκινήσετε.",
-        error_invalid_key: "Το OpenAI απέρριψε το κλειδί API. Ελέγξτε το στις Ρυθμίσεις.",
-        error_quota: "Ο λογαριασμός σας στο OpenAI δεν έχει υπόλοιπο. Ελέγξτε το πακέτο και τη χρέωση.",
-        error_rate_limit: "Πάρα πολλά αιτήματα. Περιμένετε λίγο και δοκιμάστε ξανά.",
-        error_timeout: "Το μοντέλο σταμάτησε να απαντά. Δοκιμάστε ξανά.",
-        error_model_unavailable: "Το επιλεγμένο μοντέλο δεν είναι διαθέσιμο για αυτό το κλειδί API.",
-        error_server: "Το OpenAI αντιμετώπισε πρόβλημα διακομιστή. Δοκιμάστε ξανά.",
-        error_network: "Δεν ήταν δυνατή η σύνδεση με το OpenAI. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.",
-        error_truncated: "Η απάντηση κόπηκε στο όριο μήκους.",
-        error_format: "Η απάντηση δεν είχε τη μορφή που αναμενόταν. Δοκιμάστε ξανά.",
-        error_unknown: "Το αίτημα απέτυχε.",
-        status_debating: "Το Συμβούλιο συζητά...",
-        status_speaking: "Μιλά",
-        round_label: "Γύρος",
-        verdict_safety: "Σημαντικό",
-        verdict_recommendation: "Σύσταση",
-        verdict_reasoning: "Αιτιολόγηση",
-        verdict_strongest_for: "Το ισχυρότερο επιχείρημα υπέρ",
-        verdict_strongest_against: "Το ισχυρότερο επιχείρημα κατά",
-        verdict_disagreement: "Πού διχάστηκε το συμβούλιο",
-        verdict_next_step: "Επόμενο βήμα",
-        verdict_would_change: "Τι θα άλλαζε την ετυμηγορία",
-        verdict_fallback_note: "Η ετυμηγορία επέστρεψε σε μη αναμενόμενη μορφή, οπότε εμφανίζεται όπως γράφτηκε, χωρίς βαθμολογίες.",
-        dim_logic: "Λογική",
-        dim_ethics: "Ηθική",
-        dim_empathy: "Ενσυναίσθηση",
-        dim_action: "Δράση",
-        disclaimer_ai: "Ερμηνεία των ιδεών κάθε στοχαστή από τεχνητή νοημοσύνη. Δεν είναι πραγματικές δηλώσεις τους.",
-        copy: "Αντιγραφή",
-        copied: "Αντιγράφηκε!",
-        status_complete: "Η συζήτηση ολοκληρώθηκε",
-        
-        preset_disruptor: "ΑΝΑΤΡΕΠΤΙΚΗ ΣΚΕΨΗ",
-        preset_wisdom: "ΣΟΦΙΑ",
-        preset_logic: "ΛΟΓΙΚΗ",
-        back_button: "ΠΙΣΩ",
-        consensusLabel: "Συμφωνία συμβουλίου",
-        dimensions_title: "Αναλυτικές Διαστάσεις",
-        change_council: "Αλλαγή συμβουλίου",
-        status_initializing: "Έναρξη αντιπαράθεσης...",
-        status_verdict: "Σύνθεση ετυμηγορίας...",
-        pause: "Παύση",
-        resume: "Συνέχεια",
-        apiKeyLabel: "Κλειδί OpenAI API",
-        model_label: "Μοντέλο",
-        model_note: "Αφήστε το κενό για το προεπιλεγμένο μοντέλο.",
-        notice_invalid_model: "Εισαγάγετε ένα αναγνωριστικό μοντέλου, π.χ. gpt-6.1-terra.",
-        notice_model_save_failed: "Δεν ήταν δυνατή η αποθήκευση του μοντέλου. Δοκιμάστε ξανά.",
-        notice_setting_save_failed: "Δεν ήταν δυνατή η αποθήκευση της ρύθμισης. Δοκιμάστε ξανά.",
-        deeper_label: "Βαθύτερη αντιπαράθεση",
-        deeper_note: "Κάθε στοχαστής απαντά στη συζήτηση ως εκείνη τη στιγμή με ξεχωριστό αίτημα. Πιο αργό, και χρησιμοποιεί περίπου 3 έως 5 φορές περισσότερα tokens.",
-        settingsNote: "Το κλειδί σας αποθηκεύεται τοπικά στη συσκευή σας και δεν αποστέλλεται ποτέ στους servers μας.",
-        privacyTooltip: "ΤΟ ΚΛΕΙΔΙ ΣΑΣ ΑΠΟΘΗΚΕΥΕΤΑΙ ΤΟΠΙΚΑ ΣΤΟΝ BROWSER. ΔΕΝ ΑΠΟΘΗΚΕΥΕΤΑΙ ΣΕ ΔΙΚΟΥΣ ΜΑΣ SERVERS ΚΑΙ ΧΡΗΣΙΜΟΠΟΙΕΙΤΑΙ ΑΠΟΚΛΕΙΣΤΙΚΑ ΓΙΑ ΤΗΝ ΕΠΙΚΟΙΝΩΝΙΑ ΜΕ ΤΗΝ OPENAI/ANTHROPIC."
-    }
-};
-
-// Current language state
-let currentLang = localStorage.getItem('selectedLang') || 'EN';
-
-// Translated string for the active language, falling back to English
-function tr(key, lang = currentLang) {
-    return (translations[lang] && translations[lang][key]) || translations.EN[key];
-}
-
-// Verdict labels follow the language the verdict was written in, not a later UI switch, so
-// headings, chart, Copy text and the PDF never mix languages with the model's text.
-function trVerdict(key) {
-    return tr(key, state.verdictLang);
-}
-
-// ============================================
 // Language Management
 // ============================================
 
@@ -239,9 +16,9 @@ function setLanguage(lang) {
         const key = el.getAttribute('data-i18n');
         if (translations[lang] && translations[lang][key]) {
             if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
-                el.placeholder = translations[lang][key];
+                el.placeholder = tr(key, lang);
             } else {
-                el.innerText = translations[lang][key];
+                el.innerText = tr(key, lang);
             }
         }
     });
@@ -257,6 +34,7 @@ function setLanguage(lang) {
 
     updatePauseButton();
     updateSelectionCounter();
+    renderEra();
 
     // Update privacy tooltip text
     const privacyTooltip = document.getElementById('privacy-tooltip');
@@ -268,7 +46,15 @@ function setLanguage(lang) {
     }
 }
 
-// THINKERS (the roster) lives in roster.js.
+// THINKERS (the roster) lives in roster.js. Each id has a --color-<id> in style.css.
+function thinkerColor(thinker) {
+    return `var(--color-${thinker.id})`;
+}
+
+// Design tokens live in style.css :root; read them instead of repeating values here.
+function cssVar(name) {
+    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+}
 
 // ============================================
 // State Management
@@ -281,6 +67,7 @@ const state = {
     verdict: '',
     verdictData: null, // checked verdict object from parseVerdict, or null
     verdictLang: 'EN', // language the verdict was requested in
+    era: '', // footer era: '' (hidden), a speaker's year such as '180 AD', or FUTURE_ERA
     isPaused: false,
     autoStartTimeout: null, // Track auto-start timeout for cancellation
     // Current debate run. status: idle | debating | judging | done | error
@@ -377,24 +164,6 @@ function escapeHtml(text) {
     return text.replace(/[&<>"']/g, m => map[m]);
 }
 
-// The model id from Settings, else the default.
-function getModel() {
-    return (localStorage.getItem('synapse_model') || '').trim() || CONFIG.MODEL;
-}
-
-function getApiKey() {
-    // Priority: localStorage > CONFIG.API_KEY > null
-    const storedKey = localStorage.getItem('synapse_api_key');
-    if (storedKey && storedKey.trim()) {
-        return storedKey.trim();
-    }
-    // Fallback to CONFIG.API_KEY if set (for development)
-    if (CONFIG.API_KEY && CONFIG.API_KEY.trim()) {
-        return CONFIG.API_KEY.trim();
-    }
-    return null;
-}
-
 // ============================================
 // Era Mapping & Time-Traveler Footer
 // ============================================
@@ -410,7 +179,7 @@ function getThinkerEra(thinkerName) {
     
     if (!thinker) return null;
     
-    // Extract year from era string (e.g., "121-180 CE" -> "180 CE", "1971-present" -> "2026 AD")
+    // Extract year from era string (e.g., "121-180 CE" -> "180 AD", "1971-present" -> this year)
     const era = thinker.era;
     
     // Handle BCE dates
@@ -444,7 +213,7 @@ function getThinkerEra(thinkerName) {
     const singleYearMatch = era.match(/(\d{4})/);
     if (singleYearMatch) {
         if (era.includes('present')) {
-            return '2026 AD';
+            return `${new Date().getFullYear()} AD`;
         }
         return `${singleYearMatch[1]} AD`;
     }
@@ -452,17 +221,28 @@ function getThinkerEra(thinkerName) {
     return null;
 }
 
-function updateEraDisplay(thinkerName) {
+const FUTURE_ERA = 'future';
+
+function setEra(era) {
+    state.era = era;
+    renderEra();
+}
+
+function renderEra() {
     if (!elements.eraDisplay) return;
-    
+    const era = state.era;
+    elements.eraDisplay.textContent = !era ? ''
+        : era === FUTURE_ERA ? `${tr('era_synapse')}: ${tr('era_convergence')}`
+        : `${tr('era_current')}: ${era}`;
+}
+
+function updateEraDisplay(thinkerName) {
     const era = getThinkerEra(thinkerName);
-    if (era) elements.eraDisplay.textContent = `CURRENT ERA: ${era}`;
+    if (era) setEra(era);
 }
 
 function setFutureEra() {
-    if (!elements.eraDisplay) return;
-    
-    elements.eraDisplay.textContent = 'SYNAPSE ERA: CONVERGENCE';
+    setEra(FUTURE_ERA);
 }
 
 function updateConsensus(progress) {
@@ -564,11 +344,6 @@ function initQuestionPhase() {
         elements.questionInput.focus();
     }
     
-    // Initialize era display
-    if (elements.eraDisplay) {
-        elements.eraDisplay.textContent = '';
-    }
-    
     elements.questionSubmit.addEventListener('click', () => {
         const question = elements.questionInput.value.trim();
         if (question) {
@@ -598,7 +373,7 @@ function renderThinkers() {
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'thinker-card';
-        card.style.color = thinker.color;
+        card.style.color = thinkerColor(thinker);
 
         const isSelected = state.selectedThinkers.some(t => t.id === thinker.id);
         card.setAttribute('aria-pressed', String(isSelected));
@@ -664,8 +439,8 @@ function toggleThinker(thinker, cardElement) {
                 cardElement.style.animation = '';
             }, 10);
             
-            // Magic Start: Auto-trigger when 5 thinkers are selected
-            if (state.selectedThinkers.length === 5) {
+            // Magic Start: Auto-trigger when the council is full
+            if (state.selectedThinkers.length === CONFIG.MAX_THINKERS) {
                 // Visual feedback: Pulse animation on grid
                 if (elements.thinkersGrid) {
                     elements.thinkersGrid.classList.add('magic-start-pulse');
@@ -681,7 +456,7 @@ function toggleThinker(thinker, cardElement) {
                 
                 // Auto-start after elegant delay
                 state.autoStartTimeout = setTimeout(() => {
-                    if (state.selectedThinkers.length === 5 && elements.selectionPhase.classList.contains('active')) {
+                    if (state.selectedThinkers.length === CONFIG.MAX_THINKERS && elements.selectionPhase.classList.contains('active')) {
                         triggerDebateStart();
                     }
                     state.autoStartTimeout = null;
@@ -696,16 +471,15 @@ function toggleThinker(thinker, cardElement) {
 function updateSelectionCounter() {
     const selectedCount = state.selectedThinkers.length;
     if (elements.selectedCount) {
-        elements.selectedCount.textContent = tr('selected_count')
-            .replace('{n}', selectedCount).replace('{max}', CONFIG.MAX_THINKERS);
+        elements.selectedCount.textContent = tr('selected_count').replace('{n}', selectedCount);
     }
     
     // Enable/disable proceed button (but keep it visible as fallback)
     elements.selectionProceed.disabled = 
         selectedCount < CONFIG.MIN_THINKERS || selectedCount > CONFIG.MAX_THINKERS;
     
-    // Reset button visibility if count drops below 5 (Magic Start threshold)
-    if (selectedCount < 5 && elements.selectionProceed) {
+    // Reset button visibility if count drops below the Magic Start threshold
+    if (selectedCount < CONFIG.MAX_THINKERS && elements.selectionProceed) {
         elements.selectionProceed.style.opacity = '1';
         elements.selectionProceed.style.transform = 'translateY(0)';
         elements.selectionProceed.style.pointerEvents = 'auto';
@@ -808,161 +582,6 @@ function updatePauseButton() {
     btn.setAttribute('aria-pressed', String(state.isPaused));
     btn.setAttribute('aria-label', label);
     btn.title = label;
-}
-
-// ---------- OpenAI gateway ----------
-// One place for headers, SSE decoding and error mapping. Callers show tr('error_' + code).
-
-class ApiError extends Error {
-    constructor(code, detail) {
-        super(detail || code);
-        this.name = 'ApiError';
-        this.code = code;
-        this.detail = detail || '';
-    }
-}
-
-// Yields text deltas. `onFinish(reason)` is called with the stream's finish_reason
-// ('stop', 'length', ...), so a truncated reply is reported, not thrown.
-// `schema` ({ name, schema }) asks for strict JSON output where the model supports it.
-// Every request is bounded: it is abandoned with ApiError('timeout') when nothing arrives for
-// CONFIG.REQUEST_IDLE_TIMEOUT_MS, retried once after a 429 rate limit or a 5xx (honouring
-// Retry-After), and logged once to the console with model, outcome, time and token usage.
-async function* openaiStream({ messages, maxTokens, temperature, schema, signal, onFinish }) {
-    const apiKey = getApiKey();
-    if (!apiKey) throw new ApiError('no_key');
-    const model = getModel();
-
-    // The fetch listens to its own controller, aborted by the caller's signal or by the idle timer.
-    const controller = new AbortController();
-    const onCallerAbort = () => controller.abort();
-    if (signal) {
-        if (signal.aborted) controller.abort();
-        else signal.addEventListener('abort', onCallerAbort, { once: true });
-    }
-    let timer = null;
-    let timedOut = false;
-    const arm = () => {
-        clearTimeout(timer);
-        timer = setTimeout(() => { timedOut = true; controller.abort(); }, CONFIG.REQUEST_IDLE_TIMEOUT_MS);
-    };
-    // An abort from the idle timer is a timeout; one from the caller stays an AbortError.
-    const fail = (error, fallback) => {
-        if (error.name !== 'AbortError') return error instanceof ApiError ? error : new ApiError(fallback);
-        return timedOut && !(signal && signal.aborted) ? new ApiError('timeout') : error;
-    };
-    const started = Date.now();
-    let outcome = 'stopped'; // a finish_reason, an error code, or 'stopped' if the reader quit early
-    let usage = null;
-
-    let request = {
-        model,
-        messages,
-        stream: true,
-        stream_options: { include_usage: true },
-        ...SynapseEngine.modelParams(model, { maxTokens, temperature }),
-        ...(schema && SynapseEngine.supportsJsonSchema(model)
-            ? { response_format: { type: 'json_schema', json_schema: { name: schema.name, strict: true, schema: schema.schema } } }
-            : {}),
-    };
-
-    let response;
-    let reader = null;
-    try {
-        // A 400 naming one parameter the model rejects is retried without it, at most 3 times;
-        // a 429 rate limit or a 5xx is retried once.
-        let transientRetried = false;
-        for (let attempt = 0; ; attempt++) {
-            arm();
-            try {
-                response = await fetch(CONFIG.API_URL, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'Authorization': `Bearer ${apiKey}`,
-                    },
-                    body: JSON.stringify(request),
-                    signal: controller.signal,
-                });
-            } catch (error) {
-                throw fail(error, 'network');
-            }
-            if (response.ok) break;
-            const body = await response.json().catch(() => null);
-            if (timedOut || (signal && signal.aborted)) throw fail(new DOMException('Aborted', 'AbortError'));
-            const detail = (body && body.error && body.error.message) || `HTTP ${response.status}`;
-            const code = SynapseEngine.classifyHttpError(response.status, body);
-            if ((code === 'rate_limit' || code === 'server') && !transientRetried) {
-                transientRetried = true;
-                clearTimeout(timer);
-                const after = Number(response.headers.get('retry-after'));
-                await sleep(Number.isFinite(after) && after > 0 ? Math.min(after, 20) * 1000 : 3000, signal);
-                continue;
-            }
-            const retry = response.status === 400 && attempt < 3 && SynapseEngine.withoutRejectedParam(request, detail);
-            if (!retry) throw new ApiError(code, detail);
-            request = retry;
-        }
-
-        reader = response.body.getReader();
-        const decoder = new TextDecoder('utf-8');
-        const sse = SynapseEngine.createSseDecoder();
-        let finished = false; // a reply without finish_reason or [DONE] was cut off in transit
-        while (true) {
-            arm();
-            let chunk;
-            try {
-                chunk = await reader.read();
-            } catch (error) {
-                throw fail(error, 'network');
-            }
-            const events = chunk.done
-                ? [...sse.push(decoder.decode()), ...sse.flush()]
-                : sse.push(decoder.decode(chunk.value, { stream: true }));
-            for (const event of events) {
-                if (event.error) throw new ApiError('unknown', event.error);
-                if (event.usage) usage = event.usage;
-                if (event.delta) yield event.delta;
-                if (event.finish) {
-                    finished = true;
-                    outcome = event.finish;
-                    if (onFinish) onFinish(event.finish);
-                }
-                if (event.done) return;
-            }
-            if (chunk.done) {
-                if (!finished) throw new ApiError('network');
-                return;
-            }
-        }
-    } catch (error) {
-        outcome = error instanceof ApiError ? error.code : error.name;
-        throw error;
-    } finally {
-        clearTimeout(timer);
-        if (signal) signal.removeEventListener('abort', onCallerAbort);
-        if (reader) reader.cancel().catch(() => {});
-        // One line per request: the only record of model, time and token use (and so cost).
-        console.info('[synapse] openai', {
-            model: request.model, outcome, ms: Date.now() - started,
-            prompt_tokens: usage ? usage.prompt_tokens : null,
-            completion_tokens: usage ? usage.completion_tokens : null,
-        });
-    }
-}
-
-async function openaiText(request) {
-    let text = '';
-    for await (const delta of openaiStream(request)) text += delta;
-    return text;
-}
-
-function errorMessage(error) {
-    if (error instanceof ApiError) {
-        const base = tr('error_' + error.code);
-        return error.code === 'unknown' && error.detail ? `${base} ${error.detail}` : base;
-    }
-    return error.message || tr('error_unknown');
 }
 
 async function startDebate() {
@@ -1163,10 +782,10 @@ async function renderDebate(events, signal, plan) {
 
             const bubble = document.createElement('div');
             bubble.className = 'debate-message';
-            bubble.style.borderLeft = `2px solid ${thinker.color}`;
+            bubble.style.borderLeft = `2px solid ${thinkerColor(thinker)}`;
             const label = document.createElement('div');
             label.className = 'debate-speaker';
-            label.style.color = thinker.color;
+            label.style.color = thinkerColor(thinker);
             label.textContent = round > 1 ? `${thinker.name} (${tr('round_label')} ${round})` : thinker.name;
             const body = document.createElement('div');
             body.className = 'debate-text';
@@ -1303,6 +922,8 @@ function createInsightChart(dimensions) {
     }
 
     const ctx = elements.insightChart.getContext('2d');
+    // shortcut: --accent must stay a #rrggbb token, since the fill appends an alpha byte (0x33 = 20%)
+    const accent = cssVar('--accent');
 
     // Destroy existing chart if it exists
     if (window.insightChartInstance) {
@@ -1316,13 +937,13 @@ function createInsightChart(dimensions) {
             datasets: [{
                 label: trVerdict('dimensions_title'),
                 data: SynapseEngine.DIMENSIONS.map(d => dimensions[d].score),
-                backgroundColor: 'rgba(16, 185, 129, 0.2)',
-                borderColor: '#10b981',
+                backgroundColor: accent + '33',
+                borderColor: accent,
                 borderWidth: 3,
-                pointBackgroundColor: '#10b981',
+                pointBackgroundColor: accent,
                 pointBorderColor: '#ffffff',
                 pointHoverBackgroundColor: '#ffffff',
-                pointHoverBorderColor: '#10b981',
+                pointHoverBorderColor: accent,
                 pointRadius: 6,
                 pointHoverRadius: 8,
             }]
@@ -1337,9 +958,9 @@ function createInsightChart(dimensions) {
                 },
                 tooltip: {
                     backgroundColor: 'rgba(0, 0, 0, 0.8)',
-                    titleColor: '#10b981',
+                    titleColor: accent,
                     bodyColor: '#ffffff',
-                    borderColor: '#10b981',
+                    borderColor: accent,
                     borderWidth: 1,
                     padding: 12,
                     callbacks: {
@@ -1367,7 +988,7 @@ function createInsightChart(dimensions) {
                         lineWidth: 1
                     },
                     pointLabels: {
-                        color: '#10b981',
+                        color: accent,
                         font: {
                             size: 13,
                             weight: 'bold'
@@ -1682,9 +1303,7 @@ function resetApp() {
         updateSelectionCounter();
 
         // 12. Reset era display
-        if (elements.eraDisplay) {
-            elements.eraDisplay.textContent = '';
-        }
+        setEra('');
         
         // 13. Reset Consensus Bar
         updateConsensus(0);
@@ -1773,711 +1392,8 @@ function initVerdictPhase() {
 }
 
 // ============================================
-// PDF Export (Virtual Window Approach)
-// ============================================
-
-function exportToPDF(event) {
-    // Ensure verdict is rendered before printing
-    if (!state.verdict && elements.verdictContent && !elements.verdictContent.querySelector('.verdict-text')) {
-        showNotice(tr('notice_wait_verdict'));
-        return;
-    }
-    
-    try {
-        // ============================================
-        // CAPTURE CONTENT
-        // ============================================
-        
-        // Get user query
-        const userQuery = (state.question || '').replace(/---+/g, '');
-        
-        // Extract debate messages for structured PDF display
-        const debateMessages = [];
-        if (elements.arena) {
-            const arenaMessages = elements.arena.querySelectorAll('.debate-message');
-            
-            for (const msg of arenaMessages) {
-                let speaker = msg.querySelector('.debate-speaker')?.textContent || 'Unknown';
-                const text = msg.querySelector('.debate-text')?.textContent || '';
-                if (speaker && text) {
-                    // Clean dashes from text
-                    const cleanText = text.replace(/---+/g, '');
-                    // Remove "(Round X)" from speaker name if present
-                    const cleanSpeaker = speaker.replace(/\s*\((?:Round|Γύρος)\s+\d+\)/i, '').trim();
-                    // Get era for this thinker
-                    const era = getThinkerEra(cleanSpeaker);
-                    // Format speaker with era for PDF
-                    const speakerWithEra = era ? `${cleanSpeaker.toUpperCase()} (${era})` : cleanSpeaker.toUpperCase();
-                    debateMessages.push({
-                        speaker: speakerWithEra,
-                        text: cleanText.trim()
-                    });
-                }
-            }
-        }
-        
-        // Get final verdict - explicit content capture
-        let finalVerdict = '';
-        if (state.verdict) {
-            finalVerdict = state.verdict;
-        } else if (elements.verdictContent) {
-            const verdictDiv = elements.verdictContent.querySelector('.verdict-text');
-            if (verdictDiv) {
-                // Use innerText for better text extraction (strips HTML)
-                finalVerdict = verdictDiv.innerText || verdictDiv.textContent || '';
-            }
-        }
-        // Clean dashes and ensure we have content
-        finalVerdict = (finalVerdict || '').replace(/---+/g, '').trim();
-        
-        if (!finalVerdict) {
-            finalVerdict = trVerdict('pdf_no_verdict');
-        }
-        
-        // ============================================
-        // CREATE PRINT WINDOW
-        // ============================================
-        
-        // Get chart image if available - will be converted to grayscale via CSS filter in PDF
-        let chartImage = '';
-        if (window.insightChartInstance && window.insightChartInstance.canvas) {
-            try {
-                // Get the canvas element directly
-                const canvas = window.insightChartInstance.canvas;
-                chartImage = canvas.toDataURL('image/png');
-                } catch (e) {
-                    // Fallback to Chart.js method
-                    try {
-                        chartImage = window.insightChartInstance.toBase64Image();
-                    } catch (e2) {
-                        // Chart export failed - continue without image
-                    }
-                }
-        }
-        
-        // Embed logo SVG for PDF (base64 encoded)
-        const logoSVG = `<svg class="logo-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
-    <g transform="scale(1, -1) translate(0, -48)">
-        <defs>
-            <linearGradient id="synapseGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" style="stop-color:#10b981;stop-opacity:1" />
-                <stop offset="100%" style="stop-color:#059669;stop-opacity:1" />
-            </linearGradient>
-        </defs>
-        <circle cx="12" cy="12" r="3" fill="url(#synapseGradient)"/>
-        <circle cx="24" cy="8" r="2.5" fill="url(#synapseGradient)"/>
-        <circle cx="36" cy="12" r="3" fill="url(#synapseGradient)"/>
-        <circle cx="12" cy="24" r="2.5" fill="url(#synapseGradient)"/>
-        <circle cx="24" cy="24" r="4" fill="url(#synapseGradient)"/>
-        <circle cx="36" cy="24" r="2.5" fill="url(#synapseGradient)"/>
-        <circle cx="12" cy="36" r="3" fill="url(#synapseGradient)"/>
-        <circle cx="24" cy="40" r="2.5" fill="url(#synapseGradient)"/>
-        <circle cx="36" cy="36" r="3" fill="url(#synapseGradient)"/>
-        <path d="M 12 12 Q 18 8 24 8 Q 30 8 36 12" stroke="url(#synapseGradient)" stroke-width="2" fill="none" stroke-linecap="round"/>
-        <path d="M 36 12 Q 30 18 24 24 Q 18 30 12 36" stroke="url(#synapseGradient)" stroke-width="2" fill="none" stroke-linecap="round"/>
-        <path d="M 12 36 Q 18 40 24 40 Q 30 40 36 36" stroke="url(#synapseGradient)" stroke-width="2" fill="none" stroke-linecap="round"/>
-    </g>
-</svg>`;
-        const logoBase64 = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(logoSVG)));
-        
-        // Get current era from footer
-        let currentEra = '—';
-        if (elements.eraDisplay) {
-            const eraText = elements.eraDisplay.textContent || '';
-            // Extract era from "CURRENT ERA: 180 AD" or "SYNAPSE ERA: CONVERGENCE"
-            const eraMatch = eraText.match(/CURRENT ERA:\s*(.+)|SYNAPSE ERA:\s*(.+)/i);
-            if (eraMatch) {
-                currentEra = (eraMatch[1] || eraMatch[2] || '—').trim();
-            }
-        }
-        
-        // Generate session ID
-        const sessionId = `SYN-${Date.now().toString(36).toUpperCase()}`;
-        const currentDate = new Date().toLocaleDateString(state.verdictLang === 'GR' ? 'el-GR' : 'en-US', { 
-            year: 'numeric', 
-            month: 'long', 
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-        });
-        
-        const printWindow = window.open('', '_blank');
-        
-        if (!printWindow) {
-            showNotice(tr('notice_allow_popups'));
-            return;
-        }
-        
-        printWindow.document.write(`
-<!DOCTYPE html>
-<html>
-<head>
-    <title>SYNAPSE Analysis Report</title>
-    <style>
-        @page {
-            size: auto;
-            margin: 20mm;
-        }
-        html, body {
-            height: auto !important;
-            overflow: visible !important;
-            margin: 0 !important;
-            padding: 0 !important;
-        }
-        * {
-            page-break-inside: avoid;
-        }
-        html {
-            display: block;
-        }
-        body { 
-            font-family: 'Arial', sans-serif; 
-            padding: 0; 
-            margin: 0;
-            color: #000; 
-            line-height: 1.6;
-            background: #ffffff;
-            height: auto;
-            overflow: visible;
-            display: block;
-        }
-        .header-container,
-        .content-wrapper,
-        .section,
-        .chart-section,
-        .verdict-box,
-        @media print {
-            body { 
-                margin: 0 !important; 
-                padding: 0 !important; 
-                height: auto !important;
-                overflow: visible !important;
-            }
-            /* Hide browser-generated headers/footers via @page margins only */
-            .section { 
-                page-break-inside: avoid; 
-                margin-bottom: 20px; 
-            }
-            h1, h2, h3 { 
-                page-break-after: avoid; 
-            }
-            .debate-message-pdf {
-                page-break-inside: avoid;
-                break-inside: avoid;
-            }
-            .verdict-box {
-                page-break-inside: avoid;
-            }
-        }
-        .header-container {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            border-bottom: 2px solid #000;
-            padding-bottom: 15px;
-            margin-bottom: 30px;
-        }
-        .header-left {
-            flex: 1;
-            display: flex;
-            align-items: center;
-            gap: 15px;
-        }
-        .pdf-logo {
-            max-height: 50px;
-            height: auto;
-            width: auto;
-            margin: 0;
-        }
-        .header-right {
-            text-align: right;
-            font-size: 10pt;
-            color: #666;
-        }
-        h1 { 
-            color: #000; 
-            margin: 0;
-            font-size: 24pt;
-            font-weight: bold;
-        }
-        .session-info {
-            margin-top: 5px;
-            font-size: 9pt;
-        }
-        .section { 
-            margin-top: 25px;
-            page-break-inside: avoid;
-            break-inside: avoid;
-        }
-        .label { 
-            font-weight: bold; 
-            text-transform: uppercase; 
-            font-size: 11pt; 
-            color: #000;
-            display: block;
-            margin-bottom: 8px;
-        }
-        .content { 
-            margin-top: 5px; 
-            white-space: pre-wrap;
-            color: #000;
-            font-size: 10pt;
-            line-height: 1.7;
-        }
-        .debate-message-pdf {
-            margin-bottom: 20px;
-            padding: 12px;
-            border-left: 3px solid #000;
-            background: #fafafa;
-            page-break-inside: avoid;
-            break-inside: avoid;
-            -webkit-region-break-inside: avoid;
-        }
-        .debate-speaker-pdf {
-            font-weight: bold;
-            margin-bottom: 5px;
-            font-size: 10pt;
-        }
-        .verdict-box { 
-            background: #f4f4f4; 
-            padding: 25px; 
-            border: 2px solid #000; 
-            margin-top: 30px;
-            page-break-inside: avoid;
-        }
-        .verdict-text-pdf {
-            font-family: 'Georgia', 'Times New Roman', serif;
-            font-size: 11pt;
-            line-height: 1.8;
-            color: #000;
-            white-space: pre-wrap;
-        }
-        .chart-section {
-            margin: 30px 0;
-            page-break-inside: avoid;
-            text-align: center;
-        }
-        .chart-image {
-            max-width: 100%;
-            height: auto;
-            margin: 15px 0;
-            filter: grayscale(100%);
-            -webkit-filter: grayscale(100%);
-        }
-        .dimension-legend-pdf {
-            margin-top: 15px;
-            font-size: 9pt;
-            color: #666;
-            text-align: left;
-        }
-        .legend-item-pdf {
-            margin: 5px 0;
-        }
-        footer { 
-            position: relative;
-            margin-top: 50px; 
-            font-size: 9pt; 
-            text-align: center; 
-            border-top: 1px solid #eee; 
-            padding: 20px 0;
-            color: #666;
-            background: #ffffff;
-            page-break-inside: avoid;
-        }
-        .content-wrapper {
-            margin-bottom: 40px;
-            padding-bottom: 20px;
-        }
-    </style>
-</head>
-<body>
-    <div class="header-container">
-        <div class="header-left">
-            <img src="${logoBase64}" alt="SYNAPSE Logo" class="pdf-logo">
-            <h1>SYNAPSE REPORT</h1>
-        </div>
-        <div class="header-right">
-            <div>${currentDate}</div>
-            <div class="session-info">Session: ${sessionId}</div>
-            <div class="session-info" style="margin-top: 5px; font-family: 'Courier New', monospace;">Era: ${currentEra}</div>
-        </div>
-    </div>
-    
-    <div class="content-wrapper">
-        <div class='section'>
-            <span class='label'>${escapeHtml(trVerdict('pdf_challenge'))}</span>
-            <div class='content'>${escapeHtml(userQuery)}</div>
-        </div>
-        
-        ${chartImage ? `
-        <div class="chart-section">
-            <span class="label">${escapeHtml(trVerdict('dimensions_title'))}</span>
-            <img src="${chartImage}" alt="Insight Chart" class="chart-image" style="max-width: 100%; height: auto; display: block; margin: 15px auto;" />
-            ${state.verdictData ? `
-            <div class="dimension-legend-pdf">
-                ${SynapseEngine.DIMENSIONS.map(d => `<div class="legend-item-pdf"><strong>${escapeHtml(trVerdict('dim_' + d))} ${state.verdictData.dimensions[d].score}:</strong> ${escapeHtml(state.verdictData.dimensions[d].reason)}</div>`).join('')}
-                <div class="legend-item-pdf"><strong>${escapeHtml(trVerdict('consensusLabel'))}:</strong> ${state.verdictData.agreement}%</div>
-            </div>` : ''}
-        </div>
-        ` : ''}
-        
-        <div class='section'>
-            <span class='label'>${escapeHtml(trVerdict('pdf_debate'))}</span>
-            ${debateMessages.length > 0 ? debateMessages.map(msg => `
-                <div class="debate-message-pdf">
-                    <div class="debate-speaker-pdf">${escapeHtml(msg.speaker)}</div>
-                    <div class="content">${escapeHtml(msg.text)}</div>
-                </div>
-            `).join('') : `<div class="content">${escapeHtml(trVerdict('pdf_no_debate'))}</div>`}
-        </div>
-        
-        <div class='verdict-box'>
-            <span class='label'>${escapeHtml(trVerdict('pdf_verdict'))}</span>
-            <div class='verdict-text-pdf'>${escapeHtml(finalVerdict)}</div>
-        </div>
-        <p style="font-size: 9pt; color: #666; text-align: center; margin-top: 20px;">${escapeHtml(trVerdict('disclaimer_ai'))}</p>
-    </div>
-    
-    <footer>
-        <div style="margin-bottom: 10px; font-family: 'Courier New', monospace; font-size: 9pt; color: #666;">
-            Era: ${currentEra}
-        </div>
-        <div>© ${new Date().getFullYear()} <a href="https://www.linkedin.com/in/jorgis-chatzivantsidis-81a053110/" target="_blank" rel="noopener noreferrer" style="color: #666; text-decoration: none;">Georgios Chatzivantsidis</a> | SYNAPSE COUNCIL</div>
-    </footer>
-</body>
-</html>
-        `);
-        
-        printWindow.document.close();
-        
-        // Wait for document to fully render and logo image to load, then print
-        const waitForLogoAndPrint = () => {
-            const logoImg = printWindow.document.querySelector('.pdf-logo');
-            if (logoImg) {
-                if (logoImg.complete) {
-                    // Image already loaded (base64 should be instant)
-                    setTimeout(() => {
-                        printWindow.print();
-                    }, 500);
-                } else {
-                    // Wait for image to load
-                    logoImg.onload = () => {
-                        setTimeout(() => {
-                            printWindow.print();
-                        }, 500);
-                    };
-                    logoImg.onerror = () => {
-                        // If image fails, print anyway after delay
-                        setTimeout(() => {
-                            printWindow.print();
-                        }, 500);
-                    };
-                }
-            } else {
-                // No logo found, print anyway
-                setTimeout(() => {
-                    printWindow.print();
-                }, 500);
-            }
-        };
-        
-        printWindow.document.addEventListener('DOMContentLoaded', waitForLogoAndPrint);
-        
-        // Fallback: if DOMContentLoaded already fired, check immediately
-        if (printWindow.document.readyState === 'complete' || printWindow.document.readyState === 'interactive') {
-            waitForLogoAndPrint();
-        }
-        
-    } catch (error) {
-        showNotice(tr('notice_print_failed'));
-    }
-}
-
-// ============================================
 // Initialization
 // ============================================
-
-function initAboutModal() {
-    // Reset animations function
-    function resetAnimations() {
-        if (elements.aboutModal) {
-            const processSteps = elements.aboutModal.querySelectorAll('.process-step');
-            const finalTagline = elements.aboutModal.querySelector('.about-final-tagline');
-            
-            // Reset step animations
-            processSteps.forEach(step => {
-                step.style.animation = 'none';
-                step.style.opacity = '0';
-                step.style.transform = 'translateY(20px)';
-                void step.offsetWidth; // Force reflow
-                step.style.animation = '';
-            });
-            
-            // Reset tagline animation
-            if (finalTagline) {
-                finalTagline.style.animation = 'none';
-                finalTagline.style.opacity = '0';
-                finalTagline.style.transform = 'translateY(20px)';
-                void finalTagline.offsetWidth; // Force reflow
-                finalTagline.style.animation = '';
-            }
-        }
-    }
-    
-    // Open modal function
-    function openAboutModal() {
-        if (elements.aboutModal) {
-            // Reset animations first (while modal is hidden)
-            resetAnimations();
-            
-            // Show modal
-            elements.aboutModal.classList.add('active');
-            // Prevent body scroll when modal is open
-            document.body.style.overflow = 'hidden';
-            
-            // Trigger animations after modal is visible
-            setTimeout(() => {
-                resetAnimations(); // This will restart animations
-            }, 50);
-        }
-    }
-    
-    // Close modal function
-    function closeAboutModal() {
-        if (elements.aboutModal) {
-            elements.aboutModal.classList.remove('active');
-            // Restore body scroll
-            document.body.style.overflow = '';
-            // Reset animations for next open (after close animation completes)
-            setTimeout(() => {
-                resetAnimations();
-            }, 350); // Wait for close animation to complete
-        }
-    }
-    
-    // Consolidated event listeners for About modal
-    [elements.aboutBtn].forEach(btn => {
-        if (btn) {
-            btn.addEventListener('click', openAboutModal);
-        }
-    });
-    
-    if (elements.aboutClose) {
-        elements.aboutClose.addEventListener('click', closeAboutModal);
-    }
-    
-    // Close on backdrop click
-    if (elements.aboutModal) {
-        const backdrop = elements.aboutModal.querySelector('.about-modal-backdrop');
-        if (backdrop) {
-            backdrop.addEventListener('click', (e) => {
-                if (e.target === backdrop) {
-                    closeAboutModal();
-                }
-            });
-        }
-    }
-    
-    // Close on Escape key
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && elements.aboutModal?.classList.contains('active')) {
-            closeAboutModal();
-        }
-    });
-}
-
-// ============================================
-// Settings Modal (API Key Management)
-// ============================================
-
-function initSettingsModal() {
-    const apiKeyInput = document.getElementById('api-key-input');
-    const saveApiKeyBtn = document.getElementById('save-api-key');
-    const clearApiKeyBtn = document.getElementById('clear-api-key');
-    const apiKeyStatus = document.getElementById('api-key-status');
-    
-    // Update API key status indicator
-    function updateApiKeyStatus() {
-        if (!apiKeyStatus) return;
-        const storedKey = localStorage.getItem('synapse_api_key');
-        if (storedKey && storedKey.trim()) {
-            apiKeyStatus.textContent = tr('status_linked');
-            apiKeyStatus.classList.remove('status-not-linked');
-            apiKeyStatus.classList.add('status-linked');
-        } else {
-            apiKeyStatus.textContent = tr('status_not_linked');
-            apiKeyStatus.classList.remove('status-linked');
-            apiKeyStatus.classList.add('status-not-linked');
-        }
-    }
-    
-    // Load existing key into input (masked)
-    function loadApiKeyToInput() {
-        if (!apiKeyInput) return;
-        const storedKey = localStorage.getItem('synapse_api_key');
-        if (storedKey && storedKey.trim()) {
-            // Show masked version (first 7 chars + ...)
-            const maskedKey = storedKey.substring(0, 7) + '...' + storedKey.substring(storedKey.length - 4);
-            apiKeyInput.value = maskedKey;
-            apiKeyInput.setAttribute('data-has-key', 'true');
-        } else {
-            apiKeyInput.value = '';
-            apiKeyInput.removeAttribute('data-has-key');
-        }
-    }
-    
-    // Open settings modal
-    function openSettingsModal() {
-        if (elements.settingsModal) {
-            elements.settingsModal.classList.add('active');
-            document.body.style.overflow = 'hidden';
-            updateApiKeyStatus();
-            loadApiKeyToInput();
-            if (modelInput) {
-                modelInput.value = localStorage.getItem('synapse_model') || '';
-                modelInput.placeholder = CONFIG.MODEL;
-            }
-            if (deeperInput) deeperInput.checked = getDebateMode() === 'turns';
-        }
-    }
-
-    // "Deeper debate": per-turn mode, saved on change.
-    const deeperInput = document.getElementById('deeper-debate-input');
-    if (deeperInput) {
-        deeperInput.addEventListener('change', () => {
-            try {
-                if (deeperInput.checked) localStorage.setItem('synapse_debate_mode', 'turns');
-                else localStorage.removeItem('synapse_debate_mode');
-            } catch (err) {
-                deeperInput.checked = getDebateMode() === 'turns';
-                showNotice(tr('notice_setting_save_failed'));
-            }
-        });
-    }
-
-    // Model: saved on change; empty means the default.
-    const modelInput = document.getElementById('model-input');
-    function saveModel() {
-        if (!modelInput) return;
-        const value = modelInput.value.trim();
-        if (value === (localStorage.getItem('synapse_model') || '')) return;
-        if (value && !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(value)) {
-            showNotice(tr('notice_invalid_model'));
-            modelInput.value = localStorage.getItem('synapse_model') || '';
-            return;
-        }
-        try {
-            if (value) localStorage.setItem('synapse_model', value);
-            else localStorage.removeItem('synapse_model');
-        } catch (err) {
-            showNotice(tr('notice_model_save_failed'));
-        }
-    }
-    if (modelInput) modelInput.addEventListener('change', saveModel);
-    
-    // Close settings modal
-    function closeSettingsModal() {
-        saveModel();
-        if (elements.settingsModal) {
-            elements.settingsModal.classList.remove('active');
-            document.body.style.overflow = '';
-        }
-    }
-    
-    // Event listeners for opening modal
-    [elements.apiKeyBtn].forEach(btn => {
-        if (btn) {
-            btn.addEventListener('click', openSettingsModal);
-        }
-    });
-    
-    // Close button
-    if (elements.settingsClose) {
-        elements.settingsClose.addEventListener('click', closeSettingsModal);
-    }
-    
-    // Close on backdrop click
-    if (elements.settingsModal) {
-        const backdrop = elements.settingsModal.querySelector('.settings-modal-backdrop');
-        if (backdrop) {
-            backdrop.addEventListener('click', (e) => {
-                if (e.target === backdrop) {
-                    closeSettingsModal();
-                }
-            });
-        }
-    }
-    
-    // Close on Escape key
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && elements.settingsModal?.classList.contains('active')) {
-            closeSettingsModal();
-        }
-    });
-    
-    // Save API key
-    if (saveApiKeyBtn && apiKeyInput) {
-        saveApiKeyBtn.addEventListener('click', () => {
-            const keyValue = apiKeyInput.value.trim();
-            
-            // If input shows masked key, don't overwrite
-            if (apiKeyInput.getAttribute('data-has-key') === 'true' && keyValue.includes('...')) {
-                updateApiKeyStatus();
-                return;
-            }
-            
-            if (!keyValue || keyValue.length < 10) {
-                showNotice(tr('notice_invalid_key'));
-                return;
-            }
-            
-            try {
-                localStorage.setItem('synapse_api_key', keyValue);
-                updateApiKeyStatus();
-                loadApiKeyToInput();
-                
-                // Visual feedback - Success state with green color
-                const originalText = saveApiKeyBtn.textContent;
-                saveApiKeyBtn.textContent = currentLang === 'GR' ? 'ΑΠΟΘΗΚΕΥΘΗΚΕ!' : 'Saved!';
-                saveApiKeyBtn.classList.add('btn-success');
-                
-                setTimeout(() => {
-                    // Restore original text from translations
-                    const t = translations[currentLang];
-                    saveApiKeyBtn.textContent = t ? t.save_key : originalText;
-                    saveApiKeyBtn.classList.remove('btn-success');
-                }, 2000);
-            } catch (err) {
-                showNotice(tr('notice_save_failed'));
-            }
-        });
-    }
-    
-    // Clear API key
-    if (clearApiKeyBtn && apiKeyInput) {
-        clearApiKeyBtn.addEventListener('click', () => {
-            if (confirm(tr('confirm_clear_key'))) {
-                try {
-                    localStorage.removeItem('synapse_api_key');
-                    apiKeyInput.value = '';
-                    apiKeyInput.removeAttribute('data-has-key');
-                    updateApiKeyStatus();
-                    
-                    // Visual feedback
-                    clearApiKeyBtn.textContent = tr('cleared');
-                    setTimeout(() => {
-                        clearApiKeyBtn.textContent = tr('clear_key');
-                    }, 2000);
-                } catch (err) {
-                    showNotice(tr('notice_clear_failed'));
-                }
-            }
-        });
-    }
-    
-    // Initialize status on page load
-    updateApiKeyStatus();
-}
 
 function init() {
     // Set current year

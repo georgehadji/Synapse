@@ -308,6 +308,11 @@ test('personas: every thinker has a complete persona, and no persona is orphaned
     assert.deepEqual(Object.keys(PERSONAS).map(Number).sort((a, b) => a - b), ROSTER.map(t => t.id).sort((a, b) => a - b));
 });
 
+test('roster: every thinker has its colour token in style.css', () => {
+    const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'style.css'), 'utf8');
+    for (const t of ROSTER) assert.match(css, new RegExp('--color-' + t.id + ':'), 'missing --color-' + t.id + ' for ' + t.name);
+});
+
 test('eraFacts: living and knowledge limit from every era string', () => {
     assert.deepEqual(eraFacts('1960-present'), { isLiving: true, knowledgeLimit: null });
     assert.deepEqual(eraFacts('121-180 CE'), { isLiving: false, knowledgeLimit: '180 CE' });
