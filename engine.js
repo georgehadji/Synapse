@@ -3,12 +3,17 @@
    Loaded as a classic script in the browser and with require() in Node tests.
    ============================================ */
 
-// Reasoning-class models (o-series, gpt-5) reject a custom temperature and take
-// max_completion_tokens. Re-check against OpenAI's model docs when changing CONFIG.MODEL.
+// Reasoning-class models (o-series, gpt-5 and later) reject a custom temperature and take
+// max_completion_tokens. Re-check against OpenAI's model docs when changing the default model.
+function isReasoningModel(model) {
+    return /^(o\d|gpt-[5-9])/i.test(model);
+}
+
 function modelParams(model, { maxTokens, temperature }) {
     // Their limit also counts hidden reasoning tokens, so add headroom or the visible reply
-    // can be empty. shortcut: flat 4000, tune per model if replies still truncate.
-    if (/^(o\d|gpt-5)/i.test(model)) return { max_completion_tokens: maxTokens + 4000 };
+    // can be empty; low effort keeps debate prose fast (every current one accepts 'low').
+    // shortcut: flat 4000, tune per model if replies still truncate.
+    if (isReasoningModel(model)) return { max_completion_tokens: maxTokens + 4000, reasoning_effort: 'low' };
     return { max_tokens: maxTokens, temperature };
 }
 
@@ -16,7 +21,7 @@ function modelParams(model, { maxTokens, temperature }) {
 // schema in the prompt only, and parseVerdict() checks the reply either way.
 // shortcut: name-based; re-check against OpenAI's model docs when changing CONFIG.MODEL.
 function supportsJsonSchema(model) {
-    return /^(gpt-4o|gpt-4\.1|gpt-5|o[1-9])/i.test(model);
+    return /^(gpt-4o|gpt-4\.1|gpt-[5-9]|o[1-9])/i.test(model);
 }
 
 // Maps an HTTP failure from the Chat Completions API to an error code that has a

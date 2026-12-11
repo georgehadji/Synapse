@@ -17,8 +17,8 @@ test('modelParams: classic model keeps max_tokens and temperature', () => {
 });
 
 test('modelParams: reasoning model drops temperature, uses max_completion_tokens with reasoning headroom', () => {
-    for (const m of ['o3', 'o4-mini', 'gpt-5', 'gpt-5-mini']) {
-        assert.deepEqual(modelParams(m, { maxTokens: 10, temperature: 0.5 }), { max_completion_tokens: 4010 }, m);
+    for (const m of ['o3', 'o4-mini', 'gpt-5', 'gpt-5-mini', 'gpt-6.1-terra', 'gpt-6.2-sol']) {
+        assert.deepEqual(modelParams(m, { maxTokens: 10, temperature: 0.5 }), { max_completion_tokens: 4010, reasoning_effort: 'low' }, m);
     }
 });
 
@@ -488,7 +488,7 @@ test('buildVerdictMessages: names, language and fenced question and debate', () 
 
 test('supportsJsonSchema: plain gpt-4 falls back to prompt-only JSON', () => {
     assert.equal(supportsJsonSchema('gpt-4'), false);
-    for (const m of ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-5', 'o3']) assert.equal(supportsJsonSchema(m), true, m);
+    for (const m of ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-5', 'o3', 'gpt-6.1-terra', 'gpt-6-luna']) assert.equal(supportsJsonSchema(m), true, m);
 });
 
 test('parseVerdict: with thinkers, argument names resolve to the council or throw', () => {

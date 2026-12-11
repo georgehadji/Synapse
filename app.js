@@ -11,7 +11,7 @@ const CONFIG = {
     // For production, consider using a backend proxy to keep keys secure
     API_KEY: '', 
     API_URL: 'https://api.openai.com/v1/chat/completions',
-    MODEL: 'gpt-4',
+    MODEL: 'gpt-6.1-terra', // default; Settings can override it (localStorage['synapse_model'])
     MIN_THINKERS: 3,
     MAX_THINKERS: 5,
     TYPEWRITER_DELAY: 20, // milliseconds per character
@@ -93,6 +93,9 @@ const translations = {
         pause: "Pause",
         resume: "Resume",
         apiKeyLabel: "OpenAI API Key",
+        model_label: "Model",
+        model_note: "Leave empty to use the default model.",
+        notice_invalid_model: "Enter a model id such as gpt-6.1-terra.",
         settingsNote: "Your key is stored locally on your device and never touches our servers.",
         privacyTooltip: "Your key is stored locally in your browser (LocalStorage). It never touches our servers and is used only to communicate directly with OpenAI/Anthropic."
     },
@@ -167,6 +170,9 @@ const translations = {
         pause: "Παύση",
         resume: "Συνέχεια",
         apiKeyLabel: "Κλειδί OpenAI API",
+        model_label: "Μοντέλο",
+        model_note: "Αφήστε το κενό για το προεπιλεγμένο μοντέλο.",
+        notice_invalid_model: "Εισαγάγετε ένα αναγνωριστικό μοντέλου, π.χ. gpt-6.1-terra.",
         settingsNote: "Το κλειδί σας αποθηκεύεται τοπικά στη συσκευή σας και δεν αποστέλλεται ποτέ στους servers μας.",
         privacyTooltip: "ΤΟ ΚΛΕΙΔΙ ΣΑΣ ΑΠΟΘΗΚΕΥΕΤΑΙ ΤΟΠΙΚΑ ΣΤΟΝ BROWSER. ΔΕΝ ΑΠΟΘΗΚΕΥΕΤΑΙ ΣΕ ΔΙΚΟΥΣ ΜΑΣ SERVERS ΚΑΙ ΧΡΗΣΙΜΟΠΟΙΕΙΤΑΙ ΑΠΟΚΛΕΙΣΤΙΚΑ ΓΙΑ ΤΗΝ ΕΠΙΚΟΙΝΩΝΙΑ ΜΕ ΤΗΝ OPENAI/ANTHROPIC."
     }
@@ -439,6 +445,11 @@ function escapeHtml(text) {
         "'": '&#039;'
     };
     return text.replace(/[&<>"']/g, m => map[m]);
+}
+
+// The model id from Settings, else the default.
+function getModel() {
+    return (localStorage.getItem('synapse_model') || '').trim() || CONFIG.MODEL;
 }
 
 function getApiKey() {
@@ -858,22 +869,22 @@ function initSelectionPhase() {
     
     if (presetDisruptor) {
         presetDisruptor.addEventListener('click', () => {
-            // Disruptor Mode: Elon Musk, Nassim Taleb, Steve Jobs
-            selectPresetThinkers([9, 8, 12]);
+            // Disruptor Mode: Elon Musk, Nassim Taleb, Steve Jobs, plus Marcus Aurelius to dissent
+            selectPresetThinkers([9, 8, 12, 1]);
         });
     }
     
     if (presetWisdom) {
         presetWisdom.addEventListener('click', () => {
-            // Wisdom Mode: Marcus Aurelius, Carl Jung, Naval Ravikant
-            selectPresetThinkers([1, 5, 10]);
+            // Wisdom Mode: Marcus Aurelius, Carl Jung, Naval Ravikant, plus Nassim Taleb to dissent
+            selectPresetThinkers([1, 5, 10, 8]);
         });
     }
     
     if (presetLogic) {
         presetLogic.addEventListener('click', () => {
-            // Logic Mode: Richard Feynman, Isaac Newton, David Deutsch
-            selectPresetThinkers([6, 4, 19]);
+            // Logic Mode: Richard Feynman, Isaac Newton, David Deutsch, plus Artemisia Gentileschi to dissent
+            selectPresetThinkers([6, 4, 19, 3]);
         });
     }
     
@@ -916,6 +927,7 @@ class ApiError extends Error {
 async function* openaiStream({ messages, maxTokens, temperature, schema, signal, onFinish }) {
     const apiKey = getApiKey();
     if (!apiKey) throw new ApiError('no_key');
+    const model = getModel();
 
     let response;
     try {
@@ -926,11 +938,11 @@ async function* openaiStream({ messages, maxTokens, temperature, schema, signal,
                 'Authorization': `Bearer ${apiKey}`,
             },
             body: JSON.stringify({
-                model: CONFIG.MODEL,
+                model,
                 messages,
                 stream: true,
-                ...SynapseEngine.modelParams(CONFIG.MODEL, { maxTokens, temperature }),
-                ...(schema && SynapseEngine.supportsJsonSchema(CONFIG.MODEL)
+                ...SynapseEngine.modelParams(model, { maxTokens, temperature }),
+                ...(schema && SynapseEngine.supportsJsonSchema(model)
                     ? { response_format: { type: 'json_schema', json_schema: { name: schema.name, strict: true, schema: schema.schema } } }
                     : {}),
             }),
@@ -2482,7 +2494,30 @@ function initSettingsModal() {
             document.body.style.overflow = 'hidden';
             updateApiKeyStatus();
             loadApiKeyToInput();
+            if (modelInput) {
+                modelInput.value = localStorage.getItem('synapse_model') || '';
+                modelInput.placeholder = CONFIG.MODEL;
+            }
         }
+    }
+
+    // Model: saved on change; empty means the default.
+    const modelInput = document.getElementById('model-input');
+    if (modelInput) {
+        modelInput.addEventListener('change', () => {
+            const value = modelInput.value.trim();
+            if (value && !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(value)) {
+                showNotice(tr('notice_invalid_model'));
+                modelInput.value = localStorage.getItem('synapse_model') || '';
+                return;
+            }
+            try {
+                if (value) localStorage.setItem('synapse_model', value);
+                else localStorage.removeItem('synapse_model');
+            } catch (err) {
+                showNotice(tr('notice_save_failed'));
+            }
+        });
     }
     
     // Close settings modal
