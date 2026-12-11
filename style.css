@@ -2099,8 +2099,6 @@ body {
     /* Also resets .lang-toggle, which is a .header-link too */
     .header-link {
         padding: 0.5rem 1rem;
-        min-height: auto;
-        min-width: auto;
     }
 
     .link-icon {
@@ -2117,8 +2115,6 @@ body {
 
     .lang-btn {
         padding: 0.25rem 0.5rem;
-        min-height: auto;
-        min-width: auto;
     }
 
     .phase {
@@ -2300,26 +2296,27 @@ body {
     }
 }
 
-/* Touch screens of any width: every control is at least 44px tall; icon buttons 44px wide.
+/* Every screen and pointer: every control is at least 44px tall; icon buttons 44px wide.
    EN/GR stay 32px wide so the 320px header fits (WCAG 2.5.8 asks 24px).
    Inline text links are exempt (WCAG 2.5.8); the checkbox's whole label is its target. */
+button,
+.settings-input,
+.settings-toggle {
+    min-height: var(--touch-target);
+}
+
+.lang-btn {
+    min-width: var(--touch-target-narrow);
+}
+
+.header-link,
+.about-close-btn,
+.settings-close-btn {
+    min-width: var(--touch-target);
+}
+
+/* Press feedback on touch only; with a mouse it would shrink the EN | GR toggle */
 @media (pointer: coarse) {
-    button,
-    .settings-input,
-    .settings-toggle {
-        min-height: var(--touch-target);
-    }
-
-    .lang-btn {
-        min-width: var(--touch-target-narrow);
-    }
-
-    .header-link,
-    .about-close-btn,
-    .settings-close-btn {
-        min-width: var(--touch-target);
-    }
-
     .header-link:active {
         opacity: 0.6;
         transform: scale(0.95);
