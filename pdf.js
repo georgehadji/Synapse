@@ -33,7 +33,7 @@ function exportToPDF(event) {
                     // Remove "(Round X)" from speaker name if present
                     const cleanSpeaker = speaker.replace(/\s*\((?:Round|Γύρος)\s+\d+\)/i, '').trim();
                     // Get era for this thinker
-                    const era = getThinkerEra(cleanSpeaker);
+                    const era = getThinkerEra(cleanSpeaker, state.verdictLang);
                     // Format speaker with era for PDF
                     const speakerWithEra = era ? `${cleanSpeaker.toUpperCase()} (${era})` : cleanSpeaker.toUpperCase();
                     debateMessages.push({
@@ -109,7 +109,7 @@ function exportToPDF(event) {
         const logoBase64 = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(logoSVG)));
         
         const currentEra = !state.era ? '—'
-            : state.era === FUTURE_ERA ? trVerdict('era_convergence') : state.era;
+            : state.era === FUTURE_ERA ? trVerdict('era_convergence') : getThinkerEra(state.era, state.verdictLang);
         
         // Generate session ID
         const sessionId = `SYN-${Date.now().toString(36).toUpperCase()}`;
@@ -319,7 +319,7 @@ function exportToPDF(event) {
         <div class="header-right">
             <div>${currentDate}</div>
             <div class="session-info">Session: ${sessionId}</div>
-            <div class="session-info" style="margin-top: 5px; font-family: 'Courier New', monospace;">Era: ${currentEra}</div>
+            <div class="session-info" style="margin-top: 5px; font-family: 'Courier New', monospace;">${escapeHtml(trVerdict('era_label'))}: ${currentEra}</div>
         </div>
     </div>
     
@@ -360,7 +360,7 @@ function exportToPDF(event) {
     
     <footer>
         <div style="margin-bottom: 10px; font-family: 'Courier New', monospace; font-size: 9pt; color: #666;">
-            Era: ${currentEra}
+            ${escapeHtml(trVerdict('era_label'))}: ${currentEra}
         </div>
         <div>© ${new Date().getFullYear()} <a href="https://www.linkedin.com/in/jorgis-chatzivantsidis-81a053110/" target="_blank" rel="noopener noreferrer" style="color: #666; text-decoration: none;">Georgios Chatzivantsidis</a> | SYNAPSE COUNCIL</div>
     </footer>

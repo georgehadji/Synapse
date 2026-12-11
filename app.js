@@ -7,6 +7,7 @@
 // ============================================
 
 function setLanguage(lang) {
+    if (!translations[lang]) lang = 'EN';
     // Update global variable and save to localStorage
     currentLang = lang;
     localStorage.setItem('selectedLang', lang);
@@ -67,7 +68,7 @@ const state = {
     verdict: '',
     verdictData: null, // checked verdict object from parseVerdict, or null
     verdictLang: 'EN', // language the verdict was requested in
-    era: '', // footer era: '' (hidden), a speaker's year such as '180 AD', or FUTURE_ERA
+    era: '', // footer era: '' (hidden), the speaking thinker's name, or FUTURE_ERA
     isPaused: false,
     autoStartTimeout: null, // Track auto-start timeout for cancellation
     // Current debate run. status: idle | debating | judging | done | error
@@ -168,7 +169,9 @@ function escapeHtml(text) {
 // Era Mapping & Time-Traveler Footer
 // ============================================
 
-function getThinkerEra(thinkerName) {
+// The thinker's year with a translated AD/BC suffix, e.g. '180 AD' or '399 π.Χ.'.
+function getThinkerEra(thinkerName, lang = currentLang) {
+    const ad = tr('era_ad', lang), bc = tr('era_bc', lang);
     const thinker = THINKERS.find(t => {
         const normalizedName = t.name.toLowerCase().trim();
         const normalizedInput = thinkerName.toLowerCase().trim();
@@ -186,7 +189,7 @@ function getThinkerEra(thinkerName) {
     if (era.includes('BCE')) {
         const match = era.match(/(\d+)\s*BCE/);
         if (match) {
-            return `${match[1]} BC`;
+            return `${match[1]} ${bc}`;
         }
     }
     
@@ -194,28 +197,28 @@ function getThinkerEra(thinkerName) {
     if (era.includes('CE')) {
         const match = era.match(/(\d+)\s*CE/);
         if (match) {
-            return `${match[1]} AD`;
+            return `${match[1]} ${ad}`;
         }
         // Handle range like "121-180 CE"
         const rangeMatch = era.match(/(\d+)-(\d+)\s*CE/);
         if (rangeMatch) {
-            return `${rangeMatch[2]} AD`;
+            return `${rangeMatch[2]} ${ad}`;
         }
     }
     
     // Handle year ranges (e.g., "1452-1519")
     const rangeMatch = era.match(/(\d{4})-(\d{4})/);
     if (rangeMatch) {
-        return `${rangeMatch[2]} AD`;
+        return `${rangeMatch[2]} ${ad}`;
     }
     
     // Handle single year (e.g., "1971-present")
     const singleYearMatch = era.match(/(\d{4})/);
     if (singleYearMatch) {
         if (era.includes('present')) {
-            return `${new Date().getFullYear()} AD`;
+            return `${new Date().getFullYear()} ${ad}`;
         }
-        return `${singleYearMatch[1]} AD`;
+        return `${singleYearMatch[1]} ${ad}`;
     }
     
     return null;
@@ -233,12 +236,11 @@ function renderEra() {
     const era = state.era;
     elements.eraDisplay.textContent = !era ? ''
         : era === FUTURE_ERA ? `${tr('era_synapse')}: ${tr('era_convergence')}`
-        : `${tr('era_current')}: ${era}`;
+        : `${tr('era_current')}: ${getThinkerEra(era)}`;
 }
 
 function updateEraDisplay(thinkerName) {
-    const era = getThinkerEra(thinkerName);
-    if (era) setEra(era);
+    if (getThinkerEra(thinkerName)) setEra(thinkerName);
 }
 
 function setFutureEra() {

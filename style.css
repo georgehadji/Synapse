@@ -11,6 +11,8 @@
     --text-primary: #ffffff;
     --text-secondary: rgba(255, 255, 255, 0.7);
     --text-muted: rgba(255, 255, 255, 0.6);
+    --touch-target: 44px; /* minimum tap size */
+    --touch-target-narrow: 32px; /* EN/GR width, so the 320px header fits */
     --accent: #10b981;
     --accent-glow: rgba(16, 185, 129, 0.3);
     --accent-secondary: #059669;
@@ -154,8 +156,8 @@ body {
     padding: 0.75rem 0.25rem;
     border-radius: var(--radius-md);
     -webkit-tap-highlight-color: transparent;
-    min-height: 44px;
-    min-width: 44px;
+    min-height: var(--touch-target);
+    min-width: var(--touch-target);
 }
 
 #logo-home {
@@ -537,7 +539,7 @@ body {
     font-size: var(--fs-sm);
     cursor: pointer;
     padding: var(--space-2) 0;
-    min-height: 44px;
+    min-height: var(--touch-target);
     white-space: nowrap;
 }
 
@@ -1277,8 +1279,8 @@ body {
     white-space: nowrap;
     position: relative;
     z-index: 101;
-    min-height: 44px;
-    min-width: 44px;
+    min-height: var(--touch-target);
+    min-width: var(--touch-target);
     justify-content: center;
 }
 
@@ -1298,11 +1300,6 @@ body {
     clip: rect(0 0 0 0);
 }
 
-.header-link:active {
-    opacity: 0.6;
-    transform: scale(0.95);
-}
-
 .header-link:hover {
     color: var(--accent);
     text-shadow: 0 0 8px var(--accent-glow);
@@ -1318,7 +1315,7 @@ body {
     gap: 0.25rem;
     padding: 0.4rem 0.25rem;
     z-index: 101;
-    min-height: 44px;
+    min-height: var(--touch-target);
     justify-content: center;
 }
 
@@ -1333,8 +1330,8 @@ body {
     padding: 0.2rem 0.3rem;
     border-radius: var(--radius-sm);
     transition: color 0.2s ease, background 0.2s ease;
-    min-height: 44px;
-    min-width: 32px;
+    min-height: var(--touch-target);
+    min-width: var(--touch-target-narrow);
 }
 
 .lang-btn[aria-pressed="true"] {
@@ -2310,17 +2307,22 @@ body {
     button,
     .settings-input,
     .settings-toggle {
-        min-height: 44px;
+        min-height: var(--touch-target);
     }
 
     .lang-btn {
-        min-width: 32px;
+        min-width: var(--touch-target-narrow);
     }
 
     .header-link,
     .about-close-btn,
     .settings-close-btn {
-        min-width: 44px;
+        min-width: var(--touch-target);
+    }
+
+    .header-link:active {
+        opacity: 0.6;
+        transform: scale(0.95);
     }
 }
 /* ============================================
@@ -2514,8 +2516,8 @@ a:focus-visible,
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    min-width: 44px;
-    min-height: 44px;
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
     padding: 0.5rem;
 }
 

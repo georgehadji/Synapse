@@ -34,6 +34,9 @@ const translations = {
         era_current: "CURRENT ERA",
         era_synapse: "SYNAPSE ERA",
         era_convergence: "CONVERGENCE",
+        era_ad: "AD",
+        era_bc: "BC",
+        era_label: "Era",
         selected_count: "{n} / {max} selected",
         notice_wait_verdict: "Please wait for the final verdict before printing.",
         confirm_leave_debate: "Are you sure you want to go back? The current debate will be lost.",
@@ -135,6 +138,9 @@ const translations = {
         era_current: "ΤΡΕΧΟΥΣΑ ΕΠΟΧΗ",
         era_synapse: "ΕΠΟΧΗ SYNAPSE",
         era_convergence: "ΣΥΓΚΛΙΣΗ",
+        era_ad: "μ.Χ.",
+        era_bc: "π.Χ.",
+        era_label: "Εποχή",
         selected_count: "{n} / {max} επιλεγμένοι",
         notice_wait_verdict: "Περιμένετε την τελική ετυμηγορία πριν την εκτύπωση.",
         confirm_leave_debate: "Θέλετε σίγουρα να επιστρέψετε; Η τρέχουσα αντιπαράθεση θα χαθεί.",
@@ -217,7 +223,7 @@ let currentLang = localStorage.getItem('selectedLang') || 'EN';
 // {min} and {max} are the council size limits from CONFIG.
 function tr(key, lang = currentLang) {
     const text = (translations[lang] && translations[lang][key]) || translations.EN[key];
-    return text && text.replace('{min}', CONFIG.MIN_THINKERS).replace('{max}', CONFIG.MAX_THINKERS);
+    return text && text.replaceAll('{min}', CONFIG.MIN_THINKERS).replaceAll('{max}', CONFIG.MAX_THINKERS);
 }
 
 // Verdict labels follow the language the verdict was written in, not a later UI switch, so
