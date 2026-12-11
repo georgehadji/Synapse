@@ -37,22 +37,24 @@
         <header class="header">
             <div class="header-content">
                 <div class="brand-container">
-                    <div class="logo-container" id="logo-home" aria-label="Return to Home">
-                        <img src="logo.svg" alt="SYNAPSE Logo" class="logo-img" id="logo-reset">
-                        <h1 class="title">SYNAPSE</h1>
-                    </div>
+                    <h1 class="brand-heading">
+                        <button type="button" class="logo-container" id="logo-home" aria-label="SYNAPSE, return to home">
+                            <img src="logo.svg" alt="" class="logo-img" id="logo-reset">
+                            <span class="title">SYNAPSE</span>
+                        </button>
+                    </h1>
                     <p class="tagline">First Principles Thinking Engine</p>
                 </div>
                 <div class="header-actions">
                     <span class="header-link lang-toggle">
-                        <span id="lang-en" style="cursor: pointer;">EN</span> | <span id="lang-gr" style="cursor: pointer;">GR</span>
+                        <button type="button" id="lang-en" class="lang-btn" aria-pressed="true">EN</button><span aria-hidden="true">|</span><button type="button" id="lang-gr" class="lang-btn" aria-pressed="false" lang="el">GR</button>
                     </span>
                     <button id="api-key-btn" class="header-link">
-                        <span class="link-icon" aria-hidden="true">⚙️</span>
+                        <svg class="link-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                         <span class="link-text">API Key</span>
                     </button>
                     <button id="about-btn" class="header-link">
-                        <span class="link-icon" aria-hidden="true">ⓘ</span>
+                        <svg class="link-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
                         <span class="link-text">About</span>
                     </button>
                 </div>
@@ -79,10 +81,7 @@
             <!-- Phase 2: Council Selection -->
             <section id="selection-phase" class="phase">
                 <div class="selection-container">
-                    <h2 class="phase-title" data-i18n="selectionTitle">Assemble a council of 3⁠–⁠5 thinkers to begin the simulation</h2>
-                    <p class="selection-counter">
-                        <span id="selected-count" data-i18n-counter="selectedCount">0</span>
-                    </p>
+                    <h2 class="phase-title" data-i18n="selectionTitle">Choose 3⁠–⁠5 thinkers for your council</h2>
                     <div class="preset-buttons">
                         <button id="preset-disruptor" class="btn-preset" data-i18n="preset_disruptor">Disruptor Mode</button>
                         <button id="preset-wisdom" class="btn-preset" data-i18n="preset_wisdom">Wisdom Mode</button>
@@ -91,6 +90,7 @@
                     <div id="thinkers-grid" class="thinkers-grid"></div>
                     <div class="selection-actions">
                         <button id="selection-back" class="btn-secondary" data-i18n="back_button">Back</button>
+                        <p class="selection-counter" aria-live="polite"><span id="selected-count">0 / 5 selected</span></p>
                         <button id="selection-proceed" class="btn-primary" disabled data-i18n="analyze_button">Analyze</button>
                     </div>
                 </div>
@@ -100,7 +100,8 @@
             <section id="debate-phase" class="phase">
                 <div class="debate-container">
                     <div class="debate-header">
-                        <h2 class="phase-title" data-i18n="arena_title">The Arena</h2>
+                        <button id="debate-back" class="btn-back" type="button" data-i18n="change_council">Change council</button>
+                        <div id="current-speaker" class="current-speaker" aria-live="polite"></div>
                         <div class="debate-controls">
                             <button id="pause-debate" class="btn-icon" type="button" aria-pressed="false" aria-label="Pause" title="Pause">
                                 <svg class="icon-pause" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg>
@@ -108,20 +109,16 @@
                             </button>
                         </div>
                     </div>
+                    <h2 id="debate-question" class="phase-question"></h2>
                     <div class="consensus-container">
-                        <div id="status-message" class="status-message">Council is debating...</div>
-                        <div class="consensus-label" data-i18n="progress_label">DEBATE PROGRESS</div>
                         <div class="consensus-bar-wrapper">
-                            <div id="consensus-bar" class="consensus-bar"></div>
+                            <div id="status-message" class="status-message">Council is debating...</div>
                             <span id="consensus-percentage" class="consensus-percentage">0%</span>
                         </div>
+                        <div id="consensus-bar" class="consensus-bar"></div>
                     </div>
                     <div id="arena" class="arena"></div>
                     <p class="ai-disclaimer" data-i18n="disclaimer_ai">AI interpretation of each thinker's ideas. These are not their real statements.</p>
-                    <div class="debate-footer">
-                        <div id="current-speaker" class="current-speaker"></div>
-                        <button id="debate-back" class="btn-secondary" data-i18n="back_button">Back</button>
-                    </div>
                 </div>
             </section>
 
@@ -129,8 +126,10 @@
             <section id="verdict-phase" class="phase">
                 <div class="verdict-container">
                     <h2 class="phase-title" data-i18n="final_verdict">Final Verdict</h2>
-                    
-                    <!-- Analytical Dimensions Section -->
+                    <p id="verdict-question" class="verdict-question"></p>
+                    <div id="verdict-content" class="verdict-content"></div>
+
+                    <!-- Analytical Dimensions Section: after the answer, as supporting detail -->
                     <div class="analytical-dimensions">
                         <h3 class="dimensions-title" data-i18n="dimensions_title">Analytical Dimensions</h3>
                         <div class="chart-container">
@@ -139,8 +138,7 @@
                         <!-- Filled by renderDimensionLegend() with the verdict's scores and reasons -->
                         <div class="dimension-legend"></div>
                     </div>
-                    
-                    <div id="verdict-content" class="verdict-content"></div>
+
                     <div class="verdict-actions" id="verdict-actions" style="display: none;">
                         <button id="verdict-export" class="btn-primary" data-i18n="export_pdf">Export PDF</button>
                         <button id="new-inquiry-btn" class="btn-secondary" data-i18n="new_inquiry">New Inquiry</button>
@@ -152,7 +150,7 @@
         <!-- Footer -->
         <footer class="footer">
             <p class="footer-text">
-                <span id="era-display" class="era-display">CURRENT ERA: —</span>
+                <span id="era-display" class="era-display"></span>
                 <span class="footer-separator">|</span>
                 © <span id="current-year"></span> <a href="https://www.linkedin.com/in/jorgis-chatzivantsidis-81a053110/" target="_blank" rel="noopener noreferrer" class="footer-name-link">Georgios Chatzivantsidis</a>
             </p>

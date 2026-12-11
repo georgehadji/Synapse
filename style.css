@@ -29,6 +29,25 @@
     --fs-xl: 1.75rem;      /* 28px: section headings */
     --fs-display: 2.5rem;  /* 40px: wordmark */
     
+    /* Spacing scale (4px base) */
+    --space-1: 0.25rem;  /* 4px */
+    --space-2: 0.5rem;   /* 8px */
+    --space-3: 0.75rem;  /* 12px */
+    --space-4: 1rem;     /* 16px */
+    --space-5: 1.5rem;   /* 24px */
+    --space-6: 2rem;     /* 32px */
+    --space-7: 3rem;     /* 48px */
+    --space-8: 4rem;     /* 64px */
+
+    /* Radii */
+    --radius-sm: 4px;
+    --radius-md: 8px;
+    --radius-lg: 16px;
+
+    /* Layout */
+    --content-width: 720px;     /* reading column: verdict text and chart */
+    --selected-mix: 12%;        /* thinker colour mixed into a selected card */
+
     /* Transitions */
     --transition-magic: all 0.6s cubic-bezier(0.4, 0, 0.2, 1);
     
@@ -44,7 +63,7 @@
     --color-9: #ff0088; /* Elon Musk - Pink */
     --color-10: #00aaff; /* Naval Ravikant - Sky Blue */
     --color-11: #ff8800; /* Sun Tzu - Orange */
-    --color-12: #aa44ff; /* Steve Jobs - Purple */
+    --color-12: #b45cff; /* Steve Jobs - Purple */
     --color-13: #ffff00; /* Marie Curie - Yellow */
     --color-14: #44ffaa; /* Alan Turing - Mint */
     --color-16: #ff88ff; /* Ada Lovelace - Rose */
@@ -112,13 +131,25 @@ body {
     flex-shrink: 0;
 }
 
+.brand-heading {
+    margin: 0;
+    font-size: inherit;
+    font-weight: inherit;
+    line-height: 1;
+}
+
 .logo-container {
+    background: none;
+    border: 0;
+    color: inherit;
+    font: inherit;
+    cursor: pointer;
     display: flex;
     align-items: center;
     justify-content: flex-start;
     gap: 1rem;
     padding: 0.5rem;
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     -webkit-tap-highlight-color: transparent;
 }
 
@@ -165,7 +196,7 @@ body {
     letter-spacing: 0.05em;
     text-transform: uppercase;
     margin: 0;
-    padding: 0;
+    padding: 0 0.5rem; /* line up with the logo inside .logo-container's padding */
     text-align: left;
 }
 
@@ -179,7 +210,6 @@ body {
     overflow: visible;
     position: relative;
     min-height: 100%;
-    padding-top: 120px; /* Account for header height (2rem top + content + 1rem bottom ≈ 120px) */
     max-width: 1200px;
     width: 100%;
     margin: 0 auto;
@@ -192,11 +222,6 @@ body {
     overflow: visible;
     scrollbar-width: thin;
     -ms-overflow-style: auto;
-}
-
-#selection-phase {
-    overflow-y: auto;
-    overflow-x: hidden;
 }
 
 #verdict-phase {
@@ -217,14 +242,14 @@ body {
 
 #question-phase.active {
     align-items: center;
-    justify-content: center;
+    justify-content: flex-start;
+    padding-top: var(--space-8);
 }
 
 #selection-phase.active {
     align-items: center;
     justify-content: flex-start;
-    overflow-y: auto;
-    overflow-x: hidden;
+    padding-bottom: 0;
 }
 
 #debate-phase.active {
@@ -262,7 +287,7 @@ body {
 .question-input {
     background: var(--bg-glass);
     border: 1px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     padding: 1.5rem;
     color: var(--text-primary);
     font-size: var(--fs-base);
@@ -314,7 +339,7 @@ body {
     text-align: center;
     font-size: var(--fs-sm);
     color: var(--text-secondary);
-    letter-spacing: 0.05em;
+    font-variant-numeric: tabular-nums;
 }
 
 .preset-buttons {
@@ -328,7 +353,7 @@ body {
 .btn-preset {
     background: var(--bg-glass);
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     padding: 0.5rem 1.25rem;
     color: var(--text-secondary);
     font-size: var(--fs-xs);
@@ -357,13 +382,9 @@ body {
 .thinkers-grid {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
-    gap: 1.5rem;
-    padding: 1rem 0 50px 0;
+    grid-auto-rows: 1fr; /* equal card heights whatever the field name wraps to */
+    gap: var(--space-5);
     width: 100%;
-    justify-items: center;
-    justify-content: center;
-    overflow-y: visible;
-    overflow-x: hidden;
     transition: var(--transition-magic);
 }
 
@@ -385,7 +406,7 @@ body {
 .thinker-card {
     background: var(--bg-glass);
     border: 1px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     padding: 1.5rem;
     cursor: pointer;
     transition: var(--transition-magic);
@@ -413,124 +434,33 @@ body {
 }
 
 .thinker-card:hover {
-    transform: scale(1.05);
-    border-color: currentColor;
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4), 0 0 20px currentColor;
+    transform: translateY(-2px);
+    border-color: color-mix(in srgb, currentColor 50%, transparent);
 }
 
+/* Selected: border, faint tint and a check in the thinker's colour. No scale, so the grid never shifts. */
 .thinker-card.selected {
-    border-color: currentColor;
-    box-shadow: 0 0 30px currentColor, 0 0 60px currentColor, 0 0 90px currentColor, inset 0 0 20px rgba(255, 255, 255, 0.1);
-    animation: select-pulse 0.6s ease;
-    transform: scale(1.05);
+    border: 2px solid currentColor;
+    background: color-mix(in srgb, currentColor var(--selected-mix), var(--bg-elevated));
+    box-shadow: 0 0 12px color-mix(in srgb, currentColor 40%, transparent);
+    padding: calc(1.5rem - 1px); /* the 2px border must not move the text */
 }
 
 .thinker-card.selected::after {
-    content: '';
+    content: '✓' / '';
     position: absolute;
-    top: -2px;
-    left: -2px;
-    right: -2px;
-    bottom: -2px;
-    border-radius: 8px;
+    top: var(--space-2);
+    right: var(--space-2);
+    width: 1.5rem;
+    height: 1.5rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 50%;
     background: currentColor;
-    opacity: 0.2;
-    filter: blur(8px);
-    z-index: -1;
-    animation: glow-pulse 2s ease-in-out infinite;
-}
-
-.thinker-card.suggested {
-    animation: breathing-glow 2s ease-in-out infinite;
-    box-shadow: 0 0 20px var(--accent-glow), 0 0 40px var(--accent-glow);
-}
-
-@keyframes breathing-glow {
-    0%, 100% {
-        box-shadow: 0 0 20px var(--accent-glow), 0 0 40px var(--accent-glow);
-        transform: scale(1);
-    }
-    50% {
-        box-shadow: 0 0 30px var(--accent-glow), 0 0 60px var(--accent-glow);
-        transform: scale(1.02);
-    }
-}
-
-@keyframes glow-pulse {
-    0%, 100% { 
-        opacity: 0.2;
-        transform: scale(1);
-    }
-    50% { 
-        opacity: 0.4;
-        transform: scale(1.02);
-    }
-}
-
-@keyframes select-pulse {
-    0% { transform: scale(1); }
-    50% { transform: scale(1.05); }
-    100% { transform: scale(1); }
-}
-
-.thinker-card.speaking {
-    animation: speaking-pulse 1.5s ease-in-out infinite;
-    border-color: currentColor;
-}
-
-.thinker-card.active-thinker {
-    transform: scale(1.05);
-    box-shadow: 0 0 40px currentColor, 0 0 80px currentColor, 0 0 120px currentColor;
-    animation: active-thinker-glow 1.5s ease-in-out infinite;
-    z-index: 10;
-}
-
-@keyframes active-thinker-glow {
-    0%, 100% { 
-        box-shadow: 0 0 40px currentColor, 0 0 80px currentColor, 0 0 120px currentColor;
-        transform: scale(1.05);
-    }
-    50% { 
-        box-shadow: 0 0 60px currentColor, 0 0 120px currentColor, 0 0 180px currentColor;
-        transform: scale(1.08);
-    }
-}
-
-.thinker-card.speaking::after {
-    content: '';
-    position: absolute;
-    top: -2px;
-    left: -2px;
-    right: -2px;
-    bottom: -2px;
-    border-radius: 8px;
-    background: currentColor;
-    opacity: 0.3;
-    filter: blur(12px);
-    z-index: -1;
-    animation: speaking-glow 1.5s ease-in-out infinite;
-}
-
-@keyframes speaking-pulse {
-    0%, 100% { 
-        box-shadow: 0 0 25px currentColor, 0 0 50px currentColor;
-        transform: scale(1);
-    }
-    50% { 
-        box-shadow: 0 0 40px currentColor, 0 0 80px currentColor, 0 0 120px currentColor;
-        transform: scale(1.03);
-    }
-}
-
-@keyframes speaking-glow {
-    0%, 100% { 
-        opacity: 0.3;
-        transform: scale(1);
-    }
-    50% { 
-        opacity: 0.6;
-        transform: scale(1.05);
-    }
+    -webkit-text-fill-color: var(--bg-primary); /* keeps currentColor as the badge colour */
+    font-size: var(--fs-xs);
+    font-weight: 700;
 }
 
 .thinker-name {
@@ -554,10 +484,17 @@ body {
 }
 
 .selection-actions {
+    position: sticky;
+    bottom: 0;
+    z-index: 5;
+    width: 100%;
     display: flex;
-    justify-content: center;
-    gap: 1rem;
-    margin-top: 1rem;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--space-4);
+    padding: var(--space-4) 0;
+    background: var(--bg-primary);
+    border-top: 1px solid var(--border-color);
 }
 
 /* ============================================
@@ -576,12 +513,52 @@ body {
     align-self: center;
 }
 
+/* One toolbar row: Change council, who is speaking, Pause */
 .debate-header {
     display: flex;
     justify-content: space-between;
     align-items: center;
-    padding-bottom: 1rem;
+    gap: var(--space-4);
+    padding-bottom: var(--space-3);
     border-bottom: 1px solid var(--border-color);
+}
+
+.btn-back {
+    background: none;
+    border: 0;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: var(--fs-sm);
+    cursor: pointer;
+    padding: var(--space-2) 0;
+    min-height: 44px;
+    white-space: nowrap;
+}
+
+.btn-back::before {
+    content: '← ' / '';
+}
+
+.btn-back:hover {
+    color: var(--text-primary);
+}
+
+/* The question under debate / judged, so the screen says what it is about */
+.phase-question {
+    font-size: var(--fs-lg);
+    font-weight: 600;
+    line-height: 1.4;
+    color: var(--text-primary);
+    overflow-wrap: anywhere;
+}
+
+.verdict-question {
+    width: 100%;
+    max-width: var(--content-width);
+    margin-top: calc(-1 * var(--space-5));
+    text-align: center;
+    color: var(--text-secondary);
+    overflow-wrap: anywhere;
 }
 
 .debate-controls {
@@ -592,7 +569,7 @@ body {
 .btn-icon {
     background: var(--bg-glass);
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     padding: 0.5rem 1rem;
     color: var(--text-primary);
     cursor: pointer;
@@ -608,42 +585,16 @@ body {
 }
 
 .consensus-container {
-    margin-bottom: 1.5rem;
-    padding: 1rem;
-    background: var(--bg-glass);
-    border: 1px solid var(--border-color);
-    border-radius: 8px;
-    backdrop-filter: blur(10px);
-    -webkit-backdrop-filter: blur(10px);
-    box-shadow: 0 0 20px rgba(16, 185, 129, 0.2), 0 0 40px rgba(16, 185, 129, 0.1);
-    transition: box-shadow 0.4s ease-in-out;
     width: 100%;
-    text-align: center;
-    align-self: center;
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
 }
 
-.consensus-container.complete {
-    animation: consensus-complete 0.6s ease;
-}
-
-@keyframes consensus-complete {
-    0%, 100% { 
-        box-shadow: 0 0 20px rgba(16, 185, 129, 0.2), 0 0 40px rgba(16, 185, 129, 0.1);
-    }
-    50% { 
-        box-shadow: 0 0 40px rgba(16, 185, 129, 0.6), 0 0 80px rgba(16, 185, 129, 0.4), 0 0 120px rgba(16, 185, 129, 0.2);
-    }
-}
-
+/* The one looping animation left: shows the council is still working */
 .status-message {
-    font-size: var(--fs-xs);
+    font-size: var(--fs-sm);
     color: var(--accent);
-    text-align: center;
-    margin-bottom: 0.5rem;
-    font-family: 'Courier New', monospace;
-    letter-spacing: 0.1em;
-    text-transform: uppercase;
-    opacity: 0.8;
     animation: status-fade 2s ease-in-out infinite;
 }
 
@@ -652,25 +603,17 @@ body {
     50% { opacity: 1; }
 }
 
-.consensus-label {
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
-    text-transform: uppercase;
-    letter-spacing: 0.1em;
-    margin-bottom: 0.75rem;
-}
-
 .consensus-bar-wrapper {
     display: flex;
-    align-items: center;
-    gap: 1rem;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: var(--space-4);
 }
 
 .consensus-bar {
-    flex: 1;
     height: 4px;
     background: rgba(255, 255, 255, 0.1);
-    border-radius: 2px;
+    border-radius: var(--radius-sm);
     overflow: hidden;
     position: relative;
 }
@@ -682,47 +625,21 @@ body {
     height: 100%;
     width: 0%;
     background: linear-gradient(90deg, var(--accent), var(--accent-secondary));
-    border-radius: 2px;
-    box-shadow: 0 0 10px var(--accent-glow), 0 0 20px var(--accent-glow), 0 0 30px var(--accent-glow);
+    border-radius: var(--radius-sm);
     transition: width 0.3s ease;
-    animation: neon-pulse 2s ease-in-out infinite;
-}
-
-@keyframes neon-pulse {
-    0%, 100% { 
-        box-shadow: 0 0 10px var(--accent-glow), 0 0 20px var(--accent-glow), 0 0 30px var(--accent-glow);
-    }
-    50% { 
-        box-shadow: 0 0 15px var(--accent-glow), 0 0 30px var(--accent-glow), 0 0 45px var(--accent-glow);
-    }
 }
 
 .consensus-percentage {
     font-size: var(--fs-sm);
-    color: var(--accent);
-    font-weight: 600;
-    font-family: 'Courier New', monospace;
-    min-width: 45px;
-    text-align: right;
-    animation: cyber-flicker 3s ease-in-out infinite;
-}
-
-@keyframes cyber-flicker {
-    0%, 100% { opacity: 1; }
-    25% { opacity: 0.8; }
-    50% { opacity: 0.9; }
-    75% { opacity: 0.85; }
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
 }
 
 .arena {
     flex: 1;
-    background: rgba(10, 10, 10, 0.4);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 8px;
-    padding: 2.5rem;
+    padding: var(--space-2) 0;
     overflow-y: auto;
     overflow-x: hidden;
-    font-family: 'Courier New', monospace;
     font-size: var(--fs-base);
     line-height: 1.8;
     scrollbar-width: thin;
@@ -745,7 +662,7 @@ body {
 
 .arena::-webkit-scrollbar-thumb {
     background: var(--border-color);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
 }
 
 .arena::-webkit-scrollbar-thumb:hover {
@@ -753,12 +670,12 @@ body {
 }
 
 .debate-message {
-    margin-bottom: 25px;
-    padding: 2rem;
+    margin-bottom: var(--space-5);
+    padding: var(--space-5);
     border-left: 2px solid;
     background: rgba(255, 255, 255, 0.02);
     background-image: linear-gradient(135deg, rgba(255, 255, 255, 0.1) 0%, transparent 50%);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     animation: fade-in 0.5s ease;
     transition: var(--transition-magic);
     position: relative;
@@ -792,7 +709,7 @@ body {
     bottom: 0;
     width: 2px;
     background: inherit;
-    border-radius: 2px;
+    border-radius: var(--radius-sm);
     box-shadow: 0 0 10px currentColor, 0 0 20px currentColor;
     opacity: 0.6;
 }
@@ -803,6 +720,7 @@ body {
 }
 
 .debate-speaker {
+    font-family: var(--font-sans);
     font-weight: 600;
     margin-bottom: 0.75rem;
     text-transform: uppercase;
@@ -819,20 +737,15 @@ body {
     line-height: 1.6;
 }
 
-
-.debate-footer {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    padding-top: 1rem;
-    border-top: 1px solid var(--border-color);
-}
-
 .current-speaker {
+    flex: 1;
+    min-width: 0;
+    text-align: center;
     font-size: var(--fs-sm);
     color: var(--text-secondary);
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 /* ============================================
@@ -844,11 +757,11 @@ body {
     padding: 1.5rem;
     background: var(--bg-glass);
     border: 1px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     backdrop-filter: blur(10px);
     -webkit-backdrop-filter: blur(10px);
     width: 100%;
-    max-width: 800px;
+    max-width: var(--content-width);
     margin-left: auto;
     margin-right: auto;
     text-align: center;
@@ -890,7 +803,7 @@ body {
     padding: 1.5rem;
     background: rgba(0, 0, 0, 0.4);
     border: 1px solid rgba(16, 185, 129, 0.3);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     box-shadow: 0 0 30px rgba(16, 185, 129, 0.3), 0 0 60px rgba(170, 68, 255, 0.2), inset 0 0 20px rgba(16, 185, 129, 0.1);
     display: flex;
     justify-content: center;
@@ -925,14 +838,6 @@ body {
     color: var(--text-secondary);
 }
 
-.legend-color {
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    box-shadow: 0 0 8px currentColor;
-    flex-shrink: 0;
-}
-
 .legend-label {
     line-height: 1.4;
 }
@@ -963,37 +868,20 @@ body {
 
 .verdict-container::-webkit-scrollbar-thumb {
     background: var(--border-color);
-    border-radius: 3px;
+    border-radius: var(--radius-sm);
 }
 
 .verdict-content {
+    width: 100%;
+    max-width: var(--content-width);
     background: var(--bg-elevated);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     padding: 3rem;
     backdrop-filter: blur(15px);
     -webkit-backdrop-filter: blur(15px);
     transition: var(--transition-magic);
     line-height: 1.6;
-}
-
-@keyframes verdict-shimmer {
-    0%, 100% {
-        background: var(--bg-elevated);
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
-    }
-    25% {
-        background: linear-gradient(135deg, var(--bg-elevated) 0%, #151515 30%, var(--bg-elevated) 60%);
-        box-shadow: 0 4px 20px rgba(16, 185, 129, 0.1);
-    }
-    50% {
-        background: linear-gradient(135deg, var(--bg-elevated) 0%, #1a1a1a 50%, var(--bg-elevated) 100%);
-        box-shadow: 0 4px 30px rgba(16, 185, 129, 0.15);
-    }
-    75% {
-        background: linear-gradient(135deg, var(--bg-elevated) 0%, #151515 30%, var(--bg-elevated) 60%);
-        box-shadow: 0 4px 20px rgba(16, 185, 129, 0.1);
-    }
 }
 
 .verdict-content::before {
@@ -1015,7 +903,7 @@ body {
 .btn-copy {
     background: var(--bg-glass);
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     padding: 0.5rem 1rem;
     color: var(--text-secondary);
     font-size: var(--fs-xs);
@@ -1050,7 +938,7 @@ body {
 }
 
 .copy-icon {
-    font-size: var(--fs-sm);
+    display: inline-flex;
 }
 
 .copy-text {
@@ -1129,7 +1017,7 @@ body {
     flex: 1;
     height: 4px;
     background: var(--border-color);
-    border-radius: 2px;
+    border-radius: var(--radius-sm);
     overflow: hidden;
 }
 
@@ -1153,97 +1041,6 @@ body {
 .ai-disclaimer {
     margin: 1rem 0 0;
     text-align: center;
-}
-
-.verdict-seal {
-    margin-top: 2.5rem;
-    margin-bottom: 3rem;
-    padding-top: 2rem;
-    border-top: 1px solid rgba(16, 185, 129, 0.3);
-    text-align: center;
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.75rem;
-    align-self: center;
-    width: 100%;
-    max-width: 800px;
-}
-
-.verdict-seal::before {
-    content: '✓';
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    width: 32px;
-    height: 32px;
-    border: 2px solid var(--accent);
-    border-radius: 50%;
-    font-size: var(--fs-lg);
-    color: var(--accent);
-    margin-bottom: 0.5rem;
-    box-shadow: 
-        0 0 15px var(--accent-glow), 
-        0 0 30px var(--accent-glow),
-        inset 0 2px 4px rgba(255, 255, 255, 0.3),
-        inset 0 -2px 4px rgba(0, 0, 0, 0.3),
-        0 4px 8px rgba(0, 0, 0, 0.4);
-    background: linear-gradient(135deg, 
-        rgba(16, 185, 129, 0.4) 0%,
-        rgba(16, 185, 129, 0.2) 50%,
-        rgba(5, 150, 105, 0.4) 100%);
-    animation: seal-pulse 2s ease-in-out infinite;
-    position: relative;
-}
-
-.verdict-seal {
-    position: relative;
-}
-
-.verdict-seal::after {
-    content: '';
-    position: absolute;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: radial-gradient(circle at 30% 30%, 
-        rgba(255, 255, 255, 0.4) 0%,
-        transparent 70%);
-    pointer-events: none;
-    margin-top: -0.5rem;
-}
-
-@keyframes seal-pulse {
-    0%, 100% {
-        box-shadow: 0 0 15px var(--accent-glow), 0 0 30px var(--accent-glow);
-    }
-    50% {
-        box-shadow: 0 0 25px var(--accent-glow), 0 0 50px var(--accent-glow);
-    }
-}
-
-.verdict-seal > div:first-child {
-    font-size: var(--fs-xs);
-    color: var(--accent);
-    letter-spacing: 4px;
-    text-transform: uppercase;
-    font-weight: 600;
-    text-shadow: 0 0 10px var(--accent-glow), 0 0 20px var(--accent-glow);
-    margin-top: 0.5rem;
-}
-
-.verdict-signature {
-    font-family: 'Courier New', monospace;
-    font-size: var(--fs-xs);
-    color: rgba(255, 255, 255, 0.6);
-    letter-spacing: 2px;
-    text-transform: uppercase;
-    font-weight: 400;
-    margin-top: 0.25rem;
 }
 
 @keyframes verdict-fade-in {
@@ -1294,7 +1091,7 @@ body {
 .btn-new-inquiry {
     background: var(--bg-glass);
     border: 1px solid var(--accent);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     padding: 0.75rem 2rem;
     color: var(--accent);
     font-size: var(--fs-sm);
@@ -1326,7 +1123,7 @@ body {
 .btn-primary, .btn-secondary {
     padding: 0.875rem 2rem;
     border: 1px solid;
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     font-size: var(--fs-base);
     font-weight: 600;
     cursor: pointer;
@@ -1351,7 +1148,9 @@ body {
 }
 
 .btn-primary:disabled {
-    opacity: 0.5;
+    background: var(--bg-elevated);
+    border-color: var(--border-color);
+    color: var(--text-muted);
     cursor: not-allowed;
 }
 
@@ -1398,37 +1197,17 @@ body {
 }
 
 .era-display {
-    font-family: 'Courier New', monospace;
     font-size: var(--fs-xs);
     color: var(--accent);
-    letter-spacing: 0.1em;
+    letter-spacing: 0.05em;
     text-transform: uppercase;
-    text-shadow: 0 0 8px rgba(16, 185, 129, 0.5), 0 0 16px rgba(16, 185, 129, 0.3);
-    transition: all 0.3s ease;
 }
 
-.era-display.era-flicker {
-    animation: era-flicker 0.6s ease;
+.era-display:empty,
+.era-display:empty + .footer-separator {
+    display: none;
 }
 
-@keyframes era-flicker {
-    0%, 100% {
-        opacity: 1;
-        text-shadow: 0 0 8px rgba(16, 185, 129, 0.5), 0 0 16px rgba(16, 185, 129, 0.3);
-    }
-    25% {
-        opacity: 0.3;
-        text-shadow: 0 0 4px rgba(16, 185, 129, 0.3), 0 0 8px rgba(16, 185, 129, 0.2);
-    }
-    50% {
-        opacity: 0.7;
-        text-shadow: 0 0 12px rgba(16, 185, 129, 0.7), 0 0 24px rgba(16, 185, 129, 0.5);
-    }
-    75% {
-        opacity: 0.5;
-        text-shadow: 0 0 6px rgba(16, 185, 129, 0.4), 0 0 12px rgba(16, 185, 129, 0.3);
-    }
-}
 
 .footer-name-link {
     color: var(--text-secondary);
@@ -1514,25 +1293,26 @@ body {
     gap: 0.25rem;
 }
 
-.lang-toggle span {
-    transition: var(--transition-magic);
-    user-select: none;
-}
-
-.lang-toggle span:hover {
-    color: var(--accent);
-    opacity: 1 !important; /* beats the inline opacity setLanguage() sets */
-}
-
-#lang-en,
-#lang-gr {
+.lang-btn {
+    background: none;
+    border: 0;
+    font: inherit;
+    letter-spacing: inherit;
+    color: var(--text-muted);
+    font-weight: 400;
+    cursor: pointer;
     padding: 0.25rem 0.5rem;
-    border-radius: 4px;
-    transition: all 0.2s ease;
+    border-radius: var(--radius-sm);
+    transition: color 0.2s ease, background 0.2s ease;
 }
 
-#lang-en:hover,
-#lang-gr:hover {
+.lang-btn[aria-pressed="true"] {
+    color: var(--text-primary);
+    font-weight: 700;
+}
+
+.lang-btn:hover {
+    color: var(--accent);
     background: rgba(16, 185, 129, 0.1);
 }
 
@@ -1578,7 +1358,7 @@ body {
     position: relative;
     background: var(--bg-glass);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     padding: 2rem;
     max-width: 800px;
     width: 90%;
@@ -1607,12 +1387,12 @@ body {
 
 .about-modal-content::-webkit-scrollbar-track {
     background: rgba(20, 20, 20, 0.5);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
 }
 
 .about-modal-content::-webkit-scrollbar-thumb {
     background: rgba(255, 255, 255, 0.2);
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     transition: background 0.3s ease;
 }
 
@@ -1783,7 +1563,7 @@ body {
     border-top: 1px solid var(--border-color);
     opacity: 0;
     transform: translateY(20px);
-    animation: fade-in-up 0.6s ease forwards, taglinePulse 3s ease-in-out 0.9s infinite;
+    animation: fade-in-up 0.6s ease forwards;
     animation-delay: 0.9s;
     text-shadow: 0 0 10px var(--accent-glow);
 }
@@ -1856,7 +1636,7 @@ body {
     padding: 0.75rem 1rem;
     background: var(--bg-glass);
     border: 1px solid var(--border-color);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     backdrop-filter: blur(15px);
     -webkit-backdrop-filter: blur(15px);
     box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
@@ -1907,7 +1687,7 @@ body {
 .settings-input {
     background: var(--bg-glass);
     border: 1px solid var(--border-color);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     padding: 0.625rem 0.875rem;
     color: var(--text-primary);
     font-family: var(--font-sans);
@@ -1938,7 +1718,7 @@ body {
 .btn-settings {
     background: var(--accent);
     border: 1px solid var(--accent);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     padding: 0.625rem 1rem;
     color: var(--bg-primary);
     font-family: var(--font-sans);
@@ -1987,7 +1767,7 @@ body {
     gap: 0.5rem;
     padding: 0.5rem 0.75rem;
     background: rgba(255, 255, 255, 0.02);
-    border-radius: 6px;
+    border-radius: var(--radius-md);
     border: 1px solid var(--border-color);
 }
 
@@ -2003,7 +1783,6 @@ body {
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
-    font-family: 'Courier New', monospace;
 }
 
 .status-value.status-linked {
@@ -2066,7 +1845,7 @@ body {
     position: relative;
     background: var(--bg-glass);
     border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 16px;
+    border-radius: var(--radius-lg);
     padding: 2rem;
     max-width: 500px;
     width: 90%;
@@ -2223,17 +2002,6 @@ body {
     }
 }
 
-@keyframes taglinePulse {
-    0%, 100% {
-        text-shadow: 0 0 10px var(--accent-glow);
-        opacity: 1;
-    }
-    50% {
-        text-shadow: 0 0 20px var(--accent-glow), 0 0 30px var(--accent-glow);
-        opacity: 0.9;
-    }
-}
-
 .about-signature {
     color: var(--text-muted);
     font-size: var(--fs-sm);
@@ -2285,10 +2053,6 @@ body {
         padding: 1rem;
         z-index: 100;
         position: relative;
-    }
-    
-    .main-content {
-        padding-top: 80px; /* Reduced header height on mobile (1rem padding + smaller content ≈ 80px) */
     }
     
     .header-content {
@@ -2384,9 +2148,10 @@ body {
         gap: 0.5rem; /* Increased from 0.4rem for better thumb spacing */
     }
     
-    #lang-en,
-    #lang-gr {
+    .lang-btn {
         padding: 0.2rem 0.4rem;
+        min-height: 44px;
+        min-width: 32px;
     }
 
     /* Header mobile styles are handled in the main responsive section above */
@@ -2513,8 +2278,7 @@ body {
 
     .thinkers-grid {
         grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-        gap: 1rem;
-        padding-bottom: 50px;
+        gap: var(--space-4);
     }
 
     .debate-container {
@@ -2522,11 +2286,9 @@ body {
     }
 
     .arena {
-        padding: 1.5rem;
         font-size: var(--fs-sm);
     }
 
-    .selection-actions,
     .verdict-actions {
         flex-direction: column;
     }
@@ -2535,12 +2297,37 @@ body {
     .btn-secondary {
         width: 100%;
     }
+
+    /* The sticky council bar stays one row: Back, counter, Analyze */
+    .selection-actions {
+        gap: var(--space-2);
+        padding: var(--space-3) 0;
+    }
+
+    .selection-actions .btn-primary,
+    .selection-actions .btn-secondary {
+        width: auto;
+        padding: var(--space-3) var(--space-4);
+        font-size: var(--fs-sm);
+    }
+
+    .question-container {
+        gap: var(--space-4);
+    }
+
+    #question-phase.active {
+        padding-top: var(--space-6);
+    }
 }
 
 @media (max-width: 480px) {
     .thinkers-grid {
         grid-template-columns: 1fr;
-        padding-bottom: 50px;
+        grid-auto-rows: auto;
+    }
+
+    .phase-title {
+        font-size: var(--fs-lg);
     }
 
     /* Header must fit 375px: brand + lang toggle + 2 icon buttons (44px tap targets kept) */
@@ -2565,8 +2352,7 @@ body {
         padding: 0.4rem 0.25rem;
     }
 
-    #lang-en,
-    #lang-gr {
+    .lang-btn {
         padding: 0.2rem 0.3rem;
     }
 }
@@ -2750,7 +2536,7 @@ a:focus-visible,
     background: var(--bg-elevated);
     border: 1px solid var(--border-color);
     border-left: 3px solid var(--accent);
-    border-radius: 8px;
+    border-radius: var(--radius-md);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     color: var(--text-primary);
     font-size: var(--fs-sm);

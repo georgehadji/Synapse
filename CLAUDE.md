@@ -34,6 +34,13 @@ The OpenAI key is read by `getApiKey()` in this order: `localStorage['synapse_ap
 - **Export**: `exportToPDF()` builds a standalone HTML document (inline styles, inline copy of the logo SVG) for printing, so visual changes to the verdict may need mirroring there.
 - **Reset**: `resetApp()` (New Inquiry and the logo; the logo asks first while a run is in flight) restores all phases and state, including what `startDebate()` hid (`restoreSelectionView()`). Anything new that a debate hides or changes must be undone there too.
 
+## Design (style.css)
+
+- Tokens live in `:root`: colours, type scale `--fs-*`, spacing `--space-1..8` (4px base), radii `--radius-sm/md/lg`, `--content-width` (the verdict column). Use them instead of raw values in new rules.
+- Thinker colour shows only on the card name until a card is selected; selection is a 2px border, a `--selected-mix` tint and a ✓ badge, never a scale (it would shift the grid).
+- `#selection-phase` must not be a scroll container (`overflow`), or the sticky `.selection-actions` bar stops sticking to the viewport.
+- Fonts: Inter for all labels and controls, Playfair only for debate and verdict body text. One looping animation (`.status-message` while debating); scripted scrolls go through `scrollBehavior()` for reduced motion.
+
 ## Other folders
 
 - `Thinkers/*.md`: the original Greek persona notes for ten thinkers, ported into `personas.js`. Reference only; the app uses `personas.js`.

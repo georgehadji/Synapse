@@ -43,7 +43,8 @@ const translations = {
         final_verdict: "Final Verdict",
         questionLabel: "Enter Your Question",
         questionSubmit: "Proceed to Council Selection",
-        selectionTitle: "Assemble a council of 3⁠–⁠5 thinkers to begin the simulation",
+        selectionTitle: "Choose 3⁠–⁠5 thinkers for your council",
+        selected_count: "{n} / {max} selected",
         notice_wait_verdict: "Please wait for the final verdict before printing.",
         confirm_leave_debate: "Are you sure you want to go back? The current debate will be lost.",
         confirm_clear_key: "Are you sure you want to clear your API key?",
@@ -76,7 +77,6 @@ const translations = {
         status_debating: "Council is debating...",
         status_speaking: "Speaking",
         round_label: "Round",
-        progress_label: "DEBATE PROGRESS",
         verdict_safety: "Please note",
         verdict_recommendation: "Recommendation",
         verdict_reasoning: "Why",
@@ -99,10 +99,9 @@ const translations = {
         preset_wisdom: "Wisdom Mode",
         preset_logic: "Logic Mode",
         back_button: "Back",
-        arena_title: "The Arena",
         consensusLabel: "Council agreement",
         dimensions_title: "Analytical Dimensions",
-        change_council: "Change Council",
+        change_council: "Change council",
         status_initializing: "Initializing debate...",
         status_verdict: "Generating verdict...",
         pause: "Pause",
@@ -136,7 +135,8 @@ const translations = {
         final_verdict: "ΤΕΛΙΚΗ ΕΤΥΜΗΓΟΡΙΑ",
         questionLabel: "Εισάγετε την ερώτησή σας",
         questionSubmit: "ΣΥΝΕΧΕΙΑ ΣΤΗΝ ΕΠΙΛΟΓΗ ΣΥΜΒΟΥΛΙΟΥ",
-        selectionTitle: "Συγκροτήστε ένα συμβούλιο 3⁠–⁠5 στοχαστών για να ξεκινήσει η προσομοίωση",
+        selectionTitle: "Επιλέξτε 3⁠–⁠5 στοχαστές για το συμβούλιό σας",
+        selected_count: "{n} / {max} επιλεγμένοι",
         notice_wait_verdict: "Περιμένετε την τελική ετυμηγορία πριν την εκτύπωση.",
         confirm_leave_debate: "Θέλετε σίγουρα να επιστρέψετε; Η τρέχουσα αντιπαράθεση θα χαθεί.",
         confirm_clear_key: "Θέλετε σίγουρα να διαγράψετε το κλειδί API;",
@@ -169,7 +169,6 @@ const translations = {
         status_debating: "Το Συμβούλιο συζητά...",
         status_speaking: "Μιλά",
         round_label: "Γύρος",
-        progress_label: "ΠΡΟΟΔΟΣ ΣΥΖΗΤΗΣΗΣ",
         verdict_safety: "Σημαντικό",
         verdict_recommendation: "Σύσταση",
         verdict_reasoning: "Αιτιολόγηση",
@@ -192,10 +191,9 @@ const translations = {
         preset_wisdom: "ΣΟΦΙΑ",
         preset_logic: "ΛΟΓΙΚΗ",
         back_button: "ΠΙΣΩ",
-        arena_title: "Η Αρένα",
         consensusLabel: "Συμφωνία συμβουλίου",
         dimensions_title: "Αναλυτικές Διαστάσεις",
-        change_council: "ΑΛΛΑΓΗ ΣΥΜΒΟΥΛΙΟΥ",
+        change_council: "Αλλαγή συμβουλίου",
         status_initializing: "Έναρξη αντιπαράθεσης...",
         status_verdict: "Σύνθεση ετυμηγορίας...",
         pause: "Παύση",
@@ -248,18 +246,17 @@ function setLanguage(lang) {
         }
     });
     
-    // Visual toggle state
+    // Toggle state: style.css styles [aria-pressed="true"]
     const langEn = document.getElementById('lang-en');
     const langGr = document.getElementById('lang-gr');
-    
     if (langEn && langGr) {
-        langEn.style.fontWeight = lang === 'EN' ? '800' : '400';
-        langEn.style.opacity = lang === 'EN' ? '1' : '0.5';
-        langGr.style.fontWeight = lang === 'GR' ? '800' : '400';
-        langGr.style.opacity = lang === 'GR' ? '1' : '0.5';
+        langEn.setAttribute('aria-pressed', String(lang === 'EN'));
+        langGr.setAttribute('aria-pressed', String(lang === 'GR'));
     }
-    
+    document.documentElement.lang = lang === 'GR' ? 'el' : 'en';
+
     updatePauseButton();
+    updateSelectionCounter();
 
     // Update privacy tooltip text
     const privacyTooltip = document.getElementById('privacy-tooltip');
@@ -459,29 +456,13 @@ function updateEraDisplay(thinkerName) {
     if (!elements.eraDisplay) return;
     
     const era = getThinkerEra(thinkerName);
-    if (era) {
-        // Add flicker animation class
-        elements.eraDisplay.classList.add('era-flicker');
-        
-        // Update text
-        elements.eraDisplay.textContent = `CURRENT ERA: ${era}`;
-        
-        // Remove flicker class after animation
-        setTimeout(() => {
-            elements.eraDisplay.classList.remove('era-flicker');
-        }, 600);
-    }
+    if (era) elements.eraDisplay.textContent = `CURRENT ERA: ${era}`;
 }
 
 function setFutureEra() {
     if (!elements.eraDisplay) return;
     
-    elements.eraDisplay.classList.add('era-flicker');
     elements.eraDisplay.textContent = 'SYNAPSE ERA: CONVERGENCE';
-    
-    setTimeout(() => {
-        elements.eraDisplay.classList.remove('era-flicker');
-    }, 600);
 }
 
 function updateConsensus(progress) {
@@ -520,6 +501,11 @@ function updateConsensus(progress) {
             }, 600);
         }
     }
+}
+
+// Scripted scrolls honour the reduced-motion setting, which the CSS rule cannot reach.
+function scrollBehavior() {
+    return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 }
 
 // Both helpers reject with an AbortError as soon as `signal` aborts, so a cancelled run
@@ -580,7 +566,7 @@ function initQuestionPhase() {
     
     // Initialize era display
     if (elements.eraDisplay) {
-        elements.eraDisplay.textContent = 'CURRENT ERA: —';
+        elements.eraDisplay.textContent = '';
     }
     
     elements.questionSubmit.addEventListener('click', () => {
@@ -613,7 +599,6 @@ function renderThinkers() {
         card.type = 'button';
         card.className = 'thinker-card';
         card.style.color = thinker.color;
-        card.style.borderColor = thinker.color;
 
         const isSelected = state.selectedThinkers.some(t => t.id === thinker.id);
         card.setAttribute('aria-pressed', String(isSelected));
@@ -710,9 +695,9 @@ function toggleThinker(thinker, cardElement) {
 
 function updateSelectionCounter() {
     const selectedCount = state.selectedThinkers.length;
-    // Counter is now handled by setLanguage via data-i18n attributes
     if (elements.selectedCount) {
-        elements.selectedCount.textContent = selectedCount;
+        elements.selectedCount.textContent = tr('selected_count')
+            .replace('{n}', selectedCount).replace('{max}', CONFIG.MAX_THINKERS);
     }
     
     // Enable/disable proceed button (but keep it visible as fallback)
@@ -735,41 +720,24 @@ function restoreSelectionView() {
         selectionContainer.style.opacity = '1';
         selectionContainer.style.transform = 'translateY(0)';
     }
-    const header = document.querySelector('.header');
-    if (header) {
-        header.style.display = 'block';
-        header.style.opacity = '1';
-    }
 }
 
 // Consolidated function to trigger debate start (used by both Magic Start and manual button)
 function triggerDebateStart() {
     const selectionContainer = document.querySelector('.selection-container');
-    const header = document.querySelector('.header');
-    
-    // Immersive Arena: Fade out selection grid and header
+
     if (selectionContainer) {
         selectionContainer.style.transition = 'opacity 0.5s ease-out, transform 0.5s ease-out';
         selectionContainer.style.opacity = '0';
         selectionContainer.style.transform = 'translateY(-20px)';
     }
-    
-    if (header) {
-        header.style.transition = 'opacity 0.5s ease-out';
-        header.style.opacity = '0.3';
-    }
-    
+
+    const debateQuestion = document.getElementById('debate-question');
+    if (debateQuestion) debateQuestion.textContent = state.question;
+
     showPhase('debate');
-    
-    // Auto-scroll to top of debate phase
-    setTimeout(() => {
-        const debatePhase = document.getElementById('debate-phase');
-        if (debatePhase) {
-            debatePhase.scrollIntoView({ behavior: 'smooth', block: 'start' });
-        }
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-    }, 100);
-    
+    setTimeout(() => window.scrollTo({ top: 0, behavior: scrollBehavior() }), 100);
+
     startDebate();
 }
 
@@ -1006,34 +974,11 @@ async function startDebate() {
     elements.arena.innerHTML = '';
     elements.currentSpeaker.textContent = tr('status_initializing');
     
-    // Hide selection grid and show Change Council button
     const selectionContainer = document.querySelector('.selection-container');
     if (selectionContainer) {
         selectionContainer.style.display = 'none';
     }
-    
-    // Create or show Change Council button
-    let changeCouncilBtn = document.getElementById('change-council-btn');
-    if (!changeCouncilBtn) {
-        changeCouncilBtn = document.createElement('button');
-        changeCouncilBtn.id = 'change-council-btn';
-        changeCouncilBtn.className = 'btn-secondary';
-        changeCouncilBtn.setAttribute('data-i18n', 'change_council');
-        changeCouncilBtn.textContent = tr('change_council');
-        changeCouncilBtn.style.marginBottom = '1rem';
-        changeCouncilBtn.addEventListener('click', () => {
-            cancelRun();
-            showPhase('selection');
-            restoreSelectionView();
-            changeCouncilBtn.style.display = 'none';
-        });
-        const debateContainer = document.querySelector('.debate-container');
-        if (debateContainer) {
-            debateContainer.insertBefore(changeCouncilBtn, debateContainer.firstChild);
-        }
-    }
-    changeCouncilBtn.style.display = 'block';
-    
+
     try {
         const lang = localStorage.getItem('selectedLang') || currentLang || 'EN';
         const plan = SynapseEngine.planRounds(state.selectedThinkers.length, lang);
@@ -1321,13 +1266,14 @@ function initDebatePhase() {
         updatePauseButton();
     });
     
+    // "Change council": a run in flight is paid for, so ask before discarding it.
     elements.debateBack.addEventListener('click', () => {
-        if (confirm(tr('confirm_leave_debate'))) {
-            cancelRun();
-            state.isPaused = false;
-            showPhase('selection');
-            restoreSelectionView();
-        }
+        const running = state.run.status === 'debating' || state.run.status === 'judging';
+        if (running && !confirm(tr('confirm_leave_debate'))) return;
+        cancelRun();
+        state.isPaused = false;
+        showPhase('selection');
+        restoreSelectionView();
     });
 
 }
@@ -1335,8 +1281,6 @@ function initDebatePhase() {
 // ============================================
 // Verdict Phase
 // ============================================
-
-const DIMENSION_COLORS = { logic: '#00f2ff', ethics: '#ffd700', empathy: '#ff00ff', action: '#ff4444' };
 
 // Translated headings for the verdict sections, shared by the page and formatVerdictText().
 function verdictLabels() {
@@ -1446,7 +1390,7 @@ function createInsightChart(dimensions) {
     return window.insightChartInstance;
 }
 
-// One legend row per dimension: its colour, label, score and the verdict's one-line reason.
+// One legend row per dimension: its label, score and the verdict's one-line reason.
 function renderDimensionLegend(dimensions) {
     const legend = document.querySelector('.dimension-legend');
     if (!legend) return;
@@ -1454,15 +1398,12 @@ function renderDimensionLegend(dimensions) {
     for (const d of SynapseEngine.DIMENSIONS) {
         const row = document.createElement('div');
         row.className = 'legend-item';
-        const swatch = document.createElement('span');
-        swatch.className = 'legend-color';
-        swatch.style.background = DIMENSION_COLORS[d];
         const label = document.createElement('span');
         label.className = 'legend-label';
         const name = document.createElement('strong');
         name.textContent = `${trVerdict('dim_' + d)} ${dimensions[d].score}:`;
         label.append(name, ' ' + dimensions[d].reason);
-        row.append(swatch, label);
+        row.append(label);
         legend.appendChild(row);
     }
 }
@@ -1494,7 +1435,10 @@ function renderVerdict({ verdict, text, lang }) {
     copyButton.type = 'button';
     copyButton.title = trVerdict('copy');
     const copyText = el('span', 'copy-text', trVerdict('copy'));
-    copyButton.append(el('span', 'copy-icon', '📋'), copyText);
+    const copyIcon = el('span', 'copy-icon');
+    copyIcon.setAttribute('aria-hidden', 'true');
+    copyIcon.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+    copyButton.append(copyIcon, copyText);
     actionsBar.appendChild(copyButton);
     content.appendChild(actionsBar);
 
@@ -1534,9 +1478,8 @@ function renderVerdict({ verdict, text, lang }) {
     content.appendChild(body);
     content.appendChild(el('p', 'ai-disclaimer', trVerdict('disclaimer_ai')));
 
-    const seal = el('div', 'verdict-seal');
-    seal.append(el('div', null, 'SYNAPSE COUNCIL'), el('div', 'verdict-signature', 'CERTIFIED ANALYSIS'));
-    content.appendChild(seal);
+    const verdictQuestion = document.getElementById('verdict-question');
+    if (verdictQuestion) verdictQuestion.textContent = state.question;
 
     // Show verdict actions (Export PDF and New Inquiry buttons)
     const verdictActions = document.getElementById('verdict-actions');
@@ -1600,15 +1543,9 @@ function renderVerdict({ verdict, text, lang }) {
             analyticalDimensions.style.opacity = '1';
             analyticalDimensions.style.transform = 'translateY(0)';
         }
-        content.style.animation = 'verdict-fade-in-up 1s ease forwards, verdict-shimmer 3s ease-in-out 1s infinite';
-
-        // Scroll to the Insight Map once the reveal has played.
-        setTimeout(() => {
-            const target = document.querySelector('.analytical-dimensions');
-            if (!target) return;
-            const scrollOffset = window.innerWidth <= 768 ? 50 : 100;
-            window.scrollTo({ top: target.offsetTop - scrollOffset, behavior: 'smooth' });
-        }, 1500);
+        content.style.animation = 'verdict-fade-in-up 1s ease forwards';
+        // The recommendation leads the page, so start the reader at the top.
+        window.scrollTo({ top: 0, behavior: scrollBehavior() });
     });
 }
 
@@ -1678,10 +1615,10 @@ function resetApp() {
         // UI Restoration
         // ============================================
         
-        // 1. Remove 'selected', 'active', 'suggested', 'speaking' CSS classes from all thinker cards
+        // 1. Clear selection styling from all thinker cards
         const allThinkerCards = document.querySelectorAll('.thinker-card');
         allThinkerCards.forEach(card => {
-            card.classList.remove('selected', 'suggested', 'speaking', 'active-thinker');
+            card.classList.remove('selected');
             card.style.transform = '';
             card.style.boxShadow = '';
             card.style.animation = '';
@@ -1725,12 +1662,6 @@ function resetApp() {
             analyticalDimensions.style.transform = 'translateY(20px)';
         }
         
-        // 8. Hide Change Council button if it exists
-        const changeCouncilBtn = document.getElementById('change-council-btn');
-        if (changeCouncilBtn) {
-            changeCouncilBtn.style.display = 'none';
-        }
-        
         // 9. Show selection grid and input area
         if (elements.questionPhase) {
             elements.questionPhase.style.display = ''; // visibility comes from .phase.active
@@ -1752,7 +1683,7 @@ function resetApp() {
 
         // 12. Reset era display
         if (elements.eraDisplay) {
-            elements.eraDisplay.textContent = 'CURRENT ERA: —';
+            elements.eraDisplay.textContent = '';
         }
         
         // 13. Reset Consensus Bar
@@ -1802,7 +1733,7 @@ function resetApp() {
         // ============================================
         window.scrollTo({
             top: 0,
-            behavior: 'smooth'
+            behavior: scrollBehavior()
         });
         
         // ============================================
@@ -2015,9 +1946,6 @@ function exportToPDF(event) {
         .section,
         .chart-section,
         .verdict-box,
-        .certified-seal {
-            display: block;
-        }
         @media print {
             body { 
                 margin: 0 !important; 
@@ -2038,9 +1966,6 @@ function exportToPDF(event) {
                 break-inside: avoid;
             }
             .verdict-box {
-                page-break-inside: avoid;
-            }
-            .certified-seal {
                 page-break-inside: avoid;
             }
         }
@@ -2163,35 +2088,6 @@ function exportToPDF(event) {
             margin-bottom: 40px;
             padding-bottom: 20px;
         }
-        .certified-seal {
-            margin-top: 50px;
-            margin-bottom: 30px;
-            padding-top: 30px;
-            border-top: 2px solid #000;
-            text-align: center;
-            page-break-inside: avoid;
-        }
-        .certified-seal-icon {
-            font-size: 24pt;
-            margin-bottom: 10px;
-            color: #000;
-        }
-        .certified-seal-text {
-            font-size: 10pt;
-            letter-spacing: 3px;
-            text-transform: uppercase;
-            font-weight: bold;
-            color: #000;
-            margin: 5px 0;
-        }
-        .certified-seal-subtext {
-            font-size: 9pt;
-            letter-spacing: 2px;
-            text-transform: uppercase;
-            color: #666;
-            margin-top: 5px;
-            font-family: 'Courier New', monospace;
-        }
     </style>
 </head>
 <body>
@@ -2240,12 +2136,6 @@ function exportToPDF(event) {
             <div class='verdict-text-pdf'>${escapeHtml(finalVerdict)}</div>
         </div>
         <p style="font-size: 9pt; color: #666; text-align: center; margin-top: 20px;">${escapeHtml(trVerdict('disclaimer_ai'))}</p>
-    </div>
-    
-    <div class="certified-seal">
-        <div class="certified-seal-icon">✓</div>
-        <div class="certified-seal-text">SYNAPSE COUNCIL</div>
-        <div class="certified-seal-subtext">CERTIFIED ANALYSIS</div>
     </div>
     
     <footer>
