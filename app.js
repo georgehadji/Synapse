@@ -14,7 +14,7 @@ const CONFIG = {
     MODEL: 'gpt-6.1-terra', // default; Settings can override it (localStorage['synapse_model'])
     MIN_THINKERS: 3,
     MAX_THINKERS: 5,
-    TYPEWRITER_DELAY: 20, // milliseconds per character
+    TYPEWRITER_DELAY: 20, // milliseconds per rendered text piece, only while the screen is behind the stream
     // A request is abandoned when no response or stream chunk arrives for this long.
     // shortcut: one value for all models; raise it if slow reasoning models time out.
     REQUEST_IDLE_TIMEOUT_MS: 90000,
@@ -1244,6 +1244,11 @@ async function renderDebate(events, signal, plan) {
             continue;
         }
         const event = queue.shift();
+        // Merge a backlog of text (up to 40 characters at a time), so a fast stream never leaves
+        // the screen behind (about 2000 chars/s at TYPEWRITER_DELAY 20) and it still looks typed.
+        if (event.type === 'text') {
+            while (queue.length && queue[0].type === 'text' && event.text.length < 40) event.text += queue.shift().text;
+        }
         // Follow the text only while the reader is already at the bottom.
         const follow = arena.scrollTop + arena.clientHeight >= arena.scrollHeight - 100;
 
