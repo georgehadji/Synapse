@@ -2338,8 +2338,7 @@ body {
 }
 
 /* Every screen and pointer: every control is at least 44px tall; icon buttons 44px wide.
-   EN/GR stay 32px wide so the 320px header fits (WCAG 2.5.8 asks 24px).
-   Inline text links are exempt (WCAG 2.5.8); the checkbox's whole label is its target. */
+   Below 769px EN/GR stay 32px wide so the 320px header fits (WCAG 2.5.8 asks 24px). */
 button,
 .settings-input,
 .settings-toggle {
@@ -2350,6 +2349,24 @@ button,
 .about-close-btn,
 .settings-close-btn {
     min-width: var(--touch-target);
+}
+
+/* Inline links: ::after extends the hit area to 44px tall without moving the text */
+.footer-name-link,
+.about-signature-link {
+    position: relative;
+    white-space: nowrap; /* a wrapped inline would split the ::after hit area */
+}
+
+.footer-name-link::after,
+.about-signature-link::after {
+    content: '';
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 50%;
+    height: var(--touch-target);
+    transform: translateY(-50%);
 }
 
 /* Press feedback on touch only; with a mouse it would shrink the EN | GR toggle */
