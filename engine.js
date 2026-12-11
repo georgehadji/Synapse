@@ -5,8 +5,13 @@
 
 // Reasoning-class models (o-series, gpt-5 and later) reject a custom temperature and take
 // max_completion_tokens. Re-check against OpenAI's model docs when changing the default model.
+// Fine-tuned ids ("ft:o4-mini-2025-04-16:org::id") behave like their base model.
+function baseModel(model) {
+    return String(model).replace(/^ft:([^:]+).*$/i, '$1');
+}
+
 function isReasoningModel(model) {
-    return /^(o\d|gpt-[5-9])/i.test(model);
+    return /^(o\d|gpt-[5-9])/i.test(baseModel(model));
 }
 
 function modelParams(model, { maxTokens, temperature }) {
@@ -21,7 +26,22 @@ function modelParams(model, { maxTokens, temperature }) {
 // schema in the prompt only, and parseVerdict() checks the reply either way.
 // shortcut: name-based; re-check against OpenAI's model docs when changing CONFIG.MODEL.
 function supportsJsonSchema(model) {
-    return /^(gpt-4o|gpt-4\.1|gpt-[5-9]|o[1-9])/i.test(model);
+    return /^(gpt-4o|gpt-4\.1|gpt-[5-9]|o[1-9])/i.test(baseModel(model));
+}
+
+// Name rules cannot know every model (o1-mini takes no reasoning_effort, a chat variant may take
+// no json_schema). When OpenAI rejects one request parameter with a 400 ("Unsupported parameter:
+// 'x'", "Unsupported value: 'x'", "Invalid parameter: 'x'"), this returns the request body with
+// that parameter dropped (or the token limit renamed), or null when the message names nothing
+// the body holds.
+function withoutRejectedParam(body, message) {
+    const m = /(?:Unsupported|Invalid) (?:parameter|value): '(\w+)'/i.exec(message || '');
+    if (!m || !(m[1] in body) || ['model', 'messages', 'stream'].includes(m[1])) return null;
+    const out = { ...body };
+    if (m[1] === 'max_tokens') out.max_completion_tokens = body.max_tokens;
+    if (m[1] === 'max_completion_tokens') out.max_tokens = body.max_completion_tokens;
+    delete out[m[1]];
+    return out;
 }
 
 // Maps an HTTP failure from the Chat Completions API to an error code that has a
@@ -562,7 +582,7 @@ function fallbackVerdictText(text, labels) {
     return parts.length ? parts.join('\n\n') : raw;
 }
 
-const SynapseEngine = { modelParams, supportsJsonSchema, classifyHttpError, createSseDecoder, resolveSpeaker,
+const SynapseEngine = { modelParams, supportsJsonSchema, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
     createTurnParser, eraFacts, planRounds, buildDebateMessages, DIMENSIONS, VERDICT_SCHEMA,
     buildVerdictMessages, VerdictFormatError, parseVerdict, formatVerdictText, fallbackVerdictText };
 if (typeof module !== 'undefined') module.exports = SynapseEngine;

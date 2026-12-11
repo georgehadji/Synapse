@@ -96,6 +96,7 @@ const translations = {
         model_label: "Model",
         model_note: "Leave empty to use the default model.",
         notice_invalid_model: "Enter a model id such as gpt-6.1-terra.",
+        notice_model_save_failed: "Couldn't save the model. Please try again.",
         settingsNote: "Your key is stored locally on your device and never touches our servers.",
         privacyTooltip: "Your key is stored locally in your browser (LocalStorage). It never touches our servers and is used only to communicate directly with OpenAI/Anthropic."
     },
@@ -173,6 +174,7 @@ const translations = {
         model_label: "Μοντέλο",
         model_note: "Αφήστε το κενό για το προεπιλεγμένο μοντέλο.",
         notice_invalid_model: "Εισαγάγετε ένα αναγνωριστικό μοντέλου, π.χ. gpt-6.1-terra.",
+        notice_model_save_failed: "Δεν ήταν δυνατή η αποθήκευση του μοντέλου. Δοκιμάστε ξανά.",
         settingsNote: "Το κλειδί σας αποθηκεύεται τοπικά στη συσκευή σας και δεν αποστέλλεται ποτέ στους servers μας.",
         privacyTooltip: "ΤΟ ΚΛΕΙΔΙ ΣΑΣ ΑΠΟΘΗΚΕΥΕΤΑΙ ΤΟΠΙΚΑ ΣΤΟΝ BROWSER. ΔΕΝ ΑΠΟΘΗΚΕΥΕΤΑΙ ΣΕ ΔΙΚΟΥΣ ΜΑΣ SERVERS ΚΑΙ ΧΡΗΣΙΜΟΠΟΙΕΙΤΑΙ ΑΠΟΚΛΕΙΣΤΙΚΑ ΓΙΑ ΤΗΝ ΕΠΙΚΟΙΝΩΝΙΑ ΜΕ ΤΗΝ OPENAI/ANTHROPIC."
     }
@@ -273,38 +275,6 @@ function updateAboutModal(lang) {
             aboutSignature.innerHTML = `${t.aboutSignature} <a href="https://www.linkedin.com/in/jorgis-chatzivantsidis-81a053110/" target="_blank" rel="noopener noreferrer" class="about-signature-link">Georgios Chatzivantsidis</a>`;
         }
     }
-}
-
-function updateSettingsModal(lang) {
-    const t = translations[lang];
-    if (!t) return;
-    
-    const settingsTitle = document.querySelector('.settings-modal-title');
-    if (settingsTitle) settingsTitle.textContent = t.settingsTitle;
-    
-    const apiKeyLabel = document.querySelector('.settings-label');
-    if (apiKeyLabel) apiKeyLabel.textContent = t.apiKeyLabel;
-    
-    const apiKeyInput = document.getElementById('api-key-input');
-    if (apiKeyInput) apiKeyInput.placeholder = t.apiKeyPlaceholder;
-    
-    const saveBtn = document.getElementById('save-api-key');
-    if (saveBtn) saveBtn.textContent = t.save;
-    
-    const clearBtn = document.getElementById('clear-api-key');
-    if (clearBtn) clearBtn.textContent = t.clear;
-    
-    const statusLabel = document.querySelector('.status-label');
-    if (statusLabel) statusLabel.textContent = t.keyStatus;
-    
-    const statusValue = document.getElementById('api-key-status');
-    if (statusValue) {
-        const storedKey = localStorage.getItem('synapse_api_key');
-        statusValue.textContent = storedKey && storedKey.trim() ? t.keyLinked : t.keyNotLinked;
-    }
-    
-    const settingsNote = document.querySelector('.settings-note');
-    if (settingsNote) settingsNote.textContent = t.settingsNote;
 }
 
 // ============================================
@@ -929,34 +899,39 @@ async function* openaiStream({ messages, maxTokens, temperature, schema, signal,
     if (!apiKey) throw new ApiError('no_key');
     const model = getModel();
 
-    let response;
-    try {
-        response = await fetch(CONFIG.API_URL, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${apiKey}`,
-            },
-            body: JSON.stringify({
-                model,
-                messages,
-                stream: true,
-                ...SynapseEngine.modelParams(model, { maxTokens, temperature }),
-                ...(schema && SynapseEngine.supportsJsonSchema(model)
-                    ? { response_format: { type: 'json_schema', json_schema: { name: schema.name, strict: true, schema: schema.schema } } }
-                    : {}),
-            }),
-            signal,
-        });
-    } catch (error) {
-        if (error.name === 'AbortError') throw error;
-        throw new ApiError('network');
-    }
+    let request = {
+        model,
+        messages,
+        stream: true,
+        ...SynapseEngine.modelParams(model, { maxTokens, temperature }),
+        ...(schema && SynapseEngine.supportsJsonSchema(model)
+            ? { response_format: { type: 'json_schema', json_schema: { name: schema.name, strict: true, schema: schema.schema } } }
+            : {}),
+    };
 
-    if (!response.ok) {
+    let response;
+    // A 400 naming one parameter the model rejects is retried without it, at most 3 times.
+    for (let attempt = 0; ; attempt++) {
+        try {
+            response = await fetch(CONFIG.API_URL, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${apiKey}`,
+                },
+                body: JSON.stringify(request),
+                signal,
+            });
+        } catch (error) {
+            if (error.name === 'AbortError') throw error;
+            throw new ApiError('network');
+        }
+        if (response.ok) break;
         const body = await response.json().catch(() => null);
         const detail = (body && body.error && body.error.message) || `HTTP ${response.status}`;
-        throw new ApiError(SynapseEngine.classifyHttpError(response.status, body), detail);
+        const retry = response.status === 400 && attempt < 3 && SynapseEngine.withoutRejectedParam(request, detail);
+        if (!retry) throw new ApiError(SynapseEngine.classifyHttpError(response.status, body), detail);
+        request = retry;
     }
 
     const reader = response.body.getReader();
@@ -1242,25 +1217,19 @@ async function requestVerdict(signal, lang) {
         question: state.question, thinkers, transcript: state.debateMessages, lang,
     });
     let maxTokens = lang === 'GR' ? 2500 : 1500;
-    let useSchema = true;
     let text = '';
     for (let attempt = 0; attempt < 2; attempt++) {
         let truncated = false;
-        const request = {
+        // A model that rejects json_schema is retried without it by openaiStream; the prompt
+        // still spells out the shape.
+        text = await openaiText({
             messages,
             temperature: 0.3,
             maxTokens,
+            schema: { name: 'verdict', schema: SynapseEngine.VERDICT_SCHEMA },
             signal,
             onFinish: (reason) => { truncated = reason === 'length'; },
-        };
-        try {
-            text = await openaiText(useSchema ? { ...request, schema: { name: 'verdict', schema: SynapseEngine.VERDICT_SCHEMA } } : request);
-        } catch (error) {
-            // A model that rejects json_schema answers 400; ask again with the shape in the prompt only.
-            if (!(error instanceof ApiError) || !useSchema || !/response_format|json_schema/i.test(error.detail)) throw error;
-            useSchema = false;
-            text = await openaiText(request);
-        }
+        });
         try {
             return { verdict: SynapseEngine.parseVerdict(text, thinkers), text, lang };
         } catch (error) {
@@ -2515,7 +2484,7 @@ function initSettingsModal() {
                 if (value) localStorage.setItem('synapse_model', value);
                 else localStorage.removeItem('synapse_model');
             } catch (err) {
-                showNotice(tr('notice_save_failed'));
+                showNotice(tr('notice_model_save_failed'));
             }
         });
     }

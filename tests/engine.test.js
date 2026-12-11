@@ -398,7 +398,7 @@ test('parser: a line with an early "(" streams after HOLD_LIMIT, not HOLD_MAX', 
 
 // ---------- Verdict contract ----------
 
-const { parseVerdict, VerdictFormatError, formatVerdictText, buildVerdictMessages, VERDICT_SCHEMA, supportsJsonSchema, fallbackVerdictText } = require('../engine.js');
+const { parseVerdict, VerdictFormatError, formatVerdictText, buildVerdictMessages, VERDICT_SCHEMA, supportsJsonSchema, fallbackVerdictText, withoutRejectedParam } = require('../engine.js');
 
 const validVerdict = () => ({
     recommendation: 'Do it.', reasoning: 'Because.',
@@ -515,6 +515,27 @@ test('fallbackVerdictText: keeps the string fields of a partial JSON reply, raw 
     assert.equal(fallbackVerdictText('  Plain prose verdict. ', labels), 'Plain prose verdict.');
     assert.equal(fallbackVerdictText('{"x": 1}', labels), '{"x": 1}');
     assert.equal(fallbackVerdictText('{"recommendation": "cut', labels), '{"recommendation": "cut');
+});
+
+test('model rules: fine-tuned ids follow their base model', () => {
+    assert.deepEqual(modelParams('ft:o4-mini-2025-04-16:acme::abc', { maxTokens: 10, temperature: 0.5 }), { max_completion_tokens: 4010, reasoning_effort: 'low' });
+    assert.deepEqual(modelParams('ft:gpt-4o-mini:acme::abc', { maxTokens: 10, temperature: 0.5 }), { max_tokens: 10, temperature: 0.5 });
+    assert.equal(supportsJsonSchema('ft:gpt-4.1-2025-04-14:acme::abc'), true);
+    assert.equal(supportsJsonSchema('ft:gpt-3.5-turbo:acme::abc'), false);
+});
+
+test('withoutRejectedParam: drops or renames the parameter a 400 names', () => {
+    const body = { model: 'o1-mini', messages: [], stream: true, max_completion_tokens: 10, reasoning_effort: 'low', temperature: 1, response_format: {} };
+    const msg = (p) => `Unsupported parameter: '${p}' is not supported with this model.`;
+    assert.equal('reasoning_effort' in withoutRejectedParam(body, msg('reasoning_effort')), false);
+    assert.equal('temperature' in withoutRejectedParam(body, "Unsupported value: 'temperature' does not support 0.85 with this model."), false);
+    assert.equal('response_format' in withoutRejectedParam(body, "Invalid parameter: 'response_format' of type 'json_schema' is not supported with this model."), false);
+    assert.deepEqual(withoutRejectedParam({ model: 'x', max_tokens: 7 }, msg('max_tokens')), { model: 'x', max_completion_tokens: 7 });
+    assert.deepEqual(withoutRejectedParam({ model: 'x', max_completion_tokens: 7 }, msg('max_completion_tokens')), { model: 'x', max_tokens: 7 });
+    assert.equal(withoutRejectedParam(body, msg('top_p')), null, 'not in the body');
+    assert.equal(withoutRejectedParam(body, msg('model')), null, 'never drop model');
+    assert.equal(withoutRejectedParam(body, 'The model does not exist'), null);
+    assert.equal(body.reasoning_effort, 'low', 'input not mutated');
 });
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
