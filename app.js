@@ -63,6 +63,7 @@ const translations = {
         status_drafting: "Drafting final verdict...",
         status_consensus: "Consensus reached",
         status_speaking: "Speaking",
+        round_label: "Round",
         status_complete: "Debate complete",
         
         preset_disruptor: "Disruptor Mode",
@@ -122,6 +123,7 @@ const translations = {
         status_drafting: "Σύνταξη τελικής ετυμηγορίας...",
         status_consensus: "Επετεύχθη συναίνεση",
         status_speaking: "Μιλά",
+        round_label: "Γύρος",
         status_complete: "Η συζήτηση ολοκληρώθηκε",
         
         preset_disruptor: "ΑΝΑΤΡΕΠΤΙΚΗ ΣΚΕΨΗ",
@@ -270,24 +272,24 @@ function updateSettingsModal(lang) {
 // ============================================
 
 const THINKERS = [
-    { id: 1, name: 'Marcus Aurelius', era: '121-180 CE', field: 'Stoic Philosophy', color: 'var(--color-1)', quote: 'You have power over your mind - not outside events. Realize this, and you will find strength.' },
-    { id: 2, name: 'Leonardo da Vinci', era: '1452-1519', field: 'Renaissance Polymath', color: 'var(--color-2)', quote: 'Learning never exhausts the mind.' },
-    { id: 3, name: 'Artemisia Gentileschi', era: '1593-1656', field: 'Baroque Art & Feminism', color: 'var(--color-3)', quote: 'As long as I live, I will have control over my being.' },
-    { id: 4, name: 'Isaac Newton', era: '1643-1727', field: 'Physics & Mathematics', color: 'var(--color-4)', quote: 'If I have seen further, it is by standing on the shoulders of giants.' },
-    { id: 5, name: 'Carl Jung', era: '1875-1961', field: 'Analytical Psychology', color: 'var(--color-5)', quote: 'Until you make the unconscious conscious, it will direct your life and you will call it fate.' },
-    { id: 6, name: 'Richard Feynman', era: '1918-1988', field: 'Quantum Physics', color: 'var(--color-6)', quote: 'I would rather have questions that cannot be answered than answers that cannot be questioned.' },
-    { id: 7, name: 'Charlie Munger', era: '1924-2023', field: 'Investing & Mental Models', color: 'var(--color-7)', quote: 'The best thing a human being can do is to help another human being know more.' },
-    { id: 8, name: 'Nassim Taleb', era: '1960-present', field: 'Risk & Antifragility', color: 'var(--color-8)', quote: 'The most intolerant wins: the minority rule.' },
-    { id: 9, name: 'Elon Musk', era: '1971-present', field: 'First Principles Thinking', color: 'var(--color-9)', quote: 'When something is important enough, you do it even if the odds are not in your favor.' },
-    { id: 10, name: 'Naval Ravikant', era: '1974-present', field: 'Philosophy & Wealth', color: 'var(--color-10)', quote: 'The best way to get what you want is to deserve what you want.' },
-    { id: 11, name: 'Sun Tzu', era: '544-496 BCE', field: 'Military Strategy', color: 'var(--color-11)', quote: 'The supreme art of war is to subdue the enemy without fighting.' },
-    { id: 12, name: 'Steve Jobs', era: '1955-2011', field: 'Design & Innovation', color: 'var(--color-12)', quote: 'Innovation distinguishes between a leader and a follower.' },
-    { id: 13, name: 'Marie Curie', era: '1867-1934', field: 'Physics & Chemistry', color: 'var(--color-13)', quote: 'Nothing in life is to be feared, it is only to be understood.' },
-    { id: 14, name: 'Alan Turing', era: '1912-1954', field: 'Computer Science', color: 'var(--color-14)', quote: 'We can only see a short distance ahead, but we can see plenty there that needs to be done.' },
-    { id: 16, name: 'Ada Lovelace', era: '1815-1852', field: 'Computer Programming', color: 'var(--color-16)', quote: 'The analytical engine weaves algebraic patterns just as the Jacquard loom weaves flowers and leaves.' },
-    { id: 17, name: 'Buckminster Fuller', era: '1895-1983', field: 'Systems Thinking', color: 'var(--color-17)', quote: 'You never change things by fighting the existing reality. To change something, build a new model.' },
-    { id: 18, name: 'Hypatia', era: '350-415 CE', field: 'Mathematics & Philosophy', color: 'var(--color-18)', quote: 'Reserve your right to think, for even to think wrongly is better than not to think at all.' },
-    { id: 19, name: 'David Deutsch', era: '1953-present', field: 'Quantum Computing & Knowledge', color: 'var(--color-19)', quote: 'Problems are inevitable. Problems are soluble.' },
+    { id: 1, name: 'Marcus Aurelius', aliases: ['Μάρκος Αυρήλιος'], era: '121-180 CE', field: 'Stoic Philosophy', color: 'var(--color-1)', quote: 'You have power over your mind - not outside events. Realize this, and you will find strength.' },
+    { id: 2, name: 'Leonardo da Vinci', aliases: ['Λεονάρντο ντα Βίντσι'], era: '1452-1519', field: 'Renaissance Polymath', color: 'var(--color-2)', quote: 'Learning never exhausts the mind.' },
+    { id: 3, name: 'Artemisia Gentileschi', aliases: ['Αρτεμισία Τζεντιλέσκι'], era: '1593-1656', field: 'Baroque Art & Feminism', color: 'var(--color-3)', quote: 'As long as I live, I will have control over my being.' },
+    { id: 4, name: 'Isaac Newton', aliases: ['Ισαάκ Νεύτων', 'Ισαάκ Νιούτον'], era: '1643-1727', field: 'Physics & Mathematics', color: 'var(--color-4)', quote: 'If I have seen further, it is by standing on the shoulders of giants.' },
+    { id: 5, name: 'Carl Jung', aliases: ['Καρλ Γιουνγκ'], era: '1875-1961', field: 'Analytical Psychology', color: 'var(--color-5)', quote: 'Until you make the unconscious conscious, it will direct your life and you will call it fate.' },
+    { id: 6, name: 'Richard Feynman', aliases: ['Ρίτσαρντ Φάινμαν'], era: '1918-1988', field: 'Quantum Physics', color: 'var(--color-6)', quote: 'I would rather have questions that cannot be answered than answers that cannot be questioned.' },
+    { id: 7, name: 'Charlie Munger', aliases: ['Τσάρλι Μάνγκερ'], era: '1924-2023', field: 'Investing & Mental Models', color: 'var(--color-7)', quote: 'The best thing a human being can do is to help another human being know more.' },
+    { id: 8, name: 'Nassim Taleb', aliases: ['Νασίμ Ταλέμπ'], era: '1960-present', field: 'Risk & Antifragility', color: 'var(--color-8)', quote: 'The most intolerant wins: the minority rule.' },
+    { id: 9, name: 'Elon Musk', aliases: ['Έλον Μασκ'], era: '1971-present', field: 'First Principles Thinking', color: 'var(--color-9)', quote: 'When something is important enough, you do it even if the odds are not in your favor.' },
+    { id: 10, name: 'Naval Ravikant', aliases: ['Νάβαλ Ραβικάντ'], era: '1974-present', field: 'Philosophy & Wealth', color: 'var(--color-10)', quote: 'The best way to get what you want is to deserve what you want.' },
+    { id: 11, name: 'Sun Tzu', aliases: ['Σουν Τζου'], era: '544-496 BCE', field: 'Military Strategy', color: 'var(--color-11)', quote: 'The supreme art of war is to subdue the enemy without fighting.' },
+    { id: 12, name: 'Steve Jobs', aliases: ['Στιβ Τζομπς'], era: '1955-2011', field: 'Design & Innovation', color: 'var(--color-12)', quote: 'Innovation distinguishes between a leader and a follower.' },
+    { id: 13, name: 'Marie Curie', aliases: ['Μαρί Κιουρί', 'Μαρία Κιουρί'], era: '1867-1934', field: 'Physics & Chemistry', color: 'var(--color-13)', quote: 'Nothing in life is to be feared, it is only to be understood.' },
+    { id: 14, name: 'Alan Turing', aliases: ['Άλαν Τούρινγκ'], era: '1912-1954', field: 'Computer Science', color: 'var(--color-14)', quote: 'We can only see a short distance ahead, but we can see plenty there that needs to be done.' },
+    { id: 16, name: 'Ada Lovelace', aliases: ['Άντα Λάβλεϊς'], era: '1815-1852', field: 'Computer Programming', color: 'var(--color-16)', quote: 'The analytical engine weaves algebraic patterns just as the Jacquard loom weaves flowers and leaves.' },
+    { id: 17, name: 'Buckminster Fuller', aliases: ['Μπάκμινστερ Φούλερ'], era: '1895-1983', field: 'Systems Thinking', color: 'var(--color-17)', quote: 'You never change things by fighting the existing reality. To change something, build a new model.' },
+    { id: 18, name: 'Hypatia', aliases: ['Υπατία'], era: '350-415 CE', field: 'Mathematics & Philosophy', color: 'var(--color-18)', quote: 'Reserve your right to think, for even to think wrongly is better than not to think at all.' },
+    { id: 19, name: 'David Deutsch', aliases: ['Ντέιβιντ Ντόιτς'], era: '1953-present', field: 'Quantum Computing & Knowledge', color: 'var(--color-19)', quote: 'Problems are inevitable. Problems are soluble.' },
 ];
 
 // ============================================
@@ -545,44 +547,6 @@ function updateConsensus(progress) {
                 consensusContainer.classList.remove('complete');
             }, 600);
         }
-    }
-}
-
-async function typewriterEffect(element, text, delay = CONFIG.TYPEWRITER_DELAY, signal) {
-    // Clean text: remove triple or quadruple dashes
-    const cleanedText = text.replace(/---+/g, '');
-    
-    element.textContent = '';
-    const words = cleanedText.split(' ');
-    const totalWords = words.length;
-    
-    // Track scroll position for smart auto-scroll
-    const arena = elements.arena;
-    const initialScrollTop = arena.scrollTop;
-    const initialScrollHeight = arena.scrollHeight;
-    
-    for (let i = 0; i < words.length; i++) {
-        await waitForResume(signal);
-
-        const word = words[i];
-        element.textContent += (i > 0 ? ' ' : '') + word;
-        
-        // Smart auto-scroll: only if user hasn't manually scrolled up
-        const currentScrollTop = arena.scrollTop;
-        const currentScrollHeight = arena.scrollHeight;
-        const scrollThreshold = 100; // pixels from bottom
-        const isNearBottom = (currentScrollTop + arena.clientHeight) >= (currentScrollHeight - scrollThreshold);
-        
-        // Only auto-scroll if user is near bottom (hasn't scrolled up to read)
-        // Reset userHasScrolled if they scroll back to bottom
-        if (isNearBottom) {
-            state.userHasScrolled = false;
-            arena.scrollTop = arena.scrollHeight;
-        }
-        
-        // Variable delay: shorter for punctuation, longer for spaces
-        const wordDelay = word.match(/[.,!?;:]/) ? delay * 0.5 : delay;
-        await sleep(wordDelay, signal);
     }
 }
 
@@ -1039,11 +1003,7 @@ async function startDebate() {
     changeCouncilBtn.style.display = 'block';
     
     try {
-        const debateText = await generateDebate(signal);
-        await displayDebate(debateText, signal);
-
-        // Ensure debate is 100% complete and consensus is at 100%
-        updateConsensus(100);
+        await renderDebate(singleCallDebate({ signal }), signal);
         await sleep(500, signal); // Wait for any final animations
         
         // Clear verdict content before generating new verdict
@@ -1089,7 +1049,7 @@ async function startDebate() {
     }
 }
 
-async function generateDebate(signal) {
+function debateMessages() {
     // Ensure we read the current language from localStorage or global variable
     const activeLang = localStorage.getItem('selectedLang') || currentLang || 'EN';
     
@@ -1146,11 +1106,18 @@ Example structure:
 
 Generate the debate now. Make it dynamic, engaging, and ensure thinkers are responding to each other, not just stating their views once.`;
     
-    const text = await openaiText({
-        messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: userPrompt },
-        ],
+    return [
+        { role: 'system', content: systemPrompt },
+        { role: 'user', content: userPrompt },
+    ];
+}
+
+// Strategy: one streamed request, parsed into turn events as the text arrives.
+// Yields { type: 'turn-start', thinker } | { type: 'text', text } | { type: 'turn-end' }.
+async function* singleCallDebate({ signal }) {
+    const parser = SynapseEngine.createTurnParser(state.selectedThinkers);
+    const stream = openaiStream({
+        messages: debateMessages(),
         temperature: 0.85,
         maxTokens: 4000,
         signal,
@@ -1158,150 +1125,100 @@ Generate the debate now. Make it dynamic, engaging, and ensure thinkers are resp
             if (reason === 'length') showNotice(tr('error_truncated'));
         },
     });
-    // Clean text: remove triple or quadruple dashes
-    return text.replace(/---+/g, '');
+    for await (const delta of stream) yield* parser.push(delta);
+    yield* parser.end();
 }
 
-function findThinkerByName(speakerName) {
-    const normalized = speakerName.toLowerCase().trim();
-    return state.selectedThinkers.find(t => {
-        const thinkerName = t.name.toLowerCase();
-        // Exact match
-        if (thinkerName === normalized) return true;
-        // Partial match (handles "Leonardo da Vinci" vs "da Vinci")
-        if (normalized.includes(thinkerName) || thinkerName.includes(normalized)) return true;
-        // Handle common variations
-        const variations = {
-            'leonardo da vinci': ['leonardo', 'da vinci'],
-            'marcus aurelius': ['marcus', 'aurelius'],
-            'richard feynman': ['feynman'],
-            'charlie munger': ['munger'],
-            'nassim taleb': ['taleb'],
-            'elon musk': ['musk'],
-            'naval ravikant': ['naval', 'ravikant'],
-            'steve jobs': ['jobs'],
-            'sun tzu': ['sun tzu', 'suntzu'],
-        };
-        const thinkerVariations = variations[thinkerName];
-        if (thinkerVariations) {
-            return thinkerVariations.some(v => normalized.includes(v));
+// The only code that writes debate bubbles. A producer drains `events` into a queue as fast
+// as the network delivers; this consumer renders from the queue, so Pause stops the screen
+// without stalling the connection, and an aborted run stops at its next await.
+async function renderDebate(events, signal) {
+    const arena = elements.arena;
+    const queue = [];
+    let finished = false;
+    let failure = null;
+    let wake = null;
+    const notify = () => {
+        if (wake) { const resolve = wake; wake = null; resolve(); }
+    };
+    signal.addEventListener('abort', notify, { once: true });
+    (async () => {
+        try {
+            for await (const event of events) { queue.push(event); notify(); }
+        } catch (error) {
+            failure = error;
         }
-        return false;
-    });
-}
+        finished = true;
+        notify();
+    })();
 
-async function displayDebate(debateText, signal) {
-    // Parse debate into messages by thinker
-    // Handle multiple formats: [Name]: text or Name: text
-    const lines = debateText.split('\n');
-    const messages = [];
-    let currentSpeaker = null;
-    let currentText = [];
-    
-    for (const line of lines) {
-        // Match [THINKER_NAME]: or THINKER_NAME: formats
-        const match = line.match(/^\[?([^\]:\]]+)\]?:\s*(.+)$/);
-        if (match) {
-            // Save previous message
-            if (currentSpeaker && currentText.length > 0) {
-                const text = currentText.join('\n').trim().replace(/---+/g, '');
-                messages.push({
-                    speaker: currentSpeaker,
-                    text: text,
-                });
-            }
-            // Start new message
-            currentSpeaker = match[1].trim();
-            const textPart = match[2].trim().replace(/---+/g, '');
-            currentText = textPart ? [textPart] : [];
-        } else if (currentSpeaker && line.trim() && !line.match(/^\[/)) {
-            // Continue current message (ignore lines that look like new speaker tags)
-            currentText.push(line.trim().replace(/---+/g, ''));
-        }
-    }
-    
-    // Save last message
-    if (currentSpeaker && currentText.length > 0) {
-        const text = currentText.join('\n').trim().replace(/---+/g, '');
-        messages.push({
-            speaker: currentSpeaker,
-            text: text,
-        });
-    }
-    
-    // Validate that we found messages
-    if (messages.length === 0) {
-        throw new ApiError('format');
-    }
-    
-    // Store messages in state for verdict generation
-    state.debateMessages = messages;
-    
-    // Track rounds for visual feedback
-    const speakerCounts = new Map();
-    
-    // Initialize consensus bar
+    // The turn count is unknown while streaming; the prompt asks for 2-3 turns per thinker.
+    const expectedTurns = Math.max(1, state.selectedThinkers.length * 3);
+    const roundOf = new Map();
+    let turn = null; // { thinker, node, text }
+    state.debateMessages = [];
     updateConsensus(0);
-    
-    // Display messages with typewriter effect
-    const totalMessages = messages.length;
-    for (let i = 0; i < messages.length; i++) {
-        signal.throwIfAborted();
-        const message = messages[i];
-        const thinker = findThinkerByName(message.speaker);
-        
-        const count = (speakerCounts.get(message.speaker) || 0) + 1;
-        speakerCounts.set(message.speaker, count);
-        
-        const messageDiv = document.createElement('div');
-        messageDiv.className = 'debate-message';
-        // Set 2px left border with thinker's color
-        messageDiv.style.borderLeft = `2px solid ${thinker?.color || 'var(--text-secondary)'}`;
-        messageDiv.style.borderColor = thinker?.color || 'var(--text-secondary)';
-        
-        // Name appears only once inside the bubble
-        const speakerDiv = document.createElement('div');
-        speakerDiv.className = 'debate-speaker';
-        speakerDiv.style.color = thinker?.color || 'var(--text-secondary)';
-        speakerDiv.textContent = count > 1 ? `${message.speaker} (Round ${count})` : message.speaker;
-        
-        const textDiv = document.createElement('div');
-        textDiv.className = 'debate-text';
-        
-        messageDiv.appendChild(speakerDiv);
-        messageDiv.appendChild(textDiv);
-        elements.arena.appendChild(messageDiv);
-        
-        // Update current speaker
-        elements.currentSpeaker.textContent = `${tr('status_speaking')}: ${message.speaker}`;
-        
-        // Update era display for time-traveler footer
-        updateEraDisplay(message.speaker);
-        
-        // Highlight thinker card
-        highlightThinkerCard(message.speaker);
-        
-        // Typewriter effect with progress tracking
-        const messageStartProgress = (i / totalMessages) * 100;
-        const messageEndProgress = ((i + 1) / totalMessages) * 100;
-        
-        // Update consensus at start of message
-        updateConsensus(messageStartProgress);
-        
-        // Typewriter effect
-        await typewriterEffect(textDiv, message.text, undefined, signal);
-        
-        // Update consensus at end of message
-        updateConsensus(messageEndProgress);
-        
-        // Remove highlight
+
+    function endTurn() {
+        if (!turn) return;
+        state.debateMessages.push({ speaker: turn.thinker.name, text: turn.text.trim() });
+        turn = null;
         removeThinkerCardHighlight();
-        
-        // Small pause between speakers
-        await sleep(500, signal);
+        updateConsensus(Math.min(95, (state.debateMessages.length / expectedTurns) * 100));
     }
-    
-    // Set consensus to 100% when debate completes
+
+    while (true) {
+        await waitForResume(signal);
+        if (!queue.length) {
+            if (finished) break;
+            await new Promise(resolve => { wake = resolve; });
+            signal.throwIfAborted();
+            continue;
+        }
+        const event = queue.shift();
+        // Follow the text only while the reader is already at the bottom.
+        const follow = arena.scrollTop + arena.clientHeight >= arena.scrollHeight - 100;
+
+        if (event.type === 'turn-start') {
+            const thinker = event.thinker;
+            const round = (roundOf.get(thinker.id) || 0) + 1;
+            roundOf.set(thinker.id, round);
+
+            const bubble = document.createElement('div');
+            bubble.className = 'debate-message';
+            bubble.style.borderLeft = `2px solid ${thinker.color}`;
+            const label = document.createElement('div');
+            label.className = 'debate-speaker';
+            label.style.color = thinker.color;
+            label.textContent = round > 1 ? `${thinker.name} (${tr('round_label')} ${round})` : thinker.name;
+            const body = document.createElement('div');
+            body.className = 'debate-text';
+            const node = document.createTextNode('');
+            body.appendChild(node);
+            bubble.append(label, body);
+            arena.appendChild(bubble);
+            turn = { thinker, node, text: '' };
+
+            elements.currentSpeaker.textContent = `${tr('status_speaking')}: ${thinker.name}`;
+            updateEraDisplay(thinker.name);
+            highlightThinkerCard(thinker.name);
+            updateConsensus(Math.min(95, (state.debateMessages.length / expectedTurns) * 100));
+        } else if (event.type === 'text' && turn) {
+            turn.text += event.text;
+            turn.node.data = turn.text.trimEnd(); // pre-wrap would show a trailing blank line
+        } else if (event.type === 'turn-end') {
+            endTurn();
+        }
+        if (follow) arena.scrollTop = arena.scrollHeight;
+
+        // Pace the text only while the screen is behind the network; once it has caught up,
+        // text appears at network speed.
+        if (queue.length) await sleep(event.type === 'text' ? CONFIG.TYPEWRITER_DELAY : event.type === 'turn-end' ? 500 : 0, signal);
+    }
+
+    endTurn(); // a stream that failed mid-turn keeps what was already shown
+    if (failure) throw failure;
+    if (state.debateMessages.length === 0) throw new ApiError('format');
     updateConsensus(100);
     elements.currentSpeaker.textContent = tr('status_complete');
 }
@@ -2043,7 +1960,7 @@ function exportToPDF(event) {
                     // Clean dashes from text
                     const cleanText = text.replace(/---+/g, '');
                     // Remove "(Round X)" from speaker name if present
-                    const cleanSpeaker = speaker.replace(/\s*\(Round\s+\d+\)/i, '').trim();
+                    const cleanSpeaker = speaker.replace(/\s*\((?:Round|Γύρος)\s+\d+\)/i, '').trim();
                     // Get era for this thinker
                     const era = getThinkerEra(cleanSpeaker);
                     // Format speaker with era for PDF
