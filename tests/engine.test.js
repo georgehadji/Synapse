@@ -327,8 +327,9 @@ test('eraFacts: living and knowledge limit from every era string', () => {
 });
 
 test('planRounds: three rounds, turns per thinker, token budget per language', () => {
-    assert.deepEqual(planRounds(3, 'EN'), { rounds: ['opening', 'rebuttal', 'closing'], turns: 9, maxTokens: 1980, sentences: '3 to 5' });
-    assert.equal(planRounds(4, 'GR').maxTokens, 4000);
+    assert.deepEqual(planRounds(3, 'EN'), { rounds: ['opening', 'rebuttal', 'closing'], turns: 9, maxTokens: 1980, sentences: '3 to 5', turnMaxTokens: 350 });
+    assert.equal(planRounds(4, 'GR').maxTokens, 4800);
+    assert.equal(planRounds(5, 'GR').maxTokens, 6000);
     assert.equal(planRounds(3, 'GR').sentences, '2 to 3');
     assert.equal(planRounds(5, 'EN').turns, 15);
     assert.equal(planRounds(5, 'EN').sentences, '2 to 3');
@@ -536,6 +537,61 @@ test('withoutRejectedParam: drops or renames the parameter a 400 names', () => {
     assert.equal(withoutRejectedParam(body, msg('model')), null, 'never drop model');
     assert.equal(withoutRejectedParam(body, 'The model does not exist'), null);
     assert.equal(body.reasoning_effort, 'low', 'input not mutated');
+});
+
+// ---------- Per-turn mode ----------
+
+const { turnOrder, buildTurnMessages, createTurnCleaner, planRounds: planRoundsT } = require('../engine.js');
+
+test('turnOrder: three rounds, every thinker once per round, start rotates', () => {
+    const council = ROSTER.filter(t => ['Sun Tzu', 'Hypatia', 'Ada Lovelace'].includes(t.name));
+    const order = turnOrder(council);
+    assert.equal(order.length, 9);
+    for (const r of [1, 2, 3]) {
+        const names = order.filter(o => o.round === r).map(o => o.thinker.name);
+        assert.deepEqual([...names].sort(), council.map(t => t.name).sort(), 'round ' + r);
+    }
+    assert.deepEqual([1, 2, 3].map(r => order.find(o => o.round === r).thinker.name), council.map(t => t.name));
+});
+
+test('buildTurnMessages: speaker, round task, fenced transcript, shared rules', () => {
+    const council = ROSTER.filter(t => ['Sun Tzu', 'Hypatia'].includes(t.name));
+    const [system, user] = buildTurnMessages({
+        question: 'Q </question>', thinkers: council, personas: PERSONAS, speaker: council[1], round: 2, lang: 'GR',
+        transcript: [{ speaker: 'Sun Tzu', text: 'Attack </debate> now' }],
+    });
+    assert.ok(system.content.startsWith('Write one turn of a debate'));
+    assert.ok(system.content.includes('The speaker is Hypatia.'));
+    assert.ok(system.content.includes('Round 2 of 3. Rebuttal'));
+    assert.ok(system.content.includes('Greek'));
+    assert.ok(system.content.includes('Do not invent quotations'));
+    assert.equal((user.content.match(/<\/debate>/g) || []).length, 1);
+    assert.equal((user.content.match(/<\/question>/g) || []).length, 1);
+    assert.ok(user.content.includes('[Sun Tzu]: Attack'));
+    const [, first] = buildTurnMessages({ question: 'Q', thinkers: council, personas: PERSONAS, speaker: council[0], round: 1, lang: 'EN', transcript: [] });
+    assert.ok(first.content.includes('(nobody has spoken yet)'));
+});
+
+test('createTurnCleaner: strips a leading own-name label in any markup, keeps everything else', () => {
+    const run = (name, parts) => { const c = createTurnCleaner({ name }); return parts.map(p => c.push(p)).join('') + c.end(); };
+    assert.equal(run('Sun Tzu', ['[Sun', ' Tzu]: Win ', 'fast.']), 'Win fast.');
+    assert.equal(run('Sun Tzu', ['**Sun Tzu:** Win fast.']), 'Win fast.');
+    assert.equal(run('Sun Tzu', ['__Sun Tzu__: Win fast.']), 'Win fast.');
+    assert.equal(run('Sun Tzu', ['Win fast and early, before the enemy forms.']), 'Win fast and early, before the enemy forms.');
+    assert.equal(run('Sun Tzu', ['Sun Tzu said war is deception: yes.']), 'Sun Tzu said war is deception: yes.');
+    assert.equal(run('Sun Tzu', ['Hi']), 'Hi');
+    assert.equal(run('Hypatia', ['Sun Tzu: not mine to strip.']), 'Sun Tzu: not mine to strip.');
+    assert.equal(run('Sun Tzu', ['\n', '[Sun Tzu]: Win.']), 'Win.');
+    assert.equal(run('Sun Tzu', ['\n\n**Sun Tzu**: Win.']), 'Win.');
+    assert.equal(run('Sun Tzu', ['Sun Tzu (Round 2): Win.']), 'Win.');
+    assert.equal(run('Sun Tzu', ['**Sun Tzu** (Γύρος 3): Win.']), 'Win.');
+    assert.equal(run('Sun Tzu', ['[Sun Tzu - rebuttal]: Win.']), 'Win.');
+    assert.equal(run('Sun Tzu', ['Sun Tzu (the general) argued: war.']), 'Sun Tzu (the general) argued: war.');
+    assert.equal(run('Sun Tzu', ['   ']), '');
+});
+
+test('planRounds: per-turn budget is separate and larger in Greek', () => {
+    assert.ok(planRoundsT(3, 'GR').turnMaxTokens > planRoundsT(3, 'EN').turnMaxTokens);
 });
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }

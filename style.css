@@ -1881,6 +1881,23 @@ body {
     pointer-events: auto;
 }
 
+.settings-toggle {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-top: 1.25rem;
+    font-size: var(--fs-sm);
+    color: var(--text-primary);
+    cursor: pointer;
+}
+
+.settings-toggle input {
+    width: 1rem;
+    height: 1rem;
+    accent-color: var(--accent);
+    cursor: pointer;
+}
+
 .settings-input-row {
     display: flex;
     gap: 0.5rem;

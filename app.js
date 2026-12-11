@@ -97,6 +97,9 @@ const translations = {
         model_note: "Leave empty to use the default model.",
         notice_invalid_model: "Enter a model id such as gpt-6.1-terra.",
         notice_model_save_failed: "Couldn't save the model. Please try again.",
+        notice_setting_save_failed: "Couldn't save the setting. Please try again.",
+        deeper_label: "Deeper debate",
+        deeper_note: "Each thinker answers the debate so far in a separate request. Slower, and uses about 3 to 5 times the tokens.",
         settingsNote: "Your key is stored locally on your device and never touches our servers.",
         privacyTooltip: "Your key is stored locally in your browser (LocalStorage). It never touches our servers and is used only to communicate directly with OpenAI/Anthropic."
     },
@@ -175,6 +178,9 @@ const translations = {
         model_note: "Αφήστε το κενό για το προεπιλεγμένο μοντέλο.",
         notice_invalid_model: "Εισαγάγετε ένα αναγνωριστικό μοντέλου, π.χ. gpt-6.1-terra.",
         notice_model_save_failed: "Δεν ήταν δυνατή η αποθήκευση του μοντέλου. Δοκιμάστε ξανά.",
+        notice_setting_save_failed: "Δεν ήταν δυνατή η αποθήκευση της ρύθμισης. Δοκιμάστε ξανά.",
+        deeper_label: "Βαθύτερη αντιπαράθεση",
+        deeper_note: "Κάθε στοχαστής απαντά στη συζήτηση ως εκείνη τη στιγμή με ξεχωριστό αίτημα. Πιο αργό, και χρησιμοποιεί περίπου 3 έως 5 φορές περισσότερα tokens.",
         settingsNote: "Το κλειδί σας αποθηκεύεται τοπικά στη συσκευή σας και δεν αποστέλλεται ποτέ στους servers μας.",
         privacyTooltip: "ΤΟ ΚΛΕΙΔΙ ΣΑΣ ΑΠΟΘΗΚΕΥΕΤΑΙ ΤΟΠΙΚΑ ΣΤΟΝ BROWSER. ΔΕΝ ΑΠΟΘΗΚΕΥΕΤΑΙ ΣΕ ΔΙΚΟΥΣ ΜΑΣ SERVERS ΚΑΙ ΧΡΗΣΙΜΟΠΟΙΕΙΤΑΙ ΑΠΟΚΛΕΙΣΤΙΚΑ ΓΙΑ ΤΗΝ ΕΠΙΚΟΙΝΩΝΙΑ ΜΕ ΤΗΝ OPENAI/ANTHROPIC."
     }
@@ -1024,7 +1030,8 @@ async function startDebate() {
     try {
         const lang = localStorage.getItem('selectedLang') || currentLang || 'EN';
         const plan = SynapseEngine.planRounds(state.selectedThinkers.length, lang);
-        await renderDebate(singleCallDebate({ signal, plan, lang }), signal, plan);
+        const strategy = DEBATE_STRATEGIES[getDebateMode()];
+        await renderDebate(strategy({ signal, plan, lang }), signal, plan);
         await sleep(500, signal); // Wait for any final animations
         
         // Clear verdict content before generating new verdict
@@ -1089,6 +1096,62 @@ async function* singleCallDebate({ signal, plan, lang }) {
     yield* parser.end();
 }
 
+// Strategy: one short streamed request per turn (Settings, "Deeper debate"). Each speaker sees
+// the debate so far, so rebuttals answer real turns; costs 3 * n requests. Same events as
+// singleCallDebate (turn-start also carries the round), so renderDebate does not know which
+// mode is running.
+async function* perTurnDebate({ signal, plan, lang }) {
+    const thinkers = state.selectedThinkers;
+    const transcript = [];
+    let truncatedNoticeShown = false;
+    for (const { thinker, round } of SynapseEngine.turnOrder(thinkers)) {
+        // Pause holds the next paid request, not only the screen.
+        await waitForResume(signal);
+        yield { type: 'turn-start', thinker, round };
+        let text = '';
+        // A turn that comes back empty, or fails with 429/5xx before any text, is tried once more.
+        for (let attempt = 1; attempt <= 2 && !text.trim(); attempt++) {
+            const cleaner = SynapseEngine.createTurnCleaner(thinker);
+            try {
+                const stream = openaiStream({
+                    messages: SynapseEngine.buildTurnMessages({
+                        question: state.question, thinkers, personas: PERSONAS, speaker: thinker, transcript, round, lang,
+                    }),
+                    temperature: 0.85,
+                    maxTokens: plan.turnMaxTokens,
+                    signal,
+                    onFinish: (reason) => {
+                        if (reason === 'length' && !truncatedNoticeShown) {
+                            truncatedNoticeShown = true;
+                            showNotice(tr('error_truncated'));
+                        }
+                    },
+                });
+                for await (const delta of stream) {
+                    const clean = cleaner.push(delta);
+                    if (clean) { text += clean; yield { type: 'text', text: clean }; }
+                }
+                const rest = cleaner.end();
+                if (rest) { text += rest; yield { type: 'text', text: rest }; }
+            } catch (error) {
+                const transient = error instanceof ApiError && (error.code === 'rate_limit' || error.code === 'server');
+                if (attempt === 2 || text.trim() || !transient) throw error;
+                // shortcut: fixed wait, Retry-After is not read; read it if 429s keep recurring.
+                await sleep(3000, signal);
+            }
+        }
+        yield { type: 'turn-end' }; // renderDebate drops a turn that stayed empty
+        if (text.trim()) transcript.push({ speaker: thinker.name, text: text.trim() });
+    }
+}
+
+const DEBATE_STRATEGIES = { single: singleCallDebate, turns: perTurnDebate };
+
+// 'turns' when "Deeper debate" is on in Settings, else 'single'.
+function getDebateMode() {
+    return localStorage.getItem('synapse_debate_mode') === 'turns' ? 'turns' : 'single';
+}
+
 // The only code that writes debate bubbles. A producer drains `events` into a queue as fast
 // as the network delivers; this consumer renders from the queue, so Pause stops the screen
 // without stalling the connection, and an aborted run stops at its next await.
@@ -1115,13 +1178,16 @@ async function renderDebate(events, signal, plan) {
     // The prompt asks for plan.turns turns; capped at 95% until the stream actually ends.
     const expectedTurns = Math.max(1, plan.turns);
     const roundOf = new Map();
-    let turn = null; // { thinker, node, text }
+    let turn = null; // { thinker, node, text, bubble }
     state.debateMessages = [];
     updateConsensus(0);
 
+    // A turn that ended with no text (an empty reply, or a request that failed before any text)
+    // leaves no bubble and no transcript entry.
     function endTurn() {
         if (!turn) return;
-        state.debateMessages.push({ speaker: turn.thinker.name, text: turn.text.trim() });
+        if (turn.text.trim()) state.debateMessages.push({ speaker: turn.thinker.name, text: turn.text.trim() });
+        else turn.bubble.remove();
         turn = null;
         removeThinkerCardHighlight();
         updateConsensus(Math.min(95, (state.debateMessages.length / expectedTurns) * 100));
@@ -1141,7 +1207,8 @@ async function renderDebate(events, signal, plan) {
 
         if (event.type === 'turn-start') {
             const thinker = event.thinker;
-            const round = (roundOf.get(thinker.id) || 0) + 1;
+            // Per-turn mode says which round it is; the single call is counted per speaker.
+            const round = event.round || (roundOf.get(thinker.id) || 0) + 1;
             roundOf.set(thinker.id, round);
 
             const bubble = document.createElement('div');
@@ -1157,7 +1224,7 @@ async function renderDebate(events, signal, plan) {
             body.appendChild(node);
             bubble.append(label, body);
             arena.appendChild(bubble);
-            turn = { thinker, node, text: '' };
+            turn = { thinker, node, text: '', bubble };
 
             elements.currentSpeaker.textContent = `${tr('status_speaking')}: ${thinker.name}`;
             updateEraDisplay(thinker.name);
@@ -2467,7 +2534,22 @@ function initSettingsModal() {
                 modelInput.value = localStorage.getItem('synapse_model') || '';
                 modelInput.placeholder = CONFIG.MODEL;
             }
+            if (deeperInput) deeperInput.checked = getDebateMode() === 'turns';
         }
+    }
+
+    // "Deeper debate": per-turn mode, saved on change.
+    const deeperInput = document.getElementById('deeper-debate-input');
+    if (deeperInput) {
+        deeperInput.addEventListener('change', () => {
+            try {
+                if (deeperInput.checked) localStorage.setItem('synapse_debate_mode', 'turns');
+                else localStorage.removeItem('synapse_debate_mode');
+            } catch (err) {
+                deeperInput.checked = getDebateMode() === 'turns';
+                showNotice(tr('notice_setting_save_failed'));
+            }
+        });
     }
 
     // Model: saved on change; empty means the default.

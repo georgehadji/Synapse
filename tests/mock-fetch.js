@@ -8,6 +8,10 @@
 //   mode 'badverdictonce'      first verdict reply is not JSON, the retry is valid
 //   mode 'safetyverdict'       valid verdict with a safety_note
 //   mode 'rejectschema'        a request with response_format gets a 400 (set CONFIG.MODEL to e.g. 'gpt-4o')
+//   per-turn mode ("Write one turn" requests) answers with one plain turn, every other one labelled
+//   mode 'turn429once'         the 2nd turn request gets a 429 rate limit, later ones succeed
+//   mode 'emptyturnonce'       the 2nd turn request returns no text, later ones succeed
+//   mode 'emptyturn'           the 2nd and 3rd turn requests return no text (one turn stays empty)
 //   mode 'rejecteffort'        a request with reasoning_effort gets a 400 (any gpt-5+/o model)
 //   mode 'cutoff'              debate stream closes with no finish_reason and no [DONE]
 //   mode 'streamerror'         debate stream sends an error object mid-way
@@ -97,7 +101,7 @@
         if (signal && signal.aborted) throw aborted();
         const body = JSON.parse(init.body);
         const system = body.messages[0].content;
-        const kind = system.startsWith('Write a debate') ? 'debate' : 'verdict';
+        const kind = system.startsWith('Write a debate') ? 'debate' : system.startsWith('Write one turn') ? 'turn' : 'verdict';
         const call = { kind, body, aborted: false };
         mock.calls.push(call);
         if (signal) signal.addEventListener('abort', () => { call.aborted = true; });
@@ -114,6 +118,11 @@
         if (mock.mode === 'html403') {
             return new Response(slowBody(['<html>Forbidden</html>'], signal), { status: 403, headers: { 'Content-Type': 'text/html' } });
         }
+        const nthTurn = mock.calls.filter(c => c.kind === 'turn').length;
+        if (kind === 'turn' && mock.mode === 'turn429once' && nthTurn === 2) {
+            const [status, json] = HTTP['429rate'];
+            return new Response(slowBody([JSON.stringify(json)], signal), { status, headers: { 'Content-Type': 'application/json' } });
+        }
         if (HTTP[mock.mode]) {
             const [status, json] = HTTP[mock.mode];
             const text = JSON.stringify(json);
@@ -121,6 +130,14 @@
         }
         let text;
         if (kind === 'debate') text = mock.mode === 'badformat' ? 'No speakers here at all.' : debateText(system);
+        else if (kind === 'turn') {
+            const speaker = (/The speaker is (.+?)\.$/m.exec(system) || [])[1] || 'Thinker';
+            const round = (/^Round (\d) of 3/m.exec(system) || [])[1] || '?';
+            // Every other turn carries the "[Name]: " label the prompt forbids, to exercise the cleaner.
+            const prefix = mock.calls.filter(c => c.kind === 'turn').length % 2 ? `[${speaker}]: ` : '';
+            const empty = (mock.mode === 'emptyturnonce' && nthTurn === 2) || (mock.mode === 'emptyturn' && (nthTurn === 2 || nthTurn === 3));
+            text = empty ? '' : `${prefix}Round ${round} point from ${speaker}. It has a few words to type out.`;
+        }
         else {
             const nth = mock.calls.filter(c => c.kind === 'verdict').length;
             const bad = mock.mode === 'badverdict' || (mock.mode === 'badverdictonce' && nth === 1);

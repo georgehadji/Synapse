@@ -1,6 +1,6 @@
 # Synapse debate engine: fix plan
 
-Status: Phases 1 to 5 implemented (`80fd423` + `f1d0a53`, `a15978c`, `d38e9c9`, `e5fc32e` plus review fixes, Phase 5 uncommitted); Phase 6 open, to be decided after real use. Default model: `gpt-6.1-terra` (checked against OpenAI's model page on 2026-12-11: Chat Completions, streaming, structured outputs). Phase 4 sends `response_format` only to models that `supportsJsonSchema()`; for `gpt-4` the schema lives in the prompt and `parseVerdict` is the only guard. Written 2026-12-10 against commit `959741e`.
+Status: Phases 1 to 6 implemented (`80fd423` + `f1d0a53`, `a15978c`, `d38e9c9`, `e5fc32e`, `4d0270a` plus review fixes; Phase 6 uncommitted). Phase 6 was built before real-use testing, at the owner's request; it is off by default (Settings, "Deeper debate"). Default model: `gpt-6.1-terra` (checked against OpenAI's model page on 2026-12-11: Chat Completions, streaming, structured outputs). Phase 4 sends `response_format` only to models that `supportsJsonSchema()`; for `gpt-4` the schema lives in the prompt and `parseVerdict` is the only guard. Written 2026-12-10 against commit `959741e`.
 
 This plan fixes the nine findings of the debate-engine audit, plus two defects found while reading the code for this plan (no cancellation, and a progress bar labelled "consensus").
 
