@@ -106,13 +106,14 @@
                     </div>
                     <div class="consensus-container">
                         <div id="status-message" class="status-message">Council is debating...</div>
-                        <div class="consensus-label" data-i18n="consensusLabel">COUNCIL CONSENSUS</div>
+                        <div class="consensus-label" data-i18n="progress_label">DEBATE PROGRESS</div>
                         <div class="consensus-bar-wrapper">
                             <div id="consensus-bar" class="consensus-bar"></div>
                             <span id="consensus-percentage" class="consensus-percentage">0%</span>
                         </div>
                     </div>
                     <div id="arena" class="arena"></div>
+                    <p class="ai-disclaimer" data-i18n="disclaimer_ai">AI interpretation of each thinker's ideas. These are not their real statements.</p>
                     <div class="debate-footer">
                         <div id="current-speaker" class="current-speaker"></div>
                         <button id="debate-back" class="btn-secondary" data-i18n="back_button">Back</button>
@@ -131,24 +132,8 @@
                         <div class="chart-container">
                             <canvas id="insightChart"></canvas>
                         </div>
-                        <div class="dimension-legend">
-                            <div class="legend-item">
-                                <span class="legend-color" style="background: #00f2ff;"></span>
-                                <span class="legend-label"><strong>Logic:</strong> Rational analysis and systematic thinking</span>
-                            </div>
-                            <div class="legend-item">
-                                <span class="legend-color" style="background: #ffd700;"></span>
-                                <span class="legend-label"><strong>Ethics:</strong> Moral reasoning and value-based judgment</span>
-                            </div>
-                            <div class="legend-item">
-                                <span class="legend-color" style="background: #ff00ff;"></span>
-                                <span class="legend-label"><strong>Empathy:</strong> Emotional intelligence and human understanding</span>
-                            </div>
-                            <div class="legend-item">
-                                <span class="legend-color" style="background: #ff4444;"></span>
-                                <span class="legend-label"><strong>Action:</strong> Practical application and decisive execution</span>
-                            </div>
-                        </div>
+                        <!-- Filled by renderDimensionLegend() with the verdict's scores and reasons -->
+                        <div class="dimension-legend"></div>
                     </div>
                     
                     <div id="verdict-content" class="verdict-content"></div>

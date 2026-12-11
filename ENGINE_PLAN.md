@@ -1,6 +1,6 @@
 # Synapse debate engine: fix plan
 
-Status: Phases 1 to 3 implemented (`80fd423` + `f1d0a53`, `a15978c`, `d38e9c9` plus review fixes); Phases 4 to 6 open. Written 2026-12-10 against commit `959741e`.
+Status: Phases 1 to 4 implemented (`80fd423` + `f1d0a53`, `a15978c`, `d38e9c9` plus review fixes, Phase 4 uncommitted); Phases 5 and 6 open. Phase 4 sends `response_format` only to models that `supportsJsonSchema()`; for `gpt-4` the schema lives in the prompt and `parseVerdict` is the only guard. Written 2026-12-10 against commit `959741e`.
 
 This plan fixes the nine findings of the debate-engine audit, plus two defects found while reading the code for this plan (no cancellation, and a progress bar labelled "consensus").
 

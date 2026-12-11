@@ -59,11 +59,25 @@ const translations = {
         error_format: "The reply wasn't in the expected format. Please try again.",
         error_unknown: "The request failed.",
         status_debating: "Council is debating...",
-        status_analyzing: "Analyzing historical context...",
-        status_drafting: "Drafting final verdict...",
-        status_consensus: "Consensus reached",
         status_speaking: "Speaking",
         round_label: "Round",
+        progress_label: "DEBATE PROGRESS",
+        verdict_safety: "Please note",
+        verdict_recommendation: "Recommendation",
+        verdict_reasoning: "Why",
+        verdict_strongest_for: "Strongest case for",
+        verdict_strongest_against: "Strongest case against",
+        verdict_disagreement: "Where the council split",
+        verdict_next_step: "Next step",
+        verdict_would_change: "What would change this",
+        verdict_fallback_note: "The verdict came back in an unexpected format, so it is shown as written, without scores.",
+        dim_logic: "Logic",
+        dim_ethics: "Ethics",
+        dim_empathy: "Empathy",
+        dim_action: "Action",
+        disclaimer_ai: "AI interpretation of each thinker's ideas. These are not their real statements.",
+        copy: "Copy",
+        copied: "Copied!",
         status_complete: "Debate complete",
         
         preset_disruptor: "Disruptor Mode",
@@ -71,7 +85,7 @@ const translations = {
         preset_logic: "Logic Mode",
         back_button: "Back",
         arena_title: "The Arena",
-        consensusLabel: "COUNCIL CONSENSUS",
+        consensusLabel: "Council agreement",
         dimensions_title: "Analytical Dimensions",
         change_council: "Change Council",
         status_initializing: "Initializing debate...",
@@ -119,11 +133,25 @@ const translations = {
         error_format: "Η απάντηση δεν είχε τη μορφή που αναμενόταν. Δοκιμάστε ξανά.",
         error_unknown: "Το αίτημα απέτυχε.",
         status_debating: "Το Συμβούλιο συζητά...",
-        status_analyzing: "Ανάλυση ιστορικού πλαισίου...",
-        status_drafting: "Σύνταξη τελικής ετυμηγορίας...",
-        status_consensus: "Επετεύχθη συναίνεση",
         status_speaking: "Μιλά",
         round_label: "Γύρος",
+        progress_label: "ΠΡΟΟΔΟΣ ΣΥΖΗΤΗΣΗΣ",
+        verdict_safety: "Σημαντικό",
+        verdict_recommendation: "Σύσταση",
+        verdict_reasoning: "Αιτιολόγηση",
+        verdict_strongest_for: "Το ισχυρότερο επιχείρημα υπέρ",
+        verdict_strongest_against: "Το ισχυρότερο επιχείρημα κατά",
+        verdict_disagreement: "Πού διχάστηκε το συμβούλιο",
+        verdict_next_step: "Επόμενο βήμα",
+        verdict_would_change: "Τι θα άλλαζε την ετυμηγορία",
+        verdict_fallback_note: "Η ετυμηγορία επέστρεψε σε μη αναμενόμενη μορφή, οπότε εμφανίζεται όπως γράφτηκε, χωρίς βαθμολογίες.",
+        dim_logic: "Λογική",
+        dim_ethics: "Ηθική",
+        dim_empathy: "Ενσυναίσθηση",
+        dim_action: "Δράση",
+        disclaimer_ai: "Ερμηνεία των ιδεών κάθε στοχαστή από τεχνητή νοημοσύνη. Δεν είναι πραγματικές δηλώσεις τους.",
+        copy: "Αντιγραφή",
+        copied: "Αντιγράφηκε!",
         status_complete: "Η συζήτηση ολοκληρώθηκε",
         
         preset_disruptor: "ΑΝΑΤΡΕΠΤΙΚΗ ΣΚΕΨΗ",
@@ -131,7 +159,7 @@ const translations = {
         preset_logic: "ΛΟΓΙΚΗ",
         back_button: "ΠΙΣΩ",
         arena_title: "Η Αρένα",
-        consensusLabel: "ΣΥΝΑΙΝΕΣΗ ΣΥΜΒΟΥΛΙΟΥ",
+        consensusLabel: "Συμφωνία συμβουλίου",
         dimensions_title: "Αναλυτικές Διαστάσεις",
         change_council: "ΑΛΛΑΓΗ ΣΥΜΒΟΥΛΙΟΥ",
         status_initializing: "Έναρξη αντιπαράθεσης...",
@@ -301,6 +329,7 @@ const state = {
     selectedThinkers: [],
     debateMessages: [],
     verdict: '',
+    verdictData: null, // checked verdict object from parseVerdict, or null
     isPaused: false,
     userHasScrolled: false,
     lastScrollTop: 0,
@@ -519,17 +548,9 @@ function updateConsensus(progress) {
         fillElement.style.width = `${clampedProgress}%`;
     }
     
-    // Update status message based on progress
+    // This bar is debate progress, not agreement; the verdict reports agreement separately.
     if (elements.statusMessage) {
-        if (clampedProgress < 33) {
-            elements.statusMessage.textContent = tr('status_debating');
-        } else if (clampedProgress < 66) {
-            elements.statusMessage.textContent = tr('status_analyzing');
-        } else if (clampedProgress < 100) {
-            elements.statusMessage.textContent = tr('status_drafting');
-        } else {
-            elements.statusMessage.textContent = tr('status_consensus');
-        }
+        elements.statusMessage.textContent = tr(clampedProgress < 100 ? 'status_debating' : 'status_complete');
         elements.statusMessage.classList.toggle('is-done', clampedProgress >= 100);
     }
     
@@ -884,7 +905,8 @@ class ApiError extends Error {
 
 // Yields text deltas. `onFinish(reason)` is called with the stream's finish_reason
 // ('stop', 'length', ...), so a truncated reply is reported, not thrown.
-async function* openaiStream({ messages, maxTokens, temperature, signal, onFinish }) {
+// `schema` ({ name, schema }) asks for strict JSON output where the model supports it.
+async function* openaiStream({ messages, maxTokens, temperature, schema, signal, onFinish }) {
     const apiKey = getApiKey();
     if (!apiKey) throw new ApiError('no_key');
 
@@ -901,6 +923,9 @@ async function* openaiStream({ messages, maxTokens, temperature, signal, onFinis
                 messages,
                 stream: true,
                 ...SynapseEngine.modelParams(CONFIG.MODEL, { maxTokens, temperature }),
+                ...(schema && SynapseEngine.supportsJsonSchema(CONFIG.MODEL)
+                    ? { response_format: { type: 'json_schema', json_schema: { name: schema.name, strict: true, schema: schema.schema } } }
+                    : {}),
             }),
             signal,
         });
@@ -1023,14 +1048,14 @@ async function startDebate() {
         
         elements.currentSpeaker.textContent = tr('status_verdict');
         run.status = 'judging';
-        const verdict = await generateVerdict(signal);
+        const result = await requestVerdict(signal, lang);
         signal.throwIfAborted();
 
         // Show verdict phase (fade-in animation handled by CSS)
         showPhase('verdict');
-        
+
         // Display verdict and trigger Insight Map reveal
-        displayVerdict(verdict);
+        renderVerdict(result);
         
         // Set data attribute for print footer
         if (elements.mainContent) {
@@ -1189,57 +1214,32 @@ function removeThinkerCardHighlight() {
     });
 }
 
-async function generateVerdict(signal) {
-    // Ensure we read the current language from localStorage or global variable
-    const activeLang = localStorage.getItem('selectedLang') || currentLang || 'EN';
-    
-    const thinkerNames = state.selectedThinkers.map(t => t.name).join(', ');
-    
-    // Get debate text from arena if messages aren't stored
-    let debateSummary = '';
-    if (state.debateMessages.length > 0) {
-        debateSummary = state.debateMessages.map(m => 
-            `${m.speaker}: ${m.text}`
-        ).join('\n\n');
-    } else {
-        // Fallback: extract from arena
-        const messages = Array.from(elements.arena.querySelectorAll('.debate-message'));
-        debateSummary = messages.map(msg => {
-            const speaker = msg.querySelector('.debate-speaker').textContent;
-            const text = msg.querySelector('.debate-text').textContent;
-            return `${speaker}: ${text}`;
-        }).join('\n\n');
-    }
-    
-    const langInstruction = activeLang === 'GR' 
-        ? 'CRITICAL LANGUAGE RULE: Respond STRICTLY in Greek (Ελληνικά). The entire verdict must be in Greek, including all analysis, insights, and conclusions.'
-        : 'CRITICAL LANGUAGE RULE: Respond STRICTLY in English. The entire verdict must be in English.';
-    
-    const systemPrompt = `You are a synthesizer of great ideas. Provide clear, actionable insights. ${langInstruction}`;
-    
-    const prompt = `Based on this debate between ${thinkerNames}:\n\n${debateSummary}\n\nQuestion: ${state.question}\n\nProvide a concise, insightful verdict that synthesizes the key insights from the debate. Highlight the most valuable perspectives and actionable takeaways.\n\nIMPORTANT: Format your response with a clear "FINAL VERDICT:" section header followed by the verdict text.`;
-    
-    const text = await openaiText({
-        messages: [
-            { role: 'system', content: systemPrompt },
-            { role: 'user', content: prompt },
-        ],
-        temperature: 0.7,
-        maxTokens: 1000,
-        signal,
-        onFinish: (reason) => {
-            if (reason === 'length') showNotice(tr('error_truncated'));
-        },
+// Strict-JSON verdict checked by SynapseEngine.parseVerdict, with one retry. Resolves to
+// { verdict, text }: verdict is the checked object, or null when both attempts failed, in which
+// case text is the raw reply and the UI shows it without scores.
+async function requestVerdict(signal, lang) {
+    const messages = SynapseEngine.buildVerdictMessages({
+        question: state.question, thinkers: state.selectedThinkers, transcript: state.debateMessages, lang,
     });
-    let verdictText = text.replace(/---+/g, '');
-    
-    // Extract verdict text if it has a "FINAL VERDICT:" marker
-    const verdictMatch = verdictText.match(/FINAL\s+VERDICT[:\-]?\s*(.+)/is);
-    if (verdictMatch) {
-        verdictText = verdictMatch[1].trim();
+    let text = '';
+    for (let attempt = 0; attempt < 2; attempt++) {
+        let truncated = false;
+        text = await openaiText({
+            messages,
+            temperature: 0.3,
+            maxTokens: lang === 'GR' ? 2500 : 1500,
+            schema: { name: 'verdict', schema: SynapseEngine.VERDICT_SCHEMA },
+            signal,
+            onFinish: (reason) => { truncated = reason === 'length'; },
+        });
+        try {
+            return { verdict: SynapseEngine.parseVerdict(text), text };
+        } catch (error) {
+            if (!(error instanceof SynapseEngine.VerdictFormatError)) throw error;
+            if (truncated && attempt === 1) showNotice(tr('error_truncated'));
+        }
     }
-    
-    return verdictText;
+    return { verdict: null, text };
 }
 
 function initDebatePhase() {
@@ -1276,85 +1276,42 @@ function initDebatePhase() {
 // Verdict Phase
 // ============================================
 
-function analyzeDebateDimensions() {
-    // Analyze debate messages to calculate dimension scores
-    let logicScore = 0;
-    let ethicsScore = 0;
-    let empathyScore = 0;
-    let actionScore = 0;
-    
-    const logicKeywords = ['logic', 'rational', 'systematic', 'analysis', 'reason', 'evidence', 'data', 'proof', 'calculate', 'method', 'system', 'structure', 'framework', 'model', 'theorem'];
-    const ethicsKeywords = ['ethics', 'moral', 'value', 'right', 'wrong', 'justice', 'fair', 'principle', 'virtue', 'duty', 'good', 'bad', 'should', 'ought', 'responsibility'];
-    const empathyKeywords = ['empathy', 'emotion', 'feel', 'understand', 'human', 'compassion', 'care', 'connection', 'relationship', 'heart', 'people', 'experience', 'suffering', 'joy', 'love'];
-    const actionKeywords = ['action', 'execute', 'implement', 'do', 'act', 'practice', 'apply', 'build', 'create', 'make', 'start', 'begin', 'move', 'change', 'transform'];
-    
-    // Analyze all debate messages
-    const messagesToAnalyze = state.debateMessages.length > 0 
-        ? state.debateMessages 
-        : Array.from(elements.arena.querySelectorAll('.debate-message')).map(msg => ({
-            text: msg.querySelector('.debate-text')?.textContent || ''
-        }));
-    
-    messagesToAnalyze.forEach(msg => {
-        const text = (msg.text || '').toLowerCase();
-        const wordCount = text.split(/\s+/).length;
-        
-        // Count keyword matches (weighted)
-        const logicMatches = logicKeywords.reduce((sum, kw) => sum + (text.split(kw).length - 1), 0);
-        const ethicsMatches = ethicsKeywords.reduce((sum, kw) => sum + (text.split(kw).length - 1), 0);
-        const empathyMatches = empathyKeywords.reduce((sum, kw) => sum + (text.split(kw).length - 1), 0);
-        const actionMatches = actionKeywords.reduce((sum, kw) => sum + (text.split(kw).length - 1), 0);
-        
-        // Weight by word count and matches
-        logicScore += (logicMatches * 15) + (wordCount * 0.2);
-        ethicsScore += (ethicsMatches * 15) + (wordCount * 0.2);
-        empathyScore += (empathyMatches * 15) + (wordCount * 0.2);
-        actionScore += (actionMatches * 15) + (wordCount * 0.2);
-    });
-    
-    // Normalize scores to 0-100 range with better distribution
-    const maxScore = Math.max(logicScore, ethicsScore, empathyScore, actionScore, 1);
-    logicScore = Math.min(100, (logicScore / maxScore) * 100);
-    ethicsScore = Math.min(100, (ethicsScore / maxScore) * 100);
-    empathyScore = Math.min(100, (empathyScore / maxScore) * 100);
-    actionScore = Math.min(100, (actionScore / maxScore) * 100);
-    
-    // Ensure minimum values for visibility (but allow natural variation)
-    const minValue = 15;
-    logicScore = Math.max(minValue, logicScore);
-    ethicsScore = Math.max(minValue, ethicsScore);
-    empathyScore = Math.max(minValue, empathyScore);
-    actionScore = Math.max(minValue, actionScore);
-    
+const DIMENSION_COLORS = { logic: '#00f2ff', ethics: '#ffd700', empathy: '#ff00ff', action: '#ff4444' };
+
+// Translated headings for the verdict sections, shared by the page and formatVerdictText().
+function verdictLabels() {
     return {
-        logic: Math.round(logicScore),
-        ethics: Math.round(ethicsScore),
-        empathy: Math.round(empathyScore),
-        action: Math.round(actionScore)
+        safety: tr('verdict_safety'),
+        recommendation: tr('verdict_recommendation'),
+        reasoning: tr('verdict_reasoning'),
+        strongest_for: tr('verdict_strongest_for'),
+        strongest_against: tr('verdict_strongest_against'),
+        disagreement: tr('verdict_disagreement'),
+        next_step: tr('verdict_next_step'),
+        would_change: tr('verdict_would_change'),
     };
 }
 
-function createInsightChart() {
+// Radar chart of the verdict's own dimension scores (0-100 each, judged independently).
+function createInsightChart(dimensions) {
     if (!elements.insightChart || typeof Chart === 'undefined') {
         return null;
     }
-    
-    const dimensions = analyzeDebateDimensions();
-    
+
     const ctx = elements.insightChart.getContext('2d');
-    
+
     // Destroy existing chart if it exists
     if (window.insightChartInstance) {
         window.insightChartInstance.destroy();
     }
-    
+
     window.insightChartInstance = new Chart(ctx, {
         type: 'radar',
         data: {
-            labels: ['Logic', 'Ethics', 'Empathy', 'Action'],
+            labels: SynapseEngine.DIMENSIONS.map(d => tr('dim_' + d)),
             datasets: [{
-                label: 'Analytical Dimensions',
-                data: [dimensions.logic, dimensions.ethics, dimensions.empathy, dimensions.action],
+                label: tr('dimensions_title'),
+                data: SynapseEngine.DIMENSIONS.map(d => dimensions[d].score),
                 backgroundColor: 'rgba(16, 185, 129, 0.2)',
                 borderColor: '#10b981',
                 borderWidth: 3,
@@ -1383,7 +1340,7 @@ function createInsightChart() {
                     padding: 12,
                     callbacks: {
                         label: function(context) {
-                            return context.label + ': ' + context.parsed.r + '%';
+                            return context.label + ': ' + context.parsed.r;
                         }
                     }
                 }
@@ -1425,141 +1382,169 @@ function createInsightChart() {
             }
         }
     });
-    
+
     return window.insightChartInstance;
 }
 
-function displayVerdict(verdict) {
-    if (!verdict || verdict.trim() === '') {
-        elements.verdictContent.innerHTML = `
-            <div class="verdict-text">Unable to generate verdict. Please try again.</div>
-        `;
-        return;
+// One legend row per dimension: its colour, label, score and the verdict's one-line reason.
+function renderDimensionLegend(dimensions) {
+    const legend = document.querySelector('.dimension-legend');
+    if (!legend) return;
+    legend.textContent = '';
+    for (const d of SynapseEngine.DIMENSIONS) {
+        const row = document.createElement('div');
+        row.className = 'legend-item';
+        const swatch = document.createElement('span');
+        swatch.className = 'legend-color';
+        swatch.style.background = DIMENSION_COLORS[d];
+        const label = document.createElement('span');
+        label.className = 'legend-label';
+        const name = document.createElement('strong');
+        name.textContent = `${tr('dim_' + d)} ${dimensions[d].score}:`;
+        label.append(name, ' ' + dimensions[d].reason);
+        row.append(swatch, label);
+        legend.appendChild(row);
     }
-    
-    if (!elements.verdictContent) {
-        return;
+}
+
+function el(tag, className, text) {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+}
+
+// Writes the verdict phase from requestVerdict()'s result. With a checked verdict: sections,
+// safety callout, agreement meter and Insight Map. Without one: the raw reply and a note,
+// and no scores at all (nothing is shown that the model did not produce).
+function renderVerdict({ verdict, text }) {
+    const content = elements.verdictContent;
+    if (!content) return;
+    const labels = verdictLabels();
+    state.verdictData = verdict;
+    state.verdict = verdict ? SynapseEngine.formatVerdictText(verdict, labels) : String(text || '').trim();
+    content.textContent = '';
+
+    const actionsBar = el('div', 'verdict-header-actions');
+    const copyButton = el('button', 'btn-copy');
+    copyButton.id = 'copy-verdict';
+    copyButton.type = 'button';
+    copyButton.title = tr('copy');
+    const copyText = el('span', 'copy-text', tr('copy'));
+    copyButton.append(el('span', 'copy-icon', '📋'), copyText);
+    actionsBar.appendChild(copyButton);
+    content.appendChild(actionsBar);
+
+    const body = el('div', 'verdict-text');
+    if (verdict) {
+        if (verdict.safety_note) {
+            const callout = el('div', 'verdict-safety');
+            callout.setAttribute('role', 'note');
+            callout.append(el('strong', null, labels.safety), el('p', null, verdict.safety_note));
+            body.appendChild(callout);
+        }
+        const sections = [
+            ['recommendation', verdict.recommendation],
+            ['reasoning', verdict.reasoning],
+            ['strongest_for', `${verdict.strongest_for.thinker}: ${verdict.strongest_for.point}`],
+            ['strongest_against', `${verdict.strongest_against.thinker}: ${verdict.strongest_against.point}`],
+            ['disagreement', verdict.disagreement],
+            ['next_step', verdict.next_step],
+            ['would_change', verdict.would_change],
+        ];
+        for (const [key, value] of sections) {
+            const section = el('section', 'verdict-section');
+            section.append(el('h3', 'verdict-heading', labels[key]), el('p', null, value));
+            body.appendChild(section);
+        }
+        const meter = el('div', 'verdict-agreement');
+        const bar = el('div', 'verdict-agreement-bar');
+        const fill = el('div', 'verdict-agreement-fill');
+        fill.style.width = `${verdict.agreement}%`;
+        bar.appendChild(fill);
+        meter.append(el('span', 'verdict-agreement-label', tr('consensusLabel')), bar,
+            el('span', 'verdict-agreement-value', `${verdict.agreement}%`));
+        body.appendChild(meter);
+    } else {
+        body.append(el('p', 'verdict-fallback-note', tr('verdict_fallback_note')), el('p', 'verdict-raw', state.verdict));
     }
-    
-    // Clean and prepare verdict text - preserve line breaks
-    const cleanedVerdict = verdict.trim().replace(/---+/g, '');
-    const verdictText = escapeHtml(cleanedVerdict).replace(/\n/g, '<br>');
-    
-    elements.verdictContent.innerHTML = `
-        <div class="verdict-header-actions">
-            <button id="copy-verdict" class="btn-copy" title="Copy to Clipboard">
-                <span class="copy-icon">📋</span>
-                <span class="copy-text">Copy</span>
-            </button>
-        </div>
-        <div class="verdict-text">${verdictText}</div>
-        <div class="verdict-seal">
-            <div>SYNAPSE COUNCIL</div>
-            <div class="verdict-signature">CERTIFIED ANALYSIS</div>
-        </div>
-    `;
-    
+    content.appendChild(body);
+    content.appendChild(el('p', 'ai-disclaimer', tr('disclaimer_ai')));
+
+    const seal = el('div', 'verdict-seal');
+    seal.append(el('div', null, 'SYNAPSE COUNCIL'), el('div', 'verdict-signature', 'CERTIFIED ANALYSIS'));
+    content.appendChild(seal);
+
     // Show verdict actions (Export PDF and New Inquiry buttons)
     const verdictActions = document.getElementById('verdict-actions');
     if (verdictActions) {
         verdictActions.style.display = 'flex';
     }
-    
-    // Event delegation in initVerdictPhase handles new-inquiry-btn clicks
-    
-    // Add copy to clipboard functionality
-    const copyButton = elements.verdictContent.querySelector('#copy-verdict');
-    if (copyButton) {
-        copyButton.addEventListener('click', async () => {
-            try {
-                await navigator.clipboard.writeText(cleanedVerdict);
-                copyButton.classList.add('copied');
-                copyButton.querySelector('.copy-text').textContent = 'Copied!';
-                setTimeout(() => {
-                    copyButton.classList.remove('copied');
-                    copyButton.querySelector('.copy-text').textContent = 'Copy';
-                }, 2000);
-            } catch (err) {
-                // Fallback for older browsers
-                const textArea = document.createElement('textarea');
-                textArea.value = cleanedVerdict;
-                document.body.appendChild(textArea);
-                textArea.select();
-                document.execCommand('copy');
-                document.body.removeChild(textArea);
-                copyButton.classList.add('copied');
-                copyButton.querySelector('.copy-text').textContent = 'Copied!';
-                setTimeout(() => {
-                    copyButton.classList.remove('copied');
-                    copyButton.querySelector('.copy-text').textContent = 'Copy';
-                }, 2000);
-            }
-        });
-    }
-    
+
+    copyButton.addEventListener('click', async () => {
+        try {
+            await navigator.clipboard.writeText(state.verdict);
+        } catch (err) {
+            // Fallback for older browsers
+            const textArea = document.createElement('textarea');
+            textArea.value = state.verdict;
+            document.body.appendChild(textArea);
+            textArea.select();
+            document.execCommand('copy');
+            document.body.removeChild(textArea);
+        }
+        copyButton.classList.add('copied');
+        copyText.textContent = tr('copied');
+        setTimeout(() => {
+            copyButton.classList.remove('copied');
+            copyText.textContent = tr('copy');
+        }, 2000);
+    });
+
     // Force reflow to ensure height calculation
-    elements.verdictContent.style.height = 'auto';
-    elements.verdictContent.style.maxHeight = 'none';
-    
-    // Ensure the text element also expands
-    const verdictTextElement = elements.verdictContent.querySelector('.verdict-text');
-    if (verdictTextElement) {
-        verdictTextElement.style.height = 'auto';
-        verdictTextElement.style.maxHeight = 'none';
-        verdictTextElement.style.overflow = 'visible';
-    }
-    
-    state.verdict = cleanedVerdict;
-    
+    content.style.height = 'auto';
+    content.style.maxHeight = 'none';
+
     // Set future era when verdict is revealed
     setFutureEra();
-    
-    // Big Reveal: Hide Insight Map initially, then reveal it with verdict simultaneously
+
     const analyticalDimensions = document.querySelector('.analytical-dimensions');
+    if (!verdict) {
+        // No checked scores: no chart, rather than a chart of invented numbers.
+        if (analyticalDimensions) analyticalDimensions.style.display = 'none';
+        if (window.insightChartInstance) {
+            window.insightChartInstance.destroy();
+            window.insightChartInstance = null;
+        }
+        content.style.animation = 'verdict-fade-in-up 1s ease forwards';
+        return;
+    }
+
+    // Big Reveal: Insight Map and verdict appear together.
     if (analyticalDimensions) {
+        analyticalDimensions.style.display = '';
         analyticalDimensions.style.opacity = '0';
         analyticalDimensions.style.transform = 'translateY(20px)';
         analyticalDimensions.style.transition = 'none';
     }
-    
-    // Create Insight Map immediately (chart creation is fast)
-    createInsightChart();
-    
-    // Reveal both Verdict and Insight Map simultaneously after a brief moment
-    // This ensures they appear together right after consensus hits 100%
+    createInsightChart(verdict.dimensions);
+    renderDimensionLegend(verdict.dimensions);
+
     requestAnimationFrame(() => {
         if (analyticalDimensions) {
             analyticalDimensions.style.transition = 'opacity 0.8s ease, transform 0.8s ease';
             analyticalDimensions.style.opacity = '1';
             analyticalDimensions.style.transform = 'translateY(0)';
         }
-        
-        // Add fade-in-up animation to verdict content
-        if (elements.verdictContent) {
-            elements.verdictContent.style.animation = 'verdict-fade-in-up 1s ease forwards, verdict-shimmer 3s ease-in-out 1s infinite';
-        }
-        
-        // Auto-scroll to Insight Map after reveal animation completes
-        // Only happens once when analysis is complete
+        content.style.animation = 'verdict-fade-in-up 1s ease forwards, verdict-shimmer 3s ease-in-out 1s infinite';
+
+        // Scroll to the Insight Map once the reveal has played.
         setTimeout(() => {
-            const insightChart = document.getElementById('insightChart');
-            const analyticalDimensionsSection = document.querySelector('.analytical-dimensions');
-            
-            if (insightChart || analyticalDimensionsSection) {
-                const targetElement = analyticalDimensionsSection || insightChart;
-                const targetPosition = targetElement.offsetTop - 100; // 100px offset for breathing room
-                
-                // Mobile-friendly scroll: use smaller offset on mobile
-                const isMobile = window.innerWidth <= 768;
-                const scrollOffset = isMobile ? 50 : 100;
-                const finalPosition = targetElement.offsetTop - scrollOffset;
-                
-                window.scrollTo({
-                    top: finalPosition,
-                    behavior: 'smooth'
-                });
-            }
-        }, 1500); // Increased delay so user can see Consensus Bar at 100% for a satisfying moment
+            const target = document.querySelector('.analytical-dimensions');
+            if (!target) return;
+            const scrollOffset = window.innerWidth <= 768 ? 50 : 100;
+            window.scrollTo({ top: target.offsetTop - scrollOffset, behavior: 'smooth' });
+        }, 1500);
     });
 }
 
@@ -1621,6 +1606,7 @@ function resetApp(showConfirmation = false) {
     state.question = '';
     state.debateMessages = [];
     state.verdict = '';
+    state.verdictData = null;
     state.isPaused = false;
 
     // Clear auto-start timeout
@@ -1681,6 +1667,7 @@ function performReset() {
         state.question = '';
         state.debateMessages = [];
         state.verdict = '';
+        state.verdictData = null;
         state.isPaused = false;
         state.userHasScrolled = false;
         state.lastScrollTop = 0;
@@ -2244,14 +2231,13 @@ function exportToPDF(event) {
         
         ${chartImage ? `
         <div class="chart-section">
-            <span class="label">Analytical Dimensions</span>
+            <span class="label">${escapeHtml(tr('dimensions_title'))}</span>
             <img src="${chartImage}" alt="Insight Chart" class="chart-image" style="max-width: 100%; height: auto; display: block; margin: 15px auto;" />
+            ${state.verdictData ? `
             <div class="dimension-legend-pdf">
-                <div class="legend-item-pdf"><strong>Logic:</strong> Rational analysis and systematic thinking</div>
-                <div class="legend-item-pdf"><strong>Ethics:</strong> Moral reasoning and value-based judgment</div>
-                <div class="legend-item-pdf"><strong>Empathy:</strong> Emotional intelligence and human understanding</div>
-                <div class="legend-item-pdf"><strong>Action:</strong> Practical application and decisive execution</div>
-            </div>
+                ${SynapseEngine.DIMENSIONS.map(d => `<div class="legend-item-pdf"><strong>${escapeHtml(tr('dim_' + d))} ${state.verdictData.dimensions[d].score}:</strong> ${escapeHtml(state.verdictData.dimensions[d].reason)}</div>`).join('')}
+                <div class="legend-item-pdf"><strong>${escapeHtml(tr('consensusLabel'))}:</strong> ${state.verdictData.agreement}%</div>
+            </div>` : ''}
         </div>
         ` : ''}
         
@@ -2269,6 +2255,7 @@ function exportToPDF(event) {
             <span class='label'>The Final Verdict:</span>
             <div class='verdict-text-pdf'>${escapeHtml(finalVerdict)}</div>
         </div>
+        <p style="font-size: 9pt; color: #666; text-align: center; margin-top: 20px;">${escapeHtml(tr('disclaimer_ai'))}</p>
     </div>
     
     <div class="certified-seal">

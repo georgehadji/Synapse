@@ -4,6 +4,9 @@
 //   mode 'ok'                  streamed debate / verdict
 //   mode 'truncated'           debate ends with finish_reason 'length'
 //   mode 'truncatedverdict'    verdict ends with finish_reason 'length'
+//   mode 'badverdict'          every verdict reply is not JSON (the fallback shows)
+//   mode 'badverdictonce'      first verdict reply is not JSON, the retry is valid
+//   mode 'safetyverdict'       valid verdict with a safety_note
 //   mode 'cutoff'              debate stream closes with no finish_reason and no [DONE]
 //   mode 'streamerror'         debate stream sends an error object mid-way
 //   mode 'badformat'           reply has no "[Name]:" lines
@@ -30,6 +33,24 @@
         '500': [500, { error: { message: 'The server had an error' } }],
         '403': [403, { error: { message: 'Country not supported' } }],
     };
+
+    function verdictText(systemPrompt, safety) {
+        const m = /thinker fields use one of these names exactly: (.+)/.exec(systemPrompt);
+        const names = m ? m[1].split('; ') : ['Thinker'];
+        const dim = (score, what) => ({ score, reason: `Mock reason: the debate leaned on ${what}.` });
+        return JSON.stringify({
+            recommendation: 'Mock recommendation for the test run.',
+            reasoning: 'Mock reasoning that ties the debate together.',
+            strongest_for: { thinker: names[0], point: 'Mock argument for.' },
+            strongest_against: { thinker: names[names.length - 1], point: 'Mock argument against.' },
+            disagreement: 'Mock split between the thinkers.',
+            next_step: 'Mock next step.',
+            would_change: 'Mock fact that would change it.',
+            dimensions: { logic: dim(80, 'logic'), ethics: dim(55, 'ethics'), empathy: dim(140, 'empathy'), action: dim(35, 'action') },
+            agreement: 62,
+            safety_note: safety ? 'Mock safety note: please talk to a professional.' : null,
+        });
+    }
 
     function debateText(systemPrompt) {
         const m = /Allowed names, exactly as written: (.+)/.exec(systemPrompt);
@@ -90,7 +111,11 @@
         }
         let text;
         if (kind === 'debate') text = mock.mode === 'badformat' ? 'No speakers here at all.' : debateText(system);
-        else text = 'FINAL VERDICT: Mock verdict text for the test run.';
+        else {
+            const nth = mock.calls.filter(c => c.kind === 'verdict').length;
+            const bad = mock.mode === 'badverdict' || (mock.mode === 'badverdictonce' && nth === 1);
+            text = bad ? 'FINAL VERDICT: Mock verdict text that is not JSON.' : verdictText(system, mock.mode === 'safetyverdict');
+        }
         const debateEnding = { truncated: 'length', cutoff: 'cutoff', streamerror: 'streamerror' }[mock.mode];
         let ending = kind === 'debate' && debateEnding ? debateEnding : 'stop';
         if (kind === 'verdict' && mock.mode === 'truncatedverdict') ending = 'length';

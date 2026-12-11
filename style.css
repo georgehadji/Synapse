@@ -1076,6 +1076,85 @@ body {
     overflow-wrap: break-word;
 }
 
+/* Structured verdict: sections, safety callout, agreement meter, disclaimer */
+.verdict-section + .verdict-section {
+    margin-top: 1.25rem;
+}
+
+.verdict-heading {
+    font-family: var(--font-sans);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 0.35rem;
+}
+
+.verdict-section p,
+.verdict-safety p {
+    margin: 0;
+}
+
+.verdict-safety {
+    border-left: 2px solid var(--error);
+    background: rgba(255, 68, 68, 0.08);
+    padding: 0.75rem 1rem;
+    margin-bottom: 1.5rem;
+    color: var(--text-primary);
+}
+
+.verdict-safety strong {
+    display: block;
+    font-family: var(--font-sans);
+    font-size: var(--fs-xs);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    margin-bottom: 0.25rem;
+}
+
+.verdict-agreement {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-top: 1.75rem;
+    font-family: var(--font-sans);
+    font-size: var(--fs-xs);
+    letter-spacing: 0.05em;
+    text-transform: uppercase;
+    color: var(--text-muted);
+}
+
+.verdict-agreement-bar {
+    flex: 1;
+    height: 4px;
+    background: var(--border-color);
+    border-radius: 2px;
+    overflow: hidden;
+}
+
+.verdict-agreement-fill {
+    height: 100%;
+    background: var(--accent);
+}
+
+.verdict-agreement-value {
+    color: var(--text-primary);
+    font-variant-numeric: tabular-nums;
+}
+
+.verdict-fallback-note,
+.ai-disclaimer {
+    font-family: var(--font-sans);
+    font-size: var(--fs-xs);
+    color: var(--text-muted);
+}
+
+.ai-disclaimer {
+    margin: 1rem 0 0;
+    text-align: center;
+}
+
 .verdict-seal {
     margin-top: 2.5rem;
     margin-bottom: 3rem;
