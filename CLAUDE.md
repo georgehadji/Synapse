@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Synapse is a static single-page web app: the user describes a dilemma, picks 3–5 historical thinkers ("Council"), and the app has OpenAI generate a debate between them followed by a final verdict. UI is bilingual (English/Greek).
 
-No build step, package manager, linter, or tests. Everything is `index.html` + `app.js` + `style.css`, loaded directly by the browser. Only external dependencies are Chart.js 4.4.0 (jsDelivr CDN) and Google Fonts (Inter, Playfair Display), both linked from `index.html`.
+No build step, package manager, or linter. Everything is `index.html` + `engine.js` + `app.js` + `style.css`, loaded directly by the browser. `engine.js` holds pure logic (no DOM, no fetch) and is tested with `node tests/engine.test.js`. `tests/mock-fetch.js` fakes OpenAI streaming for browser checks without a key (inject it manually; `index.html` never loads it). The in-progress redesign is described in `ENGINE_PLAN.md`. Only external dependencies are Chart.js 4.4.0 (jsDelivr CDN) and Google Fonts (Inter, Playfair Display), both linked from `index.html`.
 
 ## Running locally
 

@@ -49,6 +49,15 @@ const translations = {
         notice_clear_failed: "Couldn't clear the API key. Please try again.",
         error_label: "Error",
         error_no_key: "Add your OpenAI API key in Settings to begin.",
+        error_invalid_key: "OpenAI rejected the API key. Check it in Settings.",
+        error_quota: "Your OpenAI account is out of credit. Check your plan and billing.",
+        error_rate_limit: "Too many requests. Wait a moment and try again.",
+        error_model_unavailable: "The selected model isn't available for this API key.",
+        error_server: "OpenAI had a server problem. Please try again.",
+        error_network: "Couldn't reach OpenAI. Check your connection and try again.",
+        error_truncated: "The reply was cut off at the length limit.",
+        error_format: "The reply wasn't in the expected format. Please try again.",
+        error_unknown: "The request failed.",
         status_debating: "Council is debating...",
         status_analyzing: "Analyzing historical context...",
         status_drafting: "Drafting final verdict...",
@@ -99,6 +108,15 @@ const translations = {
         notice_clear_failed: "Δεν ήταν δυνατή η διαγραφή του κλειδιού API. Δοκιμάστε ξανά.",
         error_label: "Σφάλμα",
         error_no_key: "Προσθέστε το κλειδί API του OpenAI στις Ρυθμίσεις για να ξεκινήσετε.",
+        error_invalid_key: "Το OpenAI απέρριψε το κλειδί API. Ελέγξτε το στις Ρυθμίσεις.",
+        error_quota: "Ο λογαριασμός σας στο OpenAI δεν έχει υπόλοιπο. Ελέγξτε το πακέτο και τη χρέωση.",
+        error_rate_limit: "Πάρα πολλά αιτήματα. Περιμένετε λίγο και δοκιμάστε ξανά.",
+        error_model_unavailable: "Το επιλεγμένο μοντέλο δεν είναι διαθέσιμο για αυτό το κλειδί API.",
+        error_server: "Το OpenAI αντιμετώπισε πρόβλημα διακομιστή. Δοκιμάστε ξανά.",
+        error_network: "Δεν ήταν δυνατή η σύνδεση με το OpenAI. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.",
+        error_truncated: "Η απάντηση κόπηκε στο όριο μήκους.",
+        error_format: "Η απάντηση δεν είχε τη μορφή που αναμενόταν. Δοκιμάστε ξανά.",
+        error_unknown: "Το αίτημα απέτυχε.",
         status_debating: "Το Συμβούλιο συζητά...",
         status_analyzing: "Ανάλυση ιστορικού πλαισίου...",
         status_drafting: "Σύνταξη τελικής ετυμηγορίας...",
@@ -284,9 +302,23 @@ const state = {
     isPaused: false,
     userHasScrolled: false,
     lastScrollTop: 0,
-    isAnalysisComplete: false,
     autoStartTimeout: null, // Track auto-start timeout for cancellation
+    // Current debate run. status: idle | debating | judging | done | error
+    run: { id: 0, status: 'idle', controller: null },
 };
+
+// Starts a new run, cancelling any run still in flight.
+function beginRun() {
+    cancelRun();
+    state.run = { id: state.run.id + 1, status: 'debating', controller: new AbortController() };
+    return state.run;
+}
+
+// Aborts the in-flight run (fetch, typewriter, sleeps). Safe to call when idle.
+function cancelRun() {
+    if (state.run.controller) state.run.controller.abort();
+    state.run = { id: state.run.id, status: 'idle', controller: null };
+}
 
 // ============================================
 // DOM Elements
@@ -516,7 +548,7 @@ function updateConsensus(progress) {
     }
 }
 
-async function typewriterEffect(element, text, delay = CONFIG.TYPEWRITER_DELAY) {
+async function typewriterEffect(element, text, delay = CONFIG.TYPEWRITER_DELAY, signal) {
     // Clean text: remove triple or quadruple dashes
     const cleanedText = text.replace(/---+/g, '');
     
@@ -530,10 +562,8 @@ async function typewriterEffect(element, text, delay = CONFIG.TYPEWRITER_DELAY) 
     const initialScrollHeight = arena.scrollHeight;
     
     for (let i = 0; i < words.length; i++) {
-        if (state.isPaused) {
-            await waitForResume();
-        }
-        
+        await waitForResume(signal);
+
         const word = words[i];
         element.textContent += (i > 0 ? ' ' : '') + word;
         
@@ -552,25 +582,30 @@ async function typewriterEffect(element, text, delay = CONFIG.TYPEWRITER_DELAY) 
         
         // Variable delay: shorter for punctuation, longer for spaces
         const wordDelay = word.match(/[.,!?;:]/) ? delay * 0.5 : delay;
-        await sleep(wordDelay);
+        await sleep(wordDelay, signal);
     }
 }
 
-function sleep(ms) {
-    return new Promise(resolve => setTimeout(resolve, ms));
+// Both helpers reject with an AbortError as soon as `signal` aborts, so a cancelled run
+// stops at its next await and never writes to the page again.
+function sleep(ms, signal) {
+    return new Promise((resolve, reject) => {
+        if (signal && signal.aborted) return reject(new DOMException('Aborted', 'AbortError'));
+        const onAbort = () => {
+            clearTimeout(timer);
+            reject(new DOMException('Aborted', 'AbortError'));
+        };
+        const timer = setTimeout(() => {
+            if (signal) signal.removeEventListener('abort', onAbort);
+            resolve();
+        }, ms);
+        if (signal) signal.addEventListener('abort', onAbort, { once: true });
+    });
 }
 
-function waitForResume() {
-    return new Promise(resolve => {
-        const checkResume = () => {
-            if (!state.isPaused) {
-                resolve();
-            } else {
-                setTimeout(checkResume, 100);
-            }
-        };
-        checkResume();
-    });
+async function waitForResume(signal) {
+    if (signal) signal.throwIfAborted();
+    while (state.isPaused) await sleep(100, signal);
 }
 
 // ============================================
@@ -856,7 +891,95 @@ function updatePauseButton() {
     btn.title = label;
 }
 
+// ---------- OpenAI gateway ----------
+// One place for headers, SSE decoding and error mapping. Callers show tr('error_' + code).
+
+class ApiError extends Error {
+    constructor(code, detail) {
+        super(detail || code);
+        this.name = 'ApiError';
+        this.code = code;
+        this.detail = detail || '';
+    }
+}
+
+// Yields text deltas. `onFinish(reason)` is called with the stream's finish_reason
+// ('stop', 'length', ...), so a truncated reply is reported, not thrown.
+async function* openaiStream({ messages, maxTokens, temperature, signal, onFinish }) {
+    const apiKey = getApiKey();
+    if (!apiKey) throw new ApiError('no_key');
+
+    let response;
+    try {
+        response = await fetch(CONFIG.API_URL, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${apiKey}`,
+            },
+            body: JSON.stringify({
+                model: CONFIG.MODEL,
+                messages,
+                stream: true,
+                ...SynapseEngine.modelParams(CONFIG.MODEL, { maxTokens, temperature }),
+            }),
+            signal,
+        });
+    } catch (error) {
+        if (error.name === 'AbortError') throw error;
+        throw new ApiError('network');
+    }
+
+    if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        const detail = body && body.error && body.error.message;
+        throw new ApiError(SynapseEngine.classifyHttpError(response.status, body), detail);
+    }
+
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8');
+    const sse = SynapseEngine.createSseDecoder();
+    try {
+        while (true) {
+            let chunk;
+            try {
+                chunk = await reader.read();
+            } catch (error) {
+                if (error.name === 'AbortError') throw error;
+                throw new ApiError('network');
+            }
+            const events = chunk.done
+                ? sse.flush()
+                : sse.push(decoder.decode(chunk.value, { stream: true }));
+            for (const event of events) {
+                if (event.delta) yield event.delta;
+                if (event.finish && onFinish) onFinish(event.finish);
+                if (event.done) return;
+            }
+            if (chunk.done) return;
+        }
+    } finally {
+        reader.cancel().catch(() => {});
+    }
+}
+
+async function openaiText(request) {
+    let text = '';
+    for await (const delta of openaiStream(request)) text += delta;
+    return text;
+}
+
+function errorMessage(error) {
+    if (error instanceof ApiError) {
+        const base = tr('error_' + error.code);
+        return error.code === 'unknown' && error.detail ? `${base} ${error.detail}` : base;
+    }
+    return error.message || tr('error_unknown');
+}
+
 async function startDebate() {
+    const run = beginRun();
+    const signal = run.controller.signal;
     state.isPaused = false;
     updatePauseButton();
     state.debateMessages = [];
@@ -880,6 +1003,7 @@ async function startDebate() {
         changeCouncilBtn.textContent = tr('change_council');
         changeCouncilBtn.style.marginBottom = '1rem';
         changeCouncilBtn.addEventListener('click', () => {
+            cancelRun();
             showPhase('selection');
             if (selectionContainer) {
                 selectionContainer.style.display = 'flex';
@@ -893,26 +1017,13 @@ async function startDebate() {
     }
     changeCouncilBtn.style.display = 'block';
     
-    // Track user scroll to disable auto-scroll if they scroll up
-    elements.arena.addEventListener('scroll', () => {
-        const currentScrollTop = elements.arena.scrollTop;
-        if (currentScrollTop < state.lastScrollTop - 10) {
-            // User scrolled up
-            state.userHasScrolled = true;
-        } else if ((elements.arena.scrollTop + elements.arena.clientHeight) >= (elements.arena.scrollHeight - 50)) {
-            // User scrolled back to bottom
-            state.userHasScrolled = false;
-        }
-        state.lastScrollTop = currentScrollTop;
-    });
-    
     try {
-        const debateText = await generateDebate();
-        await displayDebate(debateText);
-        
+        const debateText = await generateDebate(signal);
+        await displayDebate(debateText, signal);
+
         // Ensure debate is 100% complete and consensus is at 100%
         updateConsensus(100);
-        await sleep(500); // Wait for any final animations
+        await sleep(500, signal); // Wait for any final animations
         
         // Clear verdict content before generating new verdict
         if (elements.verdictContent) {
@@ -928,8 +1039,10 @@ async function startDebate() {
         }
         
         elements.currentSpeaker.textContent = tr('status_verdict');
-        const verdict = await generateVerdict();
-        
+        run.status = 'judging';
+        const verdict = await generateVerdict(signal);
+        signal.throwIfAborted();
+
         // Show verdict phase (fade-in animation handled by CSS)
         showPhase('verdict');
         
@@ -940,24 +1053,22 @@ async function startDebate() {
         if (elements.mainContent) {
             elements.mainContent.setAttribute('data-year', new Date().getFullYear().toString());
         }
-        
+        run.status = 'done';
+
     } catch (error) {
-        // Critical error handling - show user-friendly message
+        // A cancelled run (Back, Change Council, New Inquiry) ends silently.
+        if (error.name === 'AbortError') return;
+        run.status = 'error';
         elements.arena.innerHTML += `
             <div class="debate-message is-error" role="alert">
                 <div class="debate-speaker">${tr('error_label')}</div>
-                <div class="debate-text">${escapeHtml(error.message || 'An error occurred during the debate. Please try again.')}</div>
+                <div class="debate-text">${escapeHtml(errorMessage(error))}</div>
             </div>
         `;
     }
 }
 
-async function generateDebate() {
-    const apiKey = getApiKey();
-    if (!apiKey) {
-        throw new Error(tr('error_no_key'));
-    }
-    
+async function generateDebate(signal) {
     // Ensure we read the current language from localStorage or global variable
     const activeLang = localStorage.getItem('selectedLang') || currentLang || 'EN';
     
@@ -1014,42 +1125,20 @@ Example structure:
 
 Generate the debate now. Make it dynamic, engaging, and ensure thinkers are responding to each other, not just stating their views once.`;
     
-    const response = await fetch(CONFIG.API_URL, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${apiKey}`,
+    const text = await openaiText({
+        messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: userPrompt },
+        ],
+        temperature: 0.85,
+        maxTokens: 4000,
+        signal,
+        onFinish: (reason) => {
+            if (reason === 'length') showNotice(tr('error_truncated'));
         },
-        body: JSON.stringify({
-            model: CONFIG.MODEL,
-            messages: [
-                { role: 'system', content: systemPrompt },
-                { role: 'user', content: userPrompt },
-            ],
-            temperature: 0.85,
-            max_tokens: 4000,
-        }),
     });
-    
-    if (!response.ok) {
-        const errorData = await response.json().catch(() => ({ error: { message: 'Unknown error' } }));
-        const errorMessage = errorData.error?.message || `HTTP ${response.status}: ${response.statusText}`;
-        
-        // Provide helpful error messages
-        if (response.status === 401) {
-            throw new Error('Invalid API key. Please check your OpenAI API key.');
-        } else if (response.status === 429) {
-            throw new Error('Rate limit exceeded. Please try again in a moment.');
-        } else if (response.status === 500) {
-            throw new Error('OpenAI server error. Please try again.');
-        } else {
-            throw new Error(`Failed to generate debate: ${errorMessage}`);
-        }
-    }
-    
-    const data = await response.json();
     // Clean text: remove triple or quadruple dashes
-    return data.choices[0].message.content.replace(/---+/g, '');
+    return text.replace(/---+/g, '');
 }
 
 function findThinkerByName(speakerName) {
@@ -1080,7 +1169,7 @@ function findThinkerByName(speakerName) {
     });
 }
 
-async function displayDebate(debateText) {
+async function displayDebate(debateText, signal) {
     // Parse debate into messages by thinker
     // Handle multiple formats: [Name]: text or Name: text
     const lines = debateText.split('\n');
@@ -1121,7 +1210,7 @@ async function displayDebate(debateText) {
     
     // Validate that we found messages
     if (messages.length === 0) {
-        throw new Error('Could not parse debate format. Please ensure the API returns messages in [THINKER_NAME]: format.');
+        throw new ApiError('format');
     }
     
     // Store messages in state for verdict generation
@@ -1136,6 +1225,7 @@ async function displayDebate(debateText) {
     // Display messages with typewriter effect
     const totalMessages = messages.length;
     for (let i = 0; i < messages.length; i++) {
+        signal.throwIfAborted();
         const message = messages[i];
         const thinker = findThinkerByName(message.speaker);
         
@@ -1178,7 +1268,7 @@ async function displayDebate(debateText) {
         updateConsensus(messageStartProgress);
         
         // Typewriter effect
-        await typewriterEffect(textDiv, message.text);
+        await typewriterEffect(textDiv, message.text, undefined, signal);
         
         // Update consensus at end of message
         updateConsensus(messageEndProgress);
@@ -1187,7 +1277,7 @@ async function displayDebate(debateText) {
         removeThinkerCardHighlight();
         
         // Small pause between speakers
-        await sleep(500);
+        await sleep(500, signal);
     }
     
     // Set consensus to 100% when debate completes
@@ -1220,12 +1310,7 @@ function removeThinkerCardHighlight() {
     });
 }
 
-async function generateVerdict() {
-    const apiKey = getApiKey();
-    if (!apiKey) {
-        throw new Error(tr('error_no_key'));
-    }
-    
+async function generateVerdict(signal) {
     // Ensure we read the current language from localStorage or global variable
     const activeLang = localStorage.getItem('selectedLang') || currentLang || 'EN';
     
@@ -1255,29 +1340,16 @@ async function generateVerdict() {
     
     const prompt = `Based on this debate between ${thinkerNames}:\n\n${debateSummary}\n\nQuestion: ${state.question}\n\nProvide a concise, insightful verdict that synthesizes the key insights from the debate. Highlight the most valuable perspectives and actionable takeaways.\n\nIMPORTANT: Format your response with a clear "FINAL VERDICT:" section header followed by the verdict text.`;
     
-    const response = await fetch(CONFIG.API_URL, {
-        method: 'POST',
-        headers: {
-            'Content-Type': 'application/json',
-            'Authorization': `Bearer ${apiKey}`,
-        },
-        body: JSON.stringify({
-            model: CONFIG.MODEL,
-            messages: [
-                { role: 'system', content: systemPrompt },
-                { role: 'user', content: prompt },
-            ],
-            temperature: 0.7,
-            max_tokens: 1000,
-        }),
+    const text = await openaiText({
+        messages: [
+            { role: 'system', content: systemPrompt },
+            { role: 'user', content: prompt },
+        ],
+        temperature: 0.7,
+        maxTokens: 1000,
+        signal,
     });
-    
-    if (!response.ok) {
-        throw new Error('Failed to generate verdict');
-    }
-    
-    const data = await response.json();
-    let verdictText = data.choices[0].message.content.replace(/---+/g, '');
+    let verdictText = text.replace(/---+/g, '');
     
     // Extract verdict text if it has a "FINAL VERDICT:" marker
     const verdictMatch = verdictText.match(/FINAL\s+VERDICT[:\-]?\s*(.+)/is);
@@ -1296,11 +1368,25 @@ function initDebatePhase() {
     
     elements.debateBack.addEventListener('click', () => {
         if (confirm('Are you sure you want to go back? The current debate will be lost.')) {
+            cancelRun();
             state.isPaused = false;
             showPhase('selection');
         }
     });
-    
+
+    // Track user scroll to disable auto-scroll if they scroll up (registered once)
+    elements.arena.addEventListener('scroll', () => {
+        const currentScrollTop = elements.arena.scrollTop;
+        if (currentScrollTop < state.lastScrollTop - 10) {
+            // User scrolled up
+            state.userHasScrolled = true;
+        } else if ((elements.arena.scrollTop + elements.arena.clientHeight) >= (elements.arena.scrollHeight - 50)) {
+            // User scrolled back to bottom
+            state.userHasScrolled = false;
+        }
+        state.lastScrollTop = currentScrollTop;
+    });
+
 }
 
 // ============================================
@@ -1608,6 +1694,7 @@ function showNotice(message) {
 }
 
 function resetApp(showConfirmation = false) {
+    cancelRun();
     // Clear data
     state.selectedThinkers = [];
     
@@ -1652,8 +1739,7 @@ function resetApp(showConfirmation = false) {
     state.debateMessages = [];
     state.verdict = '';
     state.isPaused = false;
-    state.isAnalysisComplete = false;
-    
+
     // Clear auto-start timeout
     if (state.autoStartTimeout) {
         clearTimeout(state.autoStartTimeout);
@@ -1675,6 +1761,7 @@ function resetApp(showConfirmation = false) {
 }
 
 function performReset() {
+    cancelRun();
     // ============================================
     // Smooth Fade-Out Transition
     // ============================================
@@ -1714,7 +1801,6 @@ function performReset() {
         state.isPaused = false;
         state.userHasScrolled = false;
         state.lastScrollTop = 0;
-        state.isAnalysisComplete = false;
         
         // 6. Clear auto-start timeout if it exists
         if (state.autoStartTimeout) {
