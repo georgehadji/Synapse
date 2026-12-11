@@ -1003,7 +1003,9 @@ async function startDebate() {
     changeCouncilBtn.style.display = 'block';
     
     try {
-        await renderDebate(singleCallDebate({ signal }), signal);
+        const lang = localStorage.getItem('selectedLang') || currentLang || 'EN';
+        const plan = SynapseEngine.planRounds(state.selectedThinkers.length, lang);
+        await renderDebate(singleCallDebate({ signal, plan, lang }), signal, plan);
         await sleep(500, signal); // Wait for any final animations
         
         // Clear verdict content before generating new verdict
@@ -1049,77 +1051,16 @@ async function startDebate() {
     }
 }
 
-function debateMessages() {
-    // Ensure we read the current language from localStorage or global variable
-    const activeLang = localStorage.getItem('selectedLang') || currentLang || 'EN';
-    
-    const thinkers = state.selectedThinkers;
-    const thinkerNames = thinkers.map(t => t.name).join(', ');
-    const thinkerDetails = thinkers.map(t => `${t.name} (${t.era}, ${t.field})`).join('\n');
-    
-    const langInstruction = activeLang === 'GR' 
-        ? 'CRITICAL LANGUAGE RULE: Respond STRICTLY in Greek (Ελληνικά). All thinker arguments, responses, and dialogue must be in Greek. Keep thinker names in their original form (e.g., "Marcus Aurelius", "Leonardo da Vinci"), but all their spoken content must be in Greek.'
-        : 'CRITICAL LANGUAGE RULE: Respond STRICTLY in English. All thinker arguments, responses, and dialogue must be in English. Keep thinker names in their original form.';
-    
-    const systemPrompt = `You are orchestrating a LIVE, DYNAMIC debate between these thinkers: ${thinkerNames}.
-
-${langInstruction}
-
-CRITICAL RULES:
-1. This is NOT a series of initial statements. This is a TRUE DEBATE with multiple rounds.
-2. Each thinker must RESPOND to what others have said, not just repeat their initial perspective.
-3. Thinkers should challenge, agree, build upon, or refute each other's points.
-4. Create at least 2-3 rounds where thinkers engage with each other's ideas.
-5. Each thinker should speak multiple times throughout the debate.
-6. Avoid repetition - if a thinker has already stated their core view, they must now engage with others.
-7. Thinkers should reference specific points made by others (e.g., "As [Name] mentioned..." or "I disagree with [Name]'s point about...").
-8. The debate should evolve and deepen with each round.
-9. DEVIL'S ADVOCATE: Near the end of the debate (in the final 1-2 rounds), one thinker must play the 'Devil's Advocate', challenging the emerging consensus and raising critical counterarguments before the Final Verdict is reached. This thinker should question assumptions, point out potential flaws, and force the group to consider alternative perspectives.
-
-Format each statement EXACTLY as: [THINKER_NAME]: [Their response]
-
-Each response should be 2-4 sentences. Make it feel like a real-time intellectual exchange.`;
-
-    const userPrompt = `Question: ${state.question}
-
-Thinkers participating:
-${thinkerDetails}
-
-Generate a DYNAMIC, MULTI-ROUND debate where:
-- Round 1: Each thinker gives their initial perspective (one statement each)
-- Round 2+: Thinkers respond to each other, building on, challenging, or refining ideas
-- Minimum 2 rounds, ideally 3-4 rounds
-- Each thinker speaks 2-3 times total
-- Thinkers directly reference and engage with each other's points
-- The conversation evolves and deepens, not just repeats
-- DEVIL'S ADVOCATE: In the final 1-2 rounds, one thinker must challenge the emerging consensus, playing the 'Devil's Advocate' role to ensure all perspectives are critically examined before the Final Verdict
-
-Format: [THINKER_NAME]: [Response that engages with the debate]
-
-Example structure:
-[Thinker 1]: Initial perspective...
-[Thinker 2]: Initial perspective...
-[Thinker 3]: Initial perspective...
-[Thinker 1]: Response to Thinker 2's point about...
-[Thinker 3]: Building on Thinker 1's idea, I would add...
-[Thinker 2]: I disagree with Thinker 3 because...
-
-Generate the debate now. Make it dynamic, engaging, and ensure thinkers are responding to each other, not just stating their views once.`;
-    
-    return [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userPrompt },
-    ];
-}
-
 // Strategy: one streamed request, parsed into turn events as the text arrives.
 // Yields { type: 'turn-start', thinker } | { type: 'text', text } | { type: 'turn-end' }.
-async function* singleCallDebate({ signal }) {
+async function* singleCallDebate({ signal, plan, lang }) {
     const parser = SynapseEngine.createTurnParser(state.selectedThinkers);
     const stream = openaiStream({
-        messages: debateMessages(),
+        messages: SynapseEngine.buildDebateMessages({
+            question: state.question, thinkers: state.selectedThinkers, personas: PERSONAS, lang,
+        }),
         temperature: 0.85,
-        maxTokens: 4000,
+        maxTokens: plan.maxTokens,
         signal,
         onFinish: (reason) => {
             if (reason === 'length') showNotice(tr('error_truncated'));
@@ -1132,7 +1073,7 @@ async function* singleCallDebate({ signal }) {
 // The only code that writes debate bubbles. A producer drains `events` into a queue as fast
 // as the network delivers; this consumer renders from the queue, so Pause stops the screen
 // without stalling the connection, and an aborted run stops at its next await.
-async function renderDebate(events, signal) {
+async function renderDebate(events, signal, plan) {
     const arena = elements.arena;
     const queue = [];
     let finished = false;
@@ -1152,8 +1093,8 @@ async function renderDebate(events, signal) {
         notify();
     })();
 
-    // The turn count is unknown while streaming; the prompt asks for 2-3 turns per thinker.
-    const expectedTurns = Math.max(1, state.selectedThinkers.length * 3);
+    // The prompt asks for plan.turns turns; capped at 95% until the stream actually ends.
+    const expectedTurns = Math.max(1, plan.turns);
     const roundOf = new Map();
     let turn = null; // { thinker, node, text }
     state.debateMessages = [];

@@ -32,10 +32,10 @@
     };
 
     function debateText(systemPrompt) {
-        const m = /between these thinkers: (.+?)\./.exec(systemPrompt);
-        const names = m ? m[1].split(', ') : ['Thinker'];
+        const m = /Allowed names, exactly as written: (.+)/.exec(systemPrompt);
+        const names = m ? m[1].split('; ') : ['Thinker'];
         const lines = [];
-        for (let round = 1; round <= 2; round++) {
+        for (let round = 1; round <= 3; round++) {
             for (const name of names) lines.push(`[${name}]: Round ${round} point from ${name}. It has a few words to type out.`);
         }
         return lines.join('\n');
@@ -74,7 +74,7 @@
         if (signal && signal.aborted) throw aborted();
         const body = JSON.parse(init.body);
         const system = body.messages[0].content;
-        const kind = system.includes('orchestrating') ? 'debate' : 'verdict';
+        const kind = system.startsWith('Write a debate') ? 'debate' : 'verdict';
         const call = { kind, body, aborted: false };
         mock.calls.push(call);
         if (signal) signal.addEventListener('abort', () => { call.aborted = true; });
