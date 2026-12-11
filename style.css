@@ -2018,23 +2018,6 @@ body {
 }
 
 
-/* ============================================
-   PDF Container (Hidden - Styled via JS for export)
-   ============================================ */
-
-.pdf-container {
-    position: absolute;
-    left: -9999px;
-    width: 210mm;
-    min-height: 297mm;
-    padding: 20mm;
-    background: #ffffff;
-    color: #000000;
-    font-family: var(--font-sans);
-    box-sizing: border-box;
-    -webkit-font-smoothing: antialiased;
-    -moz-osx-font-smoothing: grayscale;
-}
 
 /* ============================================
    Responsive Design

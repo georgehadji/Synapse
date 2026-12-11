@@ -2,8 +2,8 @@
    SYNAPSE roster: the thinkers a user can pick, as plain data.
    Loaded as a classic script before app.js, and with require() in Node tests.
    Each id needs a persona in personas.js and a --color-<id> in style.css (the card colour).
-   The era format matters: getThinkerEra() and SynapseEngine.eraFacts() parse it
-   (BCE, CE, YYYY-YYYY, present).
+   The era format matters: SynapseEngine.eraFacts() parses it (BCE, CE, YYYY-YYYY, present);
+   getThinkerEra() in app.js builds on it.
    ============================================ */
 
 const THINKERS = [

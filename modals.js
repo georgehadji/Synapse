@@ -244,14 +244,11 @@ function initSettingsModal() {
                 loadApiKeyToInput();
                 
                 // Visual feedback - Success state with green color
-                const originalText = saveApiKeyBtn.textContent;
-                saveApiKeyBtn.textContent = currentLang === 'GR' ? 'ΑΠΟΘΗΚΕΥΘΗΚΕ!' : 'Saved!';
+                saveApiKeyBtn.textContent = tr('saved');
                 saveApiKeyBtn.classList.add('btn-success');
                 
                 setTimeout(() => {
-                    // Restore original text from translations
-                    const t = translations[currentLang];
-                    saveApiKeyBtn.textContent = t ? t.save_key : originalText;
+                    saveApiKeyBtn.textContent = tr('save_key');
                     saveApiKeyBtn.classList.remove('btn-success');
                 }, 2000);
             } catch (err) {

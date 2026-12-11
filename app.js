@@ -118,15 +118,11 @@ const elements = {
     // Verdict Phase
     verdictContent: document.getElementById('verdict-content'),
     verdictExport: document.getElementById('verdict-export'),
-    logoReset: document.getElementById('logo-reset'),
     logoHome: document.getElementById('logo-home'),
     
     // Footer
     currentYear: document.getElementById('current-year'),
     eraDisplay: document.getElementById('era-display'),
-    
-    // PDF Container
-    pdfContainer: document.getElementById('pdf-container'),
     
     // Main Content (for print footer)
     mainContent: document.querySelector('.main-content'),
@@ -169,59 +165,16 @@ function escapeHtml(text) {
 // Era Mapping & Time-Traveler Footer
 // ============================================
 
-// The thinker's year with a translated AD/BC suffix, e.g. '180 AD' or '399 π.Χ.'.
+// The thinker's year with a translated AD/BC suffix, e.g. '180 AD' or '399 π.Χ.'. The year rule
+// is SynapseEngine.eraFacts(), the one the prompt uses; the living get the current year.
 function getThinkerEra(thinkerName, lang = currentLang) {
-    const ad = tr('era_ad', lang), bc = tr('era_bc', lang);
-    const thinker = THINKERS.find(t => {
-        const normalizedName = t.name.toLowerCase().trim();
-        const normalizedInput = thinkerName.toLowerCase().trim();
-        return normalizedName === normalizedInput || 
-               normalizedInput.includes(normalizedName) || 
-               normalizedName.includes(normalizedInput);
-    });
-    
+    const thinker = THINKERS.find(t => t.name === thinkerName);
     if (!thinker) return null;
-    
-    // Extract year from era string (e.g., "121-180 CE" -> "180 AD", "1971-present" -> this year)
-    const era = thinker.era;
-    
-    // Handle BCE dates
-    if (era.includes('BCE')) {
-        const match = era.match(/(\d+)\s*BCE/);
-        if (match) {
-            return `${match[1]} ${bc}`;
-        }
-    }
-    
-    // Handle CE dates
-    if (era.includes('CE')) {
-        const match = era.match(/(\d+)\s*CE/);
-        if (match) {
-            return `${match[1]} ${ad}`;
-        }
-        // Handle range like "121-180 CE"
-        const rangeMatch = era.match(/(\d+)-(\d+)\s*CE/);
-        if (rangeMatch) {
-            return `${rangeMatch[2]} ${ad}`;
-        }
-    }
-    
-    // Handle year ranges (e.g., "1452-1519")
-    const rangeMatch = era.match(/(\d{4})-(\d{4})/);
-    if (rangeMatch) {
-        return `${rangeMatch[2]} ${ad}`;
-    }
-    
-    // Handle single year (e.g., "1971-present")
-    const singleYearMatch = era.match(/(\d{4})/);
-    if (singleYearMatch) {
-        if (era.includes('present')) {
-            return `${new Date().getFullYear()} ${ad}`;
-        }
-        return `${singleYearMatch[1]} ${ad}`;
-    }
-    
-    return null;
+    const { isLiving, knowledgeLimit } = SynapseEngine.eraFacts(thinker.era);
+    if (isLiving) return `${new Date().getFullYear()} ${tr('era_ad', lang)}`;
+    if (!knowledgeLimit) return null;
+    const [year, suffix] = knowledgeLimit.split(' ');
+    return `${year} ${tr(suffix === 'BCE' ? 'era_bc' : 'era_ad', lang)}`;
 }
 
 const FUTURE_ERA = 'future';
@@ -601,7 +554,7 @@ async function startDebate() {
     }
 
     try {
-        const lang = localStorage.getItem('selectedLang') || currentLang || 'EN';
+        const lang = currentLang;
         const plan = SynapseEngine.planRounds(state.selectedThinkers.length, lang);
         const strategy = DEBATE_STRATEGIES[getDebateMode()];
         await renderDebate(strategy({ signal, plan, lang }), signal, plan);
@@ -755,7 +708,6 @@ async function renderDebate(events, signal, plan) {
         if (turn.text.trim()) state.debateMessages.push({ speaker: turn.thinker.name, text: turn.text.trim() });
         else turn.bubble.remove();
         turn = null;
-        removeThinkerCardHighlight();
         updateConsensus(Math.min(95, (state.debateMessages.length / expectedTurns) * 100));
     }
 
@@ -799,7 +751,6 @@ async function renderDebate(events, signal, plan) {
 
             elements.currentSpeaker.textContent = `${tr('status_speaking')}: ${thinker.name}`;
             updateEraDisplay(thinker.name);
-            highlightThinkerCard(thinker.name);
             updateConsensus(Math.min(95, (state.debateMessages.length / expectedTurns) * 100));
         } else if (event.type === 'text' && turn) {
             turn.text += event.text;
@@ -819,31 +770,6 @@ async function renderDebate(events, signal, plan) {
     if (state.debateMessages.length === 0) throw new ApiError('format');
     updateConsensus(100);
     elements.currentSpeaker.textContent = tr('status_complete');
-}
-
-function highlightThinkerCard(speakerName) {
-    const cards = document.querySelectorAll('.thinker-card');
-    const normalizedSpeaker = speakerName.toLowerCase().trim();
-    
-    cards.forEach(card => {
-        const nameElement = card.querySelector('.thinker-name');
-        if (nameElement) {
-            const cardName = nameElement.textContent.toLowerCase().trim();
-            // Exact match or partial match
-            if (cardName === normalizedSpeaker || 
-                normalizedSpeaker.includes(cardName) || 
-                cardName.includes(normalizedSpeaker)) {
-                card.classList.add('speaking', 'active-thinker');
-            }
-        }
-    });
-}
-
-function removeThinkerCardHighlight() {
-    const cards = document.querySelectorAll('.thinker-card');
-    cards.forEach(card => {
-        card.classList.remove('speaking', 'active-thinker');
-    });
 }
 
 // Strict-JSON verdict checked by SynapseEngine.parseVerdict, with one retry. Resolves to

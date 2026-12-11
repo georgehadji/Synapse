@@ -6,7 +6,7 @@
 
 function exportToPDF(event) {
     // Ensure verdict is rendered before printing
-    if (!state.verdict && elements.verdictContent && !elements.verdictContent.querySelector('.verdict-text')) {
+    if (!state.verdict) {
         showNotice(tr('notice_wait_verdict'));
         return;
     }
@@ -19,48 +19,18 @@ function exportToPDF(event) {
         // Get user query
         const userQuery = (state.question || '').replace(/---+/g, '');
         
-        // Extract debate messages for structured PDF display
-        const debateMessages = [];
-        if (elements.arena) {
-            const arenaMessages = elements.arena.querySelectorAll('.debate-message');
-            
-            for (const msg of arenaMessages) {
-                let speaker = msg.querySelector('.debate-speaker')?.textContent || 'Unknown';
-                const text = msg.querySelector('.debate-text')?.textContent || '';
-                if (speaker && text) {
-                    // Clean dashes from text
-                    const cleanText = text.replace(/---+/g, '');
-                    // Remove "(Round X)" from speaker name if present
-                    const cleanSpeaker = speaker.replace(/\s*\((?:Round|Γύρος)\s+\d+\)/i, '').trim();
-                    // Get era for this thinker
-                    const era = getThinkerEra(cleanSpeaker, state.verdictLang);
-                    // Format speaker with era for PDF
-                    const speakerWithEra = era ? `${cleanSpeaker.toUpperCase()} (${era})` : cleanSpeaker.toUpperCase();
-                    debateMessages.push({
-                        speaker: speakerWithEra,
-                        text: cleanText.trim()
-                    });
-                }
-            }
-        }
+        // The debate as rendered (empty turns already dropped), each speaker with their year
+        const debateMessages = state.debateMessages.map(({ speaker, text }) => {
+            const era = getThinkerEra(speaker, state.verdictLang);
+            return {
+                speaker: era ? `${speaker.toUpperCase()} (${era})` : speaker.toUpperCase(),
+                text: text.replace(/---+/g, '').trim(),
+            };
+        });
         
         // Get final verdict - explicit content capture
-        let finalVerdict = '';
-        if (state.verdict) {
-            finalVerdict = state.verdict;
-        } else if (elements.verdictContent) {
-            const verdictDiv = elements.verdictContent.querySelector('.verdict-text');
-            if (verdictDiv) {
-                // Use innerText for better text extraction (strips HTML)
-                finalVerdict = verdictDiv.innerText || verdictDiv.textContent || '';
-            }
-        }
-        // Clean dashes and ensure we have content
-        finalVerdict = (finalVerdict || '').replace(/---+/g, '').trim();
-        
-        if (!finalVerdict) {
-            finalVerdict = trVerdict('pdf_no_verdict');
-        }
+        // renderVerdict() always sets state.verdict before the Export button is shown
+        const finalVerdict = state.verdict.replace(/---+/g, '').trim() || trVerdict('pdf_no_verdict');
         
         // ============================================
         // CREATE PRINT WINDOW
