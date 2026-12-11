@@ -2115,6 +2115,7 @@ body {
 
     .lang-btn {
         padding: 0.25rem 0.5rem;
+        min-width: var(--touch-target); /* room for it here; phones keep --touch-target-narrow */
     }
 
     .phase {
@@ -2303,10 +2304,6 @@ button,
 .settings-input,
 .settings-toggle {
     min-height: var(--touch-target);
-}
-
-.lang-btn {
-    min-width: var(--touch-target-narrow);
 }
 
 .header-link,
