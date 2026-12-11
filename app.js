@@ -271,45 +271,6 @@ function setLanguage(lang) {
     }
 }
 
-function updateAboutModal(lang) {
-    const t = translations[lang];
-    if (!t) return;
-    
-    const aboutTitle = document.querySelector('.about-title');
-    if (aboutTitle) aboutTitle.textContent = t.aboutTitle;
-    
-    const aboutSubheadline = document.querySelector('.about-subheadline');
-    if (aboutSubheadline) aboutSubheadline.textContent = t.aboutSubheadline;
-    
-    const aboutBody = document.querySelector('.about-body p');
-    if (aboutBody) aboutBody.textContent = t.aboutMission;
-    
-    const processTitle = document.querySelector('.about-process-title');
-    if (processTitle) processTitle.textContent = t.processTitle;
-    
-    const stepTitles = document.querySelectorAll('.process-step-title');
-    const stepTexts = document.querySelectorAll('.process-step-text');
-    if (stepTitles.length >= 3 && stepTexts.length >= 3) {
-        stepTitles[0].textContent = t.step1Title;
-        stepTexts[0].textContent = t.step1Text;
-        stepTitles[1].textContent = t.step2Title;
-        stepTexts[1].textContent = t.step2Text;
-        stepTitles[2].textContent = t.step3Title;
-        stepTexts[2].textContent = t.step3Text;
-    }
-    
-    const finalTagline = document.querySelector('.about-final-tagline');
-    if (finalTagline) finalTagline.textContent = t.finalTagline;
-    
-    const aboutSignature = document.querySelector('.about-signature');
-    if (aboutSignature) {
-        const link = aboutSignature.querySelector('a');
-        if (link) {
-            aboutSignature.innerHTML = `${t.aboutSignature} <a href="https://www.linkedin.com/in/jorgis-chatzivantsidis-81a053110/" target="_blank" rel="noopener noreferrer" class="about-signature-link">Georgios Chatzivantsidis</a>`;
-        }
-    }
-}
-
 // THINKERS (the roster) lives in roster.js.
 
 // ============================================
@@ -324,8 +285,6 @@ const state = {
     verdictData: null, // checked verdict object from parseVerdict, or null
     verdictLang: 'EN', // language the verdict was requested in
     isPaused: false,
-    userHasScrolled: false,
-    lastScrollTop: 0,
     autoStartTimeout: null, // Track auto-start timeout for cancellation
     // Current debate run. status: idle | debating | judging | done | error
     run: { id: 0, status: 'idle', controller: null },
@@ -1044,7 +1003,6 @@ async function startDebate() {
     state.isPaused = false;
     updatePauseButton();
     state.debateMessages = [];
-    state.userHasScrolled = false;
     elements.arena.innerHTML = '';
     elements.currentSpeaker.textContent = tr('status_initializing');
     
@@ -1372,19 +1330,6 @@ function initDebatePhase() {
         }
     });
 
-    // Track user scroll to disable auto-scroll if they scroll up (registered once)
-    elements.arena.addEventListener('scroll', () => {
-        const currentScrollTop = elements.arena.scrollTop;
-        if (currentScrollTop < state.lastScrollTop - 10) {
-            // User scrolled up
-            state.userHasScrolled = true;
-        } else if ((elements.arena.scrollTop + elements.arena.clientHeight) >= (elements.arena.scrollHeight - 50)) {
-            // User scrolled back to bottom
-            state.userHasScrolled = false;
-        }
-        state.lastScrollTop = currentScrollTop;
-    });
-
 }
 
 // ============================================
@@ -1680,75 +1625,9 @@ function showNotice(message) {
     }, 4000);
 }
 
-function resetApp(showConfirmation = false) {
-    cancelRun();
-    // Clear data
-    state.selectedThinkers = [];
-    
-    // Clear textarea - using the correct ID
-    const questionInput = document.getElementById('question-input');
-    if (questionInput) {
-        questionInput.value = '';
-    }
-    
-    // Reset UI - Remove selected class from all thinker cards
-    document.querySelectorAll('.thinker-card').forEach(card => {
-        card.classList.remove('selected', 'suggested', 'speaking', 'active-thinker');
-        card.style.transform = '';
-        card.style.boxShadow = '';
-        card.style.animation = '';
-        card.style.opacity = '1';
-    });
-    
-    // Hide analysis section and show input section
-    const debatePhase = document.getElementById('debate-phase');
-    const verdictPhase = document.getElementById('verdict-phase');
-    const questionPhase = document.getElementById('question-phase');
-    const selectionPhase = document.getElementById('selection-phase');
-    
-    if (debatePhase) debatePhase.style.display = ''; // visibility comes from .phase.active
-    if (verdictPhase) verdictPhase.style.display = ''; // visibility comes from .phase.active
-    if (questionPhase) questionPhase.style.display = ''; // visibility comes from .phase.active
-    if (selectionPhase) selectionPhase.style.display = ''; // visibility comes from .phase.active
-    
-    // Hide verdict actions
-    const verdictActions = document.getElementById('verdict-actions');
-    if (verdictActions) {
-        verdictActions.style.display = 'none';
-    }
-    
-    // Clear arena and verdict content
-    if (elements.arena) elements.arena.innerHTML = '';
-    if (elements.verdictContent) elements.verdictContent.innerHTML = '';
-    
-    // Reset state
-    state.question = '';
-    state.debateMessages = [];
-    state.verdict = '';
-    state.verdictData = null;
-    state.isPaused = false;
-
-    // Clear auto-start timeout
-    if (state.autoStartTimeout) {
-        clearTimeout(state.autoStartTimeout);
-        state.autoStartTimeout = null;
-    }
-    
-    // Re-render thinkers
-    renderThinkers();
-    updateSelectionCounter();
-    
-    // Reset consensus bar
-    updateConsensus(0);
-    
-    // Show question phase
-    showPhase('question');
-    
-    // Force scroll to top - ensure content aligns perfectly under header
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-}
-
-function performReset() {
+// New Inquiry and the logo: cancel any run and restore every phase to its first-load state,
+// including what startDebate() and triggerDebateStart() hid.
+function resetApp() {
     cancelRun();
     // ============================================
     // Smooth Fade-Out Transition
@@ -1788,8 +1667,6 @@ function performReset() {
         state.verdict = '';
         state.verdictData = null;
         state.isPaused = false;
-        state.userHasScrolled = false;
-        state.lastScrollTop = 0;
         
         // 6. Clear auto-start timeout if it exists
         if (state.autoStartTimeout) {
@@ -1952,8 +1829,6 @@ function initVerdictPhase() {
         
         if (isNewInquiryBtn) {
             e.preventDefault();
-            e.stopPropagation();
-            // Call resetApp directly - no confirmation needed
             resetApp();
             return;
         }
@@ -1964,16 +1839,6 @@ function initVerdictPhase() {
             exportToPDF();
         }
     });
-    
-    // Also add direct event listener as backup
-    const newInquiryBtn = document.getElementById('new-inquiry-btn');
-    if (newInquiryBtn) {
-        newInquiryBtn.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            resetApp();
-        });
-    }
 }
 
 // ============================================
@@ -2097,7 +1962,7 @@ function exportToPDF(event) {
         
         // Generate session ID
         const sessionId = `SYN-${Date.now().toString(36).toUpperCase()}`;
-        const currentDate = new Date().toLocaleDateString('en-US', { 
+        const currentDate = new Date().toLocaleDateString(state.verdictLang === 'GR' ? 'el-GR' : 'en-US', { 
             year: 'numeric', 
             month: 'long', 
             day: 'numeric',
@@ -2602,25 +2467,27 @@ function initSettingsModal() {
 
     // Model: saved on change; empty means the default.
     const modelInput = document.getElementById('model-input');
-    if (modelInput) {
-        modelInput.addEventListener('change', () => {
-            const value = modelInput.value.trim();
-            if (value && !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(value)) {
-                showNotice(tr('notice_invalid_model'));
-                modelInput.value = localStorage.getItem('synapse_model') || '';
-                return;
-            }
-            try {
-                if (value) localStorage.setItem('synapse_model', value);
-                else localStorage.removeItem('synapse_model');
-            } catch (err) {
-                showNotice(tr('notice_model_save_failed'));
-            }
-        });
+    function saveModel() {
+        if (!modelInput) return;
+        const value = modelInput.value.trim();
+        if (value === (localStorage.getItem('synapse_model') || '')) return;
+        if (value && !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(value)) {
+            showNotice(tr('notice_invalid_model'));
+            modelInput.value = localStorage.getItem('synapse_model') || '';
+            return;
+        }
+        try {
+            if (value) localStorage.setItem('synapse_model', value);
+            else localStorage.removeItem('synapse_model');
+        } catch (err) {
+            showNotice(tr('notice_model_save_failed'));
+        }
     }
+    if (modelInput) modelInput.addEventListener('change', saveModel);
     
     // Close settings modal
     function closeSettingsModal() {
+        saveModel();
         if (elements.settingsModal) {
             elements.settingsModal.classList.remove('active');
             document.body.style.overflow = '';
@@ -2760,22 +2627,16 @@ function init() {
         });
     }
     
-    // ============================================
-    // New Inquiry Button - Direct onclick handler
-    // ============================================
-    const newInquiryBtn = document.getElementById('new-inquiry-btn');
-    if (newInquiryBtn) {
-        newInquiryBtn.onclick = resetApp;
-    }
-    
     // Logo container click handler for reset (acts as Home button)
     // This makes the entire logo + title group clickable
     if (elements.logoHome) {
         elements.logoHome.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
-            // Show confirmation if analysis is in progress, otherwise reset immediately
-            resetApp(true);
+            // A run in flight is paid for: ask before discarding it, as Back does.
+            const running = state.run.status === 'debating' || state.run.status === 'judging';
+            if (running && !confirm(tr('confirm_leave_debate'))) return;
+            resetApp();
         });
     }
     
