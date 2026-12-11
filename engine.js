@@ -379,7 +379,7 @@ function buildDebateMessages({ question, thinkers, personas, lang }) {
         ...integrityRules(thinkers),
         '',
         'OUTPUT FORMAT',
-        'Each turn is one paragraph that starts with the speaker name in square brackets followed by a colon. No headings, no round labels, no markdown, and nothing before the first turn or after the last.',
+        'Each turn is one paragraph that starts with the speaker name in square brackets followed by a colon. Inside a turn, name other thinkers within a sentence, never as a name and colon at the start of a line. No headings, no round labels, no markdown, and nothing before the first turn or after the last.',
         `Allowed names, exactly as written: ${names.join('; ')}`,
         'The first two turns look like this:',
         `[${names[0]}]: (opening position)`,

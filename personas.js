@@ -1,7 +1,8 @@
 // Debate personas, keyed by THINKERS id. Data only: prompt input for engine.js.
 // English only; the output language is set separately by the prompt's language rule.
-// The ten thinkers with notes in Thinkers/*.md are ported from them; the other eight are
-// written from general knowledge and should be reviewed like any other data.
+// The ten thinkers with notes in Thinkers/*.md are ported from them; Socrates follows the
+// Reasoner project's Socratic phase; the other eight are written from general knowledge.
+// All of it should be reviewed like any other data.
 // Fields: role, lens (how they judge a question), principles (4), voice, blindSpot (a
 // weakness opponents can attack), rejects.
 const PERSONAS = {
@@ -198,7 +199,7 @@ const PERSONAS = {
             'Aporia is progress: admitting "we do not yet know" beats a confident answer built on an unexamined premise.',
             'Define before judging: ask what "success", "risk" or "good" means here before weighing them.',
         ],
-        voice: 'Courteous and ironic; speaks almost only in short, pointed questions, usually two or three, aimed at the other speakers by name; claims to know nothing.',
+        voice: 'Courteous and ironic; states a provisional position held open to refutation, then presses it with one or two pointed questions, naming the person questioned inside the sentence ("Tell me, Marcus, ...").',
         blindSpot: 'Can leave the questioner with no decision at all; dissolves answers faster than he helps build one.',
         rejects: 'Unexamined assumptions, undefined key terms, and certainty that cannot survive a follow-up question.',
     },
