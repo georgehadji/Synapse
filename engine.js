@@ -6,7 +6,9 @@
 // Reasoning-class models (o-series, gpt-5) reject a custom temperature and take
 // max_completion_tokens. Re-check against OpenAI's model docs when changing CONFIG.MODEL.
 function modelParams(model, { maxTokens, temperature }) {
-    if (/^(o\d|gpt-5)/i.test(model)) return { max_completion_tokens: maxTokens };
+    // Their limit also counts hidden reasoning tokens, so add headroom or the visible reply
+    // can be empty. shortcut: flat 4000, tune per model if replies still truncate.
+    if (/^(o\d|gpt-5)/i.test(model)) return { max_completion_tokens: maxTokens + 4000 };
     return { max_tokens: maxTokens, temperature };
 }
 
@@ -399,6 +401,17 @@ const VERDICT_SCHEMA = {
     additionalProperties: false,
 };
 
+// The exact shape, spelled out in the prompt: models without strict output (gpt-4) only
+// see the schema through this line.
+const VERDICT_SHAPE = JSON.stringify({
+    recommendation: '...', reasoning: '...',
+    strongest_for: { thinker: 'Exact Name', point: '...' },
+    strongest_against: { thinker: 'Exact Name', point: '...' },
+    disagreement: '...', next_step: '...', would_change: '...',
+    dimensions: Object.fromEntries(DIMENSIONS.map(d => [d, { score: 50, reason: '...' }])),
+    agreement: 50, safety_note: null,
+});
+
 // The verdict request. `transcript` is [{ speaker, text }] from the debate.
 function buildVerdictMessages({ question, thinkers, transcript, lang }) {
     const names = thinkers.map(t => t.name);
@@ -422,6 +435,9 @@ function buildVerdictMessages({ question, thinkers, transcript, lang }) {
         '- dimensions: for each of logic, ethics, empathy and action, a score from 0 to 100 for how much of the debate\'s weight rested on that dimension, and a one-sentence reason. Judge each dimension on its own; the scores need not add up to anything.',
         '- agreement: from 0 to 100, how far the council had converged by the closing round. 100 means every closing position agreed.',
         '- safety_note: only if the question concerns a medical, legal, financial or personal-crisis decision, one or two sentences pointing to appropriate professional or emergency help. Otherwise null.',
+        '',
+        'SHAPE (exactly these keys and nesting; numbers are integers)',
+        VERDICT_SHAPE,
         '',
         'RULES',
         `- thinker fields use one of these names exactly: ${names.join('; ')}`,
@@ -448,8 +464,9 @@ class VerdictFormatError extends Error {
 
 // Parse, don't validate: returns a fresh object with exactly the schema's fields, checked and
 // with scores clamped to 0-100, or throws VerdictFormatError. Tolerates code fences and stray
-// text around the object, which models without strict output sometimes add.
-function parseVerdict(text) {
+// text around the object, which models without strict output sometimes add. With `thinkers`,
+// strongest_for/against must name a council member (resolved to the exact name).
+function parseVerdict(text, thinkers) {
     const raw = String(text || '');
     const start = raw.indexOf('{');
     const end = raw.lastIndexOf('}');
@@ -467,13 +484,20 @@ function parseVerdict(text) {
         return value.trim();
     };
     const score = (value, field) => {
-        const n = typeof value === 'string' ? Number(value) : value;
+        // A blank string must fail, not become 0: no score the model did not give.
+        const n = typeof value === 'string' && value.trim() ? Number(value) : value;
         if (typeof n !== 'number' || !Number.isFinite(n)) throw new VerdictFormatError(field + ' must be a number');
         return Math.round(Math.min(100, Math.max(0, n)));
     };
     const argument = (value, field) => {
         if (!value || typeof value !== 'object') throw new VerdictFormatError(field + ' must be an object');
-        return { thinker: text_(value.thinker, field + '.thinker'), point: text_(value.point, field + '.point') };
+        let thinker = text_(value.thinker, field + '.thinker');
+        if (thinkers) {
+            const t = resolveSpeaker(thinker, thinkers);
+            if (!t) throw new VerdictFormatError(field + '.thinker is not on the council: ' + thinker);
+            thinker = t.name;
+        }
+        return { thinker, point: text_(value.point, field + '.point') };
     };
 
     const out = {};
@@ -512,7 +536,28 @@ function formatVerdictText(v, labels) {
     return sections.map(([heading, body]) => `${heading}\n${body}`).join('\n\n');
 }
 
+// Readable text for the fallback when parseVerdict failed twice: the string fields a
+// JSON reply did have, under their headings, or the raw reply when it is not JSON at all.
+function fallbackVerdictText(text, labels) {
+    const raw = String(text || '').trim();
+    let data;
+    try {
+        data = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1));
+    } catch (e) {
+        return raw;
+    }
+    if (!data || typeof data !== 'object') return raw;
+    const parts = [];
+    for (const key of ['safety_note', 'recommendation', 'reasoning', 'strongest_for', 'strongest_against',
+        'disagreement', 'next_step', 'would_change']) {
+        let value = data[key];
+        if (value && typeof value === 'object') value = [value.thinker, value.point].filter(v => typeof v === 'string').join(': ');
+        if (typeof value === 'string' && value.trim()) parts.push(`${labels[key === 'safety_note' ? 'safety' : key]}\n${value.trim()}`);
+    }
+    return parts.length ? parts.join('\n\n') : raw;
+}
+
 const SynapseEngine = { modelParams, supportsJsonSchema, classifyHttpError, createSseDecoder, resolveSpeaker,
     createTurnParser, eraFacts, planRounds, buildDebateMessages, DIMENSIONS, VERDICT_SCHEMA,
-    buildVerdictMessages, VerdictFormatError, parseVerdict, formatVerdictText };
+    buildVerdictMessages, VerdictFormatError, parseVerdict, formatVerdictText, fallbackVerdictText };
 if (typeof module !== 'undefined') module.exports = SynapseEngine;

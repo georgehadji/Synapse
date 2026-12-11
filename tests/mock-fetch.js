@@ -7,6 +7,7 @@
 //   mode 'badverdict'          every verdict reply is not JSON (the fallback shows)
 //   mode 'badverdictonce'      first verdict reply is not JSON, the retry is valid
 //   mode 'safetyverdict'       valid verdict with a safety_note
+//   mode 'rejectschema'        a request with response_format gets a 400 (set CONFIG.MODEL to e.g. 'gpt-4o')
 //   mode 'cutoff'              debate stream closes with no finish_reason and no [DONE]
 //   mode 'streamerror'         debate stream sends an error object mid-way
 //   mode 'badformat'           reply has no "[Name]:" lines
@@ -101,6 +102,10 @@
         if (signal) signal.addEventListener('abort', () => { call.aborted = true; });
 
         if (mock.mode === 'network') throw new TypeError('Failed to fetch');
+        if (mock.mode === 'rejectschema' && body.response_format) {
+            const text = JSON.stringify({ error: { message: "Invalid parameter: 'response_format' of type 'json_schema' is not supported with this model." } });
+            return new Response(slowBody([text], signal), { status: 400, headers: { 'Content-Type': 'application/json' } });
+        }
         if (mock.mode === 'html403') {
             return new Response(slowBody(['<html>Forbidden</html>'], signal), { status: 403, headers: { 'Content-Type': 'text/html' } });
         }

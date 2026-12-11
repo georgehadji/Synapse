@@ -16,9 +16,9 @@ test('modelParams: classic model keeps max_tokens and temperature', () => {
     assert.deepEqual(modelParams('gpt-4o', { maxTokens: 10, temperature: 0.5 }), { max_tokens: 10, temperature: 0.5 });
 });
 
-test('modelParams: reasoning model drops temperature, uses max_completion_tokens', () => {
+test('modelParams: reasoning model drops temperature, uses max_completion_tokens with reasoning headroom', () => {
     for (const m of ['o3', 'o4-mini', 'gpt-5', 'gpt-5-mini']) {
-        assert.deepEqual(modelParams(m, { maxTokens: 10, temperature: 0.5 }), { max_completion_tokens: 10 }, m);
+        assert.deepEqual(modelParams(m, { maxTokens: 10, temperature: 0.5 }), { max_completion_tokens: 4010 }, m);
     }
 });
 
@@ -398,7 +398,7 @@ test('parser: a line with an early "(" streams after HOLD_LIMIT, not HOLD_MAX', 
 
 // ---------- Verdict contract ----------
 
-const { parseVerdict, VerdictFormatError, formatVerdictText, buildVerdictMessages, VERDICT_SCHEMA, supportsJsonSchema } = require('../engine.js');
+const { parseVerdict, VerdictFormatError, formatVerdictText, buildVerdictMessages, VERDICT_SCHEMA, supportsJsonSchema, fallbackVerdictText } = require('../engine.js');
 
 const validVerdict = () => ({
     recommendation: 'Do it.', reasoning: 'Because.',
@@ -430,6 +430,8 @@ test('parseVerdict: missing field, wrong type, empty string and invalid JSON thr
     throwsFormat(JSON.stringify({ ...validVerdict(), next_step: '   ' }));
     throwsFormat(JSON.stringify({ ...validVerdict(), safety_note: 5 }));
     throwsFormat(JSON.stringify({ ...validVerdict(), agreement: 'lots' }));
+    throwsFormat(JSON.stringify({ ...validVerdict(), agreement: '' }));
+    throwsFormat(JSON.stringify({ ...validVerdict(), agreement: '  ' }));
     throwsFormat('FINAL VERDICT: plain text');
     throwsFormat('{"recommendation": "cut off');
     throwsFormat('[1, 2]');
@@ -487,6 +489,32 @@ test('buildVerdictMessages: names, language and fenced question and debate', () 
 test('supportsJsonSchema: plain gpt-4 falls back to prompt-only JSON', () => {
     assert.equal(supportsJsonSchema('gpt-4'), false);
     for (const m of ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-5', 'o3']) assert.equal(supportsJsonSchema(m), true, m);
+});
+
+test('parseVerdict: with thinkers, argument names resolve to the council or throw', () => {
+    const council = ROSTER.filter(t => ['Sun Tzu', 'Hypatia'].includes(t.name));
+    const v = validVerdict(); v.strongest_for.thinker = '[sun tzu]';
+    assert.equal(parseVerdict(JSON.stringify(v), council).strongest_for.thinker, 'Sun Tzu');
+    const outsider = validVerdict(); outsider.strongest_against.thinker = 'Socrates';
+    assert.throws(() => parseVerdict(JSON.stringify(outsider), council), VerdictFormatError);
+    assert.equal(parseVerdict(JSON.stringify(outsider)).strongest_against.thinker, 'Socrates');
+});
+
+test('buildVerdictMessages: the prompt spells out the exact JSON shape', () => {
+    const [system] = buildVerdictMessages({ question: 'Q', thinkers: ROSTER.slice(0, 2), transcript: [], lang: 'EN' });
+    const line = system.content.split('\n').find(l => l.startsWith('{'));
+    const shape = JSON.parse(line);
+    assert.deepEqual(Object.keys(shape).sort(), Object.keys(VERDICT_SCHEMA.properties).sort());
+    assert.deepEqual(Object.keys(shape.dimensions.logic).sort(), ['reason', 'score']);
+});
+
+test('fallbackVerdictText: keeps the string fields of a partial JSON reply, raw text otherwise', () => {
+    const labels = { safety: 'S', recommendation: 'R', reasoning: 'W', strongest_for: 'F', strongest_against: 'A', disagreement: 'D', next_step: 'N', would_change: 'C' };
+    const partial = { recommendation: 'Do it.', strongest_for: { thinker: 'Sun Tzu', point: 'Speed.' }, dimensions: { logic: 70 } };
+    assert.equal(fallbackVerdictText(JSON.stringify(partial), labels), 'R\nDo it.\n\nF\nSun Tzu: Speed.');
+    assert.equal(fallbackVerdictText('  Plain prose verdict. ', labels), 'Plain prose verdict.');
+    assert.equal(fallbackVerdictText('{"x": 1}', labels), '{"x": 1}');
+    assert.equal(fallbackVerdictText('{"recommendation": "cut', labels), '{"recommendation": "cut');
 });
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }

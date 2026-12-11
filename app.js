@@ -176,8 +176,14 @@ const translations = {
 let currentLang = localStorage.getItem('selectedLang') || 'EN';
 
 // Translated string for the active language, falling back to English
-function tr(key) {
-    return (translations[currentLang] && translations[currentLang][key]) || translations.EN[key];
+function tr(key, lang = currentLang) {
+    return (translations[lang] && translations[lang][key]) || translations.EN[key];
+}
+
+// Verdict labels follow the language the verdict was written in, not a later UI switch, so
+// headings, chart, Copy text and the PDF never mix languages with the model's text.
+function trVerdict(key) {
+    return tr(key, state.verdictLang);
 }
 
 // ============================================
@@ -330,6 +336,7 @@ const state = {
     debateMessages: [],
     verdict: '',
     verdictData: null, // checked verdict object from parseVerdict, or null
+    verdictLang: 'EN', // language the verdict was requested in
     isPaused: false,
     userHasScrolled: false,
     lastScrollTop: 0,
@@ -1215,31 +1222,44 @@ function removeThinkerCardHighlight() {
 }
 
 // Strict-JSON verdict checked by SynapseEngine.parseVerdict, with one retry. Resolves to
-// { verdict, text }: verdict is the checked object, or null when both attempts failed, in which
-// case text is the raw reply and the UI shows it without scores.
+// { verdict, text, lang }: verdict is the checked object, or null when both attempts failed, in
+// which case text is the raw reply and the UI shows it without scores.
 async function requestVerdict(signal, lang) {
+    const thinkers = state.selectedThinkers;
     const messages = SynapseEngine.buildVerdictMessages({
-        question: state.question, thinkers: state.selectedThinkers, transcript: state.debateMessages, lang,
+        question: state.question, thinkers, transcript: state.debateMessages, lang,
     });
+    let maxTokens = lang === 'GR' ? 2500 : 1500;
+    let useSchema = true;
     let text = '';
     for (let attempt = 0; attempt < 2; attempt++) {
         let truncated = false;
-        text = await openaiText({
+        const request = {
             messages,
             temperature: 0.3,
-            maxTokens: lang === 'GR' ? 2500 : 1500,
-            schema: { name: 'verdict', schema: SynapseEngine.VERDICT_SCHEMA },
+            maxTokens,
             signal,
             onFinish: (reason) => { truncated = reason === 'length'; },
-        });
+        };
         try {
-            return { verdict: SynapseEngine.parseVerdict(text), text };
+            text = await openaiText(useSchema ? { ...request, schema: { name: 'verdict', schema: SynapseEngine.VERDICT_SCHEMA } } : request);
+        } catch (error) {
+            // A model that rejects json_schema answers 400; ask again with the shape in the prompt only.
+            if (!(error instanceof ApiError) || !useSchema || !/response_format|json_schema/i.test(error.detail)) throw error;
+            useSchema = false;
+            text = await openaiText(request);
+        }
+        try {
+            return { verdict: SynapseEngine.parseVerdict(text, thinkers), text, lang };
         } catch (error) {
             if (!(error instanceof SynapseEngine.VerdictFormatError)) throw error;
-            if (truncated && attempt === 1) showNotice(tr('error_truncated'));
+            if (truncated) {
+                if (attempt === 1) showNotice(tr('error_truncated', lang));
+                maxTokens = Math.round(maxTokens * 1.5); // the same budget would cut it off again
+            }
         }
     }
-    return { verdict: null, text };
+    return { verdict: null, text, lang };
 }
 
 function initDebatePhase() {
@@ -1281,14 +1301,14 @@ const DIMENSION_COLORS = { logic: '#00f2ff', ethics: '#ffd700', empathy: '#ff00f
 // Translated headings for the verdict sections, shared by the page and formatVerdictText().
 function verdictLabels() {
     return {
-        safety: tr('verdict_safety'),
-        recommendation: tr('verdict_recommendation'),
-        reasoning: tr('verdict_reasoning'),
-        strongest_for: tr('verdict_strongest_for'),
-        strongest_against: tr('verdict_strongest_against'),
-        disagreement: tr('verdict_disagreement'),
-        next_step: tr('verdict_next_step'),
-        would_change: tr('verdict_would_change'),
+        safety: trVerdict('verdict_safety'),
+        recommendation: trVerdict('verdict_recommendation'),
+        reasoning: trVerdict('verdict_reasoning'),
+        strongest_for: trVerdict('verdict_strongest_for'),
+        strongest_against: trVerdict('verdict_strongest_against'),
+        disagreement: trVerdict('verdict_disagreement'),
+        next_step: trVerdict('verdict_next_step'),
+        would_change: trVerdict('verdict_would_change'),
     };
 }
 
@@ -1308,9 +1328,9 @@ function createInsightChart(dimensions) {
     window.insightChartInstance = new Chart(ctx, {
         type: 'radar',
         data: {
-            labels: SynapseEngine.DIMENSIONS.map(d => tr('dim_' + d)),
+            labels: SynapseEngine.DIMENSIONS.map(d => trVerdict('dim_' + d)),
             datasets: [{
-                label: tr('dimensions_title'),
+                label: trVerdict('dimensions_title'),
                 data: SynapseEngine.DIMENSIONS.map(d => dimensions[d].score),
                 backgroundColor: 'rgba(16, 185, 129, 0.2)',
                 borderColor: '#10b981',
@@ -1400,7 +1420,7 @@ function renderDimensionLegend(dimensions) {
         const label = document.createElement('span');
         label.className = 'legend-label';
         const name = document.createElement('strong');
-        name.textContent = `${tr('dim_' + d)} ${dimensions[d].score}:`;
+        name.textContent = `${trVerdict('dim_' + d)} ${dimensions[d].score}:`;
         label.append(name, ' ' + dimensions[d].reason);
         row.append(swatch, label);
         legend.appendChild(row);
@@ -1417,20 +1437,23 @@ function el(tag, className, text) {
 // Writes the verdict phase from requestVerdict()'s result. With a checked verdict: sections,
 // safety callout, agreement meter and Insight Map. Without one: the raw reply and a note,
 // and no scores at all (nothing is shown that the model did not produce).
-function renderVerdict({ verdict, text }) {
+function renderVerdict({ verdict, text, lang }) {
     const content = elements.verdictContent;
     if (!content) return;
+    state.verdictLang = lang || currentLang;
     const labels = verdictLabels();
     state.verdictData = verdict;
-    state.verdict = verdict ? SynapseEngine.formatVerdictText(verdict, labels) : String(text || '').trim();
+    state.verdict = verdict
+        ? SynapseEngine.formatVerdictText(verdict, labels)
+        : SynapseEngine.fallbackVerdictText(text, labels);
     content.textContent = '';
 
     const actionsBar = el('div', 'verdict-header-actions');
     const copyButton = el('button', 'btn-copy');
     copyButton.id = 'copy-verdict';
     copyButton.type = 'button';
-    copyButton.title = tr('copy');
-    const copyText = el('span', 'copy-text', tr('copy'));
+    copyButton.title = trVerdict('copy');
+    const copyText = el('span', 'copy-text', trVerdict('copy'));
     copyButton.append(el('span', 'copy-icon', '📋'), copyText);
     actionsBar.appendChild(copyButton);
     content.appendChild(actionsBar);
@@ -1462,14 +1485,14 @@ function renderVerdict({ verdict, text }) {
         const fill = el('div', 'verdict-agreement-fill');
         fill.style.width = `${verdict.agreement}%`;
         bar.appendChild(fill);
-        meter.append(el('span', 'verdict-agreement-label', tr('consensusLabel')), bar,
+        meter.append(el('span', 'verdict-agreement-label', trVerdict('consensusLabel')), bar,
             el('span', 'verdict-agreement-value', `${verdict.agreement}%`));
         body.appendChild(meter);
     } else {
-        body.append(el('p', 'verdict-fallback-note', tr('verdict_fallback_note')), el('p', 'verdict-raw', state.verdict));
+        body.append(el('p', 'verdict-fallback-note', trVerdict('verdict_fallback_note')), el('p', 'verdict-raw', state.verdict));
     }
     content.appendChild(body);
-    content.appendChild(el('p', 'ai-disclaimer', tr('disclaimer_ai')));
+    content.appendChild(el('p', 'ai-disclaimer', trVerdict('disclaimer_ai')));
 
     const seal = el('div', 'verdict-seal');
     seal.append(el('div', null, 'SYNAPSE COUNCIL'), el('div', 'verdict-signature', 'CERTIFIED ANALYSIS'));
@@ -1494,10 +1517,10 @@ function renderVerdict({ verdict, text }) {
             document.body.removeChild(textArea);
         }
         copyButton.classList.add('copied');
-        copyText.textContent = tr('copied');
+        copyText.textContent = trVerdict('copied');
         setTimeout(() => {
             copyButton.classList.remove('copied');
-            copyText.textContent = tr('copy');
+            copyText.textContent = trVerdict('copy');
         }, 2000);
     });
 
@@ -2231,12 +2254,12 @@ function exportToPDF(event) {
         
         ${chartImage ? `
         <div class="chart-section">
-            <span class="label">${escapeHtml(tr('dimensions_title'))}</span>
+            <span class="label">${escapeHtml(trVerdict('dimensions_title'))}</span>
             <img src="${chartImage}" alt="Insight Chart" class="chart-image" style="max-width: 100%; height: auto; display: block; margin: 15px auto;" />
             ${state.verdictData ? `
             <div class="dimension-legend-pdf">
-                ${SynapseEngine.DIMENSIONS.map(d => `<div class="legend-item-pdf"><strong>${escapeHtml(tr('dim_' + d))} ${state.verdictData.dimensions[d].score}:</strong> ${escapeHtml(state.verdictData.dimensions[d].reason)}</div>`).join('')}
-                <div class="legend-item-pdf"><strong>${escapeHtml(tr('consensusLabel'))}:</strong> ${state.verdictData.agreement}%</div>
+                ${SynapseEngine.DIMENSIONS.map(d => `<div class="legend-item-pdf"><strong>${escapeHtml(trVerdict('dim_' + d))} ${state.verdictData.dimensions[d].score}:</strong> ${escapeHtml(state.verdictData.dimensions[d].reason)}</div>`).join('')}
+                <div class="legend-item-pdf"><strong>${escapeHtml(trVerdict('consensusLabel'))}:</strong> ${state.verdictData.agreement}%</div>
             </div>` : ''}
         </div>
         ` : ''}
@@ -2255,7 +2278,7 @@ function exportToPDF(event) {
             <span class='label'>The Final Verdict:</span>
             <div class='verdict-text-pdf'>${escapeHtml(finalVerdict)}</div>
         </div>
-        <p style="font-size: 9pt; color: #666; text-align: center; margin-top: 20px;">${escapeHtml(tr('disclaimer_ai'))}</p>
+        <p style="font-size: 9pt; color: #666; text-align: center; margin-top: 20px;">${escapeHtml(trVerdict('disclaimer_ai'))}</p>
     </div>
     
     <div class="certified-seal">
