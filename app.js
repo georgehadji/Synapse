@@ -791,6 +791,21 @@ function updateSelectionCounter() {
     }
 }
 
+// Undoes the fade-out from triggerDebateStart() and the hide from startDebate().
+function restoreSelectionView() {
+    const selectionContainer = document.querySelector('.selection-container');
+    if (selectionContainer) {
+        selectionContainer.style.display = 'flex';
+        selectionContainer.style.opacity = '1';
+        selectionContainer.style.transform = 'translateY(0)';
+    }
+    const header = document.querySelector('.header');
+    if (header) {
+        header.style.display = 'block';
+        header.style.opacity = '1';
+    }
+}
+
 // Consolidated function to trigger debate start (used by both Magic Start and manual button)
 function triggerDebateStart() {
     const selectionContainer = document.querySelector('.selection-container');
@@ -932,13 +947,14 @@ async function* openaiStream({ messages, maxTokens, temperature, signal, onFinis
 
     if (!response.ok) {
         const body = await response.json().catch(() => null);
-        const detail = body && body.error && body.error.message;
+        const detail = (body && body.error && body.error.message) || `HTTP ${response.status}`;
         throw new ApiError(SynapseEngine.classifyHttpError(response.status, body), detail);
     }
 
     const reader = response.body.getReader();
     const decoder = new TextDecoder('utf-8');
     const sse = SynapseEngine.createSseDecoder();
+    let finished = false; // a reply without finish_reason or [DONE] was cut off in transit
     try {
         while (true) {
             let chunk;
@@ -949,14 +965,21 @@ async function* openaiStream({ messages, maxTokens, temperature, signal, onFinis
                 throw new ApiError('network');
             }
             const events = chunk.done
-                ? sse.flush()
+                ? [...sse.push(decoder.decode()), ...sse.flush()]
                 : sse.push(decoder.decode(chunk.value, { stream: true }));
             for (const event of events) {
+                if (event.error) throw new ApiError('unknown', event.error);
                 if (event.delta) yield event.delta;
-                if (event.finish && onFinish) onFinish(event.finish);
+                if (event.finish) {
+                    finished = true;
+                    if (onFinish) onFinish(event.finish);
+                }
                 if (event.done) return;
             }
-            if (chunk.done) return;
+            if (chunk.done) {
+                if (!finished) throw new ApiError('network');
+                return;
+            }
         }
     } finally {
         reader.cancel().catch(() => {});
@@ -1005,9 +1028,7 @@ async function startDebate() {
         changeCouncilBtn.addEventListener('click', () => {
             cancelRun();
             showPhase('selection');
-            if (selectionContainer) {
-                selectionContainer.style.display = 'flex';
-            }
+            restoreSelectionView();
             changeCouncilBtn.style.display = 'none';
         });
         const debateContainer = document.querySelector('.debate-container');
@@ -1057,7 +1078,7 @@ async function startDebate() {
 
     } catch (error) {
         // A cancelled run (Back, Change Council, New Inquiry) ends silently.
-        if (error.name === 'AbortError') return;
+        if (error.name === 'AbortError' || signal.aborted) return;
         run.status = 'error';
         elements.arena.innerHTML += `
             <div class="debate-message is-error" role="alert">
@@ -1348,6 +1369,9 @@ async function generateVerdict(signal) {
         temperature: 0.7,
         maxTokens: 1000,
         signal,
+        onFinish: (reason) => {
+            if (reason === 'length') showNotice(tr('error_truncated'));
+        },
     });
     let verdictText = text.replace(/---+/g, '');
     
@@ -1371,6 +1395,7 @@ function initDebatePhase() {
             cancelRun();
             state.isPaused = false;
             showPhase('selection');
+            restoreSelectionView();
         }
     });
 
@@ -1873,19 +1898,8 @@ function performReset() {
             elements.selectionPhase.style.display = ''; // visibility comes from .phase.active
         }
         
-        const selectionContainer = document.querySelector('.selection-container');
-        if (selectionContainer) {
-            selectionContainer.style.display = 'flex';
-            selectionContainer.style.opacity = '1';
-            selectionContainer.style.transform = 'translateY(0)';
-        }
-        
-        const header = document.querySelector('.header');
-        if (header) {
-            header.style.display = 'block';
-            header.style.opacity = '1';
-        }
-        
+        restoreSelectionView();
+
         const thinkersGrid = document.querySelector('.thinkers-grid');
         if (thinkersGrid) {
             thinkersGrid.style.display = 'grid';

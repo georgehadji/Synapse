@@ -3,15 +3,22 @@
 // Control it with window.__mock = { mode, delay, calls }:
 //   mode 'ok'                  streamed debate / verdict
 //   mode 'truncated'           debate ends with finish_reason 'length'
+//   mode 'truncatedverdict'    verdict ends with finish_reason 'length'
+//   mode 'cutoff'              debate stream closes with no finish_reason and no [DONE]
+//   mode 'streamerror'         debate stream sends an error object mid-way
 //   mode 'badformat'           reply has no "[Name]:" lines
 //   mode 'network'             fetch rejects
-//   mode '401' | '429quota' | '429rate' | '404' | '400model' | '500' | '403'   HTTP errors
+//   mode '401' | '429quota' | '429rate' | '404' | '400model' | '403model' | '500' | '403'   HTTP errors
+//   mode 'html403'             403 with a non-JSON body
+// Every response honours AbortSignal like real fetch: an aborted signal rejects the call or
+// errors the body (error bodies stream slowly too, so a cancel can land mid-read).
 (() => {
     if (window.__mockInstalled) return;
     window.__mockInstalled = true;
     const realFetch = window.fetch.bind(window);
     const enc = new TextEncoder();
     const mock = window.__mock = { mode: 'ok', delay: 15, calls: [] };
+    const aborted = () => new DOMException('Aborted', 'AbortError');
 
     const HTTP = {
         '401': [401, { error: { message: 'Incorrect API key provided: sk-test', code: 'invalid_api_key' } }],
@@ -19,6 +26,7 @@
         '429rate': [429, { error: { message: 'Rate limit reached', code: 'rate_limit_exceeded' } }],
         '404': [404, { error: { message: 'Not found' } }],
         '400model': [400, { error: { message: 'The model `gpt-4` does not exist', code: 'model_not_found' } }],
+        '403model': [403, { error: { message: 'Project `proj_x` does not have access to model `gpt-4`', code: 'model_not_found' } }],
         '500': [500, { error: { message: 'The server had an error' } }],
         '403': [403, { error: { message: 'Country not supported' } }],
     };
@@ -33,46 +41,59 @@
         return lines.join('\n');
     }
 
-    function sseBody(text, finish, signal) {
-        // Split into small deltas, including one that cuts a word in half.
-        const pieces = text.match(/[\s\S]{1,23}/g) || [];
+    // Emits `parts` one per tick; errors with AbortError if the signal aborts first.
+    function slowBody(parts, signal) {
         return new ReadableStream({
             async start(controller) {
-                const abort = () => controller.error(new DOMException('Aborted', 'AbortError'));
                 if (signal) {
-                    if (signal.aborted) return abort();
-                    signal.addEventListener('abort', abort, { once: true });
+                    if (signal.aborted) return controller.error(aborted());
+                    signal.addEventListener('abort', () => controller.error(aborted()), { once: true });
                 }
-                for (const piece of pieces) {
+                for (const part of parts) {
                     await new Promise(r => setTimeout(r, mock.delay));
                     if (signal && signal.aborted) return;
-                    controller.enqueue(enc.encode('data: ' + JSON.stringify({ choices: [{ delta: { content: piece } }] }) + '\n\n'));
+                    controller.enqueue(enc.encode(part));
                 }
-                controller.enqueue(enc.encode('data: ' + JSON.stringify({ choices: [{ delta: {}, finish_reason: finish }] }) + '\n\n'));
-                controller.enqueue(enc.encode('data: [DONE]\n\n'));
                 controller.close();
             },
         });
     }
 
+    function sseParts(text, ending) {
+        // Small deltas, including one that cuts a word in half.
+        const data = (obj) => 'data: ' + JSON.stringify(obj) + '\n\n';
+        const parts = (text.match(/[\s\S]{1,23}/g) || []).map(piece => data({ choices: [{ delta: { content: piece } }] }));
+        if (ending === 'cutoff') return parts.slice(0, Math.ceil(parts.length / 2));
+        if (ending === 'streamerror') return [...parts.slice(0, 3), data({ error: { message: 'The server had an error while processing your request.' } })];
+        return [...parts, data({ choices: [{ delta: {}, finish_reason: ending }] }), 'data: [DONE]\n\n'];
+    }
+
     window.fetch = async (url, init = {}) => {
         if (!String(url).includes('api.openai.com')) return realFetch(url, init);
+        const { signal } = init;
+        if (signal && signal.aborted) throw aborted();
         const body = JSON.parse(init.body);
         const system = body.messages[0].content;
         const kind = system.includes('orchestrating') ? 'debate' : 'verdict';
-        mock.calls.push({ kind, body, aborted: false });
-        const call = mock.calls[mock.calls.length - 1];
-        if (init.signal) init.signal.addEventListener('abort', () => { call.aborted = true; });
+        const call = { kind, body, aborted: false };
+        mock.calls.push(call);
+        if (signal) signal.addEventListener('abort', () => { call.aborted = true; });
 
         if (mock.mode === 'network') throw new TypeError('Failed to fetch');
+        if (mock.mode === 'html403') {
+            return new Response(slowBody(['<html>Forbidden</html>'], signal), { status: 403, headers: { 'Content-Type': 'text/html' } });
+        }
         if (HTTP[mock.mode]) {
             const [status, json] = HTTP[mock.mode];
-            return new Response(JSON.stringify(json), { status, headers: { 'Content-Type': 'application/json' } });
+            const text = JSON.stringify(json);
+            return new Response(slowBody([text.slice(0, 10), text.slice(10)], signal), { status, headers: { 'Content-Type': 'application/json' } });
         }
         let text;
         if (kind === 'debate') text = mock.mode === 'badformat' ? 'No speakers here at all.' : debateText(system);
         else text = 'FINAL VERDICT: Mock verdict text for the test run.';
-        const finish = mock.mode === 'truncated' && kind === 'debate' ? 'length' : 'stop';
-        return new Response(sseBody(text, finish, init.signal), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+        const debateEnding = { truncated: 'length', cutoff: 'cutoff', streamerror: 'streamerror' }[mock.mode];
+        let ending = kind === 'debate' && debateEnding ? debateEnding : 'stop';
+        if (kind === 'verdict' && mock.mode === 'truncatedverdict') ending = 'length';
+        return new Response(slowBody(sseParts(text, ending), signal), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
     };
 })();

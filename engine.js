@@ -18,14 +18,16 @@ function classifyHttpError(status, body) {
     if (status === 429) {
         return err.code === 'insufficient_quota' || err.type === 'insufficient_quota' ? 'quota' : 'rate_limit';
     }
-    const namesModel = err.code === 'model_not_found' || /model.*(does not exist|not found|access)/i.test(err.message || '');
-    if (status === 404 || (status === 400 && namesModel)) return 'model_unavailable';
+    // Project keys without model access get 403 "does not have access to model `x`".
+    const namesModel = err.code === 'model_not_found'
+        || /model.*(does not exist|not found)|access to model/i.test(err.message || '');
+    if (status === 404 || (status >= 400 && status < 500 && namesModel)) return 'model_unavailable';
     if (status >= 500) return 'server';
     return 'unknown';
 }
 
 // Incremental decoder for the Server-Sent Events stream. push() takes decoded text of any
-// size (a chunk may end mid-line) and returns events: { delta } | { finish } | { done }.
+// size (a chunk may end mid-line) and returns events: { delta } | { finish } | { done } | { error }.
 function createSseDecoder() {
     let buffer = '';
 
@@ -35,6 +37,7 @@ function createSseDecoder() {
         if (payload === '[DONE]') { out.push({ done: true }); return; }
         let json;
         try { json = JSON.parse(payload); } catch (_) { return; }
+        if (json.error) { out.push({ error: json.error.message || 'stream error' }); return; }
         const choice = json.choices && json.choices[0];
         if (!choice) return;
         if (choice.delta && choice.delta.content) out.push({ delta: choice.delta.content });

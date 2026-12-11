@@ -39,6 +39,18 @@ test('classifyHttpError: a 400 that only mentions "model" in passing is not mode
     const body = { error: { message: "'max_tokens' is not supported with this model. Use 'max_completion_tokens'." } };
     assert.equal(classifyHttpError(400, body), 'unknown');
     assert.equal(classifyHttpError(403, null), 'unknown');
+    assert.equal(classifyHttpError(403, { error: { message: 'Country not supported' } }), 'unknown');
+});
+
+test('classifyHttpError: 403 project without model access is model_unavailable', () => {
+    assert.equal(classifyHttpError(403, { error: { code: 'model_not_found' } }), 'model_unavailable');
+    assert.equal(classifyHttpError(403, { error: { message: 'Project `proj_x` does not have access to model `gpt-4`' } }), 'model_unavailable');
+});
+
+test('sse: an error object in the stream becomes an error event', () => {
+    const d = createSseDecoder();
+    const events = d.push(delta('a') + sse({ error: { message: 'boom' } }));
+    assert.deepEqual(events, [{ delta: 'a' }, { error: 'boom' }]);
 });
 
 test('sse: yields deltas, finish and done in order', () => {
