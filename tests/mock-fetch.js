@@ -12,6 +12,9 @@
 //   mode 'turn429once'         the 2nd turn request gets a 429 rate limit, later ones succeed
 //   mode 'emptyturnonce'       the 2nd turn request returns no text, later ones succeed
 //   mode 'emptyturn'           the 2nd and 3rd turn requests return no text (one turn stays empty)
+//   mode '429once'             the first request of any kind gets a 429 with Retry-After: 1, later ones succeed
+//   mode 'stall'               the response headers arrive, then the body never sends anything
+//   Successful streams end with a usage chunk, as with stream_options.include_usage.
 //   mode 'rejecteffort'        a request with reasoning_effort gets a 400 (any gpt-5+/o model)
 //   mode 'cutoff'              debate stream closes with no finish_reason and no [DONE]
 //   mode 'streamerror'         debate stream sends an error object mid-way
@@ -92,7 +95,8 @@
         const parts = (text.match(/[\s\S]{1,23}/g) || []).map(piece => data({ choices: [{ delta: { content: piece } }] }));
         if (ending === 'cutoff') return parts.slice(0, Math.ceil(parts.length / 2));
         if (ending === 'streamerror') return [...parts.slice(0, 3), data({ error: { message: 'The server had an error while processing your request.' } })];
-        return [...parts, data({ choices: [{ delta: {}, finish_reason: ending }] }), 'data: [DONE]\n\n'];
+        const usage = data({ choices: [], usage: { prompt_tokens: 100, completion_tokens: Math.ceil(text.length / 4), total_tokens: 100 + Math.ceil(text.length / 4) } });
+        return [...parts, data({ choices: [{ delta: {}, finish_reason: ending }] }), usage, 'data: [DONE]\n\n'];
     }
 
     window.fetch = async (url, init = {}) => {
@@ -119,6 +123,14 @@
             return new Response(slowBody(['<html>Forbidden</html>'], signal), { status: 403, headers: { 'Content-Type': 'text/html' } });
         }
         const nthTurn = mock.calls.filter(c => c.kind === 'turn').length;
+        if (mock.mode === '429once' && mock.calls.length === 1) {
+            const [status, json] = HTTP['429rate'];
+            return new Response(slowBody([JSON.stringify(json)], signal), { status, headers: { 'Content-Type': 'application/json', 'Retry-After': '1' } });
+        }
+        if (mock.mode === 'stall') {
+            return new Response(new ReadableStream({ start(c) { if (signal) signal.addEventListener('abort', () => c.error(aborted()), { once: true }); } }),
+                { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+        }
         if (kind === 'turn' && mock.mode === 'turn429once' && nthTurn === 2) {
             const [status, json] = HTTP['429rate'];
             return new Response(slowBody([JSON.stringify(json)], signal), { status, headers: { 'Content-Type': 'application/json' } });

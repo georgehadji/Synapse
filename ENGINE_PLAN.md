@@ -1,6 +1,6 @@
 # Synapse debate engine: fix plan
 
-Status: Phases 1 to 6 implemented (`80fd423` + `f1d0a53`, `a15978c`, `d38e9c9`, `e5fc32e`, `4d0270a` plus review fixes; Phase 6 uncommitted). Phase 6 was built before real-use testing, at the owner's request; it is off by default (Settings, "Deeper debate"). Default model: `gpt-6.1-terra` (checked against OpenAI's model page on 2026-12-11: Chat Completions, streaming, structured outputs). Phase 4 sends `response_format` only to models that `supportsJsonSchema()`; for `gpt-4` the schema lives in the prompt and `parseVerdict` is the only guard. Written 2026-12-10 against commit `959741e`.
+Status: Phases 1 to 6 implemented (`80fd423` + `f1d0a53`, `a15978c`, `d38e9c9`, `e5fc32e`, `4d0270a`, `a2a1b3c` plus review fixes). Phase 6 was built before real-use testing, at the owner's request; it is off by default (Settings, "Deeper debate"). Default model: `gpt-6.1-terra` (checked against OpenAI's model page on 2026-12-11: Chat Completions, streaming, structured outputs). Phase 4 sends `response_format` only to models that `supportsJsonSchema()`; for `gpt-4` the schema lives in the prompt and `parseVerdict` is the only guard. Written 2026-12-10 against commit `959741e`.
 
 This plan fixes the nine findings of the debate-engine audit, plus two defects found while reading the code for this plan (no cancellation, and a progress bar labelled "consensus").
 
@@ -353,7 +353,7 @@ Judged by reading three real debates per language:
 | Item | Risk or question | Proposed handling |
 |------|------------------|-------------------|
 | Default model | Model ids and parameter rules change | Keep the choice in Settings; isolate quirks in `modelParams`; confirm at implementation time |
-| Strict JSON schema | Not every model supports it | On `model_unavailable` or a 400 about `response_format`, retry once with JSON mode and rely on `parseVerdict` |
+| Strict JSON schema | Not every model supports it | A 400 naming `response_format` is retried without it (`withoutRejectedParam`); the prompt spells out the shape and `parseVerdict` is the guard. JSON mode (`json_object`) is not used |
 | Longer system prompt | About 120 words per persona, sent on every call | Acceptable for 3 to 5 thinkers; matters only for the per-turn mode, which is why it is optional |
 | Persona accuracy | The eight new personas are written from general knowledge | Review each one before shipping; they are data and cheap to correct |
 | Pause during a long stream | Network read continues while paused | Intended: the queue absorbs it, so the connection never stalls |

@@ -15,6 +15,9 @@ const CONFIG = {
     MIN_THINKERS: 3,
     MAX_THINKERS: 5,
     TYPEWRITER_DELAY: 20, // milliseconds per character
+    // A request is abandoned when no response or stream chunk arrives for this long.
+    // shortcut: one value for all models; raise it if slow reasoning models time out.
+    REQUEST_IDLE_TIMEOUT_MS: 90000,
 };
 
 // ============================================
@@ -63,6 +66,7 @@ const translations = {
         error_invalid_key: "OpenAI rejected the API key. Check it in Settings.",
         error_quota: "Your OpenAI account is out of credit. Check your plan and billing.",
         error_rate_limit: "Too many requests. Wait a moment and try again.",
+        error_timeout: "The model stopped responding. Please try again.",
         error_model_unavailable: "The selected model isn't available for this API key.",
         error_server: "OpenAI had a server problem. Please try again.",
         error_network: "Couldn't reach OpenAI. Check your connection and try again.",
@@ -155,6 +159,7 @@ const translations = {
         error_invalid_key: "Το OpenAI απέρριψε το κλειδί API. Ελέγξτε το στις Ρυθμίσεις.",
         error_quota: "Ο λογαριασμός σας στο OpenAI δεν έχει υπόλοιπο. Ελέγξτε το πακέτο και τη χρέωση.",
         error_rate_limit: "Πάρα πολλά αιτήματα. Περιμένετε λίγο και δοκιμάστε ξανά.",
+        error_timeout: "Το μοντέλο σταμάτησε να απαντά. Δοκιμάστε ξανά.",
         error_model_unavailable: "Το επιλεγμένο μοντέλο δεν είναι διαθέσιμο για αυτό το κλειδί API.",
         error_server: "Το OpenAI αντιμετώπισε πρόβλημα διακομιστή. Δοκιμάστε ξανά.",
         error_network: "Δεν ήταν δυνατή η σύνδεση με το OpenAI. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.",
@@ -305,30 +310,7 @@ function updateAboutModal(lang) {
     }
 }
 
-// ============================================
-// Thinkers Database (18 Diverse Thinkers)
-// ============================================
-
-const THINKERS = [
-    { id: 1, name: 'Marcus Aurelius', aliases: ['Μάρκος Αυρήλιος'], era: '121-180 CE', field: 'Stoic Philosophy', color: 'var(--color-1)', quote: 'You have power over your mind - not outside events. Realize this, and you will find strength.' },
-    { id: 2, name: 'Leonardo da Vinci', aliases: ['Λεονάρντο ντα Βίντσι'], era: '1452-1519', field: 'Renaissance Polymath', color: 'var(--color-2)', quote: 'Learning never exhausts the mind.' },
-    { id: 3, name: 'Artemisia Gentileschi', aliases: ['Αρτεμισία Τζεντιλέσκι'], era: '1593-1656', field: 'Baroque Art & Feminism', color: 'var(--color-3)', quote: 'As long as I live, I will have control over my being.' },
-    { id: 4, name: 'Isaac Newton', aliases: ['Ισαάκ Νεύτων', 'Ισαάκ Νιούτον'], era: '1643-1727', field: 'Physics & Mathematics', color: 'var(--color-4)', quote: 'If I have seen further, it is by standing on the shoulders of giants.' },
-    { id: 5, name: 'Carl Jung', aliases: ['Καρλ Γιουνγκ'], era: '1875-1961', field: 'Analytical Psychology', color: 'var(--color-5)', quote: 'Until you make the unconscious conscious, it will direct your life and you will call it fate.' },
-    { id: 6, name: 'Richard Feynman', aliases: ['Ρίτσαρντ Φάινμαν'], era: '1918-1988', field: 'Quantum Physics', color: 'var(--color-6)', quote: 'I would rather have questions that cannot be answered than answers that cannot be questioned.' },
-    { id: 7, name: 'Charlie Munger', aliases: ['Τσάρλι Μάνγκερ'], era: '1924-2023', field: 'Investing & Mental Models', color: 'var(--color-7)', quote: 'The best thing a human being can do is to help another human being know more.' },
-    { id: 8, name: 'Nassim Taleb', aliases: ['Νασίμ Ταλέμπ'], era: '1960-present', field: 'Risk & Antifragility', color: 'var(--color-8)', quote: 'The most intolerant wins: the minority rule.' },
-    { id: 9, name: 'Elon Musk', aliases: ['Έλον Μασκ'], era: '1971-present', field: 'First Principles Thinking', color: 'var(--color-9)', quote: 'When something is important enough, you do it even if the odds are not in your favor.' },
-    { id: 10, name: 'Naval Ravikant', aliases: ['Νάβαλ Ραβικάντ'], era: '1974-present', field: 'Philosophy & Wealth', color: 'var(--color-10)', quote: 'The best way to get what you want is to deserve what you want.' },
-    { id: 11, name: 'Sun Tzu', aliases: ['Σουν Τζου'], era: '544-496 BCE', field: 'Military Strategy', color: 'var(--color-11)', quote: 'The supreme art of war is to subdue the enemy without fighting.' },
-    { id: 12, name: 'Steve Jobs', aliases: ['Στιβ Τζομπς'], era: '1955-2011', field: 'Design & Innovation', color: 'var(--color-12)', quote: 'Innovation distinguishes between a leader and a follower.' },
-    { id: 13, name: 'Marie Curie', aliases: ['Μαρί Κιουρί', 'Μαρία Κιουρί'], era: '1867-1934', field: 'Physics & Chemistry', color: 'var(--color-13)', quote: 'Nothing in life is to be feared, it is only to be understood.' },
-    { id: 14, name: 'Alan Turing', aliases: ['Άλαν Τούρινγκ'], era: '1912-1954', field: 'Computer Science', color: 'var(--color-14)', quote: 'We can only see a short distance ahead, but we can see plenty there that needs to be done.' },
-    { id: 16, name: 'Ada Lovelace', aliases: ['Άντα Λάβλεϊς'], era: '1815-1852', field: 'Computer Programming', color: 'var(--color-16)', quote: 'The analytical engine weaves algebraic patterns just as the Jacquard loom weaves flowers and leaves.' },
-    { id: 17, name: 'Buckminster Fuller', aliases: ['Μπάκμινστερ Φούλερ'], era: '1895-1983', field: 'Systems Thinking', color: 'var(--color-17)', quote: 'You never change things by fighting the existing reality. To change something, build a new model.' },
-    { id: 18, name: 'Hypatia', aliases: ['Υπατία'], era: '350-415 CE', field: 'Mathematics & Philosophy', color: 'var(--color-18)', quote: 'Reserve your right to think, for even to think wrongly is better than not to think at all.' },
-    { id: 19, name: 'David Deutsch', aliases: ['Ντέιβιντ Ντόιτς'], era: '1953-present', field: 'Quantum Computing & Knowledge', color: 'var(--color-19)', quote: 'Problems are inevitable. Problems are soluble.' },
-];
+// THINKERS (the roster) lives in roster.js.
 
 // ============================================
 // State Management
@@ -916,15 +898,41 @@ class ApiError extends Error {
 // Yields text deltas. `onFinish(reason)` is called with the stream's finish_reason
 // ('stop', 'length', ...), so a truncated reply is reported, not thrown.
 // `schema` ({ name, schema }) asks for strict JSON output where the model supports it.
+// Every request is bounded: it is abandoned with ApiError('timeout') when nothing arrives for
+// CONFIG.REQUEST_IDLE_TIMEOUT_MS, retried once after a 429 rate limit or a 5xx (honouring
+// Retry-After), and logged once to the console with model, outcome, time and token usage.
 async function* openaiStream({ messages, maxTokens, temperature, schema, signal, onFinish }) {
     const apiKey = getApiKey();
     if (!apiKey) throw new ApiError('no_key');
     const model = getModel();
 
+    // The fetch listens to its own controller, aborted by the caller's signal or by the idle timer.
+    const controller = new AbortController();
+    const onCallerAbort = () => controller.abort();
+    if (signal) {
+        if (signal.aborted) controller.abort();
+        else signal.addEventListener('abort', onCallerAbort, { once: true });
+    }
+    let timer = null;
+    let timedOut = false;
+    const arm = () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => { timedOut = true; controller.abort(); }, CONFIG.REQUEST_IDLE_TIMEOUT_MS);
+    };
+    // An abort from the idle timer is a timeout; one from the caller stays an AbortError.
+    const fail = (error, fallback) => {
+        if (error.name !== 'AbortError') return error instanceof ApiError ? error : new ApiError(fallback);
+        return timedOut && !(signal && signal.aborted) ? new ApiError('timeout') : error;
+    };
+    const started = Date.now();
+    let outcome = 'stopped'; // a finish_reason, an error code, or 'stopped' if the reader quit early
+    let usage = null;
+
     let request = {
         model,
         messages,
         stream: true,
+        stream_options: { include_usage: true },
         ...SynapseEngine.modelParams(model, { maxTokens, temperature }),
         ...(schema && SynapseEngine.supportsJsonSchema(model)
             ? { response_format: { type: 'json_schema', json_schema: { name: schema.name, strict: true, schema: schema.schema } } }
@@ -932,51 +940,65 @@ async function* openaiStream({ messages, maxTokens, temperature, schema, signal,
     };
 
     let response;
-    // A 400 naming one parameter the model rejects is retried without it, at most 3 times.
-    for (let attempt = 0; ; attempt++) {
-        try {
-            response = await fetch(CONFIG.API_URL, {
-                method: 'POST',
-                headers: {
-                    'Content-Type': 'application/json',
-                    'Authorization': `Bearer ${apiKey}`,
-                },
-                body: JSON.stringify(request),
-                signal,
-            });
-        } catch (error) {
-            if (error.name === 'AbortError') throw error;
-            throw new ApiError('network');
-        }
-        if (response.ok) break;
-        const body = await response.json().catch(() => null);
-        const detail = (body && body.error && body.error.message) || `HTTP ${response.status}`;
-        const retry = response.status === 400 && attempt < 3 && SynapseEngine.withoutRejectedParam(request, detail);
-        if (!retry) throw new ApiError(SynapseEngine.classifyHttpError(response.status, body), detail);
-        request = retry;
-    }
-
-    const reader = response.body.getReader();
-    const decoder = new TextDecoder('utf-8');
-    const sse = SynapseEngine.createSseDecoder();
-    let finished = false; // a reply without finish_reason or [DONE] was cut off in transit
+    let reader = null;
     try {
+        // A 400 naming one parameter the model rejects is retried without it, at most 3 times;
+        // a 429 rate limit or a 5xx is retried once.
+        let transientRetried = false;
+        for (let attempt = 0; ; attempt++) {
+            arm();
+            try {
+                response = await fetch(CONFIG.API_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': `Bearer ${apiKey}`,
+                    },
+                    body: JSON.stringify(request),
+                    signal: controller.signal,
+                });
+            } catch (error) {
+                throw fail(error, 'network');
+            }
+            if (response.ok) break;
+            const body = await response.json().catch(() => null);
+            if (timedOut || (signal && signal.aborted)) throw fail(new DOMException('Aborted', 'AbortError'));
+            const detail = (body && body.error && body.error.message) || `HTTP ${response.status}`;
+            const code = SynapseEngine.classifyHttpError(response.status, body);
+            if ((code === 'rate_limit' || code === 'server') && !transientRetried) {
+                transientRetried = true;
+                clearTimeout(timer);
+                const after = Number(response.headers.get('retry-after'));
+                await sleep(Number.isFinite(after) && after > 0 ? Math.min(after, 20) * 1000 : 3000, signal);
+                continue;
+            }
+            const retry = response.status === 400 && attempt < 3 && SynapseEngine.withoutRejectedParam(request, detail);
+            if (!retry) throw new ApiError(code, detail);
+            request = retry;
+        }
+
+        reader = response.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        const sse = SynapseEngine.createSseDecoder();
+        let finished = false; // a reply without finish_reason or [DONE] was cut off in transit
         while (true) {
+            arm();
             let chunk;
             try {
                 chunk = await reader.read();
             } catch (error) {
-                if (error.name === 'AbortError') throw error;
-                throw new ApiError('network');
+                throw fail(error, 'network');
             }
             const events = chunk.done
                 ? [...sse.push(decoder.decode()), ...sse.flush()]
                 : sse.push(decoder.decode(chunk.value, { stream: true }));
             for (const event of events) {
                 if (event.error) throw new ApiError('unknown', event.error);
+                if (event.usage) usage = event.usage;
                 if (event.delta) yield event.delta;
                 if (event.finish) {
                     finished = true;
+                    outcome = event.finish;
                     if (onFinish) onFinish(event.finish);
                 }
                 if (event.done) return;
@@ -986,8 +1008,19 @@ async function* openaiStream({ messages, maxTokens, temperature, schema, signal,
                 return;
             }
         }
+    } catch (error) {
+        outcome = error instanceof ApiError ? error.code : error.name;
+        throw error;
     } finally {
-        reader.cancel().catch(() => {});
+        clearTimeout(timer);
+        if (signal) signal.removeEventListener('abort', onCallerAbort);
+        if (reader) reader.cancel().catch(() => {});
+        // One line per request: the only record of model, time and token use (and so cost).
+        console.info('[synapse] openai', {
+            model: request.model, outcome, ms: Date.now() - started,
+            prompt_tokens: usage ? usage.prompt_tokens : null,
+            completion_tokens: usage ? usage.completion_tokens : null,
+        });
     }
 }
 
@@ -1125,36 +1158,29 @@ async function* perTurnDebate({ signal, plan, lang }) {
         await waitForResume(signal);
         yield { type: 'turn-start', thinker, round };
         let text = '';
-        // A turn that comes back empty, or fails with 429/5xx before any text, is tried once more.
+        // A turn that comes back empty is tried once more (openaiStream already retries 429/5xx).
         for (let attempt = 1; attempt <= 2 && !text.trim(); attempt++) {
             const cleaner = SynapseEngine.createTurnCleaner(thinker);
-            try {
-                const stream = openaiStream({
-                    messages: SynapseEngine.buildTurnMessages({
-                        question: state.question, thinkers, personas: PERSONAS, speaker: thinker, transcript, round, lang,
-                    }),
-                    temperature: 0.85,
-                    maxTokens: plan.turnMaxTokens,
-                    signal,
-                    onFinish: (reason) => {
-                        if (reason === 'length' && !truncatedNoticeShown) {
-                            truncatedNoticeShown = true;
-                            showNotice(tr('error_truncated'));
-                        }
-                    },
-                });
-                for await (const delta of stream) {
-                    const clean = cleaner.push(delta);
-                    if (clean) { text += clean; yield { type: 'text', text: clean }; }
-                }
-                const rest = cleaner.end();
-                if (rest) { text += rest; yield { type: 'text', text: rest }; }
-            } catch (error) {
-                const transient = error instanceof ApiError && (error.code === 'rate_limit' || error.code === 'server');
-                if (attempt === 2 || text.trim() || !transient) throw error;
-                // shortcut: fixed wait, Retry-After is not read; read it if 429s keep recurring.
-                await sleep(3000, signal);
+            const stream = openaiStream({
+                messages: SynapseEngine.buildTurnMessages({
+                    question: state.question, thinkers, personas: PERSONAS, speaker: thinker, transcript, round, lang,
+                }),
+                temperature: 0.85,
+                maxTokens: plan.turnMaxTokens,
+                signal,
+                onFinish: (reason) => {
+                    if (reason === 'length' && !truncatedNoticeShown) {
+                        truncatedNoticeShown = true;
+                        showNotice(tr('error_truncated'));
+                    }
+                },
+            });
+            for await (const delta of stream) {
+                const clean = cleaner.push(delta);
+                if (clean) { text += clean; yield { type: 'text', text: clean }; }
             }
+            const rest = cleaner.end();
+            if (rest) { text += rest; yield { type: 'text', text: rest }; }
         }
         yield { type: 'turn-end' }; // renderDebate drops a turn that stayed empty
         if (text.trim()) transcript.push({ speaker: thinker.name, text: text.trim() });

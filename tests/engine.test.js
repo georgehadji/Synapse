@@ -291,12 +291,7 @@ test('parser: "---" mid-line is removed at any chunk size; short dashes stay', (
 
 // ---------- personas, round plan, debate prompt ----------
 
-// THINKERS lives in app.js (DOM code); read the roster out of it as data.
-const ROSTER = (() => {
-    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
-    const body = src.slice(src.indexOf('const THINKERS = ['), src.indexOf('];', src.indexOf('const THINKERS = [')) + 1);
-    return new Function(body.replace('const THINKERS =', 'return'))();
-})();
+const ROSTER = require('../roster.js');
 const PERSONAS = require('../personas.js');
 const { eraFacts, planRounds, buildDebateMessages } = require('../engine.js');
 
@@ -592,6 +587,20 @@ test('createTurnCleaner: strips a leading own-name label in any markup, keeps ev
 
 test('planRounds: per-turn budget is separate and larger in Greek', () => {
     assert.ok(planRoundsT(3, 'GR').turnMaxTokens > planRoundsT(3, 'EN').turnMaxTokens);
+});
+
+test('createSseDecoder: the include_usage chunk yields a usage event', () => {
+    const d = createSseDecoder();
+    const events = d.push('data: {"choices":[],"usage":{"prompt_tokens":12,"completion_tokens":34}}\n\ndata: [DONE]\n\n');
+    assert.deepEqual(events, [{ usage: { prompt_tokens: 12, completion_tokens: 34 } }, { done: true }]);
+});
+
+test('roster: every thinker has a persona and a parseable era', () => {
+    for (const t of ROSTER) {
+        assert.ok(PERSONAS[t.id], 'persona for ' + t.name);
+        const f = eraFacts(t.era);
+        assert.ok(f.isLiving || f.knowledgeLimit, 'era for ' + t.name);
+    }
 });
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }

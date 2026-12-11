@@ -61,7 +61,9 @@ function classifyHttpError(status, body) {
 }
 
 // Incremental decoder for the Server-Sent Events stream. push() takes decoded text of any
-// size (a chunk may end mid-line) and returns events: { delta } | { finish } | { done } | { error }.
+// size (a chunk may end mid-line) and returns events:
+// { delta } | { finish } | { usage } | { done } | { error }. usage comes in the last chunk when
+// the request sets stream_options.include_usage.
 function createSseDecoder() {
     let buffer = '';
 
@@ -72,6 +74,7 @@ function createSseDecoder() {
         let json;
         try { json = JSON.parse(payload); } catch (_) { return; }
         if (json.error) { out.push({ error: json.error.message || 'stream error' }); return; }
+        if (json.usage) out.push({ usage: json.usage });
         const choice = json.choices && json.choices[0];
         if (!choice) return;
         if (choice.delta && choice.delta.content) out.push({ delta: choice.delta.content });
