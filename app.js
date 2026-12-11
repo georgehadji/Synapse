@@ -42,6 +42,17 @@ const translations = {
         questionSubmit: "Proceed to Council Selection",
         selectionTitle: "Assemble a council of 3⁠–⁠5 thinkers to begin the simulation",
         notice_wait_verdict: "Please wait for the final verdict before printing.",
+        confirm_leave_debate: "Are you sure you want to go back? The current debate will be lost.",
+        confirm_clear_key: "Are you sure you want to clear your API key?",
+        status_linked: "Linked",
+        status_not_linked: "Not Linked",
+        cleared: "Cleared!",
+        copy_failed: "Couldn't copy. Select the text and copy it by hand.",
+        pdf_challenge: "The Challenge:",
+        pdf_debate: "The Debate:",
+        pdf_verdict: "The Final Verdict:",
+        pdf_no_debate: "No debate content available.",
+        pdf_no_verdict: "Verdict not available.",
         notice_allow_popups: "Allow pop-ups to print the document.",
         notice_print_failed: "Couldn't create the print document. Please try again.",
         notice_invalid_key: "Please enter a valid API key.",
@@ -123,6 +134,17 @@ const translations = {
         questionSubmit: "ΣΥΝΕΧΕΙΑ ΣΤΗΝ ΕΠΙΛΟΓΗ ΣΥΜΒΟΥΛΙΟΥ",
         selectionTitle: "Συγκροτήστε ένα συμβούλιο 3⁠–⁠5 στοχαστών για να ξεκινήσει η προσομοίωση",
         notice_wait_verdict: "Περιμένετε την τελική ετυμηγορία πριν την εκτύπωση.",
+        confirm_leave_debate: "Θέλετε σίγουρα να επιστρέψετε; Η τρέχουσα αντιπαράθεση θα χαθεί.",
+        confirm_clear_key: "Θέλετε σίγουρα να διαγράψετε το κλειδί API;",
+        status_linked: "Συνδεδεμένο",
+        status_not_linked: "Μη συνδεδεμένο",
+        cleared: "Διαγράφηκε!",
+        copy_failed: "Η αντιγραφή απέτυχε. Επιλέξτε το κείμενο και αντιγράψτε το χειροκίνητα.",
+        pdf_challenge: "Το ερώτημα:",
+        pdf_debate: "Η αντιπαράθεση:",
+        pdf_verdict: "Η τελική ετυμηγορία:",
+        pdf_no_debate: "Δεν υπάρχει περιεχόμενο αντιπαράθεσης.",
+        pdf_no_verdict: "Η ετυμηγορία δεν είναι διαθέσιμη.",
         notice_allow_popups: "Επιτρέψτε τα αναδυόμενα παράθυρα για να εκτυπώσετε το έγγραφο.",
         notice_print_failed: "Δεν ήταν δυνατή η δημιουργία του εγγράφου εκτύπωσης. Δοκιμάστε ξανά.",
         notice_invalid_key: "Εισαγάγετε ένα έγκυρο κλειδί API.",
@@ -406,12 +428,6 @@ const elements = {
 // Utility Functions
 // ============================================
 
-function sanitizeInput(str) {
-    const div = document.createElement('div');
-    div.textContent = str;
-    return div.innerHTML;
-}
-
 function escapeHtml(text) {
     const map = {
         '&': '&amp;',
@@ -629,7 +645,7 @@ function initQuestionPhase() {
     elements.questionSubmit.addEventListener('click', () => {
         const question = elements.questionInput.value.trim();
         if (question) {
-            state.question = sanitizeInput(question);
+            state.question = question; // as typed: every sink escapes it (textContent, escapeHtml, fenceSafe)
             showPhase('selection');
             renderThinkers();
         }
@@ -739,7 +755,7 @@ function toggleThinker(thinker, cardElement) {
                 
                 // Auto-start after elegant delay
                 state.autoStartTimeout = setTimeout(() => {
-                    if (state.selectedThinkers.length === 5) {
+                    if (state.selectedThinkers.length === 5 && elements.selectionPhase.classList.contains('active')) {
                         triggerDebateStart();
                     }
                     state.autoStartTimeout = null;
@@ -1317,7 +1333,7 @@ function initDebatePhase() {
     });
     
     elements.debateBack.addEventListener('click', () => {
-        if (confirm('Are you sure you want to go back? The current debate will be lost.')) {
+        if (confirm(tr('confirm_leave_debate'))) {
             cancelRun();
             state.isPaused = false;
             showPhase('selection');
@@ -1561,8 +1577,9 @@ function renderVerdict({ verdict, text, lang }) {
             textArea.value = state.verdict;
             document.body.appendChild(textArea);
             textArea.select();
-            document.execCommand('copy');
+            const copied = document.execCommand('copy');
             document.body.removeChild(textArea);
+            if (!copied) { showNotice(trVerdict('copy_failed')); return; }
         }
         copyButton.classList.add('copied');
         copyText.textContent = trVerdict('copied');
@@ -1987,7 +2004,7 @@ function exportToPDF(event) {
         finalVerdict = (finalVerdict || '').replace(/---+/g, '').trim();
         
         if (!finalVerdict) {
-            finalVerdict = 'Verdict not available.';
+            finalVerdict = trVerdict('pdf_no_verdict');
         }
         
         // ============================================
@@ -2296,7 +2313,7 @@ function exportToPDF(event) {
     
     <div class="content-wrapper">
         <div class='section'>
-            <span class='label'>The Challenge:</span>
+            <span class='label'>${escapeHtml(trVerdict('pdf_challenge'))}</span>
             <div class='content'>${escapeHtml(userQuery)}</div>
         </div>
         
@@ -2313,17 +2330,17 @@ function exportToPDF(event) {
         ` : ''}
         
         <div class='section'>
-            <span class='label'>The Debate:</span>
+            <span class='label'>${escapeHtml(trVerdict('pdf_debate'))}</span>
             ${debateMessages.length > 0 ? debateMessages.map(msg => `
                 <div class="debate-message-pdf">
                     <div class="debate-speaker-pdf">${escapeHtml(msg.speaker)}</div>
                     <div class="content">${escapeHtml(msg.text)}</div>
                 </div>
-            `).join('') : '<div class="content">No debate content available.</div>'}
+            `).join('') : `<div class="content">${escapeHtml(trVerdict('pdf_no_debate'))}</div>`}
         </div>
         
         <div class='verdict-box'>
-            <span class='label'>The Final Verdict:</span>
+            <span class='label'>${escapeHtml(trVerdict('pdf_verdict'))}</span>
             <div class='verdict-text-pdf'>${escapeHtml(finalVerdict)}</div>
         </div>
         <p style="font-size: 9pt; color: #666; text-align: center; margin-top: 20px;">${escapeHtml(trVerdict('disclaimer_ai'))}</p>
@@ -2498,11 +2515,11 @@ function initSettingsModal() {
         if (!apiKeyStatus) return;
         const storedKey = localStorage.getItem('synapse_api_key');
         if (storedKey && storedKey.trim()) {
-            apiKeyStatus.textContent = 'Linked';
+            apiKeyStatus.textContent = tr('status_linked');
             apiKeyStatus.classList.remove('status-not-linked');
             apiKeyStatus.classList.add('status-linked');
         } else {
-            apiKeyStatus.textContent = 'Not Linked';
+            apiKeyStatus.textContent = tr('status_not_linked');
             apiKeyStatus.classList.remove('status-linked');
             apiKeyStatus.classList.add('status-not-linked');
         }
@@ -2651,7 +2668,7 @@ function initSettingsModal() {
     // Clear API key
     if (clearApiKeyBtn && apiKeyInput) {
         clearApiKeyBtn.addEventListener('click', () => {
-            if (confirm('Are you sure you want to clear your API key?')) {
+            if (confirm(tr('confirm_clear_key'))) {
                 try {
                     localStorage.removeItem('synapse_api_key');
                     apiKeyInput.value = '';
@@ -2659,9 +2676,9 @@ function initSettingsModal() {
                     updateApiKeyStatus();
                     
                     // Visual feedback
-                    clearApiKeyBtn.textContent = 'Cleared!';
+                    clearApiKeyBtn.textContent = tr('cleared');
                     setTimeout(() => {
-                        clearApiKeyBtn.textContent = 'Clear';
+                        clearApiKeyBtn.textContent = tr('clear_key');
                     }, 2000);
                 } catch (err) {
                     showNotice(tr('notice_clear_failed'));
@@ -2738,14 +2755,18 @@ function init() {
     // Show initial phase
     showPhase('question');
     
-    // Check for API key in URL params (for development) - only if no localStorage key exists
-    const storedKey = localStorage.getItem('synapse_api_key');
-    if (!storedKey) {
-        const urlParams = new URLSearchParams(window.location.search);
-        if (urlParams.has('api_key')) {
-            // Save URL param to localStorage for consistency
+    // Development only: ?api_key=... is stored when no key is set, on file:// or localhost, so a
+    // crafted link cannot plant someone else's key on a hosted copy. Removed from the address bar
+    // (and so from history) either way.
+    const urlParams = new URLSearchParams(window.location.search);
+    if (urlParams.has('api_key')) {
+        const isLocal = location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+        if (isLocal && !localStorage.getItem('synapse_api_key')) {
             localStorage.setItem('synapse_api_key', urlParams.get('api_key'));
         }
+        urlParams.delete('api_key');
+        const rest = urlParams.toString();
+        history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
     }
 }
 

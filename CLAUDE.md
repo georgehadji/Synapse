@@ -17,7 +17,7 @@ python -m http.server 8000
 # then open http://localhost:8000
 ```
 
-The OpenAI key is read by `getApiKey()` in this order: `localStorage['synapse_api_key']` (set via the Settings modal), then `CONFIG.API_KEY`. For development, `?api_key=...` in the URL is copied into localStorage on load if none is stored. Keep `CONFIG.API_KEY` empty in committed code; `api key.txt` is git-ignored. The model comes from `getModel()`: `localStorage['synapse_model']` (the Settings Model field; empty means default), then `CONFIG.MODEL`.
+The OpenAI key is read by `getApiKey()` in this order: `localStorage['synapse_api_key']` (set via the Settings modal), then `CONFIG.API_KEY`. For development, `?api_key=...` in the URL is copied into localStorage on load if none is stored, only on `file://` or localhost, and is always removed from the address bar. Keep `CONFIG.API_KEY` empty in committed code; `api key.txt` is git-ignored. The model comes from `getModel()`: `localStorage['synapse_model']` (the Settings Model field; empty means default), then `CONFIG.MODEL`.
 
 ## Architecture (app.js)
 
