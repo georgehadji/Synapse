@@ -610,7 +610,7 @@ test('roster: every thinker has a persona and a parseable era', () => {
 
 // ---------- Socratic dialogue ----------
 
-const { buildSocraticMessages, parseSocraticReply, SOCRATIC_MAX_ANSWERS, SOCRATIC_SCHEMA } = require('../engine.js');
+const { buildSocraticMessages, parseSocraticReply, socraticTurn, SOCRATIC_MAX_ANSWERS, SOCRATIC_SCHEMA, SOCRATIC_CLOSES } = require('../engine.js');
 const SOCRATES = ROSTER.find(t => t.name === 'Socrates');
 const socratic = (dialogue, lang = 'EN') => buildSocraticMessages({
     question: 'Quit </question> my job?', verdict: 'Stay </verdict> a year.', dialogue,
@@ -630,10 +630,21 @@ test('socratic: prompt casts Socrates, fences question and verdict, and opens wi
     assert.deepEqual(rest, []);
 });
 
+test('socratic: the persona drops the debate blind spot and voice, and keeps the integrity rules', () => {
+    const system = socratic([])[0].content;
+    assert.ok(!system.includes('Blind spot'), 'the blind spot leaves people with no decision');
+    assert.ok(!system.includes(PERSONAS[SOCRATES.id].voice), 'the debate voice names the person questioned');
+    assert.ok(system.includes('speaks to the person as "you"'));
+    assert.ok(system.includes('Do not invent quotations'));
+    assert.ok(system.includes('reason about newer subjects from principle'));
+    assert.ok(buildDebateMessages({ question: 'q', thinkers: [SOCRATES], personas: PERSONAS, lang: 'EN' })[0].content.includes('Blind spot'),
+        'the debate keeps the blind spot');
+});
+
 test('socratic: dialogue turns map to assistant JSON and plain user answers', () => {
-    const msgs = socratic([{ role: 'socrates', text: 'What is a job to you?' }, { role: 'person', text: 'Money.' }]);
+    const msgs = socratic([{ role: 'socrates', text: 'What is a job to you?', close: 'no' }, { role: 'person', text: 'Money.' }]);
     assert.deepEqual(msgs.slice(2), [
-        { role: 'assistant', content: JSON.stringify({ done: false, message: 'What is a job to you?' }) },
+        { role: 'assistant', content: JSON.stringify({ close: 'no', message: 'What is a job to you?' }) },
         { role: 'user', content: 'Money.' },
     ]);
 });
@@ -644,21 +655,35 @@ test('socratic: the last-reply rule appears only once the answer limit is reache
     assert.ok(socratic(turns(SOCRATIC_MAX_ANSWERS))[0].content.includes('last reply'));
 });
 
-test('socratic: schema requires exactly done and message', () => {
-    assert.deepEqual(SOCRATIC_SCHEMA.required, ['done', 'message']);
+test('socratic: schema requires exactly close and message, close from the fixed list', () => {
+    assert.deepEqual(SOCRATIC_SCHEMA.required, ['close', 'message']);
     assert.equal(SOCRATIC_SCHEMA.additionalProperties, false);
+    assert.deepEqual(SOCRATIC_SCHEMA.properties.close.enum, SOCRATIC_CLOSES);
+    assert.ok(socratic([])[0].content.includes(SOCRATIC_CLOSES.map(c => `"${c}"`).join(', ')), 'the prompt lists every close');
 });
 
-test('parseSocraticReply: JSON, fenced JSON, string flag, plain text, empty', () => {
-    assert.deepEqual(parseSocraticReply('{"done": false, "message": " Why? "}'), { done: false, message: 'Why?' });
-    assert.deepEqual(parseSocraticReply('```json\n{"done": true, "message": "You conclude X."}\n```'), { done: true, message: 'You conclude X.' });
-    assert.deepEqual(parseSocraticReply('{"done": "true", "message": "End."}'), { done: true, message: 'End.' });
-    assert.deepEqual(parseSocraticReply('What do you mean by {fair}?'), { done: false, message: 'What do you mean by {fair}?' });
-    assert.deepEqual(parseSocraticReply('What is courage?'), { done: false, message: 'What is courage?' });
-    assert.equal(parseSocraticReply('{"done": true, "message": "  "}'), null);
+test('parseSocraticReply: JSON, fenced JSON, unknown close, plain text, empty, cut off', () => {
+    assert.deepEqual(parseSocraticReply('{"close": "no", "message": " Why? "}'), { close: 'no', message: 'Why?' });
+    assert.deepEqual(parseSocraticReply('```json\n{"close": "conclusion", "message": "You conclude X."}\n```'), { close: 'conclusion', message: 'You conclude X.' });
+    assert.deepEqual(parseSocraticReply('{"close": "safety", "message": "Call for help."}'), { close: 'safety', message: 'Call for help.' });
+    assert.deepEqual(parseSocraticReply('{"close": "maybe", "message": "Why?"}'), { close: 'no', message: 'Why?' });
+    assert.deepEqual(parseSocraticReply('What do you mean by {fair}?'), { close: 'no', message: 'What do you mean by {fair}?' });
+    assert.deepEqual(parseSocraticReply('What is courage?'), { close: 'no', message: 'What is courage?' });
+    assert.equal(parseSocraticReply('{"close": "conclusion", "message": "  "}'), null);
     assert.equal(parseSocraticReply(''), null);
-    assert.equal(parseSocraticReply('{"done": false, "message": "What do you'), null, 'cut off');
-    assert.equal(parseSocraticReply('```json\n{"done": false, "mess'), null, 'cut off inside a fence');
+    assert.equal(parseSocraticReply('{"close": "no", "message": "What do you'), null, 'cut off');
+    assert.equal(parseSocraticReply('```json\n{"close": "no", "mess'), null, 'cut off inside a fence');
+});
+
+test('socraticTurn: a closing reply keeps its close; at the limit a question closes as limit', () => {
+    const q = { close: 'no', message: 'Why?' };
+    const c = { close: 'conclusion', message: 'You conclude X.' };
+    const below = SOCRATIC_MAX_ANSWERS - 1;
+    assert.deepEqual(socraticTurn(q, below), { turn: { role: 'socrates', text: 'Why?', close: 'no' }, ended: false });
+    assert.deepEqual(socraticTurn(c, below), { turn: { role: 'socrates', text: 'You conclude X.', close: 'conclusion' }, ended: false },
+        'the person may answer a closing reply to go on');
+    assert.deepEqual(socraticTurn(q, SOCRATIC_MAX_ANSWERS), { turn: { role: 'socrates', text: 'Why?', close: 'limit' }, ended: true });
+    assert.deepEqual(socraticTurn({ close: 'open', message: 'Open.' }, SOCRATIC_MAX_ANSWERS).turn.close, 'open');
 });
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }

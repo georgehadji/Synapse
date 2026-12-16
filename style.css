@@ -1079,7 +1079,7 @@ body {
     }
 }
 
-/* Socratic dialogue after the verdict: Socrates' turns carry his colour, the closing one is boxed */
+/* Socratic dialogue after the verdict: Socrates' turns carry his colour, closing replies are boxed */
 .socratic-dialogue {
     max-width: var(--content-width);
     margin: var(--space-6) auto 0;
@@ -1102,7 +1102,7 @@ body {
     border-left-color: var(--color-15);
 }
 
-.socratic-final {
+.socratic-closing {
     background: var(--bg-elevated);
     border-radius: var(--radius-md);
     padding: var(--space-4);
@@ -1126,6 +1126,12 @@ body {
     color: var(--text-primary);
     white-space: pre-wrap;
     overflow-wrap: break-word;
+}
+
+.socratic-note {
+    margin: var(--space-2) 0 0;
+    font-size: var(--fs-sm);
+    color: var(--text-muted);
 }
 
 .socratic-pending {

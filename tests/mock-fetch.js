@@ -3,6 +3,8 @@
 // Control it with window.__mock = { mode, delay, calls }:
 //   mode 'ok'                  streamed debate / verdict; Socratic dialogue ("Socratic dialogue" requests)
 //                              asks two questions, then closes with the user's conclusion
+//   mode 'socraticnoclose'     Socrates never closes (the answer limit ends the dialogue)
+//   mode 'socraticcutonce'     the first Socratic reply is cut off with finish_reason 'length'
 //   mode 'truncated'           debate ends with finish_reason 'length'
 //   mode 'truncatedverdict'    verdict ends with finish_reason 'length'
 //   mode 'badverdict'          every verdict reply is not JSON (the fallback shows)
@@ -125,6 +127,8 @@
             return new Response(slowBody(['<html>Forbidden</html>'], signal), { status: 403, headers: { 'Content-Type': 'text/html' } });
         }
         const nthTurn = mock.calls.filter(c => c.kind === 'turn').length;
+        const cutSocratic = kind === 'socratic' && mock.mode === 'socraticcutonce'
+            && mock.calls.filter(c => c.kind === 'socratic').length === 1;
         if (mock.mode === '429once' && mock.calls.length === 1) {
             const [status, json] = HTTP['429rate'];
             return new Response(slowBody([JSON.stringify(json)], signal), { status, headers: { 'Content-Type': 'application/json', 'Retry-After': '1' } });
@@ -154,9 +158,10 @@
         }
         else if (kind === 'socratic') {
             const answers = body.messages.filter(m => m.role === 'user').length - 1;
-            text = JSON.stringify(answers >= 2
-                ? { done: true, message: 'You conclude what your answers held: mock conclusion.' }
-                : { done: false, message: `Mock question ${answers + 1}: what do you mean by that?` });
+            text = JSON.stringify(answers >= 2 && mock.mode !== 'socraticnoclose'
+                ? { close: 'conclusion', message: 'You conclude what your answers held: mock conclusion.' }
+                : { close: 'no', message: `Mock question ${answers + 1}: what do you mean by that?` });
+            if (cutSocratic) text = text.slice(0, 24);
         }
         else {
             const nth = mock.calls.filter(c => c.kind === 'verdict').length;
@@ -166,6 +171,7 @@
         const debateEnding = { truncated: 'length', cutoff: 'cutoff', streamerror: 'streamerror' }[mock.mode];
         let ending = kind === 'debate' && debateEnding ? debateEnding : 'stop';
         if (kind === 'verdict' && mock.mode === 'truncatedverdict') ending = 'length';
+        if (cutSocratic) ending = 'length';
         return new Response(slowBody(sseParts(text, ending), signal), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
     };
 })();

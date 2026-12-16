@@ -76,9 +76,10 @@ const state = {
     socratic: newSocratic(), // dialogue with Socrates after the verdict
 };
 
-// turns: [{ role: 'socrates' | 'person', text, final }]; final marks Socrates' closing reply.
+// turns: [{ role: 'socrates' | 'person', text, close }] (SynapseEngine.socraticTurn); ended: no
+// answer may follow; maxTokens: a budget raised after a cut-off reply (0 = the default).
 function newSocratic() {
-    return { turns: [], done: false, busy: false, lang: 'EN', controller: null };
+    return { turns: [], ended: false, busy: false, maxTokens: 0, controller: null };
 }
 
 // Starts a new run, cancelling any run still in flight.
@@ -1121,6 +1122,7 @@ function showNotice(message) {
 // including what startDebate() and triggerDebateStart() hid.
 function resetApp() {
     cancelRun();
+    if (state.socratic.controller) state.socratic.controller.abort(); // now, not after the fade
     // ============================================
     // Smooth Fade-Out Transition
     // ============================================
@@ -1159,7 +1161,6 @@ function resetApp() {
         state.verdict = '';
         state.verdictData = null;
         state.isPaused = false;
-        if (state.socratic.controller) state.socratic.controller.abort();
         state.socratic = newSocratic();
         
         // 6. Clear auto-start timeout if it exists
@@ -1311,44 +1312,69 @@ function resetApp() {
 // Socratic dialogue (after the verdict)
 // ============================================
 
+// An element whose text follows the page language: setLanguage() relabels it via data-i18n.
+function i18nEl(tag, className, key) {
+    const node = el(tag, className, tr(key));
+    node.dataset.i18n = key;
+    return node;
+}
+
+// Closing replies are boxed; only a conclusion is labelled as the user's.
 function renderSocraticTurn(turn) {
-    const lang = state.socratic.lang;
-    const label = turn.final ? 'socratic_conclusion' : turn.role === 'person' ? 'socratic_you' : 'socratic_name';
-    const item = el('div', `socratic-turn socratic-${turn.role}${turn.final ? ' socratic-final' : ''}`);
-    item.append(el('span', 'socratic-speaker', tr(label, lang)), el('p', 'socratic-text', turn.text));
+    const key = turn.role === 'person' ? 'socratic_you' : turn.close === 'conclusion' ? 'socratic_conclusion' : 'socratic_name';
+    const closing = ['conclusion', 'open', 'safety'].includes(turn.close);
+    const item = el('div', `socratic-turn socratic-${turn.role}${closing ? ' socratic-closing' : ''}`);
+    item.append(i18nEl('span', 'socratic-speaker', key), el('p', 'socratic-text', turn.text));
+    if (turn.close === 'limit') item.append(i18nEl('p', 'socratic-note', 'socratic_limit'));
     document.getElementById('socratic-log').appendChild(item);
     return item;
 }
 
-// One Socrates reply: a question, or (done) the user's conclusion restated. Returns false when
-// the request failed or was cancelled; the caller then undoes what it showed.
+// Waiting on Socrates, on an answer to his question, or holding a typed answer: leaving would
+// lose it, so the logo and New Inquiry ask first.
+function socraticInProgress() {
+    const s = state.socratic;
+    const last = s.turns[s.turns.length - 1];
+    return s.busy || (!s.ended && !!last && last.close === 'no')
+        || !!document.getElementById('socratic-input').value.trim();
+}
+
+// One Socrates reply (SynapseEngine.socraticTurn). Returns false when the request failed or was
+// cancelled; the caller then undoes what it showed.
 async function askSocrates() {
     const s = state.socratic;
     const controller = s.controller;
     const form = document.getElementById('socratic-form');
     const send = document.getElementById('socratic-send');
-    const pending = el('p', 'socratic-pending', tr('socratic_thinking', s.lang));
+    const pending = i18nEl('p', 'socratic-pending', 'socratic_thinking');
     document.getElementById('socratic-log').appendChild(pending);
     s.busy = true;
     send.disabled = true;
     const socrates = THINKERS.find(t => t.name === 'Socrates');
     try {
-        const text = await openaiText({
-            messages: SynapseEngine.buildSocraticMessages({
-                question: state.question, verdict: state.verdict, dialogue: s.turns,
-                thinker: socrates, persona: PERSONAS[socrates.id], lang: s.lang,
-            }),
-            temperature: 0.7,
-            maxTokens: s.lang === 'GR' ? 600 : 350,
-            schema: { name: 'socratic_reply', schema: SynapseEngine.SOCRATIC_SCHEMA },
-            signal: controller.signal,
-        });
-        const reply = SynapseEngine.parseSocraticReply(text);
+        const base = currentLang === 'GR' ? 600 : 350;
+        let reply = null;
+        for (let attempt = 0; attempt < 2; attempt++) {
+            let truncated = false;
+            const text = await openaiText({
+                messages: SynapseEngine.buildSocraticMessages({
+                    question: state.question, verdict: state.verdict, dialogue: s.turns,
+                    thinker: socrates, persona: PERSONAS[socrates.id], lang: currentLang,
+                }),
+                temperature: 0.7,
+                maxTokens: Math.max(s.maxTokens, base),
+                schema: { name: 'socratic_reply', schema: SynapseEngine.SOCRATIC_SCHEMA },
+                signal: controller.signal,
+                onFinish: (reason) => { truncated = reason === 'length'; },
+            });
+            reply = SynapseEngine.parseSocraticReply(text);
+            if (reply || !truncated) break;
+            s.maxTokens = Math.round(Math.max(s.maxTokens, base) * 1.5); // the same budget would cut it off again
+        }
         if (!reply) throw new ApiError('format');
-        const answers = s.turns.filter(t => t.role === 'person').length;
-        const turn = { role: 'socrates', text: reply.message, final: reply.done || answers >= SynapseEngine.SOCRATIC_MAX_ANSWERS };
+        const { turn, ended } = SynapseEngine.socraticTurn(reply, s.turns.filter(t => t.role === 'person').length);
         s.turns.push(turn);
-        s.done = turn.final;
+        s.ended = ended;
         renderSocraticTurn(turn);
         return true;
     } catch (error) {
@@ -1359,7 +1385,7 @@ async function askSocrates() {
         if (!controller.signal.aborted) { // a reset has already restored the dialogue UI
             s.busy = false;
             send.disabled = false;
-            form.hidden = s.done || !s.turns.length;
+            form.hidden = s.ended || !s.turns.length;
             if (!form.hidden) document.getElementById('socratic-input').focus();
         }
     }
@@ -1368,7 +1394,6 @@ async function askSocrates() {
 async function startSocratic() {
     const s = state.socratic;
     if (s.busy || s.turns.length) return;
-    s.lang = currentLang;
     s.controller = new AbortController();
     const start = document.getElementById('socratic-start');
     const box = document.getElementById('socratic-dialogue');
@@ -1381,12 +1406,13 @@ async function startSocratic() {
     }
 }
 
+// An answer after a closing reply goes on with the dialogue, until the answer limit ends it.
 async function answerSocrates(event) {
     event.preventDefault();
     const s = state.socratic;
     const input = document.getElementById('socratic-input');
     const answer = input.value.trim();
-    if (!answer || s.busy || s.done) return;
+    if (!answer || s.busy || s.ended) return;
     const turn = { role: 'person', text: answer };
     s.turns.push(turn);
     const node = renderSocraticTurn(turn);
@@ -1412,6 +1438,7 @@ function initVerdictPhase() {
         
         if (isNewInquiryBtn) {
             e.preventDefault();
+            if (socraticInProgress() && !confirm(tr('confirm_leave_dialogue'))) return;
             resetApp();
             return;
         }
@@ -1478,9 +1505,11 @@ function init() {
         elements.logoHome.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
-            // A run in flight is paid for: ask before discarding it, as Back does.
+            // A run in flight is paid for, and a dialogue in progress is the user's work: ask
+            // before discarding either, as Back does.
             const running = state.run.status === 'debating' || state.run.status === 'judging';
-            if (running && !confirm(tr('confirm_leave_debate'))) return;
+            const ask = running ? 'confirm_leave_debate' : socraticInProgress() ? 'confirm_leave_dialogue' : null;
+            if (ask && !confirm(tr(ask))) return;
             resetApp();
         });
     }

@@ -363,6 +363,6 @@ Judged by reading three real debates per language:
 ## 8. Out of scope
 
 - A backend or key proxy.
-- Conversation history, saved debates, or follow-up questions.
+- Conversation history or saved debates. (Follow-up questions shipped later as the Socratic dialogue after the verdict; see CLAUDE.md.)
 - New thinkers.
 - Replacing the browser `confirm()` on the debate Back button (tracked separately from the design audit).
