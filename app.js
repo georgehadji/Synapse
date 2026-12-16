@@ -73,7 +73,13 @@ const state = {
     autoStartTimeout: null, // Track auto-start timeout for cancellation
     // Current debate run. status: idle | debating | judging | done | error
     run: { id: 0, status: 'idle', controller: null },
+    socratic: newSocratic(), // dialogue with Socrates after the verdict
 };
+
+// turns: [{ role: 'socrates' | 'person', text, final }]; final marks Socrates' closing reply.
+function newSocratic() {
+    return { turns: [], done: false, busy: false, lang: 'EN', controller: null };
+}
 
 // Starts a new run, cancelling any run still in flight.
 function beginRun() {
@@ -1153,6 +1159,8 @@ function resetApp() {
         state.verdict = '';
         state.verdictData = null;
         state.isPaused = false;
+        if (state.socratic.controller) state.socratic.controller.abort();
+        state.socratic = newSocratic();
         
         // 6. Clear auto-start timeout if it exists
         if (state.autoStartTimeout) {
@@ -1202,6 +1210,11 @@ function resetApp() {
         if (verdictActions) {
             verdictActions.style.display = 'none';
         }
+        document.getElementById('socratic-log').textContent = '';
+        document.getElementById('socratic-input').value = '';
+        document.getElementById('socratic-dialogue').hidden = true;
+        document.getElementById('socratic-form').hidden = true;
+        document.getElementById('socratic-start').hidden = false;
         
         // 7. Hide analytical dimensions
         const analyticalDimensions = document.querySelector('.analytical-dimensions');
@@ -1294,7 +1307,99 @@ function resetApp() {
     }, 300);
 }
 
+// ============================================
+// Socratic dialogue (after the verdict)
+// ============================================
+
+function renderSocraticTurn(turn) {
+    const lang = state.socratic.lang;
+    const label = turn.final ? 'socratic_conclusion' : turn.role === 'person' ? 'socratic_you' : 'socratic_name';
+    const item = el('div', `socratic-turn socratic-${turn.role}${turn.final ? ' socratic-final' : ''}`);
+    item.append(el('span', 'socratic-speaker', tr(label, lang)), el('p', 'socratic-text', turn.text));
+    document.getElementById('socratic-log').appendChild(item);
+    return item;
+}
+
+// One Socrates reply: a question, or (done) the user's conclusion restated. Returns false when
+// the request failed or was cancelled; the caller then undoes what it showed.
+async function askSocrates() {
+    const s = state.socratic;
+    const controller = s.controller;
+    const form = document.getElementById('socratic-form');
+    const send = document.getElementById('socratic-send');
+    const pending = el('p', 'socratic-pending', tr('socratic_thinking', s.lang));
+    document.getElementById('socratic-log').appendChild(pending);
+    s.busy = true;
+    send.disabled = true;
+    const socrates = THINKERS.find(t => t.name === 'Socrates');
+    try {
+        const text = await openaiText({
+            messages: SynapseEngine.buildSocraticMessages({
+                question: state.question, verdict: state.verdict, dialogue: s.turns,
+                thinker: socrates, persona: PERSONAS[socrates.id], lang: s.lang,
+            }),
+            temperature: 0.7,
+            maxTokens: s.lang === 'GR' ? 600 : 350,
+            schema: { name: 'socratic_reply', schema: SynapseEngine.SOCRATIC_SCHEMA },
+            signal: controller.signal,
+        });
+        const reply = SynapseEngine.parseSocraticReply(text);
+        if (!reply) throw new ApiError('format');
+        const answers = s.turns.filter(t => t.role === 'person').length;
+        const turn = { role: 'socrates', text: reply.message, final: reply.done || answers >= SynapseEngine.SOCRATIC_MAX_ANSWERS };
+        s.turns.push(turn);
+        s.done = turn.final;
+        renderSocraticTurn(turn);
+        return true;
+    } catch (error) {
+        if (error.name !== 'AbortError') showNotice(errorMessage(error));
+        return false;
+    } finally {
+        pending.remove();
+        if (!controller.signal.aborted) { // a reset has already restored the dialogue UI
+            s.busy = false;
+            send.disabled = false;
+            form.hidden = s.done || !s.turns.length;
+            if (!form.hidden) document.getElementById('socratic-input').focus();
+        }
+    }
+}
+
+async function startSocratic() {
+    const s = state.socratic;
+    if (s.busy || s.turns.length) return;
+    s.lang = currentLang;
+    s.controller = new AbortController();
+    const start = document.getElementById('socratic-start');
+    const box = document.getElementById('socratic-dialogue');
+    start.hidden = true;
+    box.hidden = false;
+    box.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
+    if (!(await askSocrates()) && !s.controller.signal.aborted) {
+        box.hidden = true; // the opening question failed: offer the button again
+        start.hidden = false;
+    }
+}
+
+async function answerSocrates(event) {
+    event.preventDefault();
+    const s = state.socratic;
+    const input = document.getElementById('socratic-input');
+    const answer = input.value.trim();
+    if (!answer || s.busy || s.done) return;
+    const turn = { role: 'person', text: answer };
+    s.turns.push(turn);
+    const node = renderSocraticTurn(turn);
+    input.value = '';
+    if (!(await askSocrates()) && !s.controller.signal.aborted) {
+        s.turns.pop(); // failed: give the answer back so it can be sent again
+        node.remove();
+        input.value = answer;
+    }
+}
+
 function initVerdictPhase() {
+    document.getElementById('socratic-form').addEventListener('submit', answerSocrates);
     // Use event delegation for dynamically created buttons
     // This ensures the New Inquiry button works even if created after page load
     document.addEventListener('click', (e) => {
@@ -1315,6 +1420,12 @@ function initVerdictPhase() {
         if (target.id === 'verdict-export' || target.closest('#verdict-export')) {
             e.preventDefault();
             exportToPDF();
+            return;
+        }
+
+        if (target.closest('#socratic-start')) {
+            e.preventDefault();
+            startSocratic();
         }
     });
 }

@@ -1079,6 +1079,70 @@ body {
     }
 }
 
+/* Socratic dialogue after the verdict: Socrates' turns carry his colour, the closing one is boxed */
+.socratic-dialogue {
+    max-width: var(--content-width);
+    margin: var(--space-6) auto 0;
+    text-align: left;
+}
+
+.socratic-log {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin: var(--space-4) 0;
+}
+
+.socratic-turn {
+    padding: var(--space-2) var(--space-4);
+    border-left: 2px solid var(--border-color);
+}
+
+.socratic-socrates {
+    border-left-color: var(--color-15);
+}
+
+.socratic-final {
+    background: var(--bg-elevated);
+    border-radius: var(--radius-md);
+    padding: var(--space-4);
+}
+
+.socratic-speaker {
+    font-size: var(--fs-xs);
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+    color: var(--text-muted);
+}
+
+.socratic-socrates .socratic-speaker {
+    color: var(--color-15);
+}
+
+.socratic-text {
+    margin: var(--space-1) 0 0;
+    font-family: var(--font-serif);
+    line-height: 1.6;
+    color: var(--text-primary);
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}
+
+.socratic-pending {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+.socratic-form {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-3);
+}
+
+.socratic-form[hidden] {
+    display: none;
+}
+
 .verdict-actions {
     display: flex;
     justify-content: center;

@@ -1,7 +1,8 @@
 // Browser-only test helper. Never referenced by index.html.
 // Inject it into the page (e.g. via evaluate_script) to run a debate without an API key.
 // Control it with window.__mock = { mode, delay, calls }:
-//   mode 'ok'                  streamed debate / verdict
+//   mode 'ok'                  streamed debate / verdict; Socratic dialogue ("Socratic dialogue" requests)
+//                              asks two questions, then closes with the user's conclusion
 //   mode 'truncated'           debate ends with finish_reason 'length'
 //   mode 'truncatedverdict'    verdict ends with finish_reason 'length'
 //   mode 'badverdict'          every verdict reply is not JSON (the fallback shows)
@@ -105,7 +106,8 @@
         if (signal && signal.aborted) throw aborted();
         const body = JSON.parse(init.body);
         const system = body.messages[0].content;
-        const kind = system.startsWith('Write a debate') ? 'debate' : system.startsWith('Write one turn') ? 'turn' : 'verdict';
+        const kind = system.startsWith('Write a debate') ? 'debate' : system.startsWith('Write one turn') ? 'turn'
+            : system.startsWith('Socratic dialogue') ? 'socratic' : 'verdict';
         const call = { kind, body, aborted: false };
         mock.calls.push(call);
         if (signal) signal.addEventListener('abort', () => { call.aborted = true; });
@@ -149,6 +151,12 @@
             const prefix = mock.calls.filter(c => c.kind === 'turn').length % 2 ? `[${speaker}]: ` : '';
             const empty = (mock.mode === 'emptyturnonce' && nthTurn === 2) || (mock.mode === 'emptyturn' && (nthTurn === 2 || nthTurn === 3));
             text = empty ? '' : `${prefix}Round ${round} point from ${speaker}. It has a few words to type out.`;
+        }
+        else if (kind === 'socratic') {
+            const answers = body.messages.filter(m => m.role === 'user').length - 1;
+            text = JSON.stringify(answers >= 2
+                ? { done: true, message: 'You conclude what your answers held: mock conclusion.' }
+                : { done: false, message: `Mock question ${answers + 1}: what do you mean by that?` });
         }
         else {
             const nth = mock.calls.filter(c => c.kind === 'verdict').length;

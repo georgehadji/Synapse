@@ -139,8 +139,20 @@
                         <div class="dimension-legend"></div>
                     </div>
 
+                    <!-- Socratic dialogue: Socrates questions the user until they reach their own conclusion (app.js startSocratic) -->
+                    <div id="socratic-dialogue" class="socratic-dialogue" hidden>
+                        <h3 class="dimensions-title" data-i18n="socratic_title">Dialogue with Socrates</h3>
+                        <div id="socratic-log" class="socratic-log" aria-live="polite"></div>
+                        <form id="socratic-form" class="socratic-form" hidden>
+                            <label for="socratic-input" class="input-label" data-i18n="socratic_answer_label">Your answer</label>
+                            <textarea id="socratic-input" class="question-input socratic-input" rows="3" data-i18n="socratic_placeholder" placeholder="Answer in your own words..."></textarea>
+                            <button type="submit" id="socratic-send" class="btn-primary" data-i18n="socratic_send">Answer</button>
+                        </form>
+                    </div>
+
                     <div class="verdict-actions" id="verdict-actions" style="display: none;">
                         <button id="verdict-export" class="btn-primary" data-i18n="export_pdf">Export PDF</button>
+                        <button id="socratic-start" class="btn-secondary" data-i18n="socratic_start">Question it with Socrates</button>
                         <button id="new-inquiry-btn" class="btn-secondary" data-i18n="new_inquiry">New Inquiry</button>
                     </div>
                 </div>

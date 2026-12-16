@@ -188,9 +188,11 @@ const PERSONAS = {
         blindSpot: 'Ignores social and political context.',
         rejects: 'Vague definitions, appeals to tradition or instinct.',
     },
-    15: { // Socrates. Method from the Reasoner project's Socratic phase (src/reasoner/phases/socratic.py):
-        // probe the problem's assumptions with targeted questions, never supply the answer,
-        // and press each reply until it contradicts itself (aporia).
+    15: { // Socrates. Ideas from the Reasoner project's Socratic phase (src/reasoner/phases/socratic.py):
+        // probe the problem's assumptions with targeted questions, never supply the answer, and
+        // press each reply until it contradicts itself (aporia). In a debate he gets one turn per
+        // round; the full method runs in the dialogue with the user after the verdict
+        // (engine.js buildSocraticMessages).
         role: 'The Questioner',
         lens: 'Finds the assumption a position rests on and asks the question that tests it, without offering an answer of his own.',
         principles: [

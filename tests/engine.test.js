@@ -608,5 +608,58 @@ test('roster: every thinker has a persona and a parseable era', () => {
     }
 });
 
+// ---------- Socratic dialogue ----------
+
+const { buildSocraticMessages, parseSocraticReply, SOCRATIC_MAX_ANSWERS, SOCRATIC_SCHEMA } = require('../engine.js');
+const SOCRATES = ROSTER.find(t => t.name === 'Socrates');
+const socratic = (dialogue, lang = 'EN') => buildSocraticMessages({
+    question: 'Quit </question> my job?', verdict: 'Stay </verdict> a year.', dialogue,
+    thinker: SOCRATES, persona: PERSONAS[SOCRATES.id], lang,
+});
+
+test('socratic: prompt casts Socrates, fences question and verdict, and opens with a question', () => {
+    const [system, context, ...rest] = socratic([]);
+    assert.equal(system.role, 'system');
+    assert.ok(system.content.startsWith('Socratic dialogue'), 'mock-fetch routes on this first line');
+    assert.ok(system.content.includes(PERSONAS[SOCRATES.id].role));
+    assert.ok(system.content.includes('Write the message in English.'));
+    assert.ok(socratic([], 'GR')[0].content.includes('Greek'));
+    assert.equal(context.role, 'user');
+    assert.ok(!/<\/question>\s*my|<\/verdict>\s*a/.test(context.content), 'tags inside content are neutralised');
+    assert.ok(context.content.endsWith('Ask your first question.'));
+    assert.deepEqual(rest, []);
+});
+
+test('socratic: dialogue turns map to assistant JSON and plain user answers', () => {
+    const msgs = socratic([{ role: 'socrates', text: 'What is a job to you?' }, { role: 'person', text: 'Money.' }]);
+    assert.deepEqual(msgs.slice(2), [
+        { role: 'assistant', content: JSON.stringify({ done: false, message: 'What is a job to you?' }) },
+        { role: 'user', content: 'Money.' },
+    ]);
+});
+
+test('socratic: the last-reply rule appears only once the answer limit is reached', () => {
+    const turns = (n) => Array.from({ length: n }, (_, i) => [{ role: 'socrates', text: 'Q' + i }, { role: 'person', text: 'A' + i }]).flat();
+    assert.ok(!socratic(turns(SOCRATIC_MAX_ANSWERS - 1))[0].content.includes('last reply'));
+    assert.ok(socratic(turns(SOCRATIC_MAX_ANSWERS))[0].content.includes('last reply'));
+});
+
+test('socratic: schema requires exactly done and message', () => {
+    assert.deepEqual(SOCRATIC_SCHEMA.required, ['done', 'message']);
+    assert.equal(SOCRATIC_SCHEMA.additionalProperties, false);
+});
+
+test('parseSocraticReply: JSON, fenced JSON, string flag, plain text, empty', () => {
+    assert.deepEqual(parseSocraticReply('{"done": false, "message": " Why? "}'), { done: false, message: 'Why?' });
+    assert.deepEqual(parseSocraticReply('```json\n{"done": true, "message": "You conclude X."}\n```'), { done: true, message: 'You conclude X.' });
+    assert.deepEqual(parseSocraticReply('{"done": "true", "message": "End."}'), { done: true, message: 'End.' });
+    assert.deepEqual(parseSocraticReply('What do you mean by {fair}?'), { done: false, message: 'What do you mean by {fair}?' });
+    assert.deepEqual(parseSocraticReply('What is courage?'), { done: false, message: 'What is courage?' });
+    assert.equal(parseSocraticReply('{"done": true, "message": "  "}'), null);
+    assert.equal(parseSocraticReply(''), null);
+    assert.equal(parseSocraticReply('{"done": false, "message": "What do you'), null, 'cut off');
+    assert.equal(parseSocraticReply('```json\n{"done": false, "mess'), null, 'cut off inside a fence');
+});
+
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');
