@@ -2,7 +2,10 @@
 
 Rules for any change to `style.css`, `index.html` markup, or a UI element created in JS.
 
-- Tokens live in `:root`: colours, type scale `--fs-*`, spacing `--space-1..8` (4px base), radii `--radius-sm/md/lg`, `--content-width` (the verdict column). Use them instead of raw values in new rules.
+- Tokens live in `:root`: colours, type scale `--fs-*`, spacing `--space-1..8` (4px base), radii `--radius-sm/md/lg`, `--content-width` (the verdict column). Use them instead of raw values in new rules. A see-through version of a colour is a token (`--accent-glow`, `--accent-tint`) or `color-mix(in srgb, var(--token) N%, transparent)`, never its numbers written out.
+- Cascade: `@layer app, print;`. Every rule sits in one of the two layers (an unlayered rule would beat both). Print rules win by layer; they keep `!important` only where JS sets the same property inline (thinker colour, bubble border, `display`), because inline styles beat every layer. The only other `!important` is the reduced-motion block.
+- Focus: an `outline` from `--focus-outline` / `--focus-offset`, never a box-shadow (forced-colour modes such as Windows High Contrast remove box-shadows).
+- `:root` has `color-scheme: dark`, so native controls and popups (the Settings select) render dark. Full-height sizes use `dvh` after a `vh` fallback (on phones `vh` includes the hidden address bar). Headings use `text-wrap: balance`, debate, verdict and Socratic text `text-wrap: pretty`.
 - Thinker colour shows only on the card name until a card is selected; selection is a 2px border, a `--selected-mix` tint and a ✓ badge, never a scale (it would shift the grid).
 - Thinker grid: two columns below 481px (card padding 1rem, rows as tall as their own cards), auto-fill from 481px (1.5rem, equal rows). Names and fields wrap anywhere (long Greek words). Tooltip quotes use “…” in English and «…» in Greek. The living-thinker line (`.thinker-living`) is muted, `--fs-xs`, under the field.
 - Mobile-first: unqualified rules are the phone layout; `@media (min-width: 361px)`, `(min-width: 481px)` and `(min-width: 769px)` add the wider tiers, then the `max-height: 700px` blocks (after the width tiers: on desktop only, they also shrink the About text). A rule that changes a phone value at a wider tier goes in that tier, not in a `max-width` query.

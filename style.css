@@ -2,7 +2,12 @@
    SYNAPSE - Cyber-Minimalist Design System
    ============================================ */
 
+@layer app, print; /* later layer wins: print beats the screen rules */
+
+@layer app { /* every screen rule; contents not indented, closes before the print layer */
+
 :root {
+    color-scheme: dark; /* native controls, popups and scrollbars render dark */
     --bg-primary: #000000;
     --bg-secondary: #0a0a0a;
     --bg-elevated: #111111;
@@ -14,10 +19,19 @@
     --touch-target: 44px; /* minimum tap size */
     --touch-target-narrow: 32px; /* EN/GR width, so the 320px header fits */
     --accent: #10b981;
-    --accent-glow: rgba(16, 185, 129, 0.3);
+    --accent-glow: color-mix(in srgb, var(--accent) 30%, transparent);
+    --accent-tint: color-mix(in srgb, var(--accent) 10%, transparent);
     --accent-secondary: #059669;
-    --focus-ring: 0 0 0 2px var(--bg-primary), 0 0 0 4px var(--accent);
+    --focus-outline: 2px solid var(--accent); /* an outline, not a box-shadow: forced-colour modes keep it */
+    --focus-offset: 2px;
     --error: #ff4444;
+    --success: #00ff88; /* copy confirmation */
+    --overlay-faint: rgba(255, 255, 255, 0.05);
+    --backdrop: rgba(0, 0, 0, 0.8); /* behind both modals */
+    --modal-shadow: 0 20px 60px rgba(0, 0, 0, 0.5), 0 0 40px var(--accent-tint);
+    --scrollbar-thumb: rgba(255, 255, 255, 0.2);
+    --scrollbar-thumb-hover: rgba(255, 255, 255, 0.3);
+    --scrollbar-track: rgba(20, 20, 20, 0.5);
     
     /* Typography */
     --font-sans: 'Inter', sans-serif;
@@ -105,6 +119,7 @@ body {
     display: grid;
     grid-template-rows: auto 1fr auto;
     min-height: 100vh;
+    min-height: 100dvh; /* phones: excludes the hidden address bar */
     overflow: visible;
     position: relative;
 }
@@ -235,7 +250,6 @@ body {
     padding: 1.5rem 1rem;
     overflow: visible;
     scrollbar-width: thin;
-    -ms-overflow-style: auto;
 }
 
 #verdict-phase {
@@ -332,7 +346,8 @@ body {
 }
 
 .mode-option input:focus-visible + span {
-    box-shadow: var(--focus-ring);
+    outline: var(--focus-outline);
+    outline-offset: var(--focus-offset);
 }
 
 .input-label {
@@ -430,7 +445,7 @@ body {
     color: var(--accent);
     background: var(--accent-glow);
     transform: translateY(-2px);
-    box-shadow: 0 4px 12px rgba(16, 185, 129, 0.3);
+    box-shadow: 0 4px 12px var(--accent-glow);
 }
 
 .btn-preset:active {
@@ -453,11 +468,11 @@ body {
 @keyframes magic-start-pulse {
     0%, 100% {
         transform: scale(1);
-        box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
+        box-shadow: 0 0 0 0 transparent;
     }
     50% {
         transform: scale(1.01);
-        box-shadow: 0 0 40px 10px rgba(16, 185, 129, 0.3);
+        box-shadow: 0 0 40px 10px var(--accent-glow);
     }
 }
 
@@ -478,11 +493,8 @@ body {
 .thinker-card::before {
     content: '';
     position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    background: linear-gradient(135deg, transparent, rgba(255, 255, 255, 0.05));
+    inset: 0;
+    background: linear-gradient(135deg, transparent, var(--overlay-faint));
     opacity: 0;
     transition: opacity 0.4s ease-in-out;
 }
@@ -766,7 +778,7 @@ body {
     right: -50%;
     width: 200%;
     height: 200%;
-    background: linear-gradient(135deg, transparent 0%, rgba(255, 255, 255, 0.05) 50%, transparent 100%);
+    background: linear-gradient(135deg, transparent 0%, var(--overlay-faint) 50%, transparent 100%);
     pointer-events: none;
     opacity: 0.6;
 }
@@ -872,16 +884,16 @@ body {
     width: 100%;
     padding: 1.5rem;
     background: rgba(0, 0, 0, 0.4);
-    border: 1px solid rgba(16, 185, 129, 0.3);
+    border: 1px solid var(--accent-glow);
     border-radius: var(--radius-md);
-    box-shadow: 0 0 30px rgba(16, 185, 129, 0.3), 0 0 60px rgba(170, 68, 255, 0.2), inset 0 0 20px rgba(16, 185, 129, 0.1);
+    box-shadow: 0 0 30px var(--accent-glow), 0 0 60px rgba(170, 68, 255, 0.2), inset 0 0 20px var(--accent-tint);
     display: flex;
     justify-content: center;
     align-items: center;
 }
 
 #insightChart {
-    filter: drop-shadow(0 0 10px rgba(16, 185, 129, 0.5));
+    filter: drop-shadow(0 0 10px color-mix(in srgb, var(--accent) 50%, transparent));
     max-width: 100%;
     height: auto;
     display: block;
@@ -945,7 +957,7 @@ body {
     width: 100%;
     max-width: var(--content-width);
     background: var(--bg-elevated);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
     padding: 3rem;
     backdrop-filter: blur(15px);
@@ -995,9 +1007,9 @@ body {
 }
 
 .btn-copy.copied {
-    border-color: #00ff88;
-    color: #00ff88;
-    background: rgba(0, 255, 136, 0.1);
+    border-color: var(--success);
+    color: var(--success);
+    background: color-mix(in srgb, var(--success) 10%, transparent);
     animation: copy-success 0.5s ease;
 }
 
@@ -1056,7 +1068,7 @@ body {
 
 .verdict-safety {
     border-left: 2px solid var(--error);
-    background: rgba(255, 68, 68, 0.08);
+    background: color-mix(in srgb, var(--error) 8%, transparent);
     padding: 0.75rem 1rem;
     margin-bottom: 1.5rem;
     color: var(--text-primary);
@@ -1444,7 +1456,7 @@ body {
 
 .btn-secondary:hover {
     border-color: var(--text-primary);
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--overlay-faint);
 }
 
 /* ============================================
@@ -1606,7 +1618,7 @@ body {
 
 .lang-btn:hover {
     color: var(--accent);
-    background: rgba(16, 185, 129, 0.1);
+    background: var(--accent-tint);
 }
 
 /* Responsive Header */
@@ -1615,11 +1627,7 @@ body {
 /* About Modal */
 .about-modal {
     position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 100%;
-    height: 100%;
+    inset: 0;
     z-index: 10000;
     display: none;
     align-items: center;
@@ -1641,7 +1649,7 @@ body {
     left: 0;
     width: 100%;
     height: 100%;
-    background: rgba(0, 0, 0, 0.8);
+    background: var(--backdrop);
     backdrop-filter: blur(5px);
     -webkit-backdrop-filter: blur(5px);
     z-index: -1;
@@ -1650,19 +1658,20 @@ body {
 .about-modal-content {
     position: relative;
     background: var(--bg-glass);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
     padding: 1.5rem;
     max-width: 90%;
     width: 90%;
     max-height: 85vh;
+    max-height: 85dvh;
     overflow-y: auto;
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
     text-align: center;
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5), 0 0 40px rgba(16, 185, 129, 0.1);
+    box-shadow: var(--modal-shadow);
     transform: translateY(-30px) scale(0.95);
     opacity: 0;
     transition: var(--transition-magic);
@@ -1679,24 +1688,24 @@ body {
 }
 
 .about-modal-content::-webkit-scrollbar-track {
-    background: rgba(20, 20, 20, 0.5);
+    background: var(--scrollbar-track);
     border-radius: var(--radius-sm);
 }
 
 .about-modal-content::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.2);
+    background: var(--scrollbar-thumb);
     border-radius: var(--radius-sm);
     transition: background 0.3s ease;
 }
 
 .about-modal-content::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.3);
+    background: var(--scrollbar-thumb-hover);
 }
 
 /* Firefox scrollbar */
 .about-modal-content {
     scrollbar-width: thin;
-    scrollbar-color: rgba(255, 255, 255, 0.2) rgba(20, 20, 20, 0.5);
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 .about-modal.active .about-modal-content {
@@ -1710,7 +1719,7 @@ body {
     top: 0.75rem;
     right: 0.75rem;
     background: var(--bg-glass);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid var(--border-color);
     color: var(--text-secondary);
     font-size: var(--fs-xl);
     line-height: 1;
@@ -1907,7 +1916,7 @@ body {
     width: 1.25rem;
     height: 1.25rem;
     border-radius: 50%;
-    background: rgba(16, 185, 129, 0.1);
+    background: var(--accent-tint);
     color: var(--accent);
     font-size: var(--fs-xs);
     font-weight: 600;
@@ -2010,7 +2019,8 @@ body {
 }
 
 .settings-toggle input:focus-visible::before {
-    box-shadow: var(--focus-ring);
+    outline: var(--focus-outline);
+    outline-offset: var(--focus-offset);
 }
 
 .settings-input-row {
@@ -2094,7 +2104,7 @@ body {
 }
 
 .btn-settings-secondary:hover {
-    background: rgba(255, 255, 255, 0.05);
+    background: var(--overlay-faint);
     border-color: var(--text-primary);
 }
 
@@ -2147,11 +2157,7 @@ body {
 
 .settings-modal {
     position: fixed;
-    top: 50%;
-    left: 50%;
-    transform: translate(-50%, -50%);
-    width: 100%;
-    height: 100%;
+    inset: 0;
     z-index: 10000;
     display: none;
     align-items: center;
@@ -2173,7 +2179,7 @@ body {
     left: 0;
     width: 100%;
     height: 100%;
-    background: rgba(0, 0, 0, 0.8);
+    background: var(--backdrop);
     backdrop-filter: blur(5px);
     -webkit-backdrop-filter: blur(5px);
     z-index: -1;
@@ -2182,17 +2188,18 @@ body {
 .settings-modal-content {
     position: relative;
     background: var(--bg-glass);
-    border: 1px solid rgba(255, 255, 255, 0.1);
+    border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
     padding: 1.5rem;
     max-width: 95%;
     width: 90%;
     max-height: 90vh;
+    max-height: 90dvh;
     overflow-y: auto;
     text-align: center;
     backdrop-filter: blur(20px);
     -webkit-backdrop-filter: blur(20px);
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5), 0 0 40px rgba(16, 185, 129, 0.1);
+    box-shadow: var(--modal-shadow);
     transform: translateY(-30px) scale(0.95);
     opacity: 0;
     transition: var(--transition-magic);
@@ -2209,7 +2216,6 @@ body {
 }
 
 .settings-modal-content {
-    -ms-overflow-style: none;
     scrollbar-width: none;
 }
 
@@ -2629,20 +2635,37 @@ button,
         transform: scale(0.95);
     }
 }
+
+/* Line breaking: headings balance their lines; long text avoids a one-word last line */
+h1, h2, h3, h4 {
+    text-wrap: balance;
+}
+
+.debate-text,
+.verdict-text,
+.socratic-text {
+    text-wrap: pretty;
+}
+
+} /* end @layer app */
+
 /* ============================================
    Print Media Query
    ============================================ */
 
+/* Print wins over the screen rules by layer, not by !important. !important stays only
+   where JS sets the same property inline (color, border-left, display): inline styles beat every layer. */
+@layer print {
 @media print {
     * {
-        background: #ffffff !important;
+        background: #ffffff;
         color: #000000 !important;
-        box-shadow: none !important;
+        box-shadow: none;
     }
     
     body {
-        background: #ffffff !important;
-        color: #000000 !important;
+        background: #ffffff;
+        color: #000000;
     }
     
     /* Hide UI elements */
@@ -2676,21 +2699,21 @@ button,
     
     /* Expand arena to full height */
     .arena {
-        height: auto !important;
-        max-height: none !important;
-        overflow: visible !important;
-        background: #ffffff !important;
-        border: none !important;
-        padding: 0 !important;
-        backdrop-filter: none !important;
-        -webkit-backdrop-filter: none !important;
+        height: auto;
+        max-height: none;
+        overflow: visible;
+        background: #ffffff;
+        border: none;
+        padding: 0;
+        backdrop-filter: none;
+        -webkit-backdrop-filter: none;
     }
     
     /* Style debate messages for print */
     .debate-message {
-        background: #ffffff !important;
+        background: #ffffff;
         border-left: 3px solid #000000 !important;
-        color: #000000 !important;
+        color: #000000;
         page-break-inside: avoid;
         margin-bottom: 15px;
         padding: 10px;
@@ -2702,26 +2725,26 @@ button,
     }
     
     .debate-text {
-        color: #000000 !important;
+        color: #000000;
     }
     
     /* Style verdict for print */
     .verdict-content {
-        background: #ffffff !important;
-        border: 2px solid #000000 !important;
-        color: #000000 !important;
+        background: #ffffff;
+        border: 2px solid #000000;
+        color: #000000;
         padding: 20px;
         margin-top: 30px;
         page-break-inside: avoid;
     }
     
     .verdict-text {
-        color: #000000 !important;
+        color: #000000;
     }
     
     /* Add footer */
     .main-content::after {
-        content: '© ' attr(data-year) ' Georgios Chatzivantsidis';
+        content: '© ' attr(data-year) ' ' attr(data-author); /* set from CONFIG.AUTHOR in app.js */
         display: block;
         margin-top: 50px;
         padding-top: 20px;
@@ -2734,16 +2757,18 @@ button,
     /* Ensure phases are visible */
     .phase {
         display: block !important;
-        height: auto !important;
-        padding: 0 !important;
+        height: auto;
+        padding: 0;
     }
     
     .phase.active {
         display: block !important;
     }
 }
+} /* end @layer print */
 
 
+@layer app { /* second app block: the print layer above does not touch these */
 /* ============================================
    Accessibility: keyboard focus & reduced motion
    ============================================ */
@@ -2751,8 +2776,13 @@ button,
 button:focus-visible,
 a:focus-visible,
 [tabindex]:focus-visible {
-    outline: none;
-    box-shadow: var(--focus-ring);
+    outline: var(--focus-outline);
+    outline-offset: var(--focus-offset);
+}
+
+/* Buttons use `transition: all`: from a transparent outline the ring fades in, not from the text colour */
+:where(button, a, [tabindex]) {
+    outline-color: transparent;
 }
 
 /* Cards are <button>s: reset native button text styling */
@@ -2848,3 +2878,5 @@ a:focus-visible,
         scroll-behavior: auto !important;
     }
 }
+
+} /* end @layer app */

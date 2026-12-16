@@ -619,6 +619,7 @@ async function startDebate() {
         // Set data attribute for print footer
         if (elements.mainContent) {
             elements.mainContent.setAttribute('data-year', new Date().getFullYear().toString());
+            elements.mainContent.setAttribute('data-author', CONFIG.AUTHOR.name);
         }
         run.status = 'done';
 

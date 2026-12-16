@@ -1084,5 +1084,40 @@ test('config: both providers complete; the OpenRouter list is vendor/name, uniqu
     });
 }
 
+// ---------- change 10: modern CSS ----------
+{
+    const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'style.css'), 'utf8')
+        .replace(/\/\*[\s\S]*?\*\//g, '');
+    // Top-level blocks: [prelude, body]. Strings in style.css hold no braces.
+    const blocks = [];
+    for (let i = 0, depth = 0, start = 0; i < css.length; i++) {
+        if (css[i] === '{' && depth++ === 0) start = i;
+        if (css[i] === '}' && --depth === 0) {
+            const prelude = css.slice(0, start).split(/[;}]/).pop().trim();
+            blocks.push([prelude, css.slice(start + 1, i)]);
+        }
+    }
+
+    test('style.css: every rule is in a layer (unlayered rules would beat both)', () => {
+        assert.match(css, /^\s*@layer app, print;/);
+        assert.deepEqual([...new Set(blocks.map(b => b[0]))], ['@layer app', '@layer print']);
+    });
+
+    test('style.css: !important only in the print layer and the reduced-motion block', () => {
+        const app = blocks.filter(b => b[0] === '@layer app').map(b => b[1]).join('');
+        const outside = app.replace(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\n\}/, '');
+        assert.ok(!outside.includes('!important'), 'screen rules win by layer and specificity');
+    });
+
+    test('style.css: alpha colours come from tokens, focus is an outline', () => {
+        assert.ok(!css.includes('rgba(16, 185, 129'), 'use --accent-glow / --accent-tint / color-mix');
+        assert.ok(!/box-shadow:\s*var\(--focus/.test(css), 'forced-colour modes drop box-shadows');
+    });
+
+    test('style.css: the author name lives only in CONFIG.AUTHOR', () => {
+        assert.ok(!css.includes(CONFIG.AUTHOR.name), 'print footer reads attr(data-author)');
+    });
+}
+
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');
