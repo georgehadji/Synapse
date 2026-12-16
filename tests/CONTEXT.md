@@ -6,7 +6,7 @@ One job: check Synapse without a real OpenAI key or paid calls.
 - `../engine.js`, `../roster.js`, `../personas.js` (loaded with `require`)
 
 ## Process
-1. `node tests/engine.test.js` — pure logic in `engine.js`; prints `all passed` or the failing test.
+1. `node tests/engine.test.js` — pure logic in `engine.js`; prints `all passed` or the failing test, and exits 1 on a failure. GitHub runs it on every push and pull request (`.github/workflows/tests.yml`).
 2. Browser check: serve the repo (`python -m http.server 8000`), set `localStorage['synapse_api_key'] = 'mock-key'`, then run `tests/mock-fetch.js` in the page console. `__mock.mode` selects a scenario; the modes are listed at the top of the file. Remove the mock key afterwards.
 
 ## Outputs
