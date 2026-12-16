@@ -285,6 +285,50 @@ body {
     margin: 0 auto;
 }
 
+/* Decide / Brainstorm: radios hidden but focusable; the label is the 44px target. */
+.mode-switch {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-2);
+    border: 0;
+    margin: 0;
+    padding: 0;
+}
+
+.mode-switch legend {
+    float: left;
+    margin-right: var(--space-3);
+}
+
+.mode-option input {
+    position: absolute;
+    opacity: 0;
+    width: 1px;
+    height: 1px;
+}
+
+.mode-option span {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--touch-target);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    font-size: var(--fs-sm);
+    color: var(--text-secondary);
+    cursor: pointer;
+}
+
+.mode-option input:checked + span {
+    border-color: var(--accent);
+    color: var(--accent);
+}
+
+.mode-option input:focus-visible + span {
+    box-shadow: var(--focus-ring);
+}
+
 .input-label {
     font-size: var(--fs-sm);
     color: var(--text-secondary);
@@ -1146,6 +1190,139 @@ body {
 }
 
 .socratic-form[hidden] {
+    display: none;
+}
+
+/* Brainstorm phase: idea cards while the council answers, then the Idea Map. */
+.brainstorm-status {
+    font-size: var(--fs-sm);
+    color: var(--text-muted);
+    min-height: 1.5em;
+}
+
+.idea-map,
+.idea-grid {
+    width: 100%;
+    max-width: var(--content-width);
+}
+
+.idea-map:empty {
+    display: none;
+}
+
+.idea-grid {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: var(--space-4);
+}
+
+.idea-card,
+.idea-top-item {
+    position: relative;
+    padding: var(--space-4);
+    border: 1px solid var(--border-color);
+    border-left: 2px solid var(--thinker-color, var(--border-color));
+    border-radius: var(--radius-md);
+    background: var(--bg-glass);
+    text-align: left;
+}
+
+.idea-thinker {
+    font-size: var(--fs-xs);
+    color: var(--thinker-color, var(--text-muted));
+    text-transform: uppercase;
+    letter-spacing: 0.1em;
+}
+
+.idea-title {
+    margin: var(--space-1) 0 var(--space-2);
+    font-size: var(--fs-base);
+    color: var(--text-primary);
+}
+
+.idea-text,
+.idea-synthesis {
+    font-family: var(--font-serif);
+    color: var(--text-secondary);
+    line-height: 1.6;
+    margin: 0;
+}
+
+.idea-scores {
+    margin: var(--space-2) 0 0;
+    font-size: var(--fs-xs);
+    color: var(--text-muted);
+}
+
+.brainstorm-container > .btn-back {
+    align-self: flex-start;
+}
+
+.idea-rare {
+    float: right;
+    margin-left: var(--space-2);
+    padding: 0 var(--space-2);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-xs);
+    color: var(--accent);
+}
+
+.idea-failed {
+    font-size: var(--fs-sm);
+    color: var(--text-muted);
+}
+
+.idea-top {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-4);
+    margin: var(--space-4) 0 var(--space-6);
+    padding: 0;
+    list-style: none;
+}
+
+.idea-development {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: var(--space-1) var(--space-3);
+    margin: var(--space-3) 0 0;
+    font-size: var(--fs-sm);
+}
+
+.idea-development dt {
+    color: var(--accent);
+}
+
+.idea-development dd {
+    margin: 0;
+    color: var(--text-secondary);
+}
+
+.idea-theme {
+    margin: var(--space-4) 0;
+    text-align: left;
+}
+
+.idea-theme-name {
+    margin: 0 0 var(--space-2);
+    font-size: var(--fs-sm);
+    color: var(--text-primary);
+}
+
+.idea-theme-list {
+    margin: 0;
+    padding-left: var(--space-5);
+    color: var(--text-secondary);
+    font-size: var(--fs-sm);
+}
+
+.idea-map > .dimensions-title {
+    text-align: left;
+    margin-top: var(--space-6);
+}
+
+#brainstorm-actions[hidden] {
     display: none;
 }
 

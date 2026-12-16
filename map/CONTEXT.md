@@ -15,6 +15,7 @@ One job: answer "what is X" and "what else changes if I change X" for Synapse. T
 | Debate prompt, parser, streaming | Debate, Deeper debate |
 | Verdict, scores, Insight Map | Verdict, Export |
 | Socratic dialogue | Socratic dialogue, Reset |
+| Brainstorm mode, idea prompts, Idea Map | Phase flow, Brainstorm, Reset |
 | Quality eval of the Socratic prompt | Evals |
 | Anything a debate hides or changes | Reset |
 

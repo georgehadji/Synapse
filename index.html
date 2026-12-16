@@ -66,6 +66,12 @@
             <!-- Phase 1: Question Input -->
             <section id="question-phase" class="phase active">
                 <div class="question-container">
+                    <!-- Mode switch: what the council does with the question (app.js applyMode, RUNS) -->
+                    <fieldset class="mode-switch">
+                        <legend class="input-label" data-i18n="mode_label">What should the council do?</legend>
+                        <label class="mode-option"><input type="radio" name="mode" value="debate" checked><span data-i18n="mode_decide">Decide</span></label>
+                        <label class="mode-option"><input type="radio" name="mode" value="brainstorm"><span data-i18n="mode_brainstorm">Brainstorm</span></label>
+                    </fieldset>
                     <label for="question-input" class="input-label" data-i18n="questionLabel">Enter Your Question</label>
                     <textarea 
                         id="question-input" 
@@ -154,6 +160,22 @@
                         <button id="verdict-export" class="btn-primary" data-i18n="export_pdf">Export PDF</button>
                         <button id="socratic-start" class="btn-secondary" data-i18n="socratic_start">Question it with Socrates</button>
                         <button id="new-inquiry-btn" class="btn-secondary" data-i18n="new_inquiry">New Inquiry</button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Brainstorm: idea cards per thinker, then the Idea Map (app.js startBrainstorm) -->
+            <section id="brainstorm-phase" class="phase">
+                <div class="verdict-container brainstorm-container">
+                    <button id="brainstorm-back" class="btn-back" type="button" data-i18n="change_council">Change council</button>
+                    <h2 class="phase-title" data-i18n="brainstorm_title">Council Brainstorm</h2>
+                    <p id="brainstorm-question" class="verdict-question"></p>
+                    <p id="brainstorm-status" class="brainstorm-status" aria-live="polite"></p>
+                    <div id="idea-map" class="idea-map"></div>
+                    <h3 id="brainstorm-all-ideas" class="dimensions-title" data-i18n="all_ideas" hidden>All ideas</h3>
+                    <div id="idea-grid" class="idea-grid"></div>
+                    <div class="verdict-actions" id="brainstorm-actions" hidden>
+                        <button id="brainstorm-new-inquiry" class="btn-secondary" data-i18n="new_inquiry">New Inquiry</button>
                     </div>
                 </div>
             </section>

@@ -12,6 +12,11 @@
 //   mode 'safetyverdict'       valid verdict with a safety_note
 //   mode 'rejectschema'        a request with response_format gets a 400 (pick a json_schema model, e.g. gpt-6.1-terra)
 //   mode 'noendpoints'         a request with response_format gets OpenRouter's 404 "No endpoints found ... parameters"
+//   Brainstorm: "Generate ideas" requests get four ideas for the thinker (the last one rare), and
+//   "Converge the ideas" requests get a map over the listed ids, "Develop the ideas" requests a
+//   first step, risk and test for each listed id.
+//   mode 'ideasfail'           the 2nd idea request returns text that is not JSON (that thinker fails)
+//   mode 'badmap'              every converge reply is not JSON (the ideas are listed without a map)
 // OpenAI (api.openai.com) and OpenRouter (openrouter.ai) requests are both answered; a system
 // message sent with cache_control (content parts) is read as its text.
 //   per-turn mode ("Write one turn" requests) answers with one plain turn, every other one labelled
@@ -114,7 +119,9 @@
         const first = body.messages[0].content;
         const system = typeof first === 'string' ? first : first.map(part => part.text).join('');
         const kind = system.startsWith('Write a debate') ? 'debate' : system.startsWith('Write one turn') ? 'turn'
-            : system.startsWith('Socratic dialogue') ? 'socratic' : 'verdict';
+            : system.startsWith('Socratic dialogue') ? 'socratic'
+            : system.startsWith('Generate ideas') ? 'ideas' : system.startsWith('Converge the ideas') ? 'converge'
+            : system.startsWith('Develop the ideas') ? 'develop' : 'verdict';
         const call = { kind, body, aborted: false };
         mock.calls.push(call);
         if (signal) signal.addEventListener('abort', () => { call.aborted = true; });
@@ -164,6 +171,26 @@
             const prefix = mock.calls.filter(c => c.kind === 'turn').length % 2 ? `[${speaker}]: ` : '';
             const empty = (mock.mode === 'emptyturnonce' && nthTurn === 2) || (mock.mode === 'emptyturn' && (nthTurn === 2 || nthTurn === 3));
             text = empty ? '' : `${prefix}Round ${round} point from ${speaker}. It has a few words to type out.`;
+        }
+        else if (kind === 'ideas') {
+            const name = (/^THINKER\n(.+?) \(/m.exec(system) || [])[1] || 'Thinker';
+            const nth = mock.calls.filter(c => c.kind === 'ideas').length;
+            text = mock.mode === 'ideasfail' && nth === 2 ? 'Here are some ideas, in prose.'
+                : JSON.stringify({ ideas: [0.6, 0.4, 0.3, 0.05].map((probability, i) => ({
+                    title: `${name} idea ${i + 1}`, description: `Mock idea ${i + 1} from ${name}, in two sentences. It fits the lens.`, probability })) });
+        }
+        else if (kind === 'converge') {
+            const ids = [...body.messages[1].content.matchAll(/^\[([^\]]+)\]/gm)].map(m => m[1]);
+            const half = Math.ceil(ids.length / 2);
+            text = mock.mode === 'badmap' ? 'IDEA MAP: not JSON.' : JSON.stringify({
+                themes: [{ name: 'Mock theme A', idea_ids: ids.slice(0, half) }, { name: 'Mock theme B', idea_ids: ids.slice(half) }],
+                scores: ids.map((id, i) => ({ id, feasibility: 9 - (i % 7), novelty: 3 + (i % 5), impact: 8 - (i % 4) })),
+                synthesis: 'Mock synthesis: the strongest ideas share one thread.',
+            });
+        }
+        else if (kind === 'develop') {
+            const ids = [...body.messages[1].content.matchAll(/^\[([^\]]+)\]/gm)].map(m => m[1]);
+            text = JSON.stringify({ developments: ids.map(id => ({ id, first_step: `Mock first step for ${id}.`, risk: 'Mock risk.', test: 'Mock cheap test.' })) });
         }
         else if (kind === 'socratic') {
             const answers = body.messages.filter(m => m.role === 'user').length - 1;
