@@ -271,7 +271,17 @@
                     <select id="provider-input" class="settings-input">
                         <option value="openai">OpenAI</option>
                         <option value="openrouter">OpenRouter</option>
+                        <option value="freellmapi">FreeLLMAPI</option>
                     </select>
+                </div>
+                <!-- Only for a server on this computer (CONFIG.PROVIDERS[id].storage.address); modals.js shows it -->
+                <div id="address-field" hidden>
+                    <label for="address-input" class="settings-label" data-i18n="provider_address_label"></label>
+                    <div class="settings-input-row">
+                        <input type="url" id="address-input" class="settings-input" list="address-options" autocomplete="off" spellcheck="false" aria-describedby="address-error">
+                        <datalist id="address-options"></datalist>
+                    </div>
+                    <p class="settings-note settings-error" id="address-error" data-i18n="provider_address_invalid" hidden></p>
                 </div>
                 <div class="settings-label settings-label-row">
                     <label for="api-key-input" data-i18n="apiKeyLabel"></label>

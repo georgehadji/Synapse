@@ -84,6 +84,15 @@ function requestBody({ model, messages, schema, maxTokens, temperature }, provid
     };
 }
 
+// The chat URL of a server on this computer, from the address typed in Settings
+// ("http://localhost:3001", with or without a trailing slash or /v1), or null for any other address:
+// the site's Content-Security-Policy lets the page reach only localhost and 127.0.0.1.
+function localEndpoint(address) {
+    const match = /^http:\/\/(localhost|127\.0\.0\.1):(\d{1,5})(\/v1)?\/?$/i.exec(String(address || '').trim());
+    if (!match || Number(match[2]) < 1 || Number(match[2]) > 65535) return null;
+    return `http://${match[1].toLowerCase()}:${Number(match[2])}/v1/chat/completions`;
+}
+
 // Extra headers a provider needs. OpenRouter: app attribution (`title`) and, on a web page, its origin.
 function providerHeaders(provider, { title, origin } = {}) {
     if (provider !== 'openrouter') return {};
@@ -1216,7 +1225,7 @@ function formatIdeaMapText({ ideas, map }, labels) {
     return out.join('\n');
 }
 
-const SynapseEngine = { modelParams, supportsJsonSchema, withCacheControl, requestBody, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
+const SynapseEngine = { modelParams, supportsJsonSchema, withCacheControl, requestBody, localEndpoint, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
     createTurnParser, eraFacts, ERA_GROUPS, eraGroup, planRounds, buildDebateMessages, turnOrder, buildTurnMessages, createTurnCleaner, DIMENSIONS, VERDICT_SCHEMA,
     buildVerdictMessages, VerdictFormatError, parseVerdict, formatVerdictText, fallbackVerdictText,
     SOCRATIC_MAX_ANSWERS, SOCRATIC_CLOSES, SOCRATIC_SCHEMA, buildSocraticMessages, parseSocraticReply, socraticTurn, fenceSafe,

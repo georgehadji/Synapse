@@ -5,6 +5,8 @@
 //   node evals/socratic/run.js --dry-run
 //   OPENAI_API_KEY=... node evals/socratic/run.js --max-calls 270 --out changes/05_socratic-optimization/eval-baseline.md
 //   OPENROUTER_API_KEY=... node evals/socratic/run.js --provider openrouter --model anthropic/claude-sonnet-5 --max-calls 270
+//   FREELLMAPI_API_KEY=... node evals/socratic/run.js --provider freellmapi --max-calls 270   (free models, via a FreeLLMAPI
+//     server at its default address, http://localhost:3001)
 //
 // The key comes only from the provider's environment variable, never from a file.
 
@@ -51,13 +53,13 @@ function parseArgs(argv) {
     return opts;
 }
 
-const KEY_VARS = { openai: 'OPENAI_API_KEY', openrouter: 'OPENROUTER_API_KEY' };
+const KEY_VARS = { openai: 'OPENAI_API_KEY', openrouter: 'OPENROUTER_API_KEY', freellmapi: 'FREELLMAPI_API_KEY' };
 
 // The provider's entry in CONFIG.PROVIDERS (config.js is a classic script, so it is run in a
 // sandbox that holds only its own CONFIG), plus its id.
 function readConfig(provider) {
     const config = vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8') + ';CONFIG', {});
-    if (!KEY_VARS[provider] || !config.PROVIDERS[provider]) throw new Error(`unknown --provider ${provider} (openai or openrouter)`);
+    if (!KEY_VARS[provider] || !config.PROVIDERS[provider]) throw new Error(`unknown --provider ${provider} (${Object.keys(KEY_VARS).join(', ')})`);
     return { ...config.PROVIDERS[provider], id: provider };
 }
 

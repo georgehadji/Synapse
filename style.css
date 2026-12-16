@@ -2271,6 +2271,10 @@ body:has(dialog[open]) {
     line-height: 1.4;
 }
 
+.settings-error {
+    color: var(--negative);
+}
+
 /* ============================================
    Settings Modal
    ============================================ */

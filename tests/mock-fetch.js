@@ -112,7 +112,7 @@
     }
 
     window.fetch = async (url, init = {}) => {
-        if (!/api\.openai\.com|openrouter\.ai/.test(String(url))) return realFetch(url, init);
+        if (!/api\.openai\.com|openrouter\.ai|\/\/(localhost|127\.0\.0\.1):\d+\/v1\//.test(String(url))) return realFetch(url, init);
         const { signal } = init;
         if (signal && signal.aborted) throw aborted();
         const body = JSON.parse(init.body);

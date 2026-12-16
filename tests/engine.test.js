@@ -1060,6 +1060,22 @@ test('config: both providers complete; the OpenRouter list is vendor/name, uniqu
         assert.ok(!('usage' in openai));
     });
 
+    test('localEndpoint: only a server on this computer', () => {
+        const url = 'http://localhost:3001/v1/chat/completions';
+        for (const a of ['http://localhost:3001', 'http://localhost:3001/', 'http://localhost:3001/v1', ' HTTP://LOCALHOST:3001/v1/ ']) {
+            assert.equal(E.localEndpoint(a), url, a);
+        }
+        assert.equal(E.localEndpoint('http://127.0.0.1:31415'), 'http://127.0.0.1:31415/v1/chat/completions');
+        for (const a of ['', null, 'https://example.com', 'http://192.168.1.5:3001', 'http://localhost', 'http://localhost:0',
+            'http://localhost:70000', 'https://localhost:3001', 'javascript:alert(1)', 'http://localhost.evil.com:3001', 'http://localhost:3001/x']) {
+            assert.equal(E.localEndpoint(a), null, String(a));
+        }
+        for (const p of Object.values(CONFIG.PROVIDERS).filter(p => p.storage.address)) {
+            assert.equal(E.localEndpoint(new URL(p.url).origin), p.url, 'the default address passes its own check');
+            for (const a of p.addresses) assert.ok(E.localEndpoint(a), a);
+        }
+    });
+
     test('providerHeaders: OpenRouter attribution only', () => {
         assert.deepEqual(E.providerHeaders('openai', { title: 'T', origin: 'https://a' }), {});
         assert.deepEqual(E.providerHeaders('openrouter', { title: 'T' }), { 'X-Title': 'T' });
@@ -1107,8 +1123,11 @@ test('config: both providers complete; the OpenRouter list is vendor/name, uniqu
     test('vercel.json: the policy lets in only what the app uses', () => {
         const headers = Object.fromEntries(JSON.parse(read('vercel.json')).headers[0].headers.map(h => [h.key, h.value]));
         const csp = Object.fromEntries(headers['Content-Security-Policy'].split(';').map(d => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]));
+        // A source is an origin, or `scheme://host:*` for any port on that host
+        const allows = (sources, url) => sources.some(s => s === url.origin || s === `${url.protocol}//${url.hostname}:*`);
         for (const p of Object.values(CONFIG.PROVIDERS)) {
-            assert.ok(csp['connect-src'].includes(new URL(p.url).origin), p.url + ' is in connect-src');
+            assert.ok(allows(csp['connect-src'], new URL(p.url)), p.url + ' is in connect-src');
+            for (const a of p.addresses || []) assert.ok(allows(csp['connect-src'], new URL(a)), a + ' is in connect-src');
         }
         const html = read('index.html');
         for (const [, src] of html.matchAll(/<script src="(https:[^"]+)"/g)) {

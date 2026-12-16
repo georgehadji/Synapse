@@ -70,6 +70,19 @@ function initSettingsModal() {
             modelInput.value = localStorage.getItem(storage().model) || '';
             modelInput.placeholder = CONFIG.PROVIDERS[provider].model;
         }
+        // The server address, only for a provider on this computer; empty means its default.
+        const address = CONFIG.PROVIDERS[provider].storage.address;
+        if (addressField) addressField.hidden = !address;
+        if (addressError) addressError.hidden = true;
+        if (address && addressInput) {
+            addressInput.value = localStorage.getItem(address) || '';
+            addressInput.placeholder = new URL(CONFIG.PROVIDERS[provider].url).origin;
+            document.getElementById('address-options')?.replaceChildren(...CONFIG.PROVIDERS[provider].addresses.map(value => {
+                const option = document.createElement('option');
+                option.value = value;
+                return option;
+            }));
+        }
         const options = document.getElementById('model-options');
         if (options) {
             options.replaceChildren(...CONFIG.PROVIDERS[provider].models.map(id => {
@@ -105,6 +118,7 @@ function initSettingsModal() {
     if (providerInput) {
         providerInput.addEventListener('change', () => {
             saveModel();
+            saveAddress();
             const typed = apiKeyInput && apiKeyInput.getAttribute('data-has-key') !== 'true' ? apiKeyInput.value : '';
             setProvider(providerInput.value);
             if (typed) {
@@ -130,6 +144,30 @@ function initSettingsModal() {
 
     // Model: saved on change; empty means the default.
     const modelInput = document.getElementById('model-input');
+
+    // Server address: saved on change as an origin; anything but localhost or 127.0.0.1 is refused
+    // (the site's Content-Security-Policy would block it) and the saved one stays.
+    const addressField = document.getElementById('address-field');
+    const addressInput = document.getElementById('address-input');
+    const addressError = document.getElementById('address-error');
+    function saveAddress() {
+        const key = storage().address;
+        if (!key || !addressInput) return;
+        const value = addressInput.value.trim();
+        const endpoint = value ? SynapseEngine.localEndpoint(value) : '';
+        if (endpoint === null) {
+            if (addressError) addressError.hidden = false;
+            return;
+        }
+        if (addressError) addressError.hidden = true;
+        try {
+            if (endpoint) localStorage.setItem(key, addressInput.value = new URL(endpoint).origin);
+            else localStorage.removeItem(key);
+        } catch (err) {
+            showNotice(tr('notice_setting_save_failed'));
+        }
+    }
+    if (addressInput) addressInput.addEventListener('change', saveAddress);
     function saveModel() {
         if (!modelInput) return;
         const key = storage().model;
@@ -153,7 +191,7 @@ function initSettingsModal() {
     // Every way out (button, frame, Escape) ends in the dialog's close event, so the model is always kept
     elements.apiKeyBtn?.addEventListener('click', loadSettingsFields);
     wireDialog(elements.settingsModal, elements.apiKeyBtn, elements.settingsClose);
-    elements.settingsModal?.addEventListener('close', saveModel);
+    elements.settingsModal?.addEventListener('close', () => { saveModel(); saveAddress(); });
 
     // The privacy note: a disclosure. Click or Enter toggles it, hover shows it; Escape closes it
     // before it closes the dialog, and so does focus leaving the button.

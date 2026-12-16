@@ -55,6 +55,16 @@ const CONFIG = {
             'cohere/command-r-plus-08-2024', 'upstage/solar-mini4', 'perplexity/sonar-pro', 'perplexity/sonar',
         ],
         },
+        // A FreeLLMAPI server on this computer: it routes each call to a free model (changes/18_freellmapi/plan.md).
+        // `storage.address` marks a provider whose server address is set in Settings; `url` is the default address.
+        freellmapi: {
+            name: 'FreeLLMAPI',
+            url: 'http://localhost:3001/v1/chat/completions',
+            storage: { key: 'synapse_freellmapi_key', model: 'synapse_freellmapi_model', address: 'synapse_freellmapi_address' },
+            model: 'auto',
+            models: ['auto', 'auto:smart', 'auto:fast', 'auto:reliable', 'auto:balanced'],
+            addresses: ['http://localhost:3001', 'http://127.0.0.1:31415'], // Docker or source run, desktop app
+        },
     },
     // localStorage keys of the other settings (the provider keys are in PROVIDERS[...].storage).
     STORAGE: { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', lang: 'selectedLang', theme: 'synapse_theme' },

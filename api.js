@@ -1,11 +1,11 @@
 /* ============================================
-   SYNAPSE api: the chat client for OpenAI or OpenRouter (CONFIG.PROVIDERS). openaiStream() is
+   SYNAPSE api: the chat client for the providers in CONFIG.PROVIDERS (OpenAI, OpenRouter, FreeLLMAPI). openaiStream() is
    the only code that calls the API.
    A classic script: it shares the global scope with the other scripts (see index.html for the order).
    Provider, key and model come from Settings (localStorage), then CONFIG.
    ============================================ */
 
-// The provider id from Settings ('openai' unless OpenRouter was chosen).
+// The provider id from Settings ('openai' unless another was chosen).
 function getProvider() {
     const id = localStorage.getItem(CONFIG.STORAGE.provider);
     return id && Object.prototype.hasOwnProperty.call(CONFIG.PROVIDERS, id) ? id : 'openai';
@@ -15,6 +15,13 @@ function getProvider() {
 function getModel(provider = getProvider()) {
     const p = CONFIG.PROVIDERS[provider];
     return (localStorage.getItem(p.storage.model) || '').trim() || p.model;
+}
+
+// Where the provider's calls go: the address saved in Settings for a server on this computer
+// (CONFIG.PROVIDERS[id].storage.address), else the provider's own URL.
+function getUrl(provider = getProvider()) {
+    const p = CONFIG.PROVIDERS[provider];
+    return (p.storage.address && SynapseEngine.localEndpoint(localStorage.getItem(p.storage.address))) || p.url;
 }
 
 function getApiKey(provider = getProvider()) {
@@ -92,7 +99,7 @@ async function* openaiStream({ messages, maxTokens, temperature, schema, signal,
         for (let attempt = 0; ; attempt++) {
             arm();
             try {
-                response = await fetch(CONFIG.PROVIDERS[provider].url, {
+                response = await fetch(getUrl(provider), {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -180,8 +187,13 @@ async function openaiText(request) {
 
 function errorMessage(error) {
     if (error instanceof ApiError) {
-        // Error texts name the provider: "{provider}" becomes OpenAI or OpenRouter.
-        const base = tr('error_' + error.code).replace('{provider}', CONFIG.PROVIDERS[getProvider()].name);
+        // Error texts name the provider: "{provider}" becomes its name. A server on this computer that
+        // cannot be reached (not running, or refusing this site's origin) gets its own text with the address.
+        const provider = getProvider();
+        const local = error.code === 'network' && CONFIG.PROVIDERS[provider].storage.address;
+        const base = tr(local ? 'error_network_local' : 'error_' + error.code)
+            .replace('{provider}', CONFIG.PROVIDERS[provider].name)
+            .replace('{address}', local ? new URL(getUrl(provider)).origin : '');
         return error.code === 'unknown' && error.detail ? `${base} ${error.detail}` : base;
     }
     return error.message || tr('error_unknown');
