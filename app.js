@@ -12,6 +12,9 @@ function setLanguage(lang) {
     currentLang = lang;
     localStorage.setItem('selectedLang', lang);
     
+    // Card text (field, quote) follows the language: redraw the grid if it is on screen.
+    if (elements.thinkersGrid.children.length) renderThinkers();
+
     // Update UI elements
     document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
@@ -350,18 +353,22 @@ function renderThinkers() {
             card.classList.add('selected');
         }
         
+        const gr = currentLang === 'GR';
         card.innerHTML = `
             <div class="thinker-name">${escapeHtml(thinker.name)}</div>
             <div class="thinker-era">${escapeHtml(thinker.era)}</div>
-            <div class="thinker-field">${escapeHtml(thinker.field)}</div>
+            <div class="thinker-field">${escapeHtml(gr ? thinker.fieldGr : thinker.field)}</div>
         `;
+        // Visible, so touch screens and screen readers get it too (the tooltip below does not reach them).
+        const living = SynapseEngine.eraFacts(thinker.era).isLiving;
+        if (living) card.append(el('div', 'thinker-living', tr('living_badge')));
         
         // Hover/press/selected scaling lives in style.css (.thinker-card:hover/:active/.selected)
 
-        // Add tooltip with famous quote
-        if (thinker.quote) {
-            card.setAttribute('title', `"${thinker.quote}"`);
-        }
+        // Tooltip: the sourced quote; for the living, a reminder that their turns interpret them.
+        const quote = gr ? thinker.quoteGr : thinker.quote;
+        const tip = [quote && `"${quote}"`, living && tr('living_note')].filter(Boolean);
+        if (tip.length) card.setAttribute('title', tip.join('\n'));
         
         card.addEventListener('click', () => toggleThinker(thinker, card));
         elements.thinkersGrid.appendChild(card);

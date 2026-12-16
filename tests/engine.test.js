@@ -300,12 +300,44 @@ test('personas: every thinker has a complete persona, and no persona is orphaned
     for (const t of ROSTER) {
         const p = PERSONAS[t.id];
         assert.ok(p, 'missing persona for ' + t.name);
-        for (const key of ['role', 'lens', 'voice', 'blindSpot', 'rejects']) {
+        for (const key of ['role', 'lens', 'voice', 'blindSpot', 'rejects', 'changesMind', 'ideaMove']) {
             assert.ok(typeof p[key] === 'string' && p[key].length > 5, t.name + '.' + key);
         }
         assert.equal(p.principles.length, 4, t.name + '.principles');
+        assert.ok(Array.isArray(p.clashesWith) && p.clashesWith.length >= 1 && p.clashesWith.length <= 3, t.name + '.clashesWith');
+        for (const id of p.clashesWith) assert.ok(id !== t.id && ROSTER.some(o => o.id === id), t.name + ' clashes with unknown ' + id);
     }
     assert.deepEqual(Object.keys(PERSONAS).map(Number).sort((a, b) => a - b), ROSTER.map(t => t.id).sort((a, b) => a - b));
+    assert.equal(new Set(ROSTER.map(t => PERSONAS[t.id].lens)).size, ROSTER.length, 'every lens is distinct');
+});
+
+test('roster: Greek card text, sourced quotes, and an era eraFacts() can read', () => {
+    for (const t of ROSTER) {
+        assert.ok(typeof t.fieldGr === 'string' && /[α-ω]/i.test(t.fieldGr), t.name + '.fieldGr');
+        if (t.quote !== null) {
+            assert.ok(typeof t.quote === 'string' && t.quote.length > 5, t.name + '.quote');
+            assert.ok(typeof t.quoteSource === 'string' && t.quoteSource.length > 3, t.name + '.quoteSource');
+            assert.ok(typeof t.quoteGr === 'string' && /[α-ω]/i.test(t.quoteGr), t.name + '.quoteGr');
+        }
+        const f = eraFacts(t.era);
+        assert.ok(f.isLiving || /^\d+( BCE| CE)?$/.test(f.knowledgeLimit), t.name + ' era ' + t.era);
+    }
+    assert.deepEqual(eraFacts('571-471 BCE (traditional)'), { isLiving: false, knowledgeLimit: '471 BCE' });
+});
+
+test('castBlock: opponents named only when in the council; mind-change line; idea move for Brainstorm', () => {
+    const byName = n => ROSTER.find(t => t.name === n);
+    const taleb = byName('Nassim Taleb'), musk = byName('Elon Musk'), curie = byName('Marie Curie'), turing = byName('Alan Turing');
+    const [withRival] = buildDebateMessages({ question: 'q', thinkers: [taleb, musk, curie], personas: PERSONAS, lang: 'EN' });
+    assert.ok(withRival.content.includes('Natural opponents here: Elon Musk'), 'Taleb names Musk');
+    assert.ok(!/Natural opponents here: [^\n]*Deutsch/.test(withRival.content), 'absent opponents are not named');
+    assert.ok(withRival.content.includes('Changes their mind when: ' + PERSONAS[taleb.id].changesMind));
+    const [allies] = buildDebateMessages({ question: 'q', thinkers: [curie, turing, byName('Socrates')], personas: PERSONAS, lang: 'EN' });
+    assert.ok(!allies.content.includes('Natural opponents here'), 'no opponents line when none sit in the council');
+    const [idea] = require('../engine.js').buildIdeaMessages({ question: 'q', thinker: taleb, persona: PERSONAS[taleb.id], lang: 'EN' });
+    assert.ok(idea.content.includes('Idea move: ' + PERSONAS[taleb.id].ideaMove));
+    assert.ok(!idea.content.includes(PERSONAS[taleb.id].lens) && !idea.content.includes('Changes their mind'), 'Brainstorm sends the idea move, not the lens');
+    assert.ok(withRival.content.includes(PERSONAS[taleb.id].lens), 'the debate keeps the lens');
 });
 
 test('roster: every thinker has its colour token in style.css', () => {

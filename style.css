@@ -73,6 +73,12 @@
     --color-17: #88ffff; /* Buckminster Fuller - Aqua */
     --color-18: #ffaa44; /* Hypatia - Peach */
     --color-19: #7777ff; /* David Deutsch - Indigo */
+    --color-20: #a8b8d0; /* Aristotle - Silver */
+    --color-21: #3cb371; /* Laozi - Jade */
+    --color-22: #c8a2c8; /* Confucius - Lilac */
+    --color-23: #ff7f50; /* Daniel Kahneman - Coral */
+    --color-24: #bdb76b; /* Hannah Arendt - Olive */
+    --color-25: #9acd32; /* Nelson Mandela - Green-gold */
 }
 
 * {
@@ -433,9 +439,9 @@ body {
 
 .thinkers-grid {
     display: grid;
-    grid-template-columns: 1fr;
-    grid-auto-rows: auto; /* equal card heights whatever the field name wraps to */
-    gap: var(--space-4);
+    grid-template-columns: repeat(2, minmax(0, 1fr)); /* two per row on phones: 25 cards in one column was a long scroll */
+    grid-auto-rows: 1fr; /* equal card heights whatever the field name wraps to */
+    gap: var(--space-3);
     width: 100%;
     transition: var(--transition-magic);
 }
@@ -459,7 +465,7 @@ body {
     background: var(--bg-glass);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
-    padding: 1.5rem;
+    padding: 1rem;
     cursor: pointer;
     transition: var(--transition-magic);
     backdrop-filter: blur(10px);
@@ -532,6 +538,12 @@ body {
 .thinker-field {
     font-size: var(--fs-sm);
     color: var(--text-secondary);
+    margin-top: 0.25rem;
+}
+
+.thinker-living {
+    font-size: var(--fs-xs);
+    color: var(--text-muted);
     margin-top: 0.25rem;
 }
 
@@ -2324,7 +2336,11 @@ body {
 
     .thinkers-grid {
         grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
-        grid-auto-rows: 1fr;
+        gap: var(--space-4);
+    }
+
+    .thinker-card {
+        padding: 1.5rem;
     }
 }
 

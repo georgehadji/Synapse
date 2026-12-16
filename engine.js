@@ -363,16 +363,22 @@ function planRounds(n, lang) {
     return { rounds: ['opening', 'rebuttal', 'closing'], turns, maxTokens, sentences, turnMaxTokens };
 }
 
-function castBlock(thinker, persona) {
+// One thinker's cast entry. `council` (the thinkers in this run) decides which natural
+// opponents are named; `ideas` sends the idea move instead of the judging lens (Brainstorm).
+function castBlock(thinker, persona, { council = [], ideas = false } = {}) {
     const facts = eraFacts(thinker.era);
+    const opponents = (persona.clashesWith || [])
+        .map(id => council.find(t => t.id === id)).filter(Boolean).map(t => t.name);
     const lines = [
         `${thinker.name} (${thinker.era}; ${thinker.field}): ${persona.role}`,
-        `  Lens: ${persona.lens}`,
+        ideas ? `  Idea move: ${persona.ideaMove}` : `  Lens: ${persona.lens}`,
         '  Principles:',
         ...persona.principles.map(p => `  - ${p}`),
         `  Voice: ${persona.voice}`,
         ...(persona.blindSpot ? [`  Blind spot: ${persona.blindSpot}`] : []),
         `  Rejects: ${persona.rejects}`,
+        ...(persona.changesMind && !ideas ? [`  Changes their mind when: ${persona.changesMind}`] : []),
+        ...(opponents.length ? [`  Natural opponents here: ${opponents.join(', ')}`] : []),
         facts.isLiving
             ? '  Living.'
             : `  Knows nothing after ${facts.knowledgeLimit}.`,
@@ -412,13 +418,13 @@ function buildDebateMessages({ question, thinkers, personas, lang }) {
         `${language} Write each speaker name exactly as it appears in the allowed-names list, in Latin script.`,
         '',
         'CAST',
-        thinkers.map(t => castBlock(t, personas[t.id])).join('\n\n'),
+        thinkers.map(t => castBlock(t, personas[t.id], { council: thinkers })).join('\n\n'),
         '',
         'STRUCTURE',
         `Three rounds. In each round every thinker speaks once, in this order: ${names.join(', ')}.`,
         '1. Opening: each thinker states a position on the question and the principle behind it.',
-        '2. Rebuttal: each thinker names one other thinker and attacks or extends one specific claim that thinker made.',
-        '3. Closing: each thinker gives a final position and says whether the debate changed it.',
+        '2. Rebuttal: each thinker names one other thinker, preferably a natural opponent from their cast entry, and attacks or extends one specific claim that thinker made.',
+        '3. Closing: each thinker gives a final position and says whether the debate changed it. A thinker concedes only if what changes their mind (cast entry) was actually argued.',
         `Each turn is ${plan.sentences} sentences.`,
         'If every rebuttal sided with the majority, the thinker whose principles conflict most with that majority must dissent in the closing round. Otherwise nobody is assigned to dissent.',
         '',
@@ -457,8 +463,8 @@ function turnOrder(thinkers) {
 
 const TURN_TASKS = {
     1: 'Opening: state a position on the question and the principle behind it.',
-    2: 'Rebuttal: name one other thinker and attack or extend one specific claim they made in the debate so far.',
-    3: 'Closing: give a final position and say whether the debate changed it. If the council so far agrees and your principles conflict with that agreement, dissent plainly.',
+    2: 'Rebuttal: name one other thinker, preferably a natural opponent from your cast entry, and attack or extend one specific claim they made in the debate so far.',
+    3: 'Closing: give a final position and say whether the debate changed it; concede only if what changes your mind (cast entry) was actually argued. If the council so far agrees and your principles conflict with that agreement, dissent plainly.',
 };
 
 // One request per turn: the same cast and rules as the single-call prompt, the debate so far
@@ -472,7 +478,7 @@ function buildTurnMessages({ question, thinkers, personas, speaker, transcript, 
         language,
         '',
         'CAST',
-        thinkers.map(t => castBlock(t, personas[t.id])).join('\n\n'),
+        thinkers.map(t => castBlock(t, personas[t.id], { council: thinkers })).join('\n\n'),
         '',
         'THIS TURN',
         `Round ${round} of 3. ${TURN_TASKS[round]}`,
@@ -758,7 +764,7 @@ function buildSocraticMessages({ question, verdict, dialogue, thinker, persona, 
         language,
         '',
         'PERSONA',
-        castBlock(thinker, { ...persona, voice: SOCRATIC_VOICE, blindSpot: null }),
+        castBlock(thinker, { ...persona, voice: SOCRATIC_VOICE, blindSpot: null, changesMind: null }),
         '',
         'METHOD',
         '- Your aim is the person\'s own decision. When their answers point to one, help them state it; do not leave them in aporia.',
@@ -912,13 +918,13 @@ function buildIdeaMessages({ question, thinker, persona, lang }) {
         language,
         '',
         'THINKER',
-        castBlock(thinker, persona),
+        castBlock(thinker, persona, { ideas: true }),
         '',
         'TASK',
-        `- Propose exactly ${plan.ideasPerThinker} distinct ideas that this thinker's lens and principles lead to. Each is concrete enough to act on.`,
+        `- Propose exactly ${plan.ideasPerThinker} distinct ideas that this thinker's idea move and principles lead to. Each is concrete enough to act on.`,
         '- probability: how likely a typical AI assistant would be to suggest the idea for this challenge, from 0 to 1. Common ideas are high, unusual ones low.',
         `- At least ${plan.rareIdeas} idea must be unusual: probability below ${plan.rareBelow}. Unusual is not random: it must still serve the challenge.`,
-        '- title: at most eight words. description: two or three sentences, the idea and why it follows from this thinker\'s lens.',
+        '- title: at most eight words. description: two or three sentences, the idea and why it follows from this thinker\'s way of thinking.',
         '',
         'SHAPE (exactly these keys)',
         IDEAS_SHAPE,
