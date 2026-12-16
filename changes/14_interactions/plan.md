@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done      # planned | approved | done
+commits: [0dabaa6]
 ---
 
 # Interactions: feedback, waiting and moving between screens
