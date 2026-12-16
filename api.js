@@ -1,25 +1,43 @@
 /* ============================================
-   SYNAPSE api: the OpenAI client. openaiStream() is the only code that calls the API.
+   SYNAPSE api: the chat client for OpenAI or OpenRouter (CONFIG.PROVIDERS). openaiStream() is
+   the only code that calls the API.
    A classic script: it shares the global scope with the other scripts (see index.html for the order).
-   Key and model come from Settings (localStorage), then CONFIG.
+   Provider, key and model come from Settings (localStorage), then CONFIG.
    ============================================ */
 
-// The model id from Settings, else the default.
-function getModel() {
-    return (localStorage.getItem('synapse_model') || '').trim() || CONFIG.MODEL;
+// The provider id from Settings ('openai' unless OpenRouter was chosen).
+function getProvider() {
+    const id = localStorage.getItem('synapse_provider');
+    return id && Object.prototype.hasOwnProperty.call(CONFIG.PROVIDERS, id) ? id : 'openai';
 }
 
-function getApiKey() {
-    // Priority: localStorage > CONFIG.API_KEY > null
-    const storedKey = localStorage.getItem('synapse_api_key');
+// The provider's model id from Settings, else its default.
+function getModel(provider = getProvider()) {
+    const p = CONFIG.PROVIDERS[provider];
+    return (localStorage.getItem(p.storage.model) || '').trim() || p.model;
+}
+
+function getApiKey(provider = getProvider()) {
+    // Priority: localStorage > CONFIG.API_KEY (OpenAI only, for development) > null
+    const storedKey = localStorage.getItem(CONFIG.PROVIDERS[provider].storage.key);
     if (storedKey && storedKey.trim()) {
         return storedKey.trim();
     }
-    // Fallback to CONFIG.API_KEY if set (for development)
-    if (CONFIG.API_KEY && CONFIG.API_KEY.trim()) {
+    if (provider === 'openai' && CONFIG.API_KEY && CONFIG.API_KEY.trim()) {
         return CONFIG.API_KEY.trim();
     }
     return null;
+}
+
+// Extra headers and body fields a provider needs. OpenRouter: app attribution, and the real cost
+// in the final usage chunk (usage.cost).
+function providerExtras(provider) {
+    if (provider !== 'openrouter') return { headers: {}, body: {} };
+    const origin = typeof location !== 'undefined' && /^https?:/.test(location.protocol) ? location.origin : null;
+    return {
+        headers: { 'X-Title': CONFIG.PROVIDERS.openrouter.title, ...(origin ? { 'HTTP-Referer': origin } : {}) },
+        body: { usage: { include: true } },
+    };
 }
 
 // ---------- OpenAI gateway ----------
@@ -41,9 +59,11 @@ class ApiError extends Error {
 // CONFIG.REQUEST_IDLE_TIMEOUT_MS, retried once after a 429 rate limit or a 5xx (honouring
 // Retry-After), and logged once to the console with model, outcome, time and token usage.
 async function* openaiStream({ messages, maxTokens, temperature, schema, signal, onFinish }) {
-    const apiKey = getApiKey();
+    const provider = getProvider();
+    const apiKey = getApiKey(provider);
     if (!apiKey) throw new ApiError('no_key');
-    const model = getModel();
+    const model = getModel(provider);
+    const extras = providerExtras(provider);
 
     // The fetch listens to its own controller, aborted by the caller's signal or by the idle timer.
     const controller = new AbortController();
@@ -69,29 +89,31 @@ async function* openaiStream({ messages, maxTokens, temperature, schema, signal,
 
     let request = {
         model,
-        messages,
+        messages: SynapseEngine.withCacheControl(messages, model, provider),
         stream: true,
         stream_options: { include_usage: true },
-        ...SynapseEngine.modelParams(model, { maxTokens, temperature }),
-        ...(schema && SynapseEngine.supportsJsonSchema(model)
+        ...SynapseEngine.modelParams(model, { maxTokens, temperature }, provider),
+        ...(schema && SynapseEngine.supportsJsonSchema(model, provider)
             ? { response_format: { type: 'json_schema', json_schema: { name: schema.name, strict: true, schema: schema.schema } } }
             : {}),
+        ...extras.body,
     };
 
     let response;
     let reader = null;
     try {
-        // A 400 naming one parameter the model rejects is retried without it, at most 3 times;
-        // a 429 rate limit or a 5xx is retried once.
+        // A 400 naming one parameter the model rejects (or OpenRouter's 404 when no host takes
+        // one) is retried without it, at most 3 times; a 429 rate limit or a 5xx is retried once.
         let transientRetried = false;
         for (let attempt = 0; ; attempt++) {
             arm();
             try {
-                response = await fetch(CONFIG.API_URL, {
+                response = await fetch(CONFIG.PROVIDERS[provider].url, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${apiKey}`,
+                        ...extras.headers,
                     },
                     body: JSON.stringify(request),
                     signal: controller.signal,
@@ -111,7 +133,8 @@ async function* openaiStream({ messages, maxTokens, temperature, schema, signal,
                 await sleep(Number.isFinite(after) && after > 0 ? Math.min(after, 20) * 1000 : 3000, signal);
                 continue;
             }
-            const retry = response.status === 400 && attempt < 3 && SynapseEngine.withoutRejectedParam(request, detail);
+            const retry = (response.status === 400 || response.status === 404) && attempt < 3
+                && SynapseEngine.withoutRejectedParam(request, detail);
             if (!retry) throw new ApiError(code, detail);
             request = retry;
         }
@@ -155,10 +178,12 @@ async function* openaiStream({ messages, maxTokens, temperature, schema, signal,
         if (signal) signal.removeEventListener('abort', onCallerAbort);
         if (reader) reader.cancel().catch(() => {});
         // One line per request: the only record of model, time and token use (and so cost).
-        console.info('[synapse] openai', {
-            model: request.model, outcome, ms: Date.now() - started,
+        console.info('[synapse] api', {
+            provider, model: request.model, outcome, ms: Date.now() - started,
             prompt_tokens: usage ? usage.prompt_tokens : null,
             completion_tokens: usage ? usage.completion_tokens : null,
+            cached_tokens: usage && usage.prompt_tokens_details ? usage.prompt_tokens_details.cached_tokens : null,
+            cost: usage && usage.cost !== undefined ? usage.cost : null, // OpenRouter only, in credits (USD)
         });
     }
 }
@@ -171,7 +196,8 @@ async function openaiText(request) {
 
 function errorMessage(error) {
     if (error instanceof ApiError) {
-        const base = tr('error_' + error.code);
+        // Error texts name the provider: "{provider}" becomes OpenAI or OpenRouter.
+        const base = tr('error_' + error.code).replace('{provider}', CONFIG.PROVIDERS[getProvider()].name);
         return error.code === 'unknown' && error.detail ? `${base} ${error.detail}` : base;
     }
     return error.message || tr('error_unknown');

@@ -5,36 +5,82 @@
 
 // Reasoning-class models (o-series, gpt-5 and later) reject a custom temperature and take
 // max_completion_tokens. Re-check against OpenAI's model docs when changing the default model.
-// Fine-tuned ids ("ft:o4-mini-2025-04-16:org::id") behave like their base model.
+// Fine-tuned ids ("ft:o4-mini-2025-04-16:org::id") behave like their base model, and so do
+// OpenRouter's OpenAI ids ("openai/gpt-5").
 function baseModel(model) {
-    return String(model).replace(/^ft:([^:]+).*$/i, '$1');
+    return String(model).replace(/^ft:([^:]+).*$/i, '$1').replace(/^openai\//i, '');
 }
 
 function isReasoningModel(model) {
     return /^(o\d|gpt-[5-9])/i.test(baseModel(model));
 }
 
-function modelParams(model, { maxTokens, temperature }) {
+// OpenRouter (as Reasoner uses it): always max_tokens, effort as `reasoning: { effort }`, and no
+// temperature for models that only run at their own (Reasoner's name list, less gpt-4: gpt-4o and
+// gpt-4.1 take one).
+function fixedTemperature(model) {
+    return /gpt-5|\/o[134]|claude-opus|claude-fable|pareto-code/i.test(model) || isReasoningModel(model);
+}
+
+// OpenRouter models that always reason before answering: their token limit includes the
+// reasoning, so a short budget can come back empty. They get the same headroom and low effort as
+// OpenAI's reasoning models. shortcut: a name list (Reasoner's mandatory-reasoning entries); extend
+// it when a listed model returns empty replies.
+function isThinkingModel(model) {
+    return isReasoningModel(model)
+        || /^(google\/gemini-[3-9][\d.]*-pro|deepseek\/deepseek-v4|qwen\/qwen3\.8-max|moonshotai\/kimi-k2-thinking)/i.test(model);
+}
+
+function modelParams(model, { maxTokens, temperature }, provider = 'openai') {
     // Their limit also counts hidden reasoning tokens, so add headroom or the visible reply
     // can be empty; low effort keeps debate prose fast (every current one accepts 'low').
     // shortcut: flat 4000, tune per model if replies still truncate.
+    if (provider === 'openrouter') {
+        const reasoning = isThinkingModel(model);
+        return {
+            max_tokens: reasoning ? maxTokens + 4000 : maxTokens,
+            ...(reasoning ? { reasoning: { effort: 'low' } } : {}),
+            ...(fixedTemperature(model) ? {} : { temperature }),
+        };
+    }
     if (isReasoningModel(model)) return { max_completion_tokens: maxTokens + 4000, reasoning_effort: 'low' };
     return { max_tokens: maxTokens, temperature };
 }
 
 // Models that accept response_format json_schema (strict structured output). Others get the
 // schema in the prompt only, and parseVerdict() checks the reply either way.
-// shortcut: name-based; re-check against OpenAI's model docs when changing CONFIG.MODEL.
-function supportsJsonSchema(model) {
+// On OpenRouter only OpenAI and Gemini ids get it; withoutRejectedParam() covers a host that refuses.
+// shortcut: name-based; re-check against the provider's model docs when changing a default model.
+function supportsJsonSchema(model, provider = 'openai') {
+    if (provider === 'openrouter') {
+        if (/^google\/gemini/i.test(model)) return true;
+        if (!/^openai\//i.test(model)) return false;
+    }
     return /^(gpt-4o|gpt-4\.1|gpt-[5-9]|o[1-9])/i.test(baseModel(model));
+}
+
+// OpenRouter caches these vendors only when asked (others cache by themselves): a breakpoint on a
+// system message long enough to be worth it, as Reasoner does. Returns new messages, or the same.
+function withCacheControl(messages, model, provider) {
+    const first = messages[0];
+    if (provider !== 'openrouter' || !/^(anthropic\/|google\/gemini|qwen\/)/i.test(model)) return messages;
+    if (!first || first.role !== 'system' || typeof first.content !== 'string' || first.content.length < 4096) return messages;
+    // The default 5-minute cache: a session's calls come within minutes, and a 1-hour write costs more.
+    return [{ role: 'system', content: [{ type: 'text', text: first.content, cache_control: { type: 'ephemeral' } }] }, ...messages.slice(1)];
 }
 
 // Name rules cannot know every model (o1-mini takes no reasoning_effort, a chat variant may take
 // no json_schema). When OpenAI rejects one request parameter with a 400 ("Unsupported parameter:
 // 'x'", "Unsupported value: 'x'", "Invalid parameter: 'x'"), this returns the request body with
 // that parameter dropped (or the token limit renamed), or null when the message names nothing
-// the body holds.
+// the body holds. OpenRouter's "No endpoints found that can handle the requested parameters" (a 404
+// when no host takes response_format) drops response_format.
 function withoutRejectedParam(body, message) {
+    if (/no endpoints found.*parameters/i.test(message || '') && 'response_format' in body) {
+        const out = { ...body };
+        delete out.response_format;
+        return out;
+    }
     const m = /(?:Unsupported|Invalid) (?:parameter|value): '(\w+)'/i.exec(message || '');
     if (!m || !(m[1] in body) || ['model', 'messages', 'stream'].includes(m[1])) return null;
     const out = { ...body };
@@ -49,6 +95,7 @@ function withoutRejectedParam(body, message) {
 function classifyHttpError(status, body) {
     const err = (body && body.error) || {};
     if (status === 401) return 'invalid_key';
+    if (status === 402) return 'quota'; // OpenRouter: out of credits
     if (status === 429) {
         return err.code === 'insufficient_quota' || err.type === 'insufficient_quota' ? 'quota' : 'rate_limit';
     }
@@ -781,7 +828,7 @@ function socraticTurn(reply, answers) {
     };
 }
 
-const SynapseEngine = { modelParams, supportsJsonSchema, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
+const SynapseEngine = { modelParams, supportsJsonSchema, withCacheControl, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
     createTurnParser, eraFacts, planRounds, buildDebateMessages, turnOrder, buildTurnMessages, createTurnCleaner, DIMENSIONS, VERDICT_SCHEMA,
     buildVerdictMessages, VerdictFormatError, parseVerdict, formatVerdictText, fallbackVerdictText,
     SOCRATIC_MAX_ANSWERS, SOCRATIC_CLOSES, SOCRATIC_SCHEMA, buildSocraticMessages, parseSocraticReply, socraticTurn, fenceSafe };

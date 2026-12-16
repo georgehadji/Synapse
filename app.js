@@ -1522,13 +1522,18 @@ function init() {
     showPhase('question');
     
     // Development only: ?api_key=... is stored when no key is set, on file:// or localhost, so a
-    // crafted link cannot plant someone else's key on a hosted copy. Removed from the address bar
-    // (and so from history) either way.
+    // crafted link cannot plant someone else's key on a hosted copy. An "sk-or-" key is an
+    // OpenRouter key (and selects OpenRouter if no provider was chosen). Removed from the address
+    // bar (and so from history) either way.
     const urlParams = new URLSearchParams(window.location.search);
     if (urlParams.has('api_key')) {
         const isLocal = location.protocol === 'file:' || ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
-        if (isLocal && !localStorage.getItem('synapse_api_key')) {
-            localStorage.setItem('synapse_api_key', urlParams.get('api_key'));
+        const key = urlParams.get('api_key');
+        const provider = key.startsWith('sk-or-') ? 'openrouter' : 'openai';
+        const slot = CONFIG.PROVIDERS[provider].storage.key;
+        if (isLocal && !localStorage.getItem(slot)) {
+            localStorage.setItem(slot, key);
+            if (provider === 'openrouter' && !localStorage.getItem('synapse_provider')) localStorage.setItem('synapse_provider', provider);
         }
         urlParams.delete('api_key');
         const rest = urlParams.toString();

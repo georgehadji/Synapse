@@ -10,7 +10,10 @@
 //   mode 'badverdict'          every verdict reply is not JSON (the fallback shows)
 //   mode 'badverdictonce'      first verdict reply is not JSON, the retry is valid
 //   mode 'safetyverdict'       valid verdict with a safety_note
-//   mode 'rejectschema'        a request with response_format gets a 400 (set CONFIG.MODEL to e.g. 'gpt-4o')
+//   mode 'rejectschema'        a request with response_format gets a 400 (pick a json_schema model, e.g. gpt-6.1-terra)
+//   mode 'noendpoints'         a request with response_format gets OpenRouter's 404 "No endpoints found ... parameters"
+// OpenAI (api.openai.com) and OpenRouter (openrouter.ai) requests are both answered; a system
+// message sent with cache_control (content parts) is read as its text.
 //   per-turn mode ("Write one turn" requests) answers with one plain turn, every other one labelled
 //   mode 'turn429once'         the 2nd turn request gets a 429 rate limit, later ones succeed
 //   mode 'emptyturnonce'       the 2nd turn request returns no text, later ones succeed
@@ -23,7 +26,7 @@
 //   mode 'streamerror'         debate stream sends an error object mid-way
 //   mode 'badformat'           reply has no "[Name]:" lines
 //   mode 'network'             fetch rejects
-//   mode '401' | '429quota' | '429rate' | '404' | '400model' | '403model' | '500' | '403'   HTTP errors
+//   mode '401' | '402' | '429quota' | '429rate' | '404' | '400model' | '403model' | '500' | '403'   HTTP errors
 //   mode 'html403'             403 with a non-JSON body
 // Every response honours AbortSignal like real fetch: an aborted signal rejects the call or
 // errors the body (error bodies stream slowly too, so a cancel can land mid-read).
@@ -37,6 +40,7 @@
 
     const HTTP = {
         '401': [401, { error: { message: 'Incorrect API key provided: sk-test', code: 'invalid_api_key' } }],
+        '402': [402, { error: { message: 'Insufficient credits. Add more using https://openrouter.ai/settings/credits', code: 402 } }],
         '429quota': [429, { error: { message: 'You exceeded your current quota', code: 'insufficient_quota' } }],
         '429rate': [429, { error: { message: 'Rate limit reached', code: 'rate_limit_exceeded' } }],
         '404': [404, { error: { message: 'Not found' } }],
@@ -103,11 +107,12 @@
     }
 
     window.fetch = async (url, init = {}) => {
-        if (!String(url).includes('api.openai.com')) return realFetch(url, init);
+        if (!/api\.openai\.com|openrouter\.ai/.test(String(url))) return realFetch(url, init);
         const { signal } = init;
         if (signal && signal.aborted) throw aborted();
         const body = JSON.parse(init.body);
-        const system = body.messages[0].content;
+        const first = body.messages[0].content;
+        const system = typeof first === 'string' ? first : first.map(part => part.text).join('');
         const kind = system.startsWith('Write a debate') ? 'debate' : system.startsWith('Write one turn') ? 'turn'
             : system.startsWith('Socratic dialogue') ? 'socratic' : 'verdict';
         const call = { kind, body, aborted: false };
@@ -122,6 +127,10 @@
         if (mock.mode === 'rejectschema' && body.response_format) {
             const text = JSON.stringify({ error: { message: "Invalid parameter: 'response_format' of type 'json_schema' is not supported with this model." } });
             return new Response(slowBody([text], signal), { status: 400, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (mock.mode === 'noendpoints' && body.response_format) {
+            const text = JSON.stringify({ error: { message: 'No endpoints found that can handle the requested parameters.', code: 404 } });
+            return new Response(slowBody([text], signal), { status: 404, headers: { 'Content-Type': 'application/json' } });
         }
         if (mock.mode === 'html403') {
             return new Response(slowBody(['<html>Forbidden</html>'], signal), { status: 403, headers: { 'Content-Type': 'text/html' } });

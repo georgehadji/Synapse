@@ -17,7 +17,7 @@ Browser checks without a key: inject `tests/mock-fetch.js` (see `tests/CONTEXT.m
 
 ## Rules that always apply
 
-- The OpenAI key is read by `getApiKey()` in this order: `localStorage['synapse_api_key']` (set via the Settings modal), then `CONFIG.API_KEY`. For development, `?api_key=...` in the URL is copied into localStorage on load if none is stored, only on `file://` or localhost, and is always removed from the address bar. Keep `CONFIG.API_KEY` empty in committed code; `api key.txt` is git-ignored. The model comes from `getModel()`: `localStorage['synapse_model']` (the Settings Model field; empty means default), then `CONFIG.MODEL`.
+- Two providers, OpenAI (default) and OpenRouter, are defined in `CONFIG.PROVIDERS`; Settings picks one (`localStorage['synapse_provider']`). `getApiKey()` reads the provider's own key (`synapse_api_key` for OpenAI, `synapse_openrouter_key` for OpenRouter, set via the Settings modal), then `CONFIG.API_KEY` for OpenAI only. For development, `?api_key=...` in the URL is copied into localStorage on load if none is stored (an `sk-or-` key as the OpenRouter key), only on `file://` or localhost, and is always removed from the address bar. Keep `CONFIG.API_KEY` empty in committed code; `api key.txt` is git-ignored. The model comes from `getModel()`: the provider's stored model (the Settings Model field; empty means default), then the provider's `model`.
 - Never read, print or commit `api key.txt`.
 
 ## Where to go

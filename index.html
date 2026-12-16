@@ -221,11 +221,18 @@
             <button id="settings-close" class="settings-close-btn" aria-label="Close">×</button>
             <h2 class="settings-modal-title" data-i18n="settings_title">API SETTINGS</h2>
             <div class="settings-content">
+                <label for="provider-input" class="settings-label" data-i18n="provider_label">Provider</label>
+                <div class="settings-input-row">
+                    <select id="provider-input" class="settings-input">
+                        <option value="openai">OpenAI</option>
+                        <option value="openrouter">OpenRouter</option>
+                    </select>
+                </div>
                 <label for="api-key-input" class="settings-label">
-                    <span data-i18n="apiKeyLabel">OpenAI API Key</span>
+                    <span data-i18n="apiKeyLabel">API Key</span>
                     <span class="info-icon" id="privacy-info-icon" title="Privacy Information">ⓘ</span>
                     <div class="privacy-tooltip" id="privacy-tooltip">
-                        <span data-i18n="privacyTooltip">Your key is stored locally in your browser (LocalStorage). It never touches our servers and is used only to communicate directly with OpenAI/Anthropic.</span>
+                        <span data-i18n="privacyTooltip">Your key is stored locally in your browser (LocalStorage). It never touches our servers and is used only to communicate directly with the provider you chose (OpenAI or OpenRouter).</span>
                     </div>
                 </label>
                 <div class="settings-input-row">
@@ -249,11 +256,7 @@
                 <label for="model-input" class="settings-label" data-i18n="model_label">Model</label>
                 <div class="settings-input-row">
                     <input type="text" id="model-input" class="settings-input" list="model-options" autocomplete="off" spellcheck="false">
-                    <datalist id="model-options">
-                        <option value="gpt-6.1-terra"></option>
-                        <option value="gpt-6.2-sol"></option>
-                        <option value="gpt-6-luna"></option>
-                    </datalist>
+                    <datalist id="model-options"></datalist><!-- filled from CONFIG.PROVIDERS by modals.js -->
                 </div>
                 <p class="settings-note" data-i18n="model_note">Leave empty to use the default model.</p>
                 <label class="settings-toggle" for="deeper-debate-input">

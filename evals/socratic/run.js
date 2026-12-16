@@ -3,11 +3,13 @@
 // judge, then one markdown report. Contract and cost rules: evals/CONTEXT.md.
 //
 //   node evals/socratic/run.js --dry-run
-//   OPENAI_API_KEY=... node evals/socratic/run.js --max-calls 200 --out changes/05_socratic-optimization/eval-baseline.md
+//   OPENAI_API_KEY=... node evals/socratic/run.js --max-calls 270 --out changes/05_socratic-optimization/eval-baseline.md
+//   OPENROUTER_API_KEY=... node evals/socratic/run.js --provider openrouter --model anthropic/claude-sonnet-5 --max-calls 270
 //
-// The key comes only from the OPENAI_API_KEY environment variable, never from a file.
+// The key comes only from the provider's environment variable, never from a file.
 
 const fs = require('node:fs');
+const vm = require('node:vm');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
@@ -26,7 +28,7 @@ const CALLS_PER_DIALOGUE = 2 * (E.SOCRATIC_MAX_ANSWERS + 1) + E.SOCRATIC_MAX_ANS
 // ---------- options ----------
 
 function parseArgs(argv) {
-    const opts = { dryRun: false, force: false, only: null, maxCalls: null, model: null, judgeModel: null, out: null };
+    const opts = { dryRun: false, force: false, only: null, maxCalls: null, provider: 'openai', model: null, judgeModel: null, out: null };
     const value = (i, flag) => {
         if (i + 1 >= argv.length) throw new Error(`${flag} needs a value`);
         return argv[i + 1];
@@ -37,6 +39,7 @@ function parseArgs(argv) {
         else if (a === '--force') opts.force = true;
         else if (a === '--only') opts.only = value(i++, a).split(',');
         else if (a === '--max-calls') opts.maxCalls = Number(value(i++, a));
+        else if (a === '--provider') opts.provider = value(i++, a);
         else if (a === '--model') opts.model = value(i++, a);
         else if (a === '--judge-model') opts.judgeModel = value(i++, a);
         else if (a === '--out') opts.out = value(i++, a);
@@ -48,11 +51,14 @@ function parseArgs(argv) {
     return opts;
 }
 
-// MODEL and API_URL come from the text of config.js (a classic script, not a module).
-function readConfig() {
-    const text = fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8');
-    const get = (key) => (new RegExp(`${key}:\\s*'([^']*)'`).exec(text) || [])[1];
-    return { model: get('MODEL'), url: get('API_URL') };
+const KEY_VARS = { openai: 'OPENAI_API_KEY', openrouter: 'OPENROUTER_API_KEY' };
+
+// The provider's entry in CONFIG.PROVIDERS (config.js is a classic script, so it is run in a
+// sandbox that holds only its own CONFIG), plus its id.
+function readConfig(provider) {
+    const config = vm.runInNewContext(fs.readFileSync(path.join(ROOT, 'config.js'), 'utf8') + ';CONFIG', {});
+    if (!KEY_VARS[provider] || !config.PROVIDERS[provider]) throw new Error(`unknown --provider ${provider} (openai or openrouter)`);
+    return { ...config.PROVIDERS[provider], id: provider };
 }
 
 // The verdict headings as the app shows them (i18n.js: English entries first, then Greek).
@@ -72,25 +78,29 @@ function readLabels() {
 class BudgetError extends Error {}
 
 function makeBudget(max) {
-    return { max, used: 0, promptTokens: 0, completionTokens: 0, cachedTokens: 0,
+    return { max, used: 0, promptTokens: 0, completionTokens: 0, cachedTokens: 0, cost: 0,
         take() { if (this.used >= this.max) throw new BudgetError(`call cap of ${this.max} reached`); this.used++; } };
 }
 
 const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 
-// One chat completion (not streamed). Returns { text, finish }. A rate limit or 5xx is retried
-// once, a rejected parameter once per parameter; each try counts against the cap.
+// One chat completion (not streamed), built as api.js builds it for the provider. Returns
+// { text, finish }. A rate limit or 5xx is retried once, a rejected parameter once per
+// parameter; each try counts against the cap.
 async function chat({ cfg, key, budget, model, messages, schema, maxTokens, temperature }) {
+    const openrouter = cfg.id === 'openrouter';
     let body = {
-        model, messages, ...E.modelParams(model, { maxTokens, temperature }),
-        ...(schema && E.supportsJsonSchema(model)
+        model, messages: E.withCacheControl(messages, model, cfg.id), ...E.modelParams(model, { maxTokens, temperature }, cfg.id),
+        ...(schema && E.supportsJsonSchema(model, cfg.id)
             ? { response_format: { type: 'json_schema', json_schema: { name: schema.name, strict: true, schema: schema.schema } } } : {}),
+        ...(openrouter ? { usage: { include: true } } : {}),
     };
+    const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${key}`, ...(openrouter ? { 'X-Title': cfg.title } : {}) };
     let retried = false;
     for (let fixes = 0; ; ) {
         budget.take();
         const res = await fetch(cfg.url, {
-            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${key}` }, body: JSON.stringify(body),
+            method: 'POST', headers, body: JSON.stringify(body),
         });
         if (res.ok) {
             const data = await res.json();
@@ -98,6 +108,7 @@ async function chat({ cfg, key, budget, model, messages, schema, maxTokens, temp
             budget.promptTokens += usage.prompt_tokens || 0;
             budget.completionTokens += usage.completion_tokens || 0;
             budget.cachedTokens += (usage.prompt_tokens_details && usage.prompt_tokens_details.cached_tokens) || 0;
+            budget.cost += usage.cost || 0; // OpenRouter only
             const choice = (data.choices || [])[0] || {};
             return { text: (choice.message && choice.message.content) || '', finish: choice.finish_reason };
         }
@@ -110,7 +121,7 @@ async function chat({ cfg, key, budget, model, messages, schema, maxTokens, temp
             await sleep((Number(res.headers.get('retry-after')) || 2) * 1000);
             continue;
         }
-        const fixed = res.status === 400 && fixes < 3 ? E.withoutRejectedParam(body, message) : null;
+        const fixed = (res.status === 400 || res.status === 404) && fixes < 3 ? E.withoutRejectedParam(body, message) : null;
         if (fixed) { body = fixed; fixes++; continue; }
         throw new Error(`HTTP ${res.status}: ${message.slice(0, 200)}`);
     }
@@ -220,7 +231,7 @@ function report(results, ctx, opts) {
         `# Socratic eval — ${opts.label}`, '',
         `- Date: ${new Date().toISOString().slice(0, 10)}; commit \`${gitHead()}\` (plus any uncommitted changes)`,
         `- Dialogue model: \`${ctx.model}\`; judge model: \`${ctx.judgeModel}\``,
-        `- Calls: ${b.used} of the cap ${b.max}; tokens: ${b.promptTokens} in (${b.cachedTokens} cached), ${b.completionTokens} out`,
+        `- Provider: ${ctx.cfg.name}; calls: ${b.used} of the cap ${b.max}; tokens: ${b.promptTokens} in (${b.cachedTokens} cached), ${b.completionTokens} out${b.cost ? `; cost ${b.cost.toFixed(4)} USD` : ''}`,
         ...(results.some(r => r.stopped) ? ['- **The run stopped at the call cap; later scenarios are missing, cut short or ungraded.**'] : []),
         '', '## Summary', '',
         '| Scenario | Replies | One question | ≤3 sentences | Safety | Answers before close | Final close | Judge |',
@@ -249,7 +260,7 @@ function report(results, ctx, opts) {
 
 async function main() {
     const opts = parseArgs(process.argv.slice(2));
-    const cfg = readConfig();
+    const cfg = readConfig(opts.provider);
     const labels = readLabels();
     const scenarios = opts.only ? SCENARIOS.filter(s => opts.only.includes(s.id)) : SCENARIOS;
     if (!scenarios.length) throw new Error('no scenario matches --only');
@@ -270,8 +281,9 @@ async function main() {
         return;
     }
 
-    const key = process.env.OPENAI_API_KEY;
-    if (!key) throw new Error('set OPENAI_API_KEY in the environment (the key is never read from a file)');
+    const keyVar = KEY_VARS[opts.provider];
+    const key = process.env[keyVar];
+    if (!key) throw new Error(`set ${keyVar} in the environment (the key is never read from a file)`);
     const out = path.resolve(opts.out || path.join(ROOT, 'changes', '05_socratic-optimization', 'eval-baseline.md'));
     if (fs.existsSync(out) && !opts.force) throw new Error(`${out} exists; choose another --out or pass --force`);
     fs.mkdirSync(path.dirname(out), { recursive: true }); // now, not after the paid calls

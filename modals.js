@@ -102,11 +102,14 @@ function initSettingsModal() {
     const saveApiKeyBtn = document.getElementById('save-api-key');
     const clearApiKeyBtn = document.getElementById('clear-api-key');
     const apiKeyStatus = document.getElementById('api-key-status');
+    const providerInput = document.getElementById('provider-input');
+    // Key and model are kept per provider (CONFIG.PROVIDERS[id].storage).
+    const storage = () => CONFIG.PROVIDERS[getProvider()].storage;
     
     // Update API key status indicator
     function updateApiKeyStatus() {
         if (!apiKeyStatus) return;
-        const storedKey = localStorage.getItem('synapse_api_key');
+        const storedKey = localStorage.getItem(storage().key);
         if (storedKey && storedKey.trim()) {
             apiKeyStatus.textContent = tr('status_linked');
             apiKeyStatus.classList.remove('status-not-linked');
@@ -121,7 +124,7 @@ function initSettingsModal() {
     // Load existing key into input (masked)
     function loadApiKeyToInput() {
         if (!apiKeyInput) return;
-        const storedKey = localStorage.getItem('synapse_api_key');
+        const storedKey = localStorage.getItem(storage().key);
         if (storedKey && storedKey.trim()) {
             // Show masked version (first 7 chars + ...)
             const maskedKey = storedKey.substring(0, 7) + '...' + storedKey.substring(storedKey.length - 4);
@@ -133,19 +136,62 @@ function initSettingsModal() {
         }
     }
     
+    // The key, status and model fields of the current provider.
+    function loadProviderFields() {
+        const provider = getProvider();
+        if (providerInput) providerInput.value = provider;
+        updateApiKeyStatus();
+        loadApiKeyToInput();
+        if (modelInput) {
+            modelInput.value = localStorage.getItem(storage().model) || '';
+            modelInput.placeholder = CONFIG.PROVIDERS[provider].model;
+        }
+        const options = document.getElementById('model-options');
+        if (options) {
+            options.replaceChildren(...CONFIG.PROVIDERS[provider].models.map(id => {
+                const option = document.createElement('option');
+                option.value = id;
+                return option;
+            }));
+        }
+    }
+
     // Open settings modal
     function openSettingsModal() {
         if (elements.settingsModal) {
             elements.settingsModal.classList.add('active');
             document.body.style.overflow = 'hidden';
-            updateApiKeyStatus();
-            loadApiKeyToInput();
-            if (modelInput) {
-                modelInput.value = localStorage.getItem('synapse_model') || '';
-                modelInput.placeholder = CONFIG.MODEL;
-            }
+            loadProviderFields();
             if (deeperInput) deeperInput.checked = getDebateMode() === 'turns';
         }
+    }
+
+    // Switches the stored provider and reloads its fields. Returns false if it could not be saved.
+    function setProvider(id) {
+        try {
+            if (id === 'openai') localStorage.removeItem('synapse_provider');
+            else localStorage.setItem('synapse_provider', id);
+        } catch (err) {
+            showNotice(tr('notice_setting_save_failed'));
+            loadProviderFields();
+            return false;
+        }
+        loadProviderFields();
+        return true;
+    }
+
+    // Provider: saved on change; the model typed for the previous provider is saved first, and a key
+    // typed but not yet saved stays in the field, to be saved for the new provider.
+    if (providerInput) {
+        providerInput.addEventListener('change', () => {
+            saveModel();
+            const typed = apiKeyInput && apiKeyInput.getAttribute('data-has-key') !== 'true' ? apiKeyInput.value : '';
+            setProvider(providerInput.value);
+            if (typed) {
+                apiKeyInput.value = typed;
+                apiKeyInput.removeAttribute('data-has-key');
+            }
+        });
     }
 
     // "Deeper debate": per-turn mode, saved on change.
@@ -166,16 +212,18 @@ function initSettingsModal() {
     const modelInput = document.getElementById('model-input');
     function saveModel() {
         if (!modelInput) return;
+        const key = storage().model;
         const value = modelInput.value.trim();
-        if (value === (localStorage.getItem('synapse_model') || '')) return;
-        if (value && !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}$/.test(value)) {
+        if (value === (localStorage.getItem(key) || '')) return;
+        // OpenRouter ids carry a vendor: "anthropic/claude-sonnet-5".
+        if (value && !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}(\/[A-Za-z0-9][A-Za-z0-9._:-]{0,63})?$/.test(value)) {
             showNotice(tr('notice_invalid_model'));
-            modelInput.value = localStorage.getItem('synapse_model') || '';
+            modelInput.value = localStorage.getItem(key) || '';
             return;
         }
         try {
-            if (value) localStorage.setItem('synapse_model', value);
-            else localStorage.removeItem('synapse_model');
+            if (value) localStorage.setItem(key, value);
+            else localStorage.removeItem(key);
         } catch (err) {
             showNotice(tr('notice_model_save_failed'));
         }
@@ -237,9 +285,16 @@ function initSettingsModal() {
                 showNotice(tr('notice_invalid_key'));
                 return;
             }
+
+            // An OpenRouter key ("sk-or-") saved while OpenAI is selected: switch first, and say so.
+            if (keyValue.startsWith('sk-or-') && getProvider() !== 'openrouter') {
+                saveModel();
+                if (!setProvider('openrouter')) return;
+                showNotice(tr('notice_switched_openrouter'));
+            }
             
             try {
-                localStorage.setItem('synapse_api_key', keyValue);
+                localStorage.setItem(storage().key, keyValue);
                 updateApiKeyStatus();
                 loadApiKeyToInput();
                 
@@ -262,7 +317,7 @@ function initSettingsModal() {
         clearApiKeyBtn.addEventListener('click', () => {
             if (confirm(tr('confirm_clear_key'))) {
                 try {
-                    localStorage.removeItem('synapse_api_key');
+                    localStorage.removeItem(storage().key);
                     apiKeyInput.value = '';
                     apiKeyInput.removeAttribute('data-has-key');
                     updateApiKeyStatus();

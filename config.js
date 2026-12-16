@@ -8,8 +8,54 @@ const CONFIG = {
     // API Key: Set this manually, or pass via URL parameter (?api_key=YOUR_KEY)
     // For production, consider using a backend proxy to keep keys secure
     API_KEY: '', 
-    API_URL: 'https://api.openai.com/v1/chat/completions',
-    MODEL: 'gpt-6.1-terra', // default; Settings can override it (localStorage['synapse_model'])
+    // The providers Settings offers. Each keeps its own key and model in localStorage (`storage`);
+    // `model` is the default when the Model field is empty, `models` fills its suggestions.
+    PROVIDERS: {
+        openai: {
+            name: 'OpenAI',
+            url: 'https://api.openai.com/v1/chat/completions',
+            storage: { key: 'synapse_api_key', model: 'synapse_model' },
+            model: 'gpt-6.1-terra',
+            models: ['gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6-luna'],
+        },
+        openrouter: {
+            name: 'OpenRouter',
+            url: 'https://openrouter.ai/api/v1/chat/completions',
+            title: 'Synapse', // sent as X-Title: OpenRouter's app attribution
+            storage: { key: 'synapse_openrouter_key', model: 'synapse_openrouter_model' },
+            model: 'openai/gpt-5.6-terra',
+        // Chat models Reasoner routes through OpenRouter (changes/06_openrouter/plan.md lists what was
+        // left out and why). shortcut: a static list; replace with OpenRouter's /models catalogue if it drifts.
+        models: [
+            'anthropic/claude-fable-5.1', 'anthropic/claude-fable-5', 'anthropic/claude-opus-5', 'anthropic/claude-opus-4.8',
+            'anthropic/claude-sonnet-5', 'anthropic/claude-haiku-5.5', 'anthropic/claude-haiku-4.5',
+            'openai/gpt-5.6-sol', 'openai/gpt-5.6-terra', 'openai/gpt-5.6-luna', 'openai/gpt-5.6-sol-pro', 'openai/gpt-5.6-terra-pro',
+            'openai/gpt-5.6-luna-pro', 'openai/gpt-5.5', 'openai/gpt-5.5-pro', 'openai/gpt-5.4', 'openai/gpt-5.4-pro', 'openai/gpt-5.4-mini',
+            'openai/gpt-5.4-nano', 'openai/gpt-5', 'openai/gpt-5-pro', 'openai/gpt-5-mini', 'openai/gpt-5-nano', 'openai/gpt-oss-120b',
+            'openai/gpt-oss-20b', 'openai/gpt-4o-mini', 'openai/o3', 'openai/o3-pro',
+            'google/gemini-3.1-pro-preview', 'google/gemini-3.8-flash', 'google/gemini-3.7-flash', 'google/gemini-3.6-flash',
+            'google/gemini-3.5-flash-lite', 'google/gemini-3.1-flash-lite', 'google/gemini-2.5-flash', 'google/gemini-2.5-flash-lite',
+            'google/gemma-4-31b-it', 'google/gemma-4-26b-a4b-it', 'google/gemma-3-12b-it',
+            'x-ai/grok-4.6', 'x-ai/grok-4.5', 'x-ai/grok-4.3',
+            'deepseek/deepseek-v4-pro', 'deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4.1-flash',
+            'qwen/qwen3.8-max-0902', 'qwen/qwen3.8-flash', 'qwen/qwen3.8-27b', 'qwen/qwen3.7-max', 'qwen/qwen3.7-plus', 'qwen/qwen3.7-flash',
+            'qwen/qwen3.6-plus', 'qwen/qwen3.6-flash', 'qwen/qwen3.6-35b-a3b', 'qwen/qwen3.6-27b', 'qwen/qwen3.5-397b-a17b',
+            'qwen/qwen3.5-122b-a10b', 'qwen/qwen3.5-35b-a3b', 'qwen/qwen3.5-27b', 'qwen/qwen3.5-9b', 'qwen/qwen3.5-flash-02-23', 'qwen/qwen3-30b-a3b',
+            'mistralai/mistral-large-2512', 'mistralai/mistral-medium-3-5', 'mistralai/mistral-medium-3.1', 'mistralai/mistral-small-2603',
+            'mistralai/mistral-small-3.2-24b-instruct', 'mistralai/ministral-14b-2512', 'mistralai/ministral-3b-2512',
+            'moonshotai/kimi-k3', 'moonshotai/kimi-k2.6', 'moonshotai/kimi-k2.5', 'moonshotai/kimi-k2', 'moonshotai/kimi-k2-thinking',
+            'meta/muse-spark-1.2-contributor', 'meta/muse-spark-1.1', 'meta/muse-ember', 'meta-llama/llama-4-maverick', 'meta-llama/llama-4-scout',
+            'meta-llama/llama-3.3-70b-instruct',
+            'z-ai/glm-5.3', 'z-ai/glm-5.3-flash', 'z-ai/glm-5.2',
+            'xiaomi/mimo-v2.6-pro', 'xiaomi/mimo-v2.6-flash', 'xiaomi/mimo-v2.5-pro', 'xiaomi/mimo-v2.5',
+            'minimax/minimax-m3', 'minimax/minimax-m2.7', 'minimax/minimax-m2.5',
+            'thinkingmachines/inkling', 'thinkingmachines/inkling-small', 'tencent/hy4', 'tencent/hy3', 'bytedance-seed/seed-2.0-lite',
+            'bytedance-seed/seed-2.0-mini', 'inclusionai/ling-3.1-flash', 'inclusionai/ling-3.0-flash', 'nvidia/nemotron-3-ultra-550b-a55b',
+            'nvidia/nemotron-3-nano-30b-a3b', 'stepfun/step-3.7-flash', 'nousresearch/hermes-4-405b', 'sakana/fugu-ultra', 'cohere/command-a',
+            'cohere/command-r-plus-08-2024', 'upstage/solar-mini4', 'perplexity/sonar-pro', 'perplexity/sonar',
+        ],
+        },
+    },
     MIN_THINKERS: 3,
     MAX_THINKERS: 5,
     TYPEWRITER_DELAY: 20, // milliseconds per rendered text piece, only while the screen is behind the stream

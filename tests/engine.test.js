@@ -795,5 +795,76 @@ test('eval scenarios: five behaviours in each language, a full verdict each, rea
     }
 });
 
+// ---------- OpenRouter provider (changes/06_openrouter) ----------
+
+const ENGINE = require('../engine.js');
+const CONFIG = require('node:vm').runInNewContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'config.js'), 'utf8') + ';CONFIG', {});
+
+test('modelParams on OpenRouter: max_tokens, reasoning effort, no temperature for fixed-temperature models', () => {
+    const p = (m) => modelParams(m, { maxTokens: 10, temperature: 0.5 }, 'openrouter');
+    assert.deepEqual(p('anthropic/claude-sonnet-5'), { max_tokens: 10, temperature: 0.5 });
+    assert.deepEqual(p('x-ai/grok-4.3'), { max_tokens: 10, temperature: 0.5 });
+    assert.deepEqual(p('openai/gpt-oss-120b'), { max_tokens: 10, temperature: 0.5 }, 'gpt-oss takes a temperature');
+    assert.deepEqual(p('anthropic/claude-opus-5'), { max_tokens: 10 });
+    assert.deepEqual(p('anthropic/claude-fable-5.1'), { max_tokens: 10 });
+    assert.deepEqual(p('openai/gpt-4o-mini'), { max_tokens: 10, temperature: 0.5 }, 'gpt-4o takes a temperature');
+    assert.deepEqual(p('google/gemini-3.1-pro-preview'), { max_tokens: 4010, reasoning: { effort: 'low' }, temperature: 0.5 }, 'must think: headroom');
+    assert.deepEqual(p('deepseek/deepseek-v4-flash'), { max_tokens: 4010, reasoning: { effort: 'low' }, temperature: 0.5 });
+    assert.deepEqual(p('qwen/qwen3.8-max-0902'), { max_tokens: 4010, reasoning: { effort: 'low' }, temperature: 0.5 });
+    assert.deepEqual(p('moonshotai/kimi-k2-thinking'), { max_tokens: 4010, reasoning: { effort: 'low' }, temperature: 0.5 });
+    assert.deepEqual(p('google/gemini-2.5-flash'), { max_tokens: 10, temperature: 0.5 }, 'flash models are not on the list');
+    assert.deepEqual(p('openai/gpt-5.6-terra'), { max_tokens: 4010, reasoning: { effort: 'low' } });
+    assert.deepEqual(p('openai/o3'), { max_tokens: 4010, reasoning: { effort: 'low' } });
+    assert.deepEqual(modelParams('gpt-5', { maxTokens: 10, temperature: 0.5 }), { max_completion_tokens: 4010, reasoning_effort: 'low' }, 'OpenAI unchanged');
+});
+
+test('supportsJsonSchema per provider', () => {
+    const { supportsJsonSchema } = ENGINE;
+    assert.equal(supportsJsonSchema('gpt-6.1-terra'), true);
+    assert.equal(supportsJsonSchema('gpt-4'), false);
+    assert.equal(supportsJsonSchema('openai/gpt-5.6-terra', 'openrouter'), true);
+    assert.equal(supportsJsonSchema('openai/gpt-oss-120b', 'openrouter'), false);
+    assert.equal(supportsJsonSchema('google/gemini-2.5-flash', 'openrouter'), true);
+    assert.equal(supportsJsonSchema('google/gemma-4-31b-it', 'openrouter'), false);
+    assert.equal(supportsJsonSchema('anthropic/claude-sonnet-5', 'openrouter'), false);
+    assert.equal(supportsJsonSchema('gpt-5', 'openrouter'), false, 'OpenRouter ids always carry a vendor');
+});
+
+test('withCacheControl: OpenRouter Anthropic, Gemini and Qwen with a long system message only', () => {
+    const { withCacheControl } = ENGINE;
+    const long = [{ role: 'system', content: 'x'.repeat(4096) }, { role: 'user', content: 'q' }];
+    const short = [{ role: 'system', content: 'x' }, { role: 'user', content: 'q' }];
+    const a = withCacheControl(long, 'anthropic/claude-sonnet-5', 'openrouter');
+    assert.deepEqual(a[0], { role: 'system', content: [{ type: 'text', text: 'x'.repeat(4096), cache_control: { type: 'ephemeral' } }] });
+    assert.equal(a[1], long[1]);
+    assert.deepEqual(withCacheControl(long, 'qwen/qwen3.7-flash', 'openrouter')[0].content[0].cache_control, { type: 'ephemeral' });
+    assert.deepEqual(withCacheControl(long, 'google/gemini-2.5-flash', 'openrouter')[0].content[0].cache_control, { type: 'ephemeral' });
+    assert.equal(withCacheControl(long, 'openai/gpt-5', 'openrouter'), long, 'OpenAI caches by itself');
+    assert.equal(withCacheControl(long, 'anthropic/claude-sonnet-5', 'openai'), long);
+    assert.equal(withCacheControl(short, 'anthropic/claude-sonnet-5', 'openrouter'), short, 'too short to be worth a write');
+    assert.equal(typeof long[0].content, 'string', 'the input is not changed');
+});
+
+test('withoutRejectedParam: OpenRouter "no endpoints" drops response_format; classifyHttpError: 402 is quota', () => {
+    const body = { model: 'm', messages: [], response_format: { type: 'json_schema' } };
+    assert.deepEqual(ENGINE.withoutRejectedParam(body, 'No endpoints found that can handle the requested parameters.'), { model: 'm', messages: [] });
+    assert.equal(ENGINE.withoutRejectedParam({ model: 'm', messages: [] }, 'No endpoints found that can handle the requested parameters.'), null);
+    assert.equal(ENGINE.withoutRejectedParam(body, 'No endpoints found for model x'), null, 'a missing model is not a parameter');
+    assert.equal(classifyHttpError(402, { error: { message: 'Insufficient credits' } }), 'quota');
+});
+
+test('config: both providers complete; the OpenRouter list is vendor/name, unique, with its default', () => {
+    for (const [id, p] of Object.entries(CONFIG.PROVIDERS)) {
+        for (const k of ['name', 'url', 'model']) assert.ok(p[k], `${id}.${k}`);
+        assert.ok(p.storage.key && p.storage.model, `${id}.storage`);
+        assert.ok(p.models.includes(p.model), `${id} default in its list`);
+        assert.equal(new Set(p.models).size, p.models.length, `${id} no duplicates`);
+    }
+    assert.equal(CONFIG.PROVIDERS.openai.storage.key, 'synapse_api_key', 'existing OpenAI keys keep working');
+    assert.equal(CONFIG.PROVIDERS.openai.storage.model, 'synapse_model');
+    for (const m of CONFIG.PROVIDERS.openrouter.models) assert.match(m, /^[a-z0-9-]+\/[a-z0-9._-]+$/, m);
+    assert.equal(CONFIG.API_KEY, '', 'no key in committed code');
+});
+
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');
