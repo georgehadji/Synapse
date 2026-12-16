@@ -5,47 +5,13 @@
    ============================================ */
 
 function initAboutModal() {
-    // Reset animations function
-    function resetAnimations() {
-        if (elements.aboutModal) {
-            const processSteps = elements.aboutModal.querySelectorAll('.process-step');
-            const finalTagline = elements.aboutModal.querySelector('.about-final-tagline');
-            
-            // Reset step animations
-            processSteps.forEach(step => {
-                step.style.animation = 'none';
-                step.style.opacity = '0';
-                step.style.transform = 'translateY(20px)';
-                void step.offsetWidth; // Force reflow
-                step.style.animation = '';
-            });
-            
-            // Reset tagline animation
-            if (finalTagline) {
-                finalTagline.style.animation = 'none';
-                finalTagline.style.opacity = '0';
-                finalTagline.style.transform = 'translateY(20px)';
-                void finalTagline.offsetWidth; // Force reflow
-                finalTagline.style.animation = '';
-            }
-        }
-    }
-    
     // Open modal function
     function openAboutModal() {
         if (elements.aboutModal) {
-            // Reset animations first (while modal is hidden)
-            resetAnimations();
-            
             // Show modal
             elements.aboutModal.classList.add('active');
             // Prevent body scroll when modal is open
             document.body.style.overflow = 'hidden';
-            
-            // Trigger animations after modal is visible
-            setTimeout(() => {
-                resetAnimations(); // This will restart animations
-            }, 50);
         }
     }
     
@@ -55,10 +21,6 @@ function initAboutModal() {
             elements.aboutModal.classList.remove('active');
             // Restore body scroll
             document.body.style.overflow = '';
-            // Reset animations for next open (after close animation completes)
-            setTimeout(() => {
-                resetAnimations();
-            }, 350); // Wait for close animation to complete
         }
     }
     

@@ -1,5 +1,5 @@
 /* ============================================
-   SYNAPSE - the council chamber: a night session lit by one lamp
+   SYNAPSE - the ledger: stone, white sheets, ink, and one hue for what happens now
    ============================================ */
 
 @layer app, print; /* later layer wins: print beats the screen rules */
@@ -7,55 +7,57 @@
 @layer app { /* every screen rule; contents not indented, closes before the print layer */
 
 :root {
-    color-scheme: dark; /* native controls, popups and scrollbars render dark */
-    /* Palette */
-    --ink: #1C1A2E;       /* the page: deep indigo, not black */
-    --bench: #262340;     /* raised surfaces: seats, inputs, modals */
-    --porcelain: #EDEBF5; /* text */
-    --dusk: #A7A2C2;      /* secondary text and rules */
-    --ember: #E0605C;     /* errors and the safety note only (4.8:1 on --ink) */
-    --bg-primary: var(--ink);
-    --bg-secondary: var(--ink);
-    --bg-elevated: var(--bench);
-    --bg-glass: var(--bench);
-    --border-color: color-mix(in srgb, var(--dusk) 30%, transparent);
-    --text-primary: var(--porcelain);
-    --text-secondary: var(--dusk);
-    --text-muted: var(--dusk);
+    color-scheme: light; /* native controls and popups render light */
+    /* Palette: the ledger. Stone ground, white sheets, ink, and one hue for what happens now */
+    --ground: #f4f3f1;    /* the page: pale stone, one level off white */
+    --surface: #ffffff;   /* sheets: question, roster, script, verdict, modals */
+    --raised: #eeeeee;    /* segmented track, secondary pill, selected row */
+    --border: #e6e6e6;    /* sheet edges */
+    --rule: #f0f0f0;      /* row rules inside a sheet */
+    --control: #949494;   /* control edges: 3:1 on white, so every field and button is findable */
+    --text: #0a0a0a;
+    --muted: #6b6b6b;     /* labels and meta: 4.9:1 on --ground, 5.3:1 on white */
+    --now: #1d5fbf;       /* the one hue: the speaking seat, consensus, the Insight Map */
+    --negative: #c4242a;  /* errors and the safety note */
+    --positive: #2e7d32;  /* copy done */
+    --on-accent: #ffffff; /* label on the near-black primary */
+    --bg-primary: var(--ground);
+    --bg-secondary: var(--ground);
+    --bg-elevated: var(--surface);
+    --bg-glass: var(--surface);
+    --border-color: var(--border);
+    --text-primary: var(--text);
+    --text-secondary: var(--muted);
+    --text-muted: var(--muted);
     --touch-target: 44px; /* minimum tap size */
     --touch-target-narrow: 32px; /* EN/GR width, so the 320px header fits */
-    --accent: #E8A33D; /* the lamp, the one accent: who speaks now, the primary action, focus */
-    --accent-glow: color-mix(in srgb, var(--accent) 30%, transparent);
-    --accent-tint: color-mix(in srgb, var(--accent) 10%, transparent);
-    --accent-secondary: #C98A2B; /* the lamp's shade: logo gradient end, primary button hover */
-    --focus-outline: 2px solid var(--accent); /* an outline, not a box-shadow: forced-colour modes keep it */
+    --accent: #141414; /* near-black: the one primary action, focus, the logo */
+    --accent-glow: color-mix(in srgb, var(--accent) 12%, transparent);
+    --accent-tint: color-mix(in srgb, var(--accent) 5%, transparent);
+    --accent-secondary: #3a3a3a; /* primary button hover, the logo's second stop */
+    --focus-outline: 2px solid var(--now); /* an outline, not a box-shadow: forced-colour modes keep it */
     --focus-offset: 2px;
-    --error: var(--ember);
-    --success: #9CCB9E; /* copy confirmation */
-    --overlay-faint: color-mix(in srgb, var(--porcelain) 5%, transparent);
-    --backdrop: color-mix(in srgb, var(--ink) 85%, transparent); /* behind both modals */
-    --modal-shadow: 0 20px 60px color-mix(in srgb, black 40%, transparent);
-    --scrollbar-thumb: color-mix(in srgb, var(--dusk) 40%, transparent);
-    --scrollbar-thumb-hover: color-mix(in srgb, var(--dusk) 60%, transparent);
+    --error: var(--negative);
+    --success: var(--positive);
+    --overlay-faint: color-mix(in srgb, var(--text) 4%, transparent);
+    --backdrop: color-mix(in srgb, var(--text) 30%, transparent); /* behind both modals */
+    --modal-shadow: 0 24px 64px color-mix(in srgb, black 16%, transparent);
+    --scrollbar-thumb: color-mix(in srgb, var(--muted) 35%, transparent);
+    --scrollbar-thumb-hover: color-mix(in srgb, var(--muted) 60%, transparent);
     --scrollbar-track: transparent;
-    
-    /* Typography */
-    /* One family, Alegreya, in three cuts; all have Greek, including polytonic */
-    --font-sans: 'Alegreya Sans', sans-serif; /* controls, counters, meta */
-    --font-serif: 'Alegreya', Georgia, serif; /* everything that is read */
-    --font-caps: 'Alegreya SC', 'Alegreya', serif; /* true small caps: names and terms */
-    --caps-variant: normal;
 
-    /* Type scale */
-    /* Type scale: steps of 1.25 from 17px */
-    --fs-xs: 0.85rem;      /* 13.6px: meta, counters */
-    --fs-sm: var(--fs-xs); /* the scale has one step below body */
-    --fs-base: 1.0625rem;  /* 17px: body */
-    --fs-lg: 1.3125rem;    /* 21px: speaker names, the recommendation */
-    --fs-xl: 1.65625rem;   /* 26.5px: section headings, the question on phones */
-    --fs-2xl: 2.0625rem;   /* 33px: the question */
-    --fs-display: 2.59375rem; /* 41.5px: wordmark */
-    --measure: 62ch;       /* longest reading line */
+    /* Typography: one family, Commissioner (full Greek) */
+    --font-sans: 'Commissioner', system-ui, sans-serif;
+
+    /* Type scale: app sizes, nothing over 24px */
+    --fs-xs: 0.75rem;     /* 12px: meta, counters */
+    --fs-sm: 0.875rem;    /* 14px: controls, labels */
+    --fs-base: 1rem;      /* 16px: reading */
+    --fs-lg: 1.25rem;     /* 20px: the question, the recommendation, modal titles */
+    --fs-xl: 1.5rem;      /* 24px: phase titles (h1) */
+    --fs-2xl: var(--fs-lg);
+    --fs-display: 1.0625rem; /* 17px: the wordmark */
+    --measure: 68ch;      /* longest reading line */
     
     /* Spacing scale (4px base) */
     --space-1: 0.25rem;  /* 4px */
@@ -68,45 +70,44 @@
     --space-8: 4rem;     /* 64px */
 
     /* Radii */
-    --radius-sm: 4px;
-    --radius-md: 8px;
-    --radius-lg: 16px;
+    --radius-sm: 6px;  /* controls */
+    --radius-md: 8px;  /* sheets */
+    --radius-lg: var(--radius-md);
 
     /* Layout */
     --content-width: 720px;     /* reading column: verdict text and chart */
-    --selected-mix: 12%;        /* thinker colour mixed into a selected roster row */
     --seat: 44px;               /* one seat at the council table */
 
     /* Transitions */
-    --transition-magic: all 0.2s ease;
+    --transition-magic: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, outline-color 0.15s ease;
     
-    /* Thinker colours: one lightness and chroma so all 25 sit together on --ink; each keeps its hue.
+    /* Thinker colours: one lightness and chroma so all 25 sit together; identity on the seat dot and tint only; each keeps its hue.
        The four originally muted ones (marble, silver, lilac, olive) keep a lower chroma. */
-    --color-1: oklch(0.78 0.11 92); /* Marcus Aurelius - Gold */
-    --color-2: oklch(0.78 0.11 200); /* Leonardo da Vinci - Cyan */
-    --color-3: oklch(0.78 0.11 26); /* Artemisia Gentileschi - Red */
-    --color-4: oklch(0.78 0.11 148); /* Isaac Newton - Emerald */
-    --color-5: oklch(0.78 0.11 334); /* Carl Jung - Magenta */
-    --color-6: oklch(0.78 0.11 255); /* Richard Feynman - Blue */
-    --color-7: oklch(0.78 0.11 76); /* Charlie Munger - Amber */
-    --color-8: oklch(0.78 0.11 138); /* Nassim Taleb - Lime */
-    --color-9: oklch(0.78 0.11 0); /* Elon Musk - Pink */
-    --color-10: oklch(0.78 0.11 238); /* Naval Ravikant - Sky Blue */
-    --color-11: oklch(0.78 0.11 52); /* Sun Tzu - Orange */
-    --color-12: oklch(0.78 0.11 300); /* Steve Jobs - Purple */
-    --color-13: oklch(0.78 0.11 112); /* Marie Curie - Yellow */
-    --color-14: oklch(0.78 0.11 170); /* Alan Turing - Mint */
-    --color-15: oklch(0.78 0.05 78); /* Socrates - Marble */
-    --color-16: oklch(0.78 0.11 316); /* Ada Lovelace - Rose */
-    --color-17: oklch(0.78 0.11 185); /* Buckminster Fuller - Aqua */
-    --color-18: oklch(0.78 0.11 64); /* Hypatia - Peach */
-    --color-19: oklch(0.78 0.11 279); /* David Deutsch - Indigo */
-    --color-20: oklch(0.78 0.05 258); /* Aristotle - Silver */
-    --color-21: oklch(0.78 0.11 158); /* Laozi - Jade */
-    --color-22: oklch(0.78 0.05 326); /* Confucius - Lilac */
-    --color-23: oklch(0.78 0.11 40); /* Daniel Kahneman - Coral */
-    --color-24: oklch(0.78 0.05 105); /* Hannah Arendt - Olive */
-    --color-25: oklch(0.78 0.11 125); /* Nelson Mandela - Green-gold */
+    --color-1: oklch(0.62 0.12 92); /* Marcus Aurelius - Gold */
+    --color-2: oklch(0.62 0.12 200); /* Leonardo da Vinci - Cyan */
+    --color-3: oklch(0.62 0.12 26); /* Artemisia Gentileschi - Red */
+    --color-4: oklch(0.62 0.12 148); /* Isaac Newton - Emerald */
+    --color-5: oklch(0.62 0.12 334); /* Carl Jung - Magenta */
+    --color-6: oklch(0.62 0.12 255); /* Richard Feynman - Blue */
+    --color-7: oklch(0.62 0.12 76); /* Charlie Munger - Amber */
+    --color-8: oklch(0.62 0.12 138); /* Nassim Taleb - Lime */
+    --color-9: oklch(0.62 0.12 0); /* Elon Musk - Pink */
+    --color-10: oklch(0.62 0.12 238); /* Naval Ravikant - Sky Blue */
+    --color-11: oklch(0.62 0.12 52); /* Sun Tzu - Orange */
+    --color-12: oklch(0.62 0.12 300); /* Steve Jobs - Purple */
+    --color-13: oklch(0.62 0.12 112); /* Marie Curie - Yellow */
+    --color-14: oklch(0.62 0.12 170); /* Alan Turing - Mint */
+    --color-15: oklch(0.62 0.05 78); /* Socrates - Marble */
+    --color-16: oklch(0.62 0.12 316); /* Ada Lovelace - Rose */
+    --color-17: oklch(0.62 0.12 185); /* Buckminster Fuller - Aqua */
+    --color-18: oklch(0.62 0.12 64); /* Hypatia - Peach */
+    --color-19: oklch(0.62 0.12 279); /* David Deutsch - Indigo */
+    --color-20: oklch(0.62 0.05 258); /* Aristotle - Silver */
+    --color-21: oklch(0.62 0.12 158); /* Laozi - Jade */
+    --color-22: oklch(0.62 0.05 326); /* Confucius - Lilac */
+    --color-23: oklch(0.62 0.12 40); /* Daniel Kahneman - Coral */
+    --color-24: oklch(0.62 0.05 105); /* Hannah Arendt - Olive */
+    --color-25: oklch(0.62 0.12 125); /* Nelson Mandela - Green-gold */
 }
 
 * {
@@ -143,9 +144,9 @@ body {
    ============================================ */
 
 .header {
-    padding: 1.5rem 0.75rem 0.75rem;
+    padding: 0 var(--space-4);
     border-bottom: 1px solid var(--border-color);
-    background: var(--bg-secondary);
+    background: var(--surface);
     position: relative;
     z-index: 100;
 }
@@ -155,18 +156,18 @@ body {
     justify-content: space-between;
     align-items: center;
     width: 100%;
-    max-width: 1200px;
+    max-width: var(--content-width); /* the header shares the content's edges */
+    min-height: 3.5rem;
     margin: 0 auto;
     position: relative;
     z-index: 100;
-    gap: 0.5rem;
+    gap: var(--space-2);
 }
 
 .brand-container {
     display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 4px;
+    align-items: center;
+    gap: var(--space-3);
     flex: 0 1 auto;
     min-width: 0;
 }
@@ -186,10 +187,9 @@ body {
     cursor: pointer;
     display: flex;
     align-items: center;
-    justify-content: flex-start;
-    gap: 0.35rem;
-    padding: 0.75rem 0.25rem;
-    border-radius: var(--radius-md);
+    gap: var(--space-2);
+    padding: 0;
+    border-radius: var(--radius-sm);
     -webkit-tap-highlight-color: transparent;
     min-height: var(--touch-target);
     min-width: var(--touch-target);
@@ -197,7 +197,7 @@ body {
 
 #logo-home {
     cursor: pointer;
-    transition: opacity 0.3s ease;
+    transition: opacity 0.15s ease;
 }
 
 #logo-home:hover {
@@ -209,34 +209,25 @@ body {
 }
 
 .logo-img {
-    max-height: 32px;
-    height: auto;
+    height: 1.5rem;
     width: auto;
     display: block;
-    margin: 0;
-    padding: 0;
-    transition: var(--transition-magic);
     pointer-events: none; /* Let the container handle clicks */
 }
 
 /* Logo hover is now handled by .logo-container:hover */
 
 .title {
-    font-family: var(--font-caps);
-    font-variant-caps: var(--caps-variant);
-    font-size: var(--fs-lg);
-    font-weight: 500;
+    font-size: var(--fs-display);
+    font-weight: 600;
+    letter-spacing: -0.01em;
     color: var(--text-primary);
 }
 
 .tagline {
-    font-family: var(--font-serif);
-    font-style: italic;
     font-size: var(--fs-sm);
     color: var(--text-secondary);
     margin: 0;
-    padding: 0 0.5rem; /* line up with the logo inside .logo-container's padding */
-    text-align: left;
     display: none;
 }
 
@@ -321,7 +312,7 @@ body {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: var(--space-2);
+    gap: var(--space-3);
     border: 0;
     margin: 0;
     padding: 0;
@@ -329,7 +320,16 @@ body {
 
 .mode-switch legend {
     float: left;
-    margin-right: var(--space-3);
+    margin-right: var(--space-1);
+}
+
+/* Decide / Brainstorm: a segmented control, the track in --raised, the choice a white pill */
+.mode-options {
+    display: inline-flex;
+    gap: 2px;
+    padding: 2px;
+    border-radius: var(--radius-md);
+    background: var(--raised);
 }
 
 .mode-option input {
@@ -342,18 +342,20 @@ body {
 .mode-option span {
     display: inline-flex;
     align-items: center;
-    min-height: var(--touch-target);
+    min-height: calc(var(--touch-target) - 4px);
     padding: 0 var(--space-4);
-    border: 1px solid var(--border-color);
     border-radius: var(--radius-sm);
     font-size: var(--fs-sm);
+    font-weight: 500;
     color: var(--text-secondary);
     cursor: pointer;
+    transition: background-color 0.15s ease, color 0.15s ease;
 }
 
 .mode-option input:checked + span {
-    border-color: var(--accent);
-    color: var(--accent);
+    background: var(--surface);
+    color: var(--text-primary);
+    outline: 1px solid var(--border); /* the pill sits on the track: an edge, not a shadow */
 }
 
 .mode-option input:focus-visible + span {
@@ -362,37 +364,36 @@ body {
 }
 
 .input-label {
-    font-family: var(--font-serif);
-    font-size: var(--fs-lg);
-    line-height: 1.3;
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    line-height: 1.4;
     color: var(--text-primary);
 }
 
 .question-input {
-    /* A writing surface: one underline, no box */
-    background: transparent;
-    border: 0;
-    border-bottom: 1px solid var(--dusk);
-    border-radius: 0;
-    padding: var(--space-3) 0;
+    /* The question is a white sheet: the biggest thing on the first screen */
+    background: var(--surface);
+    border: 1px solid var(--control);
+    border-radius: var(--radius-md);
+    padding: var(--space-5);
     color: var(--text-primary);
-    font-family: var(--font-serif);
-    font-size: var(--fs-xl);
-    line-height: 1.4;
-    resize: none;
-    transition: border-color 0.2s ease, box-shadow 0.2s ease;
+    font-family: var(--font-sans);
+    font-size: var(--fs-lg);
+    line-height: 1.5;
+    resize: vertical;
+    min-height: 12rem;
+    transition: border-color 0.15s ease;
     width: 100%;
 }
 
 .question-input:focus {
-    outline: 2px solid transparent; /* invisible here; forced-colour modes draw it */
-    border-bottom-color: var(--accent);
-    box-shadow: 0 1px 0 var(--accent);
+    outline: var(--focus-outline);
+    outline-offset: -1px;
+    border-color: transparent;
 }
 
 .question-input::placeholder {
     color: var(--text-muted);
-    font-style: italic;
 }
 
 /* ============================================
@@ -410,9 +411,9 @@ body {
 }
 
 .phase-title {
-    font-family: var(--font-serif);
     font-size: var(--fs-xl);
-    font-weight: 500;
+    font-weight: 600;
+    letter-spacing: -0.01em;
     line-height: 1.25;
     text-align: left;
     color: var(--text-primary);
@@ -421,12 +422,16 @@ body {
 /* The council table: an arc of seats, filled in selection order (renderSeats). On the
    selection screen it is the one centred element; in the debate it shrinks to a strip. */
 .seats {
+    /* The council table: a white sheet of its own */
     position: relative;
     display: flex;
     justify-content: center;
     align-items: flex-start;
     gap: var(--space-3);
-    padding: var(--space-5) 0 var(--space-5);
+    padding: var(--space-6) var(--space-4) var(--space-5);
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
     transition: gap 0.4s ease;
 }
 
@@ -436,7 +441,7 @@ body {
     position: absolute;
     left: 10%;
     right: 10%;
-    bottom: 0;
+    bottom: var(--space-3);
     height: var(--space-6);
     border-top: 1px solid var(--border-color);
     border-radius: 50% 50% 0 0 / 100% 100% 0 0;
@@ -448,7 +453,7 @@ body {
 }
 
 .seats.is-full::after {
-    border-top-color: var(--accent);
+    border-top-color: var(--now);
 }
 
 .seat {
@@ -474,13 +479,13 @@ body {
     place-items: center;
     width: var(--seat);
     height: var(--seat);
-    border: 1px solid var(--dusk);
+    border: 1px solid var(--control);
     border-radius: 50%;
-    font-family: var(--font-caps);
-    font-variant-caps: var(--caps-variant);
-    font-size: var(--fs-lg);
+    background: var(--surface);
+    font-size: var(--fs-base);
+    font-weight: 600;
     line-height: 1;
-    color: var(--ink);
+    color: var(--text);
 }
 
 .seat.is-optional:not(.is-taken) .seat-disc {
@@ -488,22 +493,20 @@ body {
 }
 
 .seat.is-taken .seat-disc {
-    background: var(--thinker-color);
+    /* identity, not decoration: a pale tint of the thinker's hue, the initial in ink */
+    background: color-mix(in oklch, var(--thinker-color) 22%, var(--surface));
     border-color: var(--thinker-color);
 }
 
-/* The lamp: whoever is speaking now */
+/* --now: whoever is speaking */
 .seat.is-speaking .seat-disc {
-    outline: 3px solid var(--accent);
+    outline: 2px solid var(--now);
     outline-offset: 3px;
-    box-shadow: 0 0 1.25rem var(--accent-glow);
 }
 
 /* Names only where five fit side by side (769px up); phones show the initials */
 .seat-name {
     display: none;
-    font-family: var(--font-caps);
-    font-variant-caps: var(--caps-variant);
     font-size: var(--fs-xs);
     line-height: 1.2;
     text-align: center;
@@ -511,11 +514,11 @@ body {
 }
 
 .seat.is-speaking .seat-name {
-    color: var(--accent);
+    color: var(--now);
 }
 
 .seats-strip {
-    padding: var(--space-2) 0 var(--space-3);
+    padding: var(--space-3) var(--space-4);
 }
 
 .seats-strip::after,
@@ -541,66 +544,67 @@ body {
 }
 
 .btn-preset {
-    background: none;
+    min-height: 2rem;
+    padding: 0 var(--space-3);
+    background: var(--raised);
     border: 0;
-    padding: 0 var(--space-1);
-    color: var(--text-secondary);
+    border-radius: 999px;
+    color: var(--text-primary);
     font-family: var(--font-sans);
     font-size: var(--fs-sm);
-    text-decoration: underline;
-    text-decoration-color: var(--border-color);
-    text-underline-offset: 0.25em;
+    font-weight: 500;
     cursor: pointer;
+    transition: background-color 0.15s ease;
 }
 
 .btn-preset:hover {
-    color: var(--accent);
-    text-decoration-color: var(--accent);
+    background: color-mix(in srgb, var(--text) 10%, var(--surface));
 }
 
 .thinkers-grid {
-    /* The roster: one index section per era (renderThinkers) */
+    /* The roster: one white sheet, one section per era (renderThinkers) */
     display: flex;
     flex-direction: column;
     gap: var(--space-5);
     width: 100%;
+    padding: var(--space-5);
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
 }
 
 .thinker-card {
     /* One index row: dot, name, years / field / living note */
     display: grid;
-    grid-template-columns: 0.75rem minmax(0, 1fr) auto;
+    grid-template-columns: 0.625rem minmax(0, 1fr) auto;
     grid-template-areas: "dot name era" ". field field" ". living living";
     column-gap: var(--space-3);
     align-items: baseline;
-    padding: var(--space-2);
+    padding: var(--space-3) var(--space-2);
     background: none;
     border: 0;
-    border-radius: var(--radius-sm);
+    border-bottom: 1px solid var(--rule);
+    border-radius: 0;
     color: var(--text-primary);
     cursor: pointer;
     font-family: var(--font-sans);
+    transition: background-color 0.15s ease;
 }
 
 .thinker-card:hover {
     background: var(--overlay-faint);
 }
 
-/* Selected: border, faint tint and a check in the thinker's colour. No scale, so the grid never shifts. */
+/* Selected: the --active fill and a filled seat dot. No scale, so the grid never shifts. */
 .thinker-card.selected {
-    /* Selected: a filled seat dot, the name in the thinker's colour and a faint tint */
-    background: color-mix(in srgb, var(--thinker-color) var(--selected-mix), transparent);
+    background: var(--raised);
 }
 
 .era-title {
-    margin-bottom: var(--space-2);
-    padding-bottom: var(--space-1);
-    border-bottom: 1px solid var(--border-color);
-    font-family: var(--font-caps);
-    font-variant-caps: var(--caps-variant);
-    font-size: var(--fs-base);
-    font-weight: 400;
-    color: var(--text-secondary);
+    margin-bottom: var(--space-1);
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    color: var(--text-primary);
 }
 
 .roster {
@@ -611,18 +615,14 @@ body {
 .thinker-dot {
     grid-area: dot;
     align-self: center;
-    width: 0.75rem;
-    height: 0.75rem;
-    border: 2px solid var(--thinker-color);
+    width: 0.625rem;
+    height: 0.625rem;
+    border: 1.5px solid var(--thinker-color);
     border-radius: 50%;
 }
 
 .thinker-card.selected .thinker-dot {
     background: var(--thinker-color);
-}
-
-.thinker-card.selected .thinker-name {
-    color: var(--thinker-color);
 }
 
 :where(.thinker-name, .thinker-field) {
@@ -632,7 +632,6 @@ body {
 
 .thinker-name {
     grid-area: name;
-    font-family: var(--font-serif);
     font-size: var(--fs-base);
     font-weight: 500;
     color: inherit;
@@ -655,7 +654,6 @@ body {
 .thinker-living {
     grid-area: living;
     font-size: var(--fs-xs);
-    font-style: italic;
     color: var(--text-muted);
 }
 
@@ -716,7 +714,6 @@ body {
 
 /* The question under debate / judged, so the screen says what it is about */
 .phase-question {
-    font-family: var(--font-serif);
     font-size: var(--fs-lg);
     font-weight: 500;
     line-height: 1.4;
@@ -727,8 +724,7 @@ body {
 .verdict-question {
     width: 100%;
     margin-top: calc(-1 * var(--space-4));
-    font-family: var(--font-serif);
-    font-style: italic;
+    font-size: var(--fs-base);
     color: var(--text-secondary);
     overflow-wrap: anywhere;
 }
@@ -761,16 +757,10 @@ body {
     gap: var(--space-2);
 }
 
-/* The one looping animation left: shows the council is still working */
+/* Who is working now: plain text; the lit seat carries the signal */
 .status-message {
     font-size: var(--fs-sm);
-    color: var(--accent);
-    animation: status-fade 2s ease-in-out infinite;
-}
-
-@keyframes status-fade {
-    0%, 100% { opacity: 0.6; }
-    50% { opacity: 1; }
+    color: var(--text-secondary);
 }
 
 .consensus-bar-wrapper {
@@ -781,9 +771,9 @@ body {
 }
 
 .consensus-bar {
-    height: 4px;
-    background: var(--border-color);
-    border-radius: var(--radius-sm);
+    height: 6px;
+    background: var(--raised);
+    border-radius: 999px;
     overflow: hidden;
     position: relative;
 }
@@ -794,9 +784,8 @@ body {
     left: 0;
     height: 100%;
     width: 0%;
-    background: var(--accent);
-    border-radius: var(--radius-sm);
-    transition: width 0.3s ease;
+    background: var(--now);
+    border-radius: 999px; /* no width transition: the fill and the percentage change together */
 }
 
 .consensus-percentage {
@@ -806,14 +795,18 @@ body {
 }
 
 .arena {
+    /* The script: one white sheet */
     flex: 1;
-    padding: var(--space-2) 0;
+    padding: var(--space-2) var(--space-5) var(--space-5);
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
     overflow-y: auto;
     overflow-x: hidden;
     font-size: var(--fs-base);
     line-height: 1.6;
     scrollbar-width: thin;
-    scrollbar-color: var(--border-color) transparent;
+    scrollbar-color: var(--control) transparent;
 }
 
 .arena::-webkit-scrollbar {
@@ -844,9 +837,8 @@ body {
 }
 
 .debate-speaker {
-    font-family: var(--font-caps);
-    font-variant-caps: var(--caps-variant);
-    font-size: var(--fs-base);
+    font-size: var(--fs-sm);
+    font-weight: 600;
     color: var(--text-primary);
 }
 
@@ -854,8 +846,8 @@ body {
 .debate-speaker::before {
     content: '';
     display: inline-block;
-    width: 0.6rem;
-    height: 0.6rem;
+    width: 0.5rem;
+    height: 0.5rem;
     margin-right: var(--space-2);
     border-radius: 50%;
     background: var(--thinker-color, var(--error));
@@ -864,13 +856,11 @@ body {
 /* Rounds are a sequence, so they are numbered headings */
 .debate-round {
     margin: var(--space-5) 0 var(--space-3);
-    padding-bottom: var(--space-1);
-    border-bottom: 1px solid var(--border-color);
-    font-family: var(--font-caps);
-    font-variant-caps: var(--caps-variant);
+    padding-bottom: var(--space-2);
+    border-bottom: 1px solid var(--rule);
     font-size: var(--fs-base);
-    font-weight: 400;
-    color: var(--text-secondary);
+    font-weight: 600;
+    color: var(--text-primary);
 }
 
 .debate-round:first-child {
@@ -881,7 +871,6 @@ body {
     color: var(--text-primary);
     white-space: pre-wrap;
     word-wrap: break-word;
-    font-family: var(--font-serif);
     line-height: 1.6;
     max-width: var(--measure);
 }
@@ -903,9 +892,10 @@ body {
 
 .analytical-dimensions {
     width: 100%;
-    margin-bottom: var(--space-6);
-    padding-top: var(--space-5);
-    border-top: 1px solid var(--border-color);
+    padding: var(--space-5);
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
     display: flex;
     flex-direction: column;
     align-items: center;
@@ -914,10 +904,8 @@ body {
 .dimensions-title {
     align-self: flex-start;
     margin-bottom: var(--space-4);
-    font-family: var(--font-caps);
-    font-variant-caps: var(--caps-variant);
-    font-size: var(--fs-lg);
-    font-weight: 400;
+    font-size: var(--fs-base);
+    font-weight: 600;
     color: var(--text-primary);
 }
 
@@ -974,7 +962,12 @@ body {
 }
 
 .verdict-content {
+    /* The ruling: one white sheet */
     width: 100%;
+    padding: var(--space-5);
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
     line-height: 1.6;
 }
 
@@ -985,15 +978,17 @@ body {
 }
 
 .btn-copy {
-    background: none;
-    border: 1px solid var(--border-color);
+    background: var(--surface);
+    border: 1px solid var(--control);
     border-radius: var(--radius-sm);
-    padding: 0.5rem 1rem;
-    color: var(--text-secondary);
+    min-height: 2rem;
+    padding: 0 var(--space-3);
+    color: var(--text-primary);
     font-family: var(--font-sans);
     font-size: var(--fs-xs);
+    font-weight: 500;
     cursor: pointer;
-    transition: border-color 0.2s ease, color 0.2s ease;
+    transition: background-color 0.15s ease;
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -1029,7 +1024,6 @@ body {
     text-align: left;
     line-height: 1.6;
     color: var(--text-primary);
-    font-family: var(--font-serif);
     overflow-wrap: break-word;
 }
 
@@ -1042,9 +1036,8 @@ body {
 }
 
 .verdict-term {
-    font-family: var(--font-caps);
-    font-variant-caps: var(--caps-variant);
-    font-size: var(--fs-base);
+    font-size: var(--fs-sm);
+    font-weight: 500;
     color: var(--text-secondary);
 }
 
@@ -1060,6 +1053,7 @@ body {
 
 .verdict-lead {
     font-size: var(--fs-lg);
+    font-weight: 500;
     line-height: 1.45;
 }
 
@@ -1077,8 +1071,6 @@ body {
 
 .verdict-safety strong {
     display: block;
-    font-family: var(--font-caps);
-    font-variant-caps: var(--caps-variant);
     font-size: var(--fs-base);
     font-weight: 400;
     margin-bottom: 0.25rem;
@@ -1104,7 +1096,7 @@ body {
 
 .verdict-agreement-fill {
     height: 100%;
-    background: var(--accent);
+    background: var(--now);
 }
 
 .verdict-agreement-value {
@@ -1126,8 +1118,12 @@ body {
 
 /* Socratic dialogue after the verdict: Socrates' turns carry his colour, closing replies are boxed */
 .socratic-dialogue {
-    max-width: var(--content-width);
-    margin: var(--space-6) auto 0;
+    /* The dialogue: one white sheet, as wide as the ruling */
+    width: 100%;
+    padding: var(--space-5);
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
     text-align: left;
 }
 
@@ -1148,25 +1144,23 @@ body {
 }
 
 .socratic-closing {
-    background: var(--bg-elevated);
-    border-radius: var(--radius-md);
+    background: var(--raised);
+    border-radius: var(--radius-sm);
     padding: var(--space-4);
 }
 
 .socratic-speaker {
-    font-family: var(--font-caps);
-    font-variant-caps: var(--caps-variant);
-    font-size: var(--fs-base);
+    font-size: var(--fs-sm);
+    font-weight: 600;
     color: var(--text-secondary);
 }
 
 .socratic-socrates .socratic-speaker {
-    color: var(--color-15);
+    color: var(--text-primary);
 }
 
 .socratic-text {
     margin: var(--space-1) 0 0;
-    font-family: var(--font-serif);
     line-height: 1.6;
     color: var(--text-primary);
     white-space: pre-wrap;
@@ -1181,7 +1175,6 @@ body {
 
 .socratic-pending {
     color: var(--text-muted);
-    font-style: italic;
 }
 
 .socratic-form {
@@ -1194,6 +1187,10 @@ body {
     display: none;
 }
 
+.socratic-input {
+    min-height: 7rem; /* an answer, not the opening question */
+}
+
 /* Brainstorm phase: idea cards while the council answers, then the Idea Map. */
 .brainstorm-status {
     font-size: var(--fs-sm);
@@ -1201,10 +1198,21 @@ body {
     min-height: 1.5em;
 }
 
+.brainstorm-status:empty {
+    /* Stays in the tree for the live region; takes no row when silent */
+    min-height: 0;
+    margin-top: calc(-1 * var(--space-6));
+}
+
 .idea-map,
 .idea-grid {
+    /* The ideas: white sheets, like the ruling */
     width: 100%;
     max-width: var(--content-width);
+    padding: var(--space-2) var(--space-5) var(--space-4);
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
 }
 
 .idea-map:empty {
@@ -1214,21 +1222,27 @@ body {
 .idea-grid {
     display: grid;
     grid-template-columns: 1fr;
-    gap: var(--space-4);
+}
+
+.idea-grid:empty {
+    display: none;
 }
 
 .idea-card,
 .idea-top-item {
     position: relative;
-    padding: var(--space-3) 0;
-    border-bottom: 1px solid var(--border-color);
+    padding: var(--space-4) 0;
     text-align: left;
 }
 
+.idea-card + .idea-card,
+.idea-top-item + .idea-top-item {
+    border-top: 1px solid var(--rule);
+}
+
 .idea-thinker {
-    font-family: var(--font-caps);
-    font-variant-caps: var(--caps-variant);
-    font-size: var(--fs-base);
+    font-size: var(--fs-sm);
+    font-weight: 600;
     color: var(--text-secondary);
 }
 
@@ -1239,12 +1253,11 @@ body {
     height: 0.6rem;
     margin-right: var(--space-2);
     border-radius: 50%;
-    background: var(--thinker-color, var(--dusk));
+    background: var(--thinker-color, var(--muted));
 }
 
 .idea-title {
     margin: var(--space-1) 0 var(--space-2);
-    font-family: var(--font-serif);
     font-size: var(--fs-lg);
     font-weight: 500;
     color: var(--text-primary);
@@ -1252,7 +1265,6 @@ body {
 
 .idea-text,
 .idea-synthesis {
-    font-family: var(--font-serif);
     color: var(--text-primary);
     line-height: 1.6;
     max-width: var(--measure);
@@ -1287,8 +1299,7 @@ body {
 .idea-top {
     display: flex;
     flex-direction: column;
-    gap: var(--space-4);
-    margin: var(--space-4) 0 var(--space-6);
+    margin: 0;
     padding: 0;
     list-style: none;
 }
@@ -1302,14 +1313,12 @@ body {
 }
 
 .idea-development dt {
-    font-family: var(--font-caps);
-    font-variant-caps: var(--caps-variant);
     color: var(--text-secondary);
 }
 
 .idea-development dd {
     margin: 0;
-    color: var(--text-secondary);
+    color: var(--text-primary);
 }
 
 .idea-theme {
@@ -1319,7 +1328,6 @@ body {
 
 .idea-theme-name {
     margin: 0 0 var(--space-2);
-    font-family: var(--font-serif);
     font-size: var(--fs-base);
     color: var(--text-primary);
 }
@@ -1343,10 +1351,8 @@ body {
 .verdict-actions {
     display: flex;
     justify-content: center;
-    gap: 1rem;
-    margin-top: 2rem;
-    padding-top: 2rem;
-    border-top: 1px solid var(--border-color);
+    gap: var(--space-3);
+    margin-top: var(--space-5);
     flex-direction: column;
 }
 
@@ -1373,7 +1379,7 @@ body {
 
 .btn-new-inquiry:hover {
     background: var(--accent);
-    color: var(--ink);
+    color: var(--on-accent);
 }
 
 /* ============================================
@@ -1388,21 +1394,22 @@ body {
 }
 
 .btn-primary, .btn-secondary {
-    padding: 0.75rem 1.5rem;
+    min-height: var(--touch-target);
+    padding: 0 var(--space-5);
     border: 1px solid;
     border-radius: var(--radius-sm);
     font-family: var(--font-sans);
-    font-size: var(--fs-base);
+    font-size: var(--fs-sm);
     font-weight: 500;
     cursor: pointer;
-    transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
     width: 100%;
 }
 
 .btn-primary {
     background: var(--accent);
     border-color: var(--accent);
-    color: var(--bg-primary);
+    color: var(--on-accent);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -1411,20 +1418,19 @@ body {
 }
 
 .btn-primary:disabled {
-    background: var(--bg-elevated);
-    border-color: var(--border-color);
+    background: var(--raised);
+    border-color: var(--raised);
     color: var(--text-muted);
     cursor: not-allowed;
 }
 
 .btn-secondary {
-    background: transparent;
-    border-color: var(--border-color);
+    background: var(--surface);
+    border-color: var(--control);
     color: var(--text-primary);
 }
 
 .btn-secondary:hover {
-    border-color: var(--text-primary);
     background: var(--overlay-faint);
 }
 
@@ -1472,7 +1478,7 @@ body {
 .footer-name-link {
     color: var(--text-secondary);
     text-decoration: none;
-    transition: all 0.4s ease-in-out;
+    transition: var(--transition-magic);
 }
 
 .footer-name-link:hover {
@@ -1488,7 +1494,7 @@ body {
     font-size: inherit;
     font-family: var(--font-sans);
     padding: 0;
-    transition: all 0.4s ease-in-out;
+    transition: var(--transition-magic);
 }
 
 .footer-link:hover {
@@ -1511,7 +1517,7 @@ body {
     font-weight: 500;
     cursor: pointer;
     padding: 0.5rem;
-    transition: all 0.4s ease-in-out;
+    transition: var(--transition-magic);
     display: inline-flex;
     align-items: center;
     gap: 0.5rem;
@@ -1626,7 +1632,7 @@ body {
     overflow-y: auto;
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
-    text-align: center;
+    text-align: left;
     box-shadow: var(--modal-shadow);
     transform: translateY(-30px) scale(0.95);
     opacity: 0;
@@ -1687,7 +1693,7 @@ body {
     align-items: center;
     justify-content: center;
     border-radius: 50%;
-    transition: all 0.3s ease;
+    transition: var(--transition-magic);
     z-index: 10002;
     flex-shrink: 0;
 }
@@ -1698,29 +1704,26 @@ body {
 }
 
 .about-logo {
-    margin-bottom: 1.5rem;
+    margin-bottom: var(--space-4);
     display: flex;
-    justify-content: center;
 }
 
 .about-logo-img {
-    height: 50px;
+    height: 2rem;
     width: auto;
 }
 
 .about-title {
-    font-family: var(--font-serif);
-    font-size: var(--fs-xl);
+    font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--text-primary);
-    margin-bottom: 0.5rem;
+    margin-bottom: var(--space-1);
 }
 
 .about-subheadline {
-    font-size: var(--fs-base);
+    font-size: var(--fs-sm);
     color: var(--text-secondary);
-    margin-bottom: 1.5rem;
-    font-style: italic;
+    margin-bottom: var(--space-5);
 }
 
 .about-body {
@@ -1729,9 +1732,15 @@ body {
     font-size: var(--fs-base);
 }
 
+.about-body h3 {
+    margin-bottom: var(--space-1);
+    font-size: var(--fs-base);
+    font-weight: 600;
+}
+
 .about-body p {
-    color: var(--text-secondary);
-    line-height: 1.7;
+    color: var(--text-primary);
+    line-height: 1.6;
     font-size: var(--fs-base);
     margin-bottom: 0;
 }
@@ -1742,35 +1751,32 @@ body {
 }
 
 .about-process-title {
-    font-family: var(--font-serif);
     font-size: var(--fs-base);
     font-weight: 600;
     color: var(--text-primary);
-    margin-bottom: 1.5rem;
-    text-align: center;
+    margin-bottom: var(--space-2);
 }
 
 .process-steps {
     display: flex;
     flex-direction: column;
-    gap: 2rem;
+    gap: var(--space-4);
+    margin-top: var(--space-4);
 }
 
 .process-step {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 0.5rem;
-    text-align: center;
+    display: grid;
+    grid-template-columns: 1.5rem minmax(0, 1fr);
+    column-gap: var(--space-3);
+    align-items: baseline;
 }
 
 .process-number {
-    font-size: var(--fs-xl);
+    grid-row: span 2;
+    font-size: var(--fs-base);
     font-weight: 600;
-    color: var(--accent);
-    line-height: 1;
-    flex-shrink: 0;
-    min-width: 2.5rem;
+    color: var(--text-secondary);
+    font-variant-numeric: tabular-nums;
 }
 
 .process-step-title {
@@ -1788,15 +1794,12 @@ body {
 }
 
 .about-final-tagline {
-    font-family: var(--font-serif);
-    font-style: italic;
-    font-size: var(--fs-base);
-    color: var(--text-primary);
-    text-align: center;
-    margin-top: 2rem;
+    font-size: var(--fs-sm);
+    color: var(--text-secondary);
+    margin-top: var(--space-5);
     margin-bottom: 0;
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--border-color);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--rule);
 }
 
 /* ============================================
@@ -1808,7 +1811,6 @@ body {
 }
 
 .settings-title {
-    font-family: var(--font-serif);
     font-size: var(--fs-lg);
     font-weight: 600;
     color: var(--text-primary);
@@ -1864,7 +1866,7 @@ body {
     background: var(--bg-glass);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+    box-shadow: 0 8px 24px color-mix(in srgb, black 10%, transparent); /* the tooltip floats */
     color: var(--text-primary);
     font-size: var(--fs-xs);
     line-height: 1.5;
@@ -1873,7 +1875,7 @@ body {
     opacity: 0;
     visibility: hidden;
     transform: translateY(-10px);
-    transition: all 0.3s ease;
+    transition: var(--transition-magic);
     pointer-events: none;
 }
 
@@ -1953,7 +1955,7 @@ body {
 
 .settings-input {
     background: var(--bg-glass);
-    border: 1px solid var(--border-color);
+    border: 1px solid var(--control);
     border-radius: var(--radius-md);
     padding: 0.625rem 0.875rem;
     color: var(--text-primary);
@@ -2012,7 +2014,7 @@ body {
 
 .btn-settings-secondary {
     background: transparent;
-    border-color: var(--border-color);
+    border-color: var(--control);
     color: var(--text-primary);
 }
 
@@ -2054,7 +2056,6 @@ body {
     color: var(--text-muted);
     text-align: center;
     margin-top: 0.25rem;
-    font-style: italic;
     line-height: 1.4;
 }
 
@@ -2144,7 +2145,7 @@ body {
     align-items: center;
     justify-content: center;
     border-radius: 50%;
-    transition: all 0.3s ease;
+    transition: var(--transition-magic);
 }
 
 .settings-close-btn:hover {
@@ -2153,7 +2154,6 @@ body {
 }
 
 .settings-modal-title {
-    font-family: var(--font-serif);
     font-size: var(--fs-xl);
     font-weight: 600;
     color: var(--text-primary);
@@ -2171,16 +2171,15 @@ body {
 .about-signature {
     color: var(--text-muted);
     font-size: var(--fs-sm);
-    margin-top: 1.5rem;
-    padding-top: 1.5rem;
-    border-top: 1px solid var(--border-color);
-    font-style: italic;
+    margin-top: var(--space-5);
+    padding-top: var(--space-4);
+    border-top: 1px solid var(--rule);
 }
 
 .about-signature-link {
     color: var(--accent);
     text-decoration: none;
-    transition: all 0.3s ease;
+    transition: var(--transition-magic);
     font-style: normal;
 }
 
@@ -2196,32 +2195,11 @@ body {
 
 /* Mobile-first: the rules above are the phone layout; each query below adds a wider tier. */
 
-@media (min-width: 361px) {
-    .header {
-        padding: 1.5rem 1rem 0.75rem;
-    }
 
-    .logo-container {
-        gap: 0.5rem;
-        padding: 0.75rem 0.5rem;
-    }
-
-    .logo-img {
-        max-height: 40px;
-    }
-
-    .title {
-        font-size: var(--fs-lg);
-    }
-}
 
 @media (min-width: 481px) {
     .header-content {
         gap: 0.75rem;
-    }
-
-    .title {
-        font-size: var(--fs-xl);
     }
 
     .header-actions {
@@ -2244,39 +2222,25 @@ body {
         grid-template-columns: 11rem minmax(0, 1fr);
     }
 
+    #question-input {
+        /* The composer fills the first screen it answers, on tall tablets too */
+        min-height: max(20rem, 50vh);
+        min-height: max(20rem, 50dvh);
+    }
+
 }
 
 @media (min-width: 769px) {
     .header {
-        padding: 2rem 2rem 1rem;
-    }
-
-    .header-content {
-        gap: normal;
+        padding: 0 var(--space-6);
     }
 
     .brand-container {
         flex-shrink: 0;
-        min-width: auto;
     }
 
     .tagline {
         display: block;
-    }
-
-    .logo-container {
-        gap: 1rem;
-        padding: 0.5rem;
-        min-height: auto;
-        min-width: auto;
-    }
-
-    .logo-img {
-        max-height: 50px;
-    }
-
-    .title {
-        font-size: var(--fs-display);
     }
 
     .header-actions {
@@ -2286,7 +2250,11 @@ body {
 
     /* Also resets .lang-toggle, which is a .header-link too */
     .header-link {
-        padding: 0.5rem 1rem;
+        padding: 0.5rem var(--space-3);
+    }
+
+    .header-actions {
+        margin-right: calc(-1 * var(--space-3)); /* the last link's text ends on the content edge */
     }
 
     .link-icon {
@@ -2316,10 +2284,6 @@ body {
 
     .question-container {
         gap: 1.5rem;
-    }
-
-    .question-input {
-        font-size: var(--fs-2xl);
     }
 
     #question-submit {
@@ -2371,7 +2335,7 @@ body {
 
     .about-modal-content {
         padding: 2rem;
-        max-width: 800px;
+        max-width: 640px;
     }
 
     .about-close-btn {
@@ -2379,37 +2343,6 @@ body {
         right: 1rem;
         width: 2.5rem;
         height: 2.5rem;
-    }
-
-    .about-logo-img {
-        height: 60px;
-    }
-
-    .about-subheadline {
-        font-size: var(--fs-sm);
-    }
-
-    .about-body {
-        font-size: inherit;
-    }
-
-    .about-process-title {
-        font-size: var(--fs-lg);
-    }
-
-    .process-steps {
-        gap: 1.5rem;
-    }
-
-    .process-step {
-        flex-direction: row;
-        gap: 1rem;
-        align-items: flex-start;
-        text-align: inherit;
-    }
-
-    .about-final-tagline {
-        margin-top: 1.5rem;
     }
 
     .settings-modal-content {
@@ -2478,14 +2411,6 @@ body {
 
 /* Short desktop screens also shrink the About text; phones keep it at reading size. */
 @media (min-width: 769px) and (max-height: 700px) {
-    .about-logo-img {
-        height: 45px;
-    }
-
-    .about-subheadline {
-        font-size: var(--fs-xs);
-    }
-
     .about-body p {
         font-size: var(--fs-sm);
         line-height: 1.5;
@@ -2555,13 +2480,6 @@ h1, h2, h3, h4 {
 .verdict-text,
 .socratic-text {
     text-wrap: pretty;
-}
-
-/* Greek small caps drop their accents. Alegreya SC keeps them, so in Greek the browser
-   synthesises the small caps from Alegreya instead: its Greek uppercasing removes the tonos. */
-:root:lang(el) {
-    --font-caps: var(--font-serif);
-    --caps-variant: small-caps;
 }
 
 } /* end @layer app */
@@ -2697,7 +2615,7 @@ a:focus-visible,
     outline-offset: var(--focus-offset);
 }
 
-/* Buttons use `transition: all`: from a transparent outline the ring fades in, not from the text colour */
+/* --transition-magic names outline-color: from a transparent outline the ring fades in, not from the text colour */
 :where(button, a, [tabindex]) {
     outline-color: transparent;
 }

@@ -880,11 +880,11 @@ function createInsightChart(dimensions) {
     }
 
     const ctx = elements.insightChart.getContext('2d');
-    // shortcut: these tokens must stay #rrggbb, since fills append an alpha byte (0x33 = 20%, 0x4d = 30%)
-    const accent = cssVar('--accent');
-    const text = cssVar('--porcelain');
-    const muted = cssVar('--dusk');
-    const rule = muted + '4d';
+    // shortcut: --now must stay #rrggbb, since the fill appends an alpha byte (0x24 = 14%)
+    const accent = cssVar('--now'); // the one hue: the main data element
+    const text = cssVar('--text');
+    const muted = cssVar('--muted');
+    const rule = cssVar('--border');
 
     // Destroy existing chart if it exists
     if (window.insightChartInstance) {
@@ -898,15 +898,15 @@ function createInsightChart(dimensions) {
             datasets: [{
                 label: trVerdict('dimensions_title'),
                 data: SynapseEngine.DIMENSIONS.map(d => dimensions[d].score),
-                backgroundColor: accent + '33',
+                backgroundColor: accent + '24',
                 borderColor: accent,
-                borderWidth: 3,
+                borderWidth: 2,
                 pointBackgroundColor: accent,
-                pointBorderColor: text,
-                pointHoverBackgroundColor: text,
+                pointBorderColor: accent,
+                pointHoverBackgroundColor: accent,
                 pointHoverBorderColor: accent,
-                pointRadius: 6,
-                pointHoverRadius: 8,
+                pointRadius: 3,
+                pointHoverRadius: 5,
             }]
         },
         options: {
@@ -918,10 +918,10 @@ function createInsightChart(dimensions) {
                     display: false
                 },
                 tooltip: {
-                    backgroundColor: cssVar('--bench'),
-                    titleColor: accent,
+                    backgroundColor: cssVar('--surface'),
+                    titleColor: text,
                     bodyColor: text,
-                    borderColor: accent,
+                    borderColor: rule,
                     borderWidth: 1,
                     padding: 12,
                     callbacks: {
@@ -949,10 +949,10 @@ function createInsightChart(dimensions) {
                         lineWidth: 1
                     },
                     pointLabels: {
-                        color: text,
+                        color: muted,
                         font: {
                             family: cssVar('--font-sans'),
-                            size: 13
+                            size: 12
                         }
                     },
                     angleLines: {
@@ -1253,7 +1253,7 @@ function resetApp() {
         // ============================================
         if (appContainer) {
             setTimeout(() => {
-                appContainer.style.transition = 'opacity 0.3s ease-in';
+                appContainer.style.transition = 'opacity 0.3s ease-out';
                 appContainer.style.opacity = '1';
             }, 50);
         }

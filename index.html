@@ -22,7 +22,7 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Alegreya+SC:wght@400;500;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&display=swap" rel="stylesheet">
     
     <link rel="stylesheet" href="style.css">
     <!-- Pinned by hash: this page holds the user's API key, so a changed CDN file must not run.
@@ -38,9 +38,9 @@
             <div class="header-content">
                 <div class="brand-container">
                     <h1 class="brand-heading">
-                        <button type="button" class="logo-container" id="logo-home" aria-label="SYNAPSE, return to home">
+                        <button type="button" class="logo-container" id="logo-home" aria-label="Synapse, return to home">
                             <img src="logo.svg" alt="" class="logo-img" id="logo-reset">
-                            <span class="title">SYNAPSE</span>
+                            <span class="title">Synapse</span>
                         </button>
                     </h1>
                     <p class="tagline">First Principles Thinking Engine</p>
@@ -69,8 +69,10 @@
                     <!-- Mode switch: what the council does with the question (app.js applyMode, RUNS) -->
                     <fieldset class="mode-switch">
                         <legend class="input-label" data-i18n="mode_label"></legend>
-                        <label class="mode-option"><input type="radio" name="mode" value="debate" checked><span data-i18n="mode_decide"></span></label>
-                        <label class="mode-option"><input type="radio" name="mode" value="brainstorm"><span data-i18n="mode_brainstorm"></span></label>
+                        <span class="mode-options">
+                            <label class="mode-option"><input type="radio" name="mode" value="debate" checked><span data-i18n="mode_decide"></span></label>
+                            <label class="mode-option"><input type="radio" name="mode" value="brainstorm"><span data-i18n="mode_brainstorm"></span></label>
+                        </span>
                     </fieldset>
                     <label for="question-input" class="input-label" data-i18n="questionLabel"></label>
                     <textarea 
@@ -211,7 +213,6 @@
             
             <div class="about-process">
                 <h3 class="about-process-title" data-i18n="process_title"></h3>
-                <p data-i18n="process_text"></p>
                 <div class="process-steps">
                     <div class="process-step">
                         <div class="process-number">1</div>
