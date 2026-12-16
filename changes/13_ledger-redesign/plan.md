@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done      # planned | approved | done
+commits: [8569eb0]
 ---
 
 # Redesign: the ledger (light, one ink, one hue)
