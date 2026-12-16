@@ -112,7 +112,7 @@ function withoutRejectedParam(body, message) {
         return out;
     }
     const m = /(?:Unsupported|Invalid) (?:parameter|value): '(\w+)'/i.exec(message || '');
-    if (!m || !(m[1] in body) || ['model', 'messages', 'stream'].includes(m[1])) return null;
+    if (!m || !Object.hasOwn(body, m[1]) || ['model', 'messages', 'stream'].includes(m[1])) return null;
     const out = { ...body };
     if (m[1] === 'max_tokens') out.max_completion_tokens = body.max_tokens;
     if (m[1] === 'max_completion_tokens') out.max_tokens = body.max_completion_tokens;
@@ -998,13 +998,14 @@ function parseIdeas(text, thinker, limit = 6) {
         const p = typeof item.probability === 'number' ? item.probability
             : typeof item.probability === 'string' && item.probability.trim() ? Number(item.probability) : NaN;
         if (!title || !description || !Number.isFinite(p)) continue;
+        const share = p > 1 && p <= 100 ? p / 100 : p; // "5" meant 5%, as some models write it
         ideas.push({
             id: `${thinker.id}-${ideas.length + 1}`,
             thinkerId: thinker.id,
             thinker: thinker.name,
             title,
             description,
-            probability: Math.min(1, Math.max(0, p)),
+            probability: Math.min(1, Math.max(0, share)),
         });
     }
     if (!ideas.length) throw new IdeasFormatError('no valid idea');

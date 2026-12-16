@@ -586,6 +586,7 @@ test('withoutRejectedParam: drops or renames the parameter a 400 names', () => {
     assert.equal(withoutRejectedParam(body, msg('model')), null, 'never drop model');
     assert.equal(withoutRejectedParam(body, 'The model does not exist'), null);
     assert.equal(body.reasoning_effort, 'low', 'input not mutated');
+    assert.equal(withoutRejectedParam(body, msg('constructor')), null, 'an inherited name is not in the body');
 });
 
 // ---------- Per-turn mode ----------
@@ -932,14 +933,16 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.ok(gr.generateMaxTokens > en.generateMaxTokens && gr.convergeMaxTokens > en.convergeMaxTokens);
     });
 
-    test('parseIdeas: engine ids, clamped probability, malformed ideas dropped, limit', () => {
+    test('parseIdeas: engine ids, percent read as a share, clamped probability, malformed ideas dropped, limit', () => {
         const text = '```json\n' + JSON.stringify({ ideas: [
-            idea('One', 1.7), { title: '', description: 'x', probability: 0.2 }, idea('Two', -1),
+            idea('One', 150), { title: '', description: 'x', probability: 0.2 }, idea('Two', -1),
             { title: 'No p', description: 'x' }, { ...idea('Three'), probability: '0.05' }, 'junk', idea('Four'),
         ] }) + '\n```';
         const out = E.parseIdeas(text, a, 3);
         assert.deepEqual(out.map(i => i.id), [`${a.id}-1`, `${a.id}-2`, `${a.id}-3`]);
         assert.deepEqual(out.map(i => i.probability), [1, 0, 0.05]);
+        // "5" is 5%, so it counts as rare; 1 stays 1
+        assert.deepEqual(E.parseIdeas(JSON.stringify({ ideas: [idea('P', 5), idea('Q', 1)] }), a).map(i => i.probability), [0.05, 1]);
         assert.equal(out[0].thinker, a.name);
         assert.equal(out[0].thinkerId, a.id);
     });

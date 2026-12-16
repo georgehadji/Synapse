@@ -70,7 +70,7 @@ function initSettingsModal() {
             modelInput.value = localStorage.getItem(storage().model) || '';
             modelInput.placeholder = CONFIG.PROVIDERS[provider].model;
         }
-        // The server address, only for a provider on this computer; empty means its default.
+        // The server address, only for a provider on this computer; empty means none (calls fail with no_address).
         const address = CONFIG.PROVIDERS[provider].storage.address;
         if (addressField) addressField.hidden = !address;
         if (addressError) addressError.hidden = true;
@@ -146,7 +146,7 @@ function initSettingsModal() {
     const modelInput = document.getElementById('model-input');
 
     // Server address: saved on change as an origin; anything but localhost or 127.0.0.1 is refused
-    // (the site's Content-Security-Policy would block it) and the saved one stays.
+    // (the site's Content-Security-Policy would block it) and the saved one stays. Returns false then.
     const addressField = document.getElementById('address-field');
     const addressInput = document.getElementById('address-input');
     const addressError = document.getElementById('address-error');
@@ -160,7 +160,7 @@ function initSettingsModal() {
                 addressError.textContent = tr('provider_address_invalid').replace('{address}', CONFIG.PROVIDERS[getProvider()].addresses[0]);
                 addressError.hidden = false;
             }
-            return;
+            return false;
         }
         if (addressError) addressError.hidden = true;
         try {
@@ -194,7 +194,11 @@ function initSettingsModal() {
     // Every way out (button, frame, Escape) ends in the dialog's close event, so the model is always kept
     elements.apiKeyBtn?.addEventListener('click', loadSettingsFields);
     wireDialog(elements.settingsModal, elements.apiKeyBtn, elements.settingsClose);
-    elements.settingsModal?.addEventListener('close', () => { saveModel(); saveAddress(); });
+    // A refused address would vanish with the dialog: say so outside it.
+    elements.settingsModal?.addEventListener('close', () => {
+        saveModel();
+        if (saveAddress() === false && addressError) showNotice(addressError.textContent);
+    });
 
     // The privacy note: a disclosure. Click or Enter toggles it, hover shows it; Escape closes it
     // before it closes the dialog, and so does focus leaving the button.
@@ -225,11 +229,14 @@ function initSettingsModal() {
                 return;
             }
 
-            // An OpenRouter key ("sk-or-") saved while OpenAI is selected: switch first, and say so.
-            if (keyValue.startsWith('sk-or-') && getProvider() !== 'openrouter') {
+            // A key that names its provider ("sk-or-", "freellmapi-") saved under another: switch first,
+            // and say so, so the key is never sent to the wrong service.
+            const owner = keyValue.startsWith('sk-or-') ? 'openrouter' : keyValue.startsWith('freellmapi-') ? 'freellmapi' : null;
+            if (owner && getProvider() !== owner) {
                 saveModel();
-                if (!setProvider('openrouter')) return;
-                showNotice(tr('notice_switched_openrouter'));
+                saveAddress();
+                if (!setProvider(owner)) return;
+                showNotice(tr('notice_switched_provider').replaceAll('{provider}', CONFIG.PROVIDERS[owner].name));
             }
             
             try {
