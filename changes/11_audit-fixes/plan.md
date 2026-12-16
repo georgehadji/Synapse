@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [cbd55ca]
 ---
 
 # Audit fixes: brainstorm phase stays visible, dead code
