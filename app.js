@@ -320,14 +320,22 @@ function quoted(text, lang = currentLang) {
     return lang === 'GR' ? `«${text}»` : `“${text}”`;
 }
 
+// The roster: an index grouped by era, THINKERS order within each group.
 function renderThinkers() {
-    elements.thinkersGrid.innerHTML = '';
-    
+    elements.thinkersGrid.textContent = '';
+    const groups = {};
+    for (const group of SynapseEngine.ERA_GROUPS) {
+        const section = el('section', 'era-group');
+        groups[group] = el('div', 'roster');
+        section.append(el('h3', 'era-title', tr('roster_' + group)), groups[group]);
+        elements.thinkersGrid.appendChild(section);
+    }
+
     THINKERS.forEach(thinker => {
         const card = document.createElement('button');
         card.type = 'button';
         card.className = 'thinker-card';
-        card.style.color = thinkerColor(thinker);
+        card.style.setProperty('--thinker-color', thinkerColor(thinker));
 
         const isSelected = state.selectedThinkers.some(t => t.id === thinker.id);
         card.setAttribute('aria-pressed', String(isSelected));
@@ -337,15 +345,14 @@ function renderThinkers() {
         
         const gr = currentLang === 'GR';
         card.innerHTML = `
-            <div class="thinker-name">${escapeHtml(thinker.name)}</div>
-            <div class="thinker-era">${escapeHtml(cardEra(thinker.era))}</div>
-            <div class="thinker-field">${escapeHtml(gr ? thinker.fieldGr : thinker.field)}</div>
+            <span class="thinker-dot" aria-hidden="true"></span>
+            <span class="thinker-name">${escapeHtml(thinker.name)}</span>
+            <span class="thinker-era">${escapeHtml(cardEra(thinker.era))}</span>
+            <span class="thinker-field">${escapeHtml(gr ? thinker.fieldGr : thinker.field)}</span>
         `;
         // Visible, so touch screens and screen readers get it too (the tooltip below does not reach them).
         const living = SynapseEngine.eraFacts(thinker.era).isLiving;
-        if (living) card.append(el('div', 'thinker-living', tr('living_badge')));
-        
-        // Hover/press/selected scaling lives in style.css (.thinker-card:hover/:active/.selected)
+        if (living) card.append(el('span', 'thinker-living', tr('living_badge')));
 
         // Tooltip: the sourced quote; for the living, a reminder that their turns interpret them.
         const quote = gr ? thinker.quoteGr : thinker.quote;
@@ -353,7 +360,7 @@ function renderThinkers() {
         if (tip.length) card.setAttribute('title', tip.join('\n'));
         
         card.addEventListener('click', () => toggleThinker(thinker, card));
-        elements.thinkersGrid.appendChild(card);
+        groups[SynapseEngine.eraGroup(thinker.era)].appendChild(card);
     });
     
     updateSelectionCounter();
@@ -373,11 +380,6 @@ function toggleThinker(thinker, cardElement) {
             clearTimeout(state.autoStartTimeout);
             state.autoStartTimeout = null;
             
-            // Remove pulse animation from grid
-            if (elements.thinkersGrid) {
-                elements.thinkersGrid.classList.remove('magic-start-pulse');
-            }
-            
             // Show Analyze button again
             if (elements.selectionProceed) {
                 elements.selectionProceed.style.opacity = '1';
@@ -391,18 +393,9 @@ function toggleThinker(thinker, cardElement) {
             state.selectedThinkers.push(thinker);
             cardElement.classList.add('selected');
             cardElement.setAttribute('aria-pressed', 'true');
-            // Add selection animation
-            cardElement.style.animation = 'none';
-            setTimeout(() => {
-                cardElement.style.animation = '';
-            }, 10);
             
-            // Magic Start: Auto-trigger when the council is full
+            // Magic Start: Auto-trigger when the council is full (the seats close the arc: .seats.is-full)
             if (state.selectedThinkers.length === CONFIG.MAX_THINKERS) {
-                // Visual feedback: Pulse animation on grid
-                if (elements.thinkersGrid) {
-                    elements.thinkersGrid.classList.add('magic-start-pulse');
-                }
                 
                 // Hide/fade out Analyze button
                 if (elements.selectionProceed) {
@@ -441,6 +434,31 @@ function updateSelectionCounter() {
         elements.selectionProceed.style.opacity = '1';
         elements.selectionProceed.style.transform = 'translateY(0)';
         elements.selectionProceed.style.pointerEvents = 'auto';
+    }
+    renderSeats();
+}
+
+// The council table: one seat per possible member, filled in selection order; the seat of
+// `speakerId` is lit. Draws every .seats box (selection arc, debate strip). The only code that draws seats.
+function renderSeats(speakerId = null) {
+    const members = state.selectedThinkers;
+    for (const box of document.querySelectorAll('.seats')) {
+        box.textContent = '';
+        box.classList.toggle('is-full', members.length === CONFIG.MAX_THINKERS);
+        for (let i = 0; i < CONFIG.MAX_THINKERS; i++) {
+            const thinker = members[i];
+            const seat = el('span', i < CONFIG.MIN_THINKERS ? 'seat' : 'seat is-optional');
+            const disc = el('span', 'seat-disc');
+            seat.appendChild(disc);
+            if (thinker) {
+                seat.classList.add('is-taken');
+                seat.classList.toggle('is-speaking', thinker.id === speakerId);
+                seat.style.setProperty('--thinker-color', thinkerColor(thinker));
+                disc.textContent = thinker.name[0];
+                seat.appendChild(el('span', 'seat-name', thinker.name));
+            }
+            box.appendChild(seat);
+        }
     }
 }
 
@@ -550,6 +568,7 @@ async function startDebate() {
     state.debateMessages = [];
     elements.arena.innerHTML = '';
     elements.currentSpeaker.textContent = tr('status_initializing');
+    renderSeats();
     
     const selectionContainer = document.querySelector('.selection-container');
     if (selectionContainer) {
@@ -568,20 +587,16 @@ async function startDebate() {
             elements.verdictContent.innerHTML = '';
         }
         
-        // Hide analytical dimensions initially for Big Reveal effect
+        // The Insight Map stays hidden until renderVerdict() has scores for it
         const analyticalDimensions = document.querySelector('.analytical-dimensions');
-        if (analyticalDimensions) {
-            analyticalDimensions.style.opacity = '0';
-            analyticalDimensions.style.transform = 'translateY(20px)';
-            analyticalDimensions.style.transition = 'none';
-        }
+        if (analyticalDimensions) analyticalDimensions.style.display = 'none';
         
         elements.currentSpeaker.textContent = tr('status_verdict');
         run.status = 'judging';
         const result = await requestVerdict(signal, lang);
         signal.throwIfAborted();
 
-        // Show verdict phase (fade-in animation handled by CSS)
+        // Show verdict phase
         showPhase('verdict');
 
         // Display verdict and trigger Insight Map reveal
@@ -696,6 +711,7 @@ async function renderDebate(events, signal, plan) {
     // The prompt asks for plan.turns turns; capped at 95% until the stream actually ends.
     const expectedTurns = Math.max(1, plan.turns);
     const roundOf = new Map();
+    let shownRound = 0; // the last round heading written
     let turn = null; // { thinker, node, text, bubble }
     state.debateMessages = [];
     updateConsensus(0);
@@ -705,7 +721,15 @@ async function renderDebate(events, signal, plan) {
     function endTurn() {
         if (!turn) return;
         if (turn.text.trim()) state.debateMessages.push({ speaker: turn.thinker.name, text: turn.text.trim() });
-        else turn.bubble.remove();
+        else {
+            // A round heading left with no turn under it goes too; the next turn writes it again.
+            const heading = turn.bubble.previousElementSibling;
+            turn.bubble.remove();
+            if (heading?.classList.contains('debate-round')) {
+                heading.remove();
+                shownRound = 0;
+            }
+        }
         turn = null;
         updateConsensus(Math.min(95, (state.debateMessages.length / expectedTurns) * 100));
     }
@@ -733,13 +757,16 @@ async function renderDebate(events, signal, plan) {
             const round = event.round || (roundOf.get(thinker.id) || 0) + 1;
             roundOf.set(thinker.id, round);
 
+            if (round !== shownRound) {
+                arena.appendChild(el('h3', 'debate-round', `${tr('round_label')} ${round}`));
+                shownRound = round;
+            }
             const bubble = document.createElement('div');
             bubble.className = 'debate-message';
-            bubble.style.borderLeft = `2px solid ${thinkerColor(thinker)}`;
+            bubble.style.setProperty('--thinker-color', thinkerColor(thinker));
             const label = document.createElement('div');
             label.className = 'debate-speaker';
-            label.style.color = thinkerColor(thinker);
-            label.textContent = round > 1 ? `${thinker.name} (${tr('round_label')} ${round})` : thinker.name;
+            label.textContent = thinker.name;
             const body = document.createElement('div');
             body.className = 'debate-text';
             const node = document.createTextNode('');
@@ -749,6 +776,7 @@ async function renderDebate(events, signal, plan) {
             turn = { thinker, node, text: '', bubble };
 
             elements.currentSpeaker.textContent = `${tr('status_speaking')}: ${thinker.name}`;
+            renderSeats(thinker.id);
             updateEraDisplay(thinker.name);
             updateConsensus(Math.min(95, (state.debateMessages.length / expectedTurns) * 100));
         } else if (event.type === 'text' && turn) {
@@ -769,6 +797,7 @@ async function renderDebate(events, signal, plan) {
     if (state.debateMessages.length === 0) throw new ApiError('format');
     updateConsensus(100);
     elements.currentSpeaker.textContent = tr('status_complete');
+    renderSeats();
 }
 
 // Strict-JSON verdict checked by SynapseEngine.parseVerdict, with one retry. Resolves to
@@ -851,8 +880,11 @@ function createInsightChart(dimensions) {
     }
 
     const ctx = elements.insightChart.getContext('2d');
-    // shortcut: --accent must stay a #rrggbb token, since the fill appends an alpha byte (0x33 = 20%)
+    // shortcut: these tokens must stay #rrggbb, since fills append an alpha byte (0x33 = 20%, 0x4d = 30%)
     const accent = cssVar('--accent');
+    const text = cssVar('--porcelain');
+    const muted = cssVar('--dusk');
+    const rule = muted + '4d';
 
     // Destroy existing chart if it exists
     if (window.insightChartInstance) {
@@ -870,8 +902,8 @@ function createInsightChart(dimensions) {
                 borderColor: accent,
                 borderWidth: 3,
                 pointBackgroundColor: accent,
-                pointBorderColor: '#ffffff',
-                pointHoverBackgroundColor: '#ffffff',
+                pointBorderColor: text,
+                pointHoverBackgroundColor: text,
                 pointHoverBorderColor: accent,
                 pointRadius: 6,
                 pointHoverRadius: 8,
@@ -886,9 +918,9 @@ function createInsightChart(dimensions) {
                     display: false
                 },
                 tooltip: {
-                    backgroundColor: 'rgba(0, 0, 0, 0.8)',
+                    backgroundColor: cssVar('--bench'),
                     titleColor: accent,
-                    bodyColor: '#ffffff',
+                    bodyColor: text,
                     borderColor: accent,
                     borderWidth: 1,
                     padding: 12,
@@ -906,25 +938,25 @@ function createInsightChart(dimensions) {
                     min: 0,
                     ticks: {
                         stepSize: 20,
-                        color: 'rgba(255, 255, 255, 0.6)',
+                        color: muted,
                         font: {
                             size: 11
                         },
                         backdropColor: 'transparent'
                     },
                     grid: {
-                        color: 'rgba(255, 255, 255, 0.1)',
+                        color: rule,
                         lineWidth: 1
                     },
                     pointLabels: {
-                        color: accent,
+                        color: text,
                         font: {
-                            size: 13,
-                            weight: 'bold'
+                            family: cssVar('--font-sans'),
+                            size: 13
                         }
                     },
                     angleLines: {
-                        color: 'rgba(255, 255, 255, 0.1)'
+                        color: rule
                     }
                 }
             },
@@ -1044,11 +1076,11 @@ function renderVerdict({ verdict, text, lang }) {
             ['next_step', verdict.next_step],
             ['would_change', verdict.would_change],
         ];
+        const terms = el('dl', 'verdict-terms');
         for (const [key, value] of sections) {
-            const section = el('section', 'verdict-section');
-            section.append(el('h3', 'verdict-heading', labels[key]), el('p', null, value));
-            body.appendChild(section);
+            terms.append(el('dt', 'verdict-term', labels[key]), el('dd', key === 'recommendation' ? 'verdict-lead' : null, value));
         }
+        body.appendChild(terms);
         const meter = el('div', 'verdict-agreement');
         const bar = el('div', 'verdict-agreement-bar');
         const fill = el('div', 'verdict-agreement-fill');
@@ -1087,30 +1119,14 @@ function renderVerdict({ verdict, text, lang }) {
             window.insightChartInstance.destroy();
             window.insightChartInstance = null;
         }
-        content.style.animation = 'verdict-fade-in-up 1s ease forwards';
         return;
     }
 
-    // Big Reveal: Insight Map and verdict appear together.
-    if (analyticalDimensions) {
-        analyticalDimensions.style.display = '';
-        analyticalDimensions.style.opacity = '0';
-        analyticalDimensions.style.transform = 'translateY(20px)';
-        analyticalDimensions.style.transition = 'none';
-    }
+    if (analyticalDimensions) analyticalDimensions.style.display = '';
     createInsightChart(verdict.dimensions);
     renderDimensionLegend(verdict.dimensions);
-
-    requestAnimationFrame(() => {
-        if (analyticalDimensions) {
-            analyticalDimensions.style.transition = 'opacity 0.8s ease, transform 0.8s ease';
-            analyticalDimensions.style.opacity = '1';
-            analyticalDimensions.style.transform = 'translateY(0)';
-        }
-        content.style.animation = 'verdict-fade-in-up 1s ease forwards';
-        // The recommendation leads the page, so start the reader at the top.
-        window.scrollTo({ top: 0, behavior: scrollBehavior() });
-    });
+    // The recommendation leads the page, so start the reader at the top.
+    requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: scrollBehavior() }));
 }
 
 function showNotice(message) {
@@ -1189,11 +1205,6 @@ function resetApp() {
         // UI Restoration
         // ============================================
         
-        // 2. Remove pulse animation from grid
-        if (elements.thinkersGrid) {
-            elements.thinkersGrid.classList.remove('magic-start-pulse');
-        }
-        
         // 6. Hide verdict actions (Export PDF and New Inquiry buttons)
         const verdictActions = document.getElementById('verdict-actions');
         if (verdictActions) {
@@ -1209,8 +1220,6 @@ function resetApp() {
         const analyticalDimensions = document.querySelector('.analytical-dimensions');
         if (analyticalDimensions) {
             analyticalDimensions.style.display = 'none';
-            analyticalDimensions.style.opacity = '0';
-            analyticalDimensions.style.transform = 'translateY(20px)';
         }
         
         restoreSelectionView();

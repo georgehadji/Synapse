@@ -370,6 +370,17 @@ function eraFacts(era) {
     return { isLiving: false, knowledgeLimit: last + suffix };
 }
 
+// The roster's era groups, in display order. A thinker belongs to the group of the year
+// they died (eraFacts' knowledge limit); the living have their own group.
+const ERA_GROUPS = ['antiquity', 'early_modern', 'modern', 'living'];
+function eraGroup(era) {
+    const facts = eraFacts(era);
+    if (facts.isLiving) return 'living';
+    const year = parseInt(facts.knowledgeLimit, 10);
+    if (/BCE/.test(facts.knowledgeLimit) || year <= 500) return 'antiquity';
+    return year < 1800 ? 'early_modern' : 'modern';
+}
+
 // Three rounds, every thinker speaks once per round. One source for the prompt, the token
 // budget and the progress bar. Greek costs more tokens per word.
 function planRounds(n, lang) {
@@ -1206,7 +1217,7 @@ function formatIdeaMapText({ ideas, map }, labels) {
 }
 
 const SynapseEngine = { modelParams, supportsJsonSchema, withCacheControl, requestBody, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
-    createTurnParser, eraFacts, planRounds, buildDebateMessages, turnOrder, buildTurnMessages, createTurnCleaner, DIMENSIONS, VERDICT_SCHEMA,
+    createTurnParser, eraFacts, ERA_GROUPS, eraGroup, planRounds, buildDebateMessages, turnOrder, buildTurnMessages, createTurnCleaner, DIMENSIONS, VERDICT_SCHEMA,
     buildVerdictMessages, VerdictFormatError, parseVerdict, formatVerdictText, fallbackVerdictText,
     SOCRATIC_MAX_ANSWERS, SOCRATIC_CLOSES, SOCRATIC_SCHEMA, buildSocraticMessages, parseSocraticReply, socraticTurn, fenceSafe,
     planBrainstorm, IDEAS_SCHEMA, buildIdeaMessages, IdeasFormatError, parseIdeas, CONVERGE_SCHEMA, buildConvergeMessages,

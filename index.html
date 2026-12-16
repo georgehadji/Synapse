@@ -22,7 +22,7 @@
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@400;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Alegreya:ital,wght@0,400;0,500;0,700;1,400&family=Alegreya+SC:wght@400;500;700&family=Alegreya+Sans:wght@400;500;700&display=swap" rel="stylesheet">
     
     <link rel="stylesheet" href="style.css">
     <!-- Pinned by hash: this page holds the user's API key, so a changed CDN file must not run.
@@ -87,6 +87,7 @@
             <section id="selection-phase" class="phase">
                 <div class="selection-container">
                     <h2 class="phase-title" data-i18n="selectionTitle"></h2>
+                    <div id="selection-seats" class="seats" aria-hidden="true"></div>
                     <div class="preset-buttons">
                         <button id="preset-disruptor" class="btn-preset" data-i18n="preset_disruptor"></button>
                         <button id="preset-wisdom" class="btn-preset" data-i18n="preset_wisdom"></button>
@@ -114,6 +115,7 @@
                             </button>
                         </div>
                     </div>
+                    <div id="debate-seats" class="seats seats-strip" aria-hidden="true"></div>
                     <h2 id="debate-question" class="phase-question"></h2>
                     <div class="consensus-container">
                         <div class="consensus-bar-wrapper">

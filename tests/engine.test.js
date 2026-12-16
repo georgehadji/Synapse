@@ -350,6 +350,18 @@ test('roster: every thinker has its colour token in style.css', () => {
     for (const t of ROSTER) assert.match(css, new RegExp('--color-' + t.id + ':'), 'missing --color-' + t.id + ' for ' + t.name);
 });
 
+test('eraGroup: every thinker sits in exactly one known era group', () => {
+    const { ERA_GROUPS, eraGroup } = require('../engine.js');
+    const byName = name => ROSTER.find(t => t.name === name);
+    for (const t of ROSTER) assert.ok(ERA_GROUPS.includes(eraGroup(t.era)), t.name + ': ' + eraGroup(t.era));
+    assert.equal(eraGroup(byName('Socrates').era), 'antiquity');
+    assert.equal(eraGroup(byName('Hypatia').era), 'antiquity');
+    assert.equal(eraGroup(byName('Isaac Newton').era), 'early_modern');
+    assert.equal(eraGroup(byName('Ada Lovelace').era), 'modern');
+    assert.equal(eraGroup(byName('Nassim Taleb').era), 'living');
+    for (const g of ERA_GROUPS) assert.ok(ROSTER.some(t => eraGroup(t.era) === g), 'empty group ' + g);
+});
+
 test('eraFacts: living and knowledge limit from every era string', () => {
     assert.deepEqual(eraFacts('1960-present'), { isLiving: true, knowledgeLimit: null });
     assert.deepEqual(eraFacts('121-180 CE'), { isLiving: false, knowledgeLimit: '180 CE' });
