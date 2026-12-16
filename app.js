@@ -338,6 +338,19 @@ function initQuestionPhase() {
 // Selection Phase
 // ============================================
 
+// The roster's era string in the page language: "470-399 BCE" → "470-399 π.Χ." in Greek.
+function cardEra(era, lang = currentLang) {
+    if (lang !== 'GR') return era;
+    return era.replace(/\bBCE\b/, tr('era_bc', lang)).replace(/\bCE\b/, tr('era_ad', lang))
+        .replace(/present/i, tr('era_present', lang)).replace(/\(traditional\)/i, tr('era_traditional', lang));
+}
+
+// A quote in the page's quotation marks, unless it already opens with its own (a Greek original).
+function quoted(text, lang = currentLang) {
+    if (text.startsWith('«')) return text;
+    return lang === 'GR' ? `«${text}»` : `“${text}”`;
+}
+
 function renderThinkers() {
     elements.thinkersGrid.innerHTML = '';
     
@@ -356,7 +369,7 @@ function renderThinkers() {
         const gr = currentLang === 'GR';
         card.innerHTML = `
             <div class="thinker-name">${escapeHtml(thinker.name)}</div>
-            <div class="thinker-era">${escapeHtml(thinker.era)}</div>
+            <div class="thinker-era">${escapeHtml(cardEra(thinker.era))}</div>
             <div class="thinker-field">${escapeHtml(gr ? thinker.fieldGr : thinker.field)}</div>
         `;
         // Visible, so touch screens and screen readers get it too (the tooltip below does not reach them).
@@ -367,7 +380,7 @@ function renderThinkers() {
 
         // Tooltip: the sourced quote; for the living, a reminder that their turns interpret them.
         const quote = gr ? thinker.quoteGr : thinker.quote;
-        const tip = [quote && `"${quote}"`, living && tr('living_note')].filter(Boolean);
+        const tip = [quote && quoted(quote), living && tr('living_note')].filter(Boolean);
         if (tip.length) card.setAttribute('title', tip.join('\n'));
         
         card.addEventListener('click', () => toggleThinker(thinker, card));

@@ -308,7 +308,12 @@ test('personas: every thinker has a complete persona, and no persona is orphaned
         for (const id of p.clashesWith) assert.ok(id !== t.id && ROSTER.some(o => o.id === id), t.name + ' clashes with unknown ' + id);
     }
     assert.deepEqual(Object.keys(PERSONAS).map(Number).sort((a, b) => a - b), ROSTER.map(t => t.id).sort((a, b) => a - b));
-    assert.equal(new Set(ROSTER.map(t => PERSONAS[t.id].lens)).size, ROSTER.length, 'every lens is distinct');
+    // Distinct lenses: no repeated text, and no two that open the same way (a cheap guard against
+    // two thinkers judging a question by the same first question).
+    const lenses = ROSTER.map(t => PERSONAS[t.id].lens);
+    assert.equal(new Set(lenses).size, ROSTER.length, 'no lens text is repeated');
+    const openings = lenses.map(l => l.toLowerCase().split(/\s+/).slice(0, 5).join(' '));
+    assert.equal(new Set(openings).size, ROSTER.length, 'no two lenses share their first five words');
 });
 
 test('roster: Greek card text, sourced quotes, and an era eraFacts() can read', () => {

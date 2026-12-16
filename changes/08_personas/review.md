@@ -40,3 +40,16 @@ Checked by a research subagent against the Wikiquote page text (raw wikitext) or
 | 5 | nit | `roster.js` sources | Some sources are as Wikiquote or a museum gives them, not checked against an edition: Artemisia's letter date and translator, the Deutsch chapter, page numbers generally. Fix: none now; this table is the record. | no_change_needed: no edition was at hand to check; the audit table above is the record of what each source rests on |
 | 6 | nit | selection grid | 25 cards make a long single column at 375px. Fix: out of scope here (search / suggested councils); a follow-up change. | fixed: two columns below 481px (card padding 1rem there), so 25 cards take 13 rows instead of 25; desktop unchanged (4 columns, 1.5rem); `map/design.md` updated |
 | 7 | nit | `engine.js` debate prompt | The concession rule and opponents line change debate dynamics (fewer concessions, more pointed rebuttals), and so the verdict's `agreement` score; untested without a live run. Fix: none in code; measure in the persona-fidelity eval proposed as a follow-up. | skipped: no code change possible without a live run; belongs to the persona-fidelity eval follow-up (paid, needs a call cap) |
+
+## Code review after commit b8f4015
+
+`/code-review` (high) of `6627ba9..b7845d8`; all six fixed in the next commit.
+
+| # | Severity | Finding | Outcome |
+|---|---|---|---|
+| 1 | important | Long Greek field words overflow the two-column phone cards | fixed: `overflow-wrap: anywhere` on name and field; no overflow at 360px in GR (Chrome has no Greek hyphenation, so a long word may break before its last letter) |
+| 2 | nit | `grid-auto-rows: 1fr` on phones made every row as tall as the tallest card | fixed: `auto` below 481px, `1fr` from 481px |
+| 3 | nit | Tooltips doubled quotation marks (Taleb; Greek Socrates and Aristotle) | fixed: `quoted()`: “…” in EN, «…» in GR, none when the quote opens with the Greek original; Taleb's Greek inner quote uses “…” |
+| 4 | nit | Hypatia's fourth principle was a third-person note about her | fixed: "Claim no sayings of your own: argue from the Neoplatonist teaching and the mathematics you taught." |
+| 5 | pre_existing | Card era stayed English in the Greek UI | fixed: `cardEra()` with `era_bc`, `era_ad`, `era_present`, `era_traditional` |
+| 6 | nit | The distinct-lens test only compared exact strings | fixed: also no two lenses share their first five words |

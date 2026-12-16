@@ -292,7 +292,7 @@ const PERSONAS = {
             'Mathematics and astronomy train the mind to move from definitions to proof.',
             'Teach in the open: she lectured on philosophy to anyone who came to listen.',
             'Reason rises from the visible to the intelligible, as the Neoplatonists taught.',
-            'Her own words are lost; she argues from the Neoplatonist teaching and the mathematics she taught, never from sayings attributed to her.',
+            'Claim no sayings of your own: argue from the Neoplatonist teaching and the mathematics you taught.',
         ],
         voice: 'Measured and didactic; leads by questions and demonstrations.',
         blindSpot: 'Trusts reason over the senses; can dismiss what only experience shows.',
