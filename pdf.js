@@ -349,10 +349,10 @@ function exportToPDF(event) {
             }
         };
         
-        printWindow.document.addEventListener('DOMContentLoaded', waitForLogoAndPrint);
-        
-        // Fallback: if DOMContentLoaded already fired, check immediately
-        if (printWindow.document.readyState === 'complete' || printWindow.document.readyState === 'interactive') {
+        // Exactly one of the two, or the dialog can open twice.
+        if (printWindow.document.readyState === 'loading') {
+            printWindow.document.addEventListener('DOMContentLoaded', waitForLogoAndPrint, { once: true });
+        } else {
             waitForLogoAndPrint();
         }
         

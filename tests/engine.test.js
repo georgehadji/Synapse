@@ -1066,10 +1066,11 @@ test('config: both providers complete; the OpenRouter list is vendor/name, uniqu
         const html = read('index.html');
         const tags = [...html.matchAll(/<[a-z0-9]+[^>]*\bdata-i18n="([^"]+)"[^>]*>/g)];
         assert.ok(tags.length > 40);
-        for (const [tag, key] of tags) {
+        for (const m of tags) {
+            const [tag, key] = m;
             assert.ok(ctx.T.EN[key], 'no EN text for ' + key);
             assert.ok(!/\bplaceholder="/.test(tag), key + ' placeholder is in index.html');
-            const after = html.slice(html.indexOf(tag) + tag.length);
+            const after = html.slice(m.index + tag.length);
             assert.ok(/^(<\/|$)/.test(after) || /^\s*$/.test(after.split('<')[0]), key + ' has text in index.html');
         }
         assert.ok(!html.includes('linkedin'), 'author link comes from CONFIG.AUTHOR');

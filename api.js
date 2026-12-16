@@ -52,7 +52,7 @@ async function* openaiStream({ messages, maxTokens, temperature, schema, signal,
     const apiKey = getApiKey(provider);
     if (!apiKey) throw new ApiError('no_key');
     const model = getModel(provider);
-    const origin = /^https?:/.test(location.protocol) ? location.origin : null;
+    const origin = provider === 'openrouter' && /^https?:/.test(location.protocol) ? location.origin : null;
     const extraHeaders = SynapseEngine.providerHeaders(provider, { title: CONFIG.PROVIDERS[provider].title, origin });
 
     // The fetch listens to its own controller, aborted by the caller's signal or by the idle timer.
