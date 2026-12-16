@@ -4,6 +4,7 @@ One job: check Synapse without a real OpenAI key or paid calls.
 
 ## Inputs
 - `../engine.js`, `../roster.js`, `../personas.js` (loaded with `require`)
+- `../evals/socratic/rubric.js` and `scenarios.js`: their pure checks and data are tested here; the paid eval itself is in `evals/CONTEXT.md`
 
 ## Process
 1. `node tests/engine.test.js` — pure logic in `engine.js`; prints `all passed` or the failing test, and exits 1 on a failure. GitHub runs it on every push and pull request (`.github/workflows/tests.yml`).

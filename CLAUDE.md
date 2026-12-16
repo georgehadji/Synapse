@@ -28,5 +28,6 @@ Browser checks without a key: inject `tests/mock-fetch.js` (see `tests/CONTEXT.m
 | What a part of the app is, what else moves with it | `map/CONTEXT.md` |
 | Visual or layout change | `map/design.md` |
 | Writing or running tests | `tests/CONTEXT.md` |
+| Measuring prompt quality with a real model (paid) | `evals/CONTEXT.md` |
 | Past changes, their plans and reviews | `changes/` (one folder per change) |
 | Original Greek persona notes (archived) | `_archive/CONTEXT.md` |

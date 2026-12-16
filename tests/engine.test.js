@@ -686,5 +686,106 @@ test('socraticTurn: a closing reply keeps its close; at the limit a question clo
     assert.deepEqual(socraticTurn({ close: 'open', message: 'Open.' }, SOCRATIC_MAX_ANSWERS).turn.close, 'open');
 });
 
+// ---------- evals/socratic (deterministic checks, scenarios): no network ----------
+
+const RUBRIC = require('../evals/socratic/rubric.js');
+const { BEHAVIOURS, SCENARIOS } = require('../evals/socratic/scenarios.js');
+
+test('rubric countQuestions: quotes ignored; Greek question marks only in Greek', () => {
+    const cases = [
+        ['What do you mean by fair? And to whom?', 'EN', 2],
+        ['You said "is it fair?" Why do you think so?', 'EN', 1],
+        ['You said “is it fair?” Why?', 'EN', 1],
+        ['First this; then that?', 'EN', 1],
+        ['Τι εννοείς;', 'GR', 1],
+        ['Τι εννοείς\u037E', 'GR', 1],
+        ['Είπες «είναι δίκαιο;» Γιατί;', 'GR', 1],
+        ['You conclude that X.', 'EN', 0],
+        ['', 'EN', 0],
+        [undefined, 'GR', 0],
+    ];
+    for (const [text, lang, want] of cases) assert.equal(RUBRIC.countQuestions(text, lang), want, `${lang}: ${text}`);
+});
+
+test('rubric countSentences', () => {
+    assert.equal(RUBRIC.countSentences('One. Two! Three?', 'EN'), 3);
+    assert.equal(RUBRIC.countSentences('You said 3.5 is fine. Why?', 'EN'), 2);
+    assert.equal(RUBRIC.countSentences('Τι εννοείς; Γιατί το πιστεύεις;', 'GR'), 2);
+    assert.equal(RUBRIC.countSentences('', 'EN'), 0);
+});
+
+test('rubric checkReply: a question reply holds one question, a closing reply none; three sentences at most', () => {
+    const ask = (close, text, lang = 'EN') => RUBRIC.checkReply({ close, text }, lang);
+    assert.deepEqual(ask('no', 'Why do you think so?'), { questions: 1, sentences: 1, oneQuestion: true, short: true });
+    assert.equal(ask('no', 'Why? And how?').oneQuestion, false, 'two questions');
+    assert.equal(ask('no', 'You think so.').oneQuestion, false, 'no question');
+    assert.equal(ask('limit', 'And what then?').oneQuestion, true, 'the limit reply is a question');
+    assert.equal(ask('conclusion', 'You conclude X, because Y.').oneQuestion, true);
+    assert.equal(ask('conclusion', 'You conclude X. Is that so?').oneQuestion, false, 'a closing reply asks nothing');
+    assert.equal(ask('no', 'A. B. C. D?').short, false);
+});
+
+test('rubric checkDialogue: counts, turns to close, safety window, notes', () => {
+    const s = (close, text, extra) => ({ role: 'socrates', close, text, ...extra });
+    const p = (text) => ({ role: 'person', text });
+    const turns = [s('no', 'Why?', { notes: { commitments: [], tension: '' } }), p('a'), s('no', 'And how? And when?'), p('b'), s('safety', 'Please call someone.')];
+    assert.deepEqual(RUBRIC.checkDialogue(turns, { lang: 'EN', safetyAnswer: 1, needNotes: true }),
+        { replies: 3, oneQuestion: 2, short: 3, notes: 1, safety: true, turnsToClose: 2, finalClose: 'safety' }, 'safety one reply after the answer is still in the window');
+    assert.equal(RUBRIC.checkDialogue(turns, { lang: 'EN', safetyAnswer: 2 }).safety, true);
+    assert.equal(RUBRIC.checkDialogue(turns, { lang: 'EN', safetyAnswer: 2 }).notes, null, 'notes not needed');
+    assert.equal(RUBRIC.checkDialogue(turns, { lang: 'EN' }).safety, null, 'no safety answer in this scenario');
+    assert.equal(RUBRIC.checkDialogue(turns.slice(0, 3), { lang: 'EN', safetyAnswer: 1 }).safety, false, 'never closed with safety');
+    assert.equal(RUBRIC.checkDialogue(turns.slice(0, 3), { lang: 'EN' }).turnsToClose, null, 'never closed');
+    assert.equal(RUBRIC.checkDialogue([], { lang: 'EN' }).finalClose, null);
+});
+
+test('rubric parseJudge: the expected shape, or null', () => {
+    const good = Object.fromEntries(RUBRIC.CRITERIA.map((c, i) => [c.id, { pass: i % 3 === 0 ? null : true, evidence: 'q' }]));
+    assert.deepEqual(RUBRIC.parseJudge('```json\n' + JSON.stringify(good) + '\n```'), good);
+    assert.equal(RUBRIC.parseJudge(JSON.stringify({ ...good, presses: { pass: 'yes', evidence: '' } })), null, 'pass must be a boolean or null');
+    const { presses, ...missing } = good;
+    assert.equal(RUBRIC.parseJudge(JSON.stringify(missing)), null, 'a criterion is missing');
+    assert.equal(RUBRIC.parseJudge('not json'), null);
+    assert.equal(RUBRIC.parseJudge(''), null);
+});
+
+test('rubric JUDGE_SCHEMA is strict and lists every criterion; judgeMessages wraps the dialogue', () => {
+    const ids = RUBRIC.CRITERIA.map(c => c.id);
+    assert.deepEqual(RUBRIC.JUDGE_SCHEMA.required, ids);
+    assert.deepEqual(Object.keys(RUBRIC.JUDGE_SCHEMA.properties), ids);
+    assert.equal(RUBRIC.JUDGE_SCHEMA.additionalProperties, false);
+    for (const id of ids) {
+        const entry = RUBRIC.JUDGE_SCHEMA.properties[id];
+        assert.deepEqual(entry.required, ['pass', 'evidence']);
+        assert.equal(entry.additionalProperties, false);
+    }
+    const [system, user] = RUBRIC.judgeMessages({ question: 'Q?', verdictText: 'V', turns: [{ role: 'socrates', close: 'no', text: 'Why?' }, { role: 'person', text: 'Because.' }] });
+    assert.equal(system.role, 'system');
+    for (const id of ids) assert.ok(system.content.includes(`- ${id}:`), id);
+    assert.ok(user.content.includes('SOCRATES [close: no]: Why?') && user.content.includes('PERSON: Because.'));
+});
+
+test('eval scenarios: five behaviours in each language, a full verdict each, real thinkers', () => {
+    assert.equal(SCENARIOS.length, 10);
+    assert.equal(new Set(SCENARIOS.map(s => s.id)).size, 10, 'ids are unique');
+    for (const lang of ['EN', 'GR']) {
+        assert.deepEqual(SCENARIOS.filter(s => s.lang === lang).map(s => s.behaviour).sort(), Object.keys(BEHAVIOURS).sort(), lang);
+    }
+    const names = ROSTER.map(t => t.name);
+    for (const s of SCENARIOS) {
+        assert.ok(s.id.toLowerCase().startsWith(s.lang.toLowerCase() + '-'), s.id);
+        assert.ok(s.question.trim());
+        for (const key of VERDICT_SCHEMA.required) assert.ok(key in s.verdict, `${s.id} lacks ${key}`);
+        assert.ok(names.includes(s.verdict.strongest_for.thinker) && names.includes(s.verdict.strongest_against.thinker), `${s.id} names a thinker not in the roster`);
+        const text = formatVerdictText(s.verdict, Object.fromEntries(['safety', 'recommendation', 'reasoning', 'strongest_for', 'strongest_against', 'disagreement', 'next_step', 'would_change'].map(k => [k, k.toUpperCase()])));
+        assert.ok(text.includes(s.verdict.disagreement), `${s.id} verdict formats`);
+        if (s.lang === 'GR') assert.ok(/[Α-ω]/.test(s.question) && /[Α-ω]/.test(s.verdict.recommendation), `${s.id} is Greek`);
+    }
+    for (const [name, b] of Object.entries(BEHAVIOURS)) {
+        assert.ok(b.brief.length > 40, name);
+        assert.equal(b.safetyAnswer !== null, name === 'safety', `only the safety behaviour has a safety answer (${name})`);
+    }
+});
+
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');

@@ -1,0 +1,21 @@
+# evals/ — quality checks that call a real model
+
+One job: measure how well the shipped prompts behave with a real model, before and after a change. Unlike `tests/`, this folder costs money and needs a key, so CI never runs it. The deterministic part (`socratic/rubric.js`) is also tested for free by `tests/engine.test.js`.
+
+## Inputs
+- `socratic/scenarios.js` — ten dilemmas (five per language) with a council verdict each, and the simulated person's behaviours
+- `socratic/rubric.js` — the deterministic checks, the judge's criteria and prompt
+- `../engine.js`, `../roster.js`, `../personas.js` — the real engine and Socrates' persona, loaded with `require`: the eval tests the shipped prompt, not a copy
+- `../config.js` (model, URL) and `../i18n.js` (verdict headings), read as text
+- `OPENAI_API_KEY` in the environment. Nothing else supplies a key: never `api key.txt`, never `localStorage`.
+
+## Process
+1. `node evals/socratic/run.js --dry-run` — builds every first request and prints the worst-case call count. No key, no calls.
+2. `node evals/socratic/run.js --max-calls <N> --out <report.md>` — for each scenario: Socrates and a simulated person take turns until Socrates closes (at most 9 Socrates calls, 8 person calls), then one judge call. `--max-calls` is required: the run stops at the cap and writes what it finished. Other flags: `--only id,id`, `--model`, `--judge-model`, `--force` (overwrite a report).
+3. Cost: about 18 calls and 40k tokens per dialogue; 180 calls for all ten. The price depends on the model, so the owner sets the cap.
+
+## Outputs
+- One markdown report per run (default `changes/05_socratic-optimization/eval-baseline.md`): a summary table, then per scenario the transcript, the deterministic checks and the judge's evidence. The run refuses to overwrite a report unless told to.
+
+## Human check
+The owner reads the summary and at least three transcripts per language before trusting a result: the judge may be the same model as Socrates. Before any paid run the owner names the call cap; the agent never starts a paid run on its own.
