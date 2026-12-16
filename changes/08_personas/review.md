@@ -1,6 +1,6 @@
 # Review: Personas
 
-Self-review of the uncommitted working tree against the plan, the tests and the mock browser check. Outcomes are filled in after the fixes: `fixed`, `skipped` (with the reason) or `no_change_needed`.
+Self-review of the working tree before commit b8f4015, against the plan, the tests and the mock browser check. Outcomes are filled in after the fixes: `fixed`, `skipped` (with the reason) or `no_change_needed`.
 
 Checked: `node tests/engine.test.js` (all pass; new tests: every persona field and distinct lenses, Greek field / quote / source per thinker, era format, opponents named only when in the council, idea move in Brainstorm and lens in debates). Mock browser check on localhost: 25 cards with the six new colours, no horizontal overflow at 375px; field and quote in Greek after a language switch (grid redrawn); a living thinker's tooltip carries the interpretation note (EN and GR); Hypatia has no tooltip; debate with Taleb, Musk and Laozi (opponents line names Musk for Taleb and Taleb for Musk, three mind-change lines, debate and verdict complete); Brainstorm with Aristotle, Confucius and Arendt (idea move sent, no lens, map with shortlist); Socratic dialogue (no mind-change or opponents line). Prompt growth measured: +436 characters for a three-thinker council (about 37 tokens per thinker). Not checked: any live call (whether opponents and the concession rule change real debates), page numbers in printed editions.
 
