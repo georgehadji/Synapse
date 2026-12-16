@@ -1,6 +1,6 @@
 # Review: OpenRouter as a second provider
 
-Review of the uncommitted working tree after implementation (self-review against the plan, the tests and the mock browser check). Outcome is filled in after the fixes: `fixed`, `skipped` (with the reason) or `no_change_needed`.
+Review of the working tree before commit c7c72f1 (self-review against the plan, the tests and the mock browser check). Outcome is filled in after the fixes: `fixed`, `skipped` (with the reason) or `no_change_needed`.
 
 Checked: `node tests/engine.test.js` (5 new tests, all pass); eval dry runs for both providers and offline stub runs (OpenRouter request: URL, `X-Title`, `usage.include`, `max_tokens`, no `temperature` for `claude-opus-5`); mock browser check on localhost: Settings switches provider (3 → 108 model suggestions, separate keys and models), OpenRouter debate + verdict with `anthropic/claude-opus-5` (`cache_control` on the 4121-character debate system message, `HTTP-Referer` and `X-Title` headers, cost field logged), 402 message names OpenRouter, the "No endpoints found … parameters" 404 is retried without `response_format`, Greek labels, OpenAI debate + verdict + Socratic unchanged, `?api_key=sk-or-…` stores the OpenRouter key and selects OpenRouter. Not checked: any live OpenRouter call.
 

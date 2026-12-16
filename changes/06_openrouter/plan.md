@@ -1,6 +1,6 @@
 ---
 status: done   # planned | approved | done
-commits: []
+commits: [c7c72f1]
 ---
 
 # OpenRouter as a second provider
