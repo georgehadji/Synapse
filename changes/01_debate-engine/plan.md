@@ -1,3 +1,8 @@
+---
+status: done
+commits: [80fd423, f1d0a53, a15978c, d38e9c9, e5fc32e, 4d0270a, a2a1b3c]
+---
+
 # Synapse debate engine: fix plan
 
 Status: Phases 1 to 6 implemented (`80fd423` + `f1d0a53`, `a15978c`, `d38e9c9`, `e5fc32e`, `4d0270a`, `a2a1b3c` plus review fixes). Phase 6 was built before real-use testing, at the owner's request; it is off by default (Settings, "Deeper debate"). Default model: `gpt-6.1-terra` (checked against OpenAI's model page on 2026-12-11: Chat Completions, streaming, structured outputs). Phase 4 sends `response_format` only to models that `supportsJsonSchema()`; for `gpt-4` the schema lives in the prompt and `parseVerdict` is the only guard. Written 2026-12-10 against commit `959741e`.
@@ -26,7 +31,7 @@ This plan fixes the nine findings of the debate-engine audit, plus two defects f
 
 | # | Finding | Phase |
 |---|---------|-------|
-| 1 | Personas are only name, era and field; `Thinkers/*.md` unused; 8 thinkers have no notes | 3 |
+| 1 | Personas are only name, era and field; `_archive/Thinkers/*.md` unused; 8 thinkers have no notes | 3 |
 | 2 | One blocking call writes the whole debate; long wait | 2 (streaming), 6 (per-turn, optional) |
 | 3 | Parser treats any `x:` line as a speaker and drops lines starting with `[` | 2 |
 | 4 | Insight Map is English substring counting, normalised so one bar is always 100 | 4 |
@@ -114,7 +119,7 @@ const PERSONAS = {
 };
 ```
 
-- Port the ten existing notes from `Thinkers/*.md` (role, focus, four rules), translated to English, and add `voice`, `blindSpot` and `rejects`.
+- Port the ten existing notes from `_archive/Thinkers/*.md` (role, focus, four rules), translated to English, and add `voice`, `blindSpot` and `rejects`.
 - Write the eight missing ones. Seeds:
 
 | Thinker | Role | Blind spot to give opponents |
@@ -129,7 +134,7 @@ const PERSONAS = {
 | David Deutsch | The Optimist of Explanation: problems are soluble | Underweights practical limits and tail risk |
 
 - `engine.js` derives two flags from the existing `era` string, so they are not stored twice: `isLiving` (`present`) and `knowledgeLimit` (the death year).
-- `Thinkers/*.md` stays as reference. `CLAUDE.md` is updated to say `personas.js` is the source the app uses.
+- `_archive/Thinkers/*.md` stays as reference. `CLAUDE.md` is updated to say `personas.js` is the source the app uses.
 
 ### 4.2 `engine.js`: round schedule
 
@@ -363,6 +368,6 @@ Judged by reading three real debates per language:
 ## 8. Out of scope
 
 - A backend or key proxy.
-- Conversation history or saved debates. (Follow-up questions shipped later as the Socratic dialogue after the verdict; see CLAUDE.md.)
+- Conversation history or saved debates. (Follow-up questions shipped later as the Socratic dialogue after the verdict; see `changes/02_socratic-dialogue/`.)
 - New thinkers.
 - Replacing the browser `confirm()` on the debate Back button (tracked separately from the design audit).

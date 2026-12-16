@@ -1,0 +1,23 @@
+# map/ — what each part is, and what moves with it
+
+One job: answer "what is X" and "what else changes if I change X" for Synapse. The code is the source of truth; these files point at it.
+
+## Files
+- `architecture.md` — runtime (script order, global scope, CDN pins) and one entry per part of the app.
+- `design.md` — rules for `style.css` and markup.
+
+## Which entry to read
+| Changing… | Read in `architecture.md` |
+|---|---|
+| Model, token budgets, request parameters | `CONFIG`, OpenAI client |
+| UI text, language switch | `translations` |
+| Adding or editing a thinker | `THINKERS`, `PERSONAS` |
+| Debate prompt, parser, streaming | Debate, Deeper debate |
+| Verdict, scores, Insight Map | Verdict, Export |
+| Socratic dialogue | Socratic dialogue, Reset |
+| Anything a debate hides or changes | Reset |
+
+Every entry names its coupled files (for example the prompt and `tests/mock-fetch.js`). Open those before editing.
+
+## Human check
+After a change, the owner checks that the entry still matches the code.

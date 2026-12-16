@@ -1,0 +1,16 @@
+# tests/ — automated and mock checks
+
+One job: check Synapse without a real OpenAI key or paid calls.
+
+## Inputs
+- `../engine.js`, `../roster.js`, `../personas.js` (loaded with `require`)
+
+## Process
+1. `node tests/engine.test.js` — pure logic in `engine.js`; prints `all passed` or the failing test.
+2. Browser check: serve the repo (`python -m http.server 8000`), set `localStorage['synapse_api_key'] = 'mock-key'`, then run `tests/mock-fetch.js` in the page console. `__mock.mode` selects a scenario; the modes are listed at the top of the file. Remove the mock key afterwards.
+
+## Outputs
+- Pass or fail in the console. Nothing is written to disk.
+
+## Human check
+Before a commit, the owner (or the agent, reporting to the owner) confirms both checks pass, and names any part not checked in a real browser or with a real model.

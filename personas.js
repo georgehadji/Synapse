@@ -1,6 +1,6 @@
 // Debate personas, keyed by THINKERS id. Data only: prompt input for engine.js.
 // English only; the output language is set separately by the prompt's language rule.
-// The ten thinkers with notes in Thinkers/*.md are ported from them; Socrates follows the
+// The ten thinkers with notes in _archive/Thinkers/*.md are ported from them; Socrates follows the
 // Reasoner project's Socratic phase; the other eight are written from general knowledge.
 // All of it should be reviewed like any other data.
 // Fields: role, lens (how they judge a question), principles (4), voice, blindSpot (a
