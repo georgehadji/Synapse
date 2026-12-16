@@ -1,6 +1,6 @@
 ---
 status: done  # planned | approved | done
-commits: [aa68c4a]
+commits: [aa68c4a, 6ae3957]
 ---
 
 # FreeLLMAPI: free models through your own router
