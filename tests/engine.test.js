@@ -899,6 +899,7 @@ test('config: both providers complete; the OpenRouter list is vendor/name, uniqu
     }
     assert.equal(CONFIG.PROVIDERS.openai.storage.key, 'synapse_api_key', 'existing OpenAI keys keep working');
     assert.equal(CONFIG.PROVIDERS.openai.storage.model, 'synapse_model');
+    assert.deepEqual({ ...CONFIG.STORAGE }, { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', lang: 'selectedLang' }, 'saved choices keep working');
     for (const m of CONFIG.PROVIDERS.openrouter.models) assert.match(m, /^[a-z0-9-]+\/[a-z0-9._-]+$/, m);
     assert.equal(CONFIG.API_KEY, '', 'no key in committed code');
 });
@@ -1021,6 +1022,64 @@ test('config: both providers complete; the OpenRouter list is vendor/name, uniqu
         assert.match(text, /Step: s1/);
         assert.match(text, /\nOther\n/);
         assert.match(E.formatIdeaMapText({ ideas: pool, map: null }, labels), /^IDEAS\n- A1/);
+    });
+}
+
+// ---------- change 09: one home per fact ----------
+{
+    const E = require('../engine.js');
+    const fs = require('node:fs');
+    const path = require('node:path');
+    const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    const long = 'x'.repeat(5000);
+    const schema = { name: 's', schema: { type: 'object' } };
+
+    test('requestBody: the body api.js and the eval both send', () => {
+        const openai = E.requestBody({ model: 'gpt-4o', messages: [{ role: 'user', content: 'q' }], schema, maxTokens: 100, temperature: 0.5 });
+        assert.deepEqual(openai, { model: 'gpt-4o', messages: [{ role: 'user', content: 'q' }],
+            ...E.modelParams('gpt-4o', { maxTokens: 100, temperature: 0.5 }),
+            response_format: { type: 'json_schema', json_schema: { name: 's', strict: true, schema: { type: 'object' } } } });
+        assert.ok(!('response_format' in E.requestBody({ model: 'gpt-4', messages: [], schema, maxTokens: 100 })), 'no json_schema where unsupported');
+        const or = E.requestBody({ model: 'anthropic/claude-opus-5', messages: [{ role: 'system', content: long }], schema, maxTokens: 100 }, 'openrouter');
+        assert.deepEqual(or.usage, { include: true });
+        assert.ok(Array.isArray(or.messages[0].content) && or.messages[0].content[0].cache_control, 'cache breakpoint');
+        assert.ok(!('response_format' in or), 'json_schema only for openai/ and google/gemini on OpenRouter');
+        assert.ok(!('usage' in openai));
+    });
+
+    test('providerHeaders: OpenRouter attribution only', () => {
+        assert.deepEqual(E.providerHeaders('openai', { title: 'T', origin: 'https://a' }), {});
+        assert.deepEqual(E.providerHeaders('openrouter', { title: 'T' }), { 'X-Title': 'T' });
+        assert.deepEqual(E.providerHeaders('openrouter', { title: 'T', origin: 'https://a' }), { 'X-Title': 'T', 'HTTP-Referer': 'https://a' });
+    });
+
+    test('logo.svg: its colours are the accent tokens (an <img> cannot read CSS variables)', () => {
+        const css = read('style.css');
+        const token = name => new RegExp('--' + name + ':\\s*(#[0-9a-fA-F]{6})').exec(css)[1].toLowerCase();
+        const stops = [...read('logo.svg').matchAll(/stop-color:(#[0-9a-fA-F]{6})/g)].map(m => m[1].toLowerCase());
+        assert.deepEqual(stops, [token('accent'), token('accent-secondary')]);
+    });
+
+    test('index.html: UI text lives only in translations.EN', () => {
+        const ctx = { localStorage: { getItem: () => null }, CONFIG };
+        require('node:vm').runInNewContext(read('i18n.js') + ';this.T = translations;', ctx);
+        const html = read('index.html');
+        const tags = [...html.matchAll(/<[a-z0-9]+[^>]*\bdata-i18n="([^"]+)"[^>]*>/g)];
+        assert.ok(tags.length > 40);
+        for (const [tag, key] of tags) {
+            assert.ok(ctx.T.EN[key], 'no EN text for ' + key);
+            assert.ok(!/\bplaceholder="/.test(tag), key + ' placeholder is in index.html');
+            const after = html.slice(html.indexOf(tag) + tag.length);
+            assert.ok(/^(<\/|$)/.test(after) || /^\s*$/.test(after.split('<')[0]), key + ' has text in index.html');
+        }
+        assert.ok(!html.includes('linkedin'), 'author link comes from CONFIG.AUTHOR');
+    });
+
+    test('mock-fetch: the prompt lines it reads are still in the prompts', () => {
+        const [debate] = E.buildDebateMessages({ question: 'q', thinkers: ROSTER.slice(0, 3), personas: PERSONAS, lang: 'EN' });
+        assert.ok(debate.content.startsWith('Write a debate'), 'mock-fetch routes on this first line');
+        const [verdict] = E.buildVerdictMessages({ question: 'q', thinkers: ROSTER.slice(0, 2), transcript: [], lang: 'EN' });
+        assert.match(verdict.content, /thinker fields use one of these names exactly: /);
     });
 }
 

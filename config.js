@@ -56,6 +56,10 @@ const CONFIG = {
         ],
         },
     },
+    // localStorage keys of the other settings (the provider keys are in PROVIDERS[...].storage).
+    STORAGE: { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', lang: 'selectedLang' },
+    // Linked from the page footer, the About box and the PDF footer.
+    AUTHOR: { name: 'Georgios Chatzivantsidis', url: 'https://www.linkedin.com/in/jorgis-chatzivantsidis-81a053110/' },
     MIN_THINKERS: 3,
     MAX_THINKERS: 5,
     TYPEWRITER_DELAY: 20, // milliseconds per rendered text piece, only while the screen is behind the stream

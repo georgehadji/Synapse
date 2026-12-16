@@ -11,6 +11,7 @@ const translations = {
         magic_button: "Magic Start",
         analyze_button: "Analyze",
         about_title: "ABOUT SYNAPSE",
+        about_signature: "A project by",
         mission_title: "MISSION",
         mission_text: "To accelerate human decision-making by synthesizing classical wisdom with modern strategic thought.",
         process_title: "THE PROCESS",
@@ -158,6 +159,7 @@ const translations = {
         magic_button: "ΑΥΤΟΜΑΤΗ ΕΠΙΛΟΓΗ",
         analyze_button: "ΑΝΑΛΥΣΗ",
         about_title: "ΣΧΕΤΙΚΑ ΜΕ ΤΟ SYNAPSE",
+        about_signature: "Ένα έργο του",
         mission_title: "ΑΠΟΣΤΟΛΗ",
         mission_text: "Η ΕΠΙΤΑΧΥΝΣΗ ΤΗΣ ΑΝΘΡΩΠΙΝΗΣ ΛΗΨΗΣ ΑΠΟΦΑΣΕΩΝ ΜΕΣΩ ΤΗΣ ΣΥΝΘΕΣΗΣ ΤΗΣ ΚΛΑΣΙΚΗΣ ΣΟΦΙΑΣ ΜΕ ΤΗ ΣΥΓΧΡΟΝΗ ΣΤΡΑΤΗΓΙΚΗ ΣΚΕΨΗ.",
         process_title: "Η ΔΙΑΔΙΚΑΣΙΑ",
@@ -303,7 +305,7 @@ const translations = {
 };
 
 // Current language state
-let currentLang = localStorage.getItem('selectedLang') || 'EN';
+let currentLang = localStorage.getItem(CONFIG.STORAGE.lang) || 'EN';
 
 // Translated string for the active language, falling back to English.
 // {min} and {max} are the council size limits from CONFIG.

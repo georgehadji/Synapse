@@ -169,8 +169,8 @@ function initSettingsModal() {
     // Switches the stored provider and reloads its fields. Returns false if it could not be saved.
     function setProvider(id) {
         try {
-            if (id === 'openai') localStorage.removeItem('synapse_provider');
-            else localStorage.setItem('synapse_provider', id);
+            if (id === 'openai') localStorage.removeItem(CONFIG.STORAGE.provider);
+            else localStorage.setItem(CONFIG.STORAGE.provider, id);
         } catch (err) {
             showNotice(tr('notice_setting_save_failed'));
             loadProviderFields();
@@ -199,8 +199,8 @@ function initSettingsModal() {
     if (deeperInput) {
         deeperInput.addEventListener('change', () => {
             try {
-                if (deeperInput.checked) localStorage.setItem('synapse_debate_mode', 'turns');
-                else localStorage.removeItem('synapse_debate_mode');
+                if (deeperInput.checked) localStorage.setItem(CONFIG.STORAGE.debateMode, 'turns');
+                else localStorage.removeItem(CONFIG.STORAGE.debateMode);
             } catch (err) {
                 deeperInput.checked = getDebateMode() === 'turns';
                 showNotice(tr('notice_setting_save_failed'));

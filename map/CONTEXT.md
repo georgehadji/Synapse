@@ -9,7 +9,7 @@ One job: answer "what is X" and "what else changes if I change X" for Synapse. T
 ## Which entry to read
 | Changing… | Read in `architecture.md` |
 |---|---|
-| Model, token budgets, request parameters | `CONFIG`, OpenAI client |
+| Model, token budgets, request parameters | `CONFIG`, API client |
 | UI text, language switch | `translations` |
 | Adding or editing a thinker | `THINKERS`, `PERSONAS` |
 | Debate prompt, parser, streaming | Debate, Deeper debate |

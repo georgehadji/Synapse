@@ -69,6 +69,27 @@ function withCacheControl(messages, model, provider) {
     return [{ role: 'system', content: [{ type: 'text', text: first.content, cache_control: { type: 'ephemeral' } }] }, ...messages.slice(1)];
 }
 
+// The body every chat request sends, for the provider: model parameters, the cache breakpoint,
+// strict JSON output where the model supports it, and OpenRouter's cost report. api.js adds the
+// stream fields; the eval sends it as it is.
+function requestBody({ model, messages, schema, maxTokens, temperature }, provider = 'openai') {
+    return {
+        model,
+        messages: withCacheControl(messages, model, provider),
+        ...modelParams(model, { maxTokens, temperature }, provider),
+        ...(schema && supportsJsonSchema(model, provider)
+            ? { response_format: { type: 'json_schema', json_schema: { name: schema.name, strict: true, schema: schema.schema } } }
+            : {}),
+        ...(provider === 'openrouter' ? { usage: { include: true } } : {}),
+    };
+}
+
+// Extra headers a provider needs. OpenRouter: app attribution (`title`) and, on a web page, its origin.
+function providerHeaders(provider, { title, origin } = {}) {
+    if (provider !== 'openrouter') return {};
+    return { 'X-Title': title, ...(origin ? { 'HTTP-Referer': origin } : {}) };
+}
+
 // Name rules cannot know every model (o1-mini takes no reasoning_effort, a chat variant may take
 // no json_schema). When OpenAI rejects one request parameter with a 400 ("Unsupported parameter:
 // 'x'", "Unsupported value: 'x'", "Invalid parameter: 'x'"), this returns the request body with
@@ -1184,7 +1205,7 @@ function formatIdeaMapText({ ideas, map }, labels) {
     return out.join('\n');
 }
 
-const SynapseEngine = { modelParams, supportsJsonSchema, withCacheControl, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
+const SynapseEngine = { modelParams, supportsJsonSchema, withCacheControl, requestBody, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
     createTurnParser, eraFacts, planRounds, buildDebateMessages, turnOrder, buildTurnMessages, createTurnCleaner, DIMENSIONS, VERDICT_SCHEMA,
     buildVerdictMessages, VerdictFormatError, parseVerdict, formatVerdictText, fallbackVerdictText,
     SOCRATIC_MAX_ANSWERS, SOCRATIC_CLOSES, SOCRATIC_SCHEMA, buildSocraticMessages, parseSocraticReply, socraticTurn, fenceSafe,

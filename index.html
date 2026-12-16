@@ -68,19 +68,18 @@
                 <div class="question-container">
                     <!-- Mode switch: what the council does with the question (app.js applyMode, RUNS) -->
                     <fieldset class="mode-switch">
-                        <legend class="input-label" data-i18n="mode_label">What should the council do?</legend>
-                        <label class="mode-option"><input type="radio" name="mode" value="debate" checked><span data-i18n="mode_decide">Decide</span></label>
-                        <label class="mode-option"><input type="radio" name="mode" value="brainstorm"><span data-i18n="mode_brainstorm">Brainstorm</span></label>
+                        <legend class="input-label" data-i18n="mode_label"></legend>
+                        <label class="mode-option"><input type="radio" name="mode" value="debate" checked><span data-i18n="mode_decide"></span></label>
+                        <label class="mode-option"><input type="radio" name="mode" value="brainstorm"><span data-i18n="mode_brainstorm"></span></label>
                     </fieldset>
-                    <label for="question-input" class="input-label" data-i18n="questionLabel">Enter Your Question</label>
+                    <label for="question-input" class="input-label" data-i18n="questionLabel"></label>
                     <textarea 
                         id="question-input" 
                         class="question-input" 
                         data-i18n="placeholder"
-                        placeholder="Describe your dilemma or strategic challenge..."
                         rows="4"
                     ></textarea>
-                    <button id="question-submit" class="btn-primary" data-i18n="questionSubmit">Proceed to Council Selection</button>
+                    <button id="question-submit" class="btn-primary" data-i18n="questionSubmit"></button>
                 </div>
             </section>
 
@@ -89,15 +88,15 @@
                 <div class="selection-container">
                     <h2 class="phase-title" data-i18n="selectionTitle"></h2>
                     <div class="preset-buttons">
-                        <button id="preset-disruptor" class="btn-preset" data-i18n="preset_disruptor">Disruptor Mode</button>
-                        <button id="preset-wisdom" class="btn-preset" data-i18n="preset_wisdom">Wisdom Mode</button>
-                        <button id="preset-logic" class="btn-preset" data-i18n="preset_logic">Logic Mode</button>
+                        <button id="preset-disruptor" class="btn-preset" data-i18n="preset_disruptor"></button>
+                        <button id="preset-wisdom" class="btn-preset" data-i18n="preset_wisdom"></button>
+                        <button id="preset-logic" class="btn-preset" data-i18n="preset_logic"></button>
                     </div>
                     <div id="thinkers-grid" class="thinkers-grid"></div>
                     <div class="selection-actions">
-                        <button id="selection-back" class="btn-secondary" data-i18n="back_button">Back</button>
+                        <button id="selection-back" class="btn-secondary" data-i18n="back_button"></button>
                         <p class="selection-counter" aria-live="polite"><span id="selected-count">0 / 5 selected</span></p>
-                        <button id="selection-proceed" class="btn-primary" disabled data-i18n="analyze_button">Analyze</button>
+                        <button id="selection-proceed" class="btn-primary" disabled data-i18n="analyze_button"></button>
                     </div>
                 </div>
             </section>
@@ -106,7 +105,7 @@
             <section id="debate-phase" class="phase">
                 <div class="debate-container">
                     <div class="debate-header">
-                        <button id="debate-back" class="btn-back" type="button" data-i18n="change_council">Change council</button>
+                        <button id="debate-back" class="btn-back" type="button" data-i18n="change_council"></button>
                         <div id="current-speaker" class="current-speaker" aria-live="polite"></div>
                         <div class="debate-controls">
                             <button id="pause-debate" class="btn-icon" type="button" aria-pressed="false" aria-label="Pause" title="Pause">
@@ -124,20 +123,20 @@
                         <div id="consensus-bar" class="consensus-bar"></div>
                     </div>
                     <div id="arena" class="arena"></div>
-                    <p class="ai-disclaimer" data-i18n="disclaimer_ai">AI interpretation of each thinker's ideas. These are not their real statements.</p>
+                    <p class="ai-disclaimer" data-i18n="disclaimer_ai"></p>
                 </div>
             </section>
 
             <!-- Phase 4: Final Verdict -->
             <section id="verdict-phase" class="phase">
                 <div class="verdict-container">
-                    <h2 class="phase-title" data-i18n="final_verdict">Final Verdict</h2>
+                    <h2 class="phase-title" data-i18n="final_verdict"></h2>
                     <p id="verdict-question" class="verdict-question"></p>
                     <div id="verdict-content" class="verdict-content"></div>
 
                     <!-- Analytical Dimensions Section: after the answer, as supporting detail -->
                     <div class="analytical-dimensions">
-                        <h3 class="dimensions-title" data-i18n="dimensions_title">Analytical Dimensions</h3>
+                        <h3 class="dimensions-title" data-i18n="dimensions_title"></h3>
                         <div class="chart-container">
                             <canvas id="insightChart"></canvas>
                         </div>
@@ -147,19 +146,19 @@
 
                     <!-- Socratic dialogue: Socrates questions the user until they reach their own conclusion (app.js startSocratic) -->
                     <div id="socratic-dialogue" class="socratic-dialogue" hidden>
-                        <h3 class="dimensions-title" data-i18n="socratic_title">Dialogue with Socrates</h3>
+                        <h3 class="dimensions-title" data-i18n="socratic_title"></h3>
                         <div id="socratic-log" class="socratic-log" aria-live="polite"></div>
                         <form id="socratic-form" class="socratic-form" hidden>
-                            <label for="socratic-input" class="input-label" data-i18n="socratic_answer_label">Your answer</label>
-                            <textarea id="socratic-input" class="question-input socratic-input" rows="3" data-i18n="socratic_placeholder" placeholder="Answer in your own words..."></textarea>
-                            <button type="submit" id="socratic-send" class="btn-primary" data-i18n="socratic_send">Answer</button>
+                            <label for="socratic-input" class="input-label" data-i18n="socratic_answer_label"></label>
+                            <textarea id="socratic-input" class="question-input socratic-input" rows="3" data-i18n="socratic_placeholder"></textarea>
+                            <button type="submit" id="socratic-send" class="btn-primary" data-i18n="socratic_send"></button>
                         </form>
                     </div>
 
                     <div class="verdict-actions" id="verdict-actions" style="display: none;">
-                        <button id="verdict-export" class="btn-primary" data-i18n="export_pdf">Export PDF</button>
-                        <button id="socratic-start" class="btn-secondary" data-i18n="socratic_start">Question it with Socrates</button>
-                        <button id="new-inquiry-btn" class="btn-secondary" data-i18n="new_inquiry">New Inquiry</button>
+                        <button id="verdict-export" class="btn-primary" data-i18n="export_pdf"></button>
+                        <button id="socratic-start" class="btn-secondary" data-i18n="socratic_start"></button>
+                        <button id="new-inquiry-btn" class="btn-secondary" data-i18n="new_inquiry"></button>
                     </div>
                 </div>
             </section>
@@ -167,15 +166,15 @@
             <!-- Brainstorm: idea cards per thinker, then the Idea Map (app.js startBrainstorm) -->
             <section id="brainstorm-phase" class="phase">
                 <div class="verdict-container brainstorm-container">
-                    <button id="brainstorm-back" class="btn-back" type="button" data-i18n="change_council">Change council</button>
-                    <h2 class="phase-title" data-i18n="brainstorm_title">Council Brainstorm</h2>
+                    <button id="brainstorm-back" class="btn-back" type="button" data-i18n="change_council"></button>
+                    <h2 class="phase-title" data-i18n="brainstorm_title"></h2>
                     <p id="brainstorm-question" class="verdict-question"></p>
                     <p id="brainstorm-status" class="brainstorm-status" aria-live="polite"></p>
                     <div id="idea-map" class="idea-map"></div>
-                    <h3 id="brainstorm-all-ideas" class="dimensions-title" data-i18n="all_ideas" hidden>All ideas</h3>
+                    <h3 id="brainstorm-all-ideas" class="dimensions-title" data-i18n="all_ideas" hidden></h3>
                     <div id="idea-grid" class="idea-grid"></div>
                     <div class="verdict-actions" id="brainstorm-actions" hidden>
-                        <button id="brainstorm-new-inquiry" class="btn-secondary" data-i18n="new_inquiry">New Inquiry</button>
+                        <button id="brainstorm-new-inquiry" class="btn-secondary" data-i18n="new_inquiry"></button>
                     </div>
                 </div>
             </section>
@@ -186,7 +185,7 @@
             <p class="footer-text">
                 <span id="era-display" class="era-display"></span>
                 <span class="footer-separator">|</span>
-                © <span id="current-year"></span> <a href="https://www.linkedin.com/in/jorgis-chatzivantsidis-81a053110/" target="_blank" rel="noopener noreferrer" class="footer-name-link">Georgios Chatzivantsidis</a>
+                © <span id="current-year"></span> <a data-author target="_blank" rel="noopener noreferrer" class="footer-name-link"></a>
             </p>
         </footer>
     </div>
@@ -199,40 +198,40 @@
             <div class="about-logo">
                 <img src="logo.svg" alt="SYNAPSE Logo" class="about-logo-img">
             </div>
-            <h2 class="about-title" data-i18n="about_title">ABOUT SYNAPSE</h2>
+            <h2 class="about-title" data-i18n="about_title"></h2>
             <p class="about-subheadline">The Architecture of Wisdom.</p>
             <div class="about-body">
-                <h3 data-i18n="mission_title">MISSION</h3>
-                <p data-i18n="mission_text">To accelerate human decision-making by synthesizing classical wisdom with modern strategic thought.</p>
+                <h3 data-i18n="mission_title"></h3>
+                <p data-i18n="mission_text"></p>
             </div>
             
             <div class="about-divider"></div>
             
             <div class="about-process">
-                <h3 class="about-process-title" data-i18n="process_title">THE PROCESS</h3>
-                <p data-i18n="process_text">1. Input Dilemma. 2. Select Council. 3. Synthesize Verdict.</p>
+                <h3 class="about-process-title" data-i18n="process_title"></h3>
+                <p data-i18n="process_text"></p>
                 <div class="process-steps">
                     <div class="process-step">
                         <div class="process-number">1</div>
-                        <h4 class="process-step-title" data-i18n="process_step1_title">Pose a Challenge</h4>
-                        <p class="process-step-text" data-i18n="process_step1_text">Define your problem or strategic inquiry in the thinking engine.</p>
+                        <h4 class="process-step-title" data-i18n="process_step1_title"></h4>
+                        <p class="process-step-text" data-i18n="process_step1_text"></p>
                     </div>
                     <div class="process-step">
                         <div class="process-number">2</div>
-                        <h4 class="process-step-title" data-i18n="process_step2_title">Assemble your Council</h4>
+                        <h4 class="process-step-title" data-i18n="process_step2_title"></h4>
                         <p class="process-step-text" data-i18n="process_step2_text"></p>
                     </div>
                     <div class="process-step">
                         <div class="process-number">3</div>
-                        <h4 class="process-step-title" data-i18n="process_step3_title">Receive a Certified Analysis</h4>
-                        <p class="process-step-text" data-i18n="process_step3_text">Review the synthesized debate and export your high-stakes report.</p>
+                        <h4 class="process-step-title" data-i18n="process_step3_title"></h4>
+                        <p class="process-step-text" data-i18n="process_step3_text"></p>
                     </div>
                 </div>
             </div>
             
             <p class="about-final-tagline">Accelerating Decision Making</p>
             
-            <p class="about-signature" data-i18n="aboutSignature">A project by <a href="https://www.linkedin.com/in/jorgis-chatzivantsidis-81a053110/" target="_blank" rel="noopener noreferrer" class="about-signature-link">Georgios Chatzivantsidis</a></p>
+            <p class="about-signature"><span data-i18n="about_signature"></span> <a data-author target="_blank" rel="noopener noreferrer" class="about-signature-link"></a></p>
         </div>
     </div>
     
@@ -241,9 +240,9 @@
         <div class="settings-modal-backdrop"></div>
         <div class="settings-modal-content">
             <button id="settings-close" class="settings-close-btn" aria-label="Close">×</button>
-            <h2 class="settings-modal-title" data-i18n="settings_title">API SETTINGS</h2>
+            <h2 class="settings-modal-title" data-i18n="settings_title"></h2>
             <div class="settings-content">
-                <label for="provider-input" class="settings-label" data-i18n="provider_label">Provider</label>
+                <label for="provider-input" class="settings-label" data-i18n="provider_label"></label>
                 <div class="settings-input-row">
                     <select id="provider-input" class="settings-input">
                         <option value="openai">OpenAI</option>
@@ -251,10 +250,10 @@
                     </select>
                 </div>
                 <label for="api-key-input" class="settings-label">
-                    <span data-i18n="apiKeyLabel">API Key</span>
+                    <span data-i18n="apiKeyLabel"></span>
                     <span class="info-icon" id="privacy-info-icon" title="Privacy Information">ⓘ</span>
                     <div class="privacy-tooltip" id="privacy-tooltip">
-                        <span data-i18n="privacyTooltip">Your key is stored locally in your browser (LocalStorage). It never touches our servers and is used only to communicate directly with the provider you chose (OpenAI or OpenRouter).</span>
+                        <span data-i18n="privacyTooltip"></span>
                     </div>
                 </label>
                 <div class="settings-input-row">
@@ -262,31 +261,30 @@
                         type="password" 
                         id="api-key-input" 
                         class="settings-input" 
-                        data-i18n-placeholder="apiKeyPlaceholder"
                         placeholder="sk-..."
                         autocomplete="off"
                     >
                     <div class="settings-actions">
-                        <button id="save-api-key" class="btn-settings" data-i18n="save_key">Save Key</button>
-                        <button id="clear-api-key" class="btn-settings btn-settings-secondary" data-i18n="clear_key">Clear</button>
+                        <button id="save-api-key" class="btn-settings" data-i18n="save_key"></button>
+                        <button id="clear-api-key" class="btn-settings btn-settings-secondary" data-i18n="clear_key"></button>
                     </div>
                 </div>
                 <div class="settings-status">
-                    <span class="status-label" data-i18n="key_status">Status</span>
+                    <span class="status-label" data-i18n="key_status"></span>
                     <span id="api-key-status" class="status-value">Not Linked</span>
                 </div>
-                <label for="model-input" class="settings-label" data-i18n="model_label">Model</label>
+                <label for="model-input" class="settings-label" data-i18n="model_label"></label>
                 <div class="settings-input-row">
                     <input type="text" id="model-input" class="settings-input" list="model-options" autocomplete="off" spellcheck="false">
                     <datalist id="model-options"></datalist><!-- filled from CONFIG.PROVIDERS by modals.js -->
                 </div>
-                <p class="settings-note" data-i18n="model_note">Leave empty to use the default model.</p>
+                <p class="settings-note" data-i18n="model_note"></p>
                 <label class="settings-toggle" for="deeper-debate-input">
                     <input type="checkbox" id="deeper-debate-input">
-                    <span data-i18n="deeper_label">Deeper debate</span>
+                    <span data-i18n="deeper_label"></span>
                 </label>
-                <p class="settings-note" data-i18n="deeper_note">Each thinker answers the debate so far in a separate request. Slower, and uses about 3 to 5 times the tokens.</p>
-                <p class="settings-note" data-i18n="settingsNote">Your key is stored locally on your device and never touches our servers.</p>
+                <p class="settings-note" data-i18n="deeper_note"></p>
+                <p class="settings-note" data-i18n="settingsNote"></p>
             </div>
         </div>
     </div>

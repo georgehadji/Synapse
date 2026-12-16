@@ -7,7 +7,7 @@
 
 // The provider id from Settings ('openai' unless OpenRouter was chosen).
 function getProvider() {
-    const id = localStorage.getItem('synapse_provider');
+    const id = localStorage.getItem(CONFIG.STORAGE.provider);
     return id && Object.prototype.hasOwnProperty.call(CONFIG.PROVIDERS, id) ? id : 'openai';
 }
 
@@ -27,17 +27,6 @@ function getApiKey(provider = getProvider()) {
         return CONFIG.API_KEY.trim();
     }
     return null;
-}
-
-// Extra headers and body fields a provider needs. OpenRouter: app attribution, and the real cost
-// in the final usage chunk (usage.cost).
-function providerExtras(provider) {
-    if (provider !== 'openrouter') return { headers: {}, body: {} };
-    const origin = typeof location !== 'undefined' && /^https?:/.test(location.protocol) ? location.origin : null;
-    return {
-        headers: { 'X-Title': CONFIG.PROVIDERS.openrouter.title, ...(origin ? { 'HTTP-Referer': origin } : {}) },
-        body: { usage: { include: true } },
-    };
 }
 
 // ---------- OpenAI gateway ----------
@@ -63,7 +52,8 @@ async function* openaiStream({ messages, maxTokens, temperature, schema, signal,
     const apiKey = getApiKey(provider);
     if (!apiKey) throw new ApiError('no_key');
     const model = getModel(provider);
-    const extras = providerExtras(provider);
+    const origin = /^https?:/.test(location.protocol) ? location.origin : null;
+    const extraHeaders = SynapseEngine.providerHeaders(provider, { title: CONFIG.PROVIDERS[provider].title, origin });
 
     // The fetch listens to its own controller, aborted by the caller's signal or by the idle timer.
     const controller = new AbortController();
@@ -88,15 +78,9 @@ async function* openaiStream({ messages, maxTokens, temperature, schema, signal,
     let usage = null;
 
     let request = {
-        model,
-        messages: SynapseEngine.withCacheControl(messages, model, provider),
+        ...SynapseEngine.requestBody({ model, messages, schema, maxTokens, temperature }, provider),
         stream: true,
         stream_options: { include_usage: true },
-        ...SynapseEngine.modelParams(model, { maxTokens, temperature }, provider),
-        ...(schema && SynapseEngine.supportsJsonSchema(model, provider)
-            ? { response_format: { type: 'json_schema', json_schema: { name: schema.name, strict: true, schema: schema.schema } } }
-            : {}),
-        ...extras.body,
     };
 
     let response;
@@ -113,7 +97,7 @@ async function* openaiStream({ messages, maxTokens, temperature, schema, signal,
                     headers: {
                         'Content-Type': 'application/json',
                         'Authorization': `Bearer ${apiKey}`,
-                        ...extras.headers,
+                        ...extraHeaders,
                     },
                     body: JSON.stringify(request),
                     signal: controller.signal,

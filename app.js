@@ -10,7 +10,7 @@ function setLanguage(lang) {
     if (!translations[lang]) lang = 'EN';
     // Update global variable and save to localStorage
     currentLang = lang;
-    localStorage.setItem('selectedLang', lang);
+    localStorage.setItem(CONFIG.STORAGE.lang, lang);
     
     // Card text (field, quote) follows the language: redraw the grid if it is on screen.
     if (elements.thinkersGrid.children.length) renderThinkers();
@@ -18,13 +18,11 @@ function setLanguage(lang) {
     // Update UI elements
     document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
-        if (translations[lang] && translations[lang][key]) {
-            if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') {
-                el.placeholder = tr(key, lang);
-            } else {
-                el.innerText = tr(key, lang);
-            }
-        }
+        // translations is the only home of UI text: index.html elements carry the key, not the words.
+        const text = tr(key, lang);
+        if (!text) return;
+        if (el.tagName === 'TEXTAREA' || el.tagName === 'INPUT') el.placeholder = text;
+        else el.innerText = text;
     });
     
     // Toggle state: style.css styles [aria-pressed="true"]
@@ -702,7 +700,7 @@ const DEBATE_STRATEGIES = { single: singleCallDebate, turns: perTurnDebate };
 
 // 'turns' when "Deeper debate" is on in Settings, else 'single'.
 function getDebateMode() {
-    return localStorage.getItem('synapse_debate_mode') === 'turns' ? 'turns' : 'single';
+    return localStorage.getItem(CONFIG.STORAGE.debateMode) === 'turns' ? 'turns' : 'single';
 }
 
 // The only code that writes debate bubbles. A producer drains `events` into a queue as fast
@@ -1745,6 +1743,7 @@ function applyMode(mode) {
 function init() {
     // Set current year
     elements.currentYear.textContent = new Date().getFullYear();
+    document.querySelectorAll('a[data-author]').forEach(a => { a.href = CONFIG.AUTHOR.url; a.textContent = CONFIG.AUTHOR.name; });
     
     // Initialize phases
     initQuestionPhase();
@@ -1796,8 +1795,7 @@ function init() {
     }
     
     // Initialize language on page load
-    const savedLang = localStorage.getItem('selectedLang') || 'EN';
-    setLanguage(savedLang);
+    setLanguage(currentLang);
     
     // Show initial phase
     showPhase('question');
@@ -1814,7 +1812,7 @@ function init() {
         const slot = CONFIG.PROVIDERS[provider].storage.key;
         if (isLocal && !localStorage.getItem(slot)) {
             localStorage.setItem(slot, key);
-            if (provider === 'openrouter' && !localStorage.getItem('synapse_provider')) localStorage.setItem('synapse_provider', provider);
+            if (provider === 'openrouter' && !localStorage.getItem(CONFIG.STORAGE.provider)) localStorage.setItem(CONFIG.STORAGE.provider, provider);
         }
         urlParams.delete('api_key');
         const rest = urlParams.toString();

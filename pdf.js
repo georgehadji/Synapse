@@ -53,30 +53,8 @@ function exportToPDF(event) {
                 }
         }
         
-        // Embed logo SVG for PDF (base64 encoded)
-        const logoSVG = `<svg class="logo-icon" viewBox="0 0 48 48" xmlns="http://www.w3.org/2000/svg">
-    <g transform="scale(1, -1) translate(0, -48)">
-        <defs>
-            <linearGradient id="synapseGradient" x1="0%" y1="0%" x2="100%" y2="100%">
-                <stop offset="0%" style="stop-color:${cssVar('--accent')};stop-opacity:1" />
-                <stop offset="100%" style="stop-color:${cssVar('--accent-secondary')};stop-opacity:1" />
-            </linearGradient>
-        </defs>
-        <circle cx="12" cy="12" r="3" fill="url(#synapseGradient)"/>
-        <circle cx="24" cy="8" r="2.5" fill="url(#synapseGradient)"/>
-        <circle cx="36" cy="12" r="3" fill="url(#synapseGradient)"/>
-        <circle cx="12" cy="24" r="2.5" fill="url(#synapseGradient)"/>
-        <circle cx="24" cy="24" r="4" fill="url(#synapseGradient)"/>
-        <circle cx="36" cy="24" r="2.5" fill="url(#synapseGradient)"/>
-        <circle cx="12" cy="36" r="3" fill="url(#synapseGradient)"/>
-        <circle cx="24" cy="40" r="2.5" fill="url(#synapseGradient)"/>
-        <circle cx="36" cy="36" r="3" fill="url(#synapseGradient)"/>
-        <path d="M 12 12 Q 18 8 24 8 Q 30 8 36 12" stroke="url(#synapseGradient)" stroke-width="2" fill="none" stroke-linecap="round"/>
-        <path d="M 36 12 Q 30 18 24 24 Q 18 30 12 36" stroke="url(#synapseGradient)" stroke-width="2" fill="none" stroke-linecap="round"/>
-        <path d="M 12 36 Q 18 40 24 40 Q 30 40 36 36" stroke="url(#synapseGradient)" stroke-width="2" fill="none" stroke-linecap="round"/>
-    </g>
-</svg>`;
-        const logoBase64 = 'data:image/svg+xml;base64,' + btoa(unescape(encodeURIComponent(logoSVG)));
+        // logo.svg is the only copy of the logo; the print step below waits for it to load.
+        const logoUrl = new URL('logo.svg', location.href).href;
         
         const currentEra = !state.era ? '—'
             : state.era === FUTURE_ERA ? trVerdict('era_convergence') : getThinkerEra(state.era, state.verdictLang);
@@ -283,7 +261,7 @@ function exportToPDF(event) {
 <body>
     <div class="header-container">
         <div class="header-left">
-            <img src="${logoBase64}" alt="SYNAPSE Logo" class="pdf-logo">
+            <img src="${logoUrl}" alt="SYNAPSE Logo" class="pdf-logo">
             <h1>SYNAPSE REPORT</h1>
         </div>
         <div class="header-right">
@@ -332,7 +310,7 @@ function exportToPDF(event) {
         <div style="margin-bottom: 10px; font-family: 'Courier New', monospace; font-size: 9pt; color: #666;">
             ${escapeHtml(trVerdict('era_label'))}: ${currentEra}
         </div>
-        <div>© ${new Date().getFullYear()} <a href="https://www.linkedin.com/in/jorgis-chatzivantsidis-81a053110/" target="_blank" rel="noopener noreferrer" style="color: #666; text-decoration: none;">Georgios Chatzivantsidis</a> | SYNAPSE COUNCIL</div>
+        <div>© ${new Date().getFullYear()} <a href="${escapeHtml(CONFIG.AUTHOR.url)}" target="_blank" rel="noopener noreferrer" style="color: #666; text-decoration: none;">${escapeHtml(CONFIG.AUTHOR.name)}</a> | SYNAPSE COUNCIL</div>
     </footer>
 </body>
 </html>

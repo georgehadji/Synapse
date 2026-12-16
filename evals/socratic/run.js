@@ -88,14 +88,8 @@ const sleep = (ms) => new Promise(resolve => setTimeout(resolve, ms));
 // { text, finish }. A rate limit or 5xx is retried once, a rejected parameter once per
 // parameter; each try counts against the cap.
 async function chat({ cfg, key, budget, model, messages, schema, maxTokens, temperature }) {
-    const openrouter = cfg.id === 'openrouter';
-    let body = {
-        model, messages: E.withCacheControl(messages, model, cfg.id), ...E.modelParams(model, { maxTokens, temperature }, cfg.id),
-        ...(schema && E.supportsJsonSchema(model, cfg.id)
-            ? { response_format: { type: 'json_schema', json_schema: { name: schema.name, strict: true, schema: schema.schema } } } : {}),
-        ...(openrouter ? { usage: { include: true } } : {}),
-    };
-    const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${key}`, ...(openrouter ? { 'X-Title': cfg.title } : {}) };
+    let body = E.requestBody({ model, messages, schema, maxTokens, temperature }, cfg.id);
+    const headers = { 'Content-Type': 'application/json', Authorization: `Bearer ${key}`, ...E.providerHeaders(cfg.id, { title: cfg.title }) };
     let retried = false;
     for (let fixes = 0; ; ) {
         budget.take();
