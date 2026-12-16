@@ -1,6 +1,6 @@
 # Review: One home per fact (SSOT)
 
-Review of the working tree before commit, against `plan.md`. Outcome is filled in after the fixes: `fixed`, `skipped` (with the reason) or `no_change_needed`.
+Review of the working tree before commit a9cf842, against `plan.md`. Outcome is filled in after the fixes: `fixed`, `skipped` (with the reason) or `no_change_needed`.
 
 Checks run: `node tests/engine.test.js` (all passed, five new tests); `node evals/socratic/run.js --dry-run` (builds every request, worst case still 270 calls); mock browser check: every `data-i18n` element filled in EN and GR (none empty, placeholders included), both author links from `CONFIG.AUTHOR`, a debate and verdict ran with the same request fields as before (`model`, `messages`, token and reasoning params, `response_format` on the verdict, stream fields), the PDF document loaded `logo.svg` by URL (150px wide) before printing and showed the author link, the Deeper debate and provider switches stored and cleared the same localStorage keys. The PDF was checked in an iframe, since the preview pane blocks pop-ups.
 
