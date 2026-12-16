@@ -3,27 +3,40 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>SYNAPSE</title>
-    
-    <!-- Favicon -->
+    <title>Synapse: a council of thinkers for your dilemma</title>
+    <meta name="description" content="Describe a dilemma, choose a council of historical thinkers, and watch them debate it to a verdict.">
+    <link rel="canonical" href="https://synapse-beryl-nine.vercel.app/">
     <link rel="icon" type="image/svg+xml" href="logo.svg">
-    
-    <!-- OpenGraph Meta Tags for Social Media -->
-    <meta property="og:title" content="SYNAPSE">
-    <meta property="og:description" content="A convergence platform where historical philosophy meets modern strategic thinking. The Architecture of Wisdom.">
+
+    <!-- Link card (Open Graph, X). Crawlers run no scripts, so the absolute URL lives here, not in CONFIG.
+         og-image.png is 1200x630; a test checks it. -->
     <meta property="og:type" content="website">
-    <meta property="og:image" content="logo.svg">
-    
-    <!-- Twitter Card Meta Tags -->
-    <meta name="twitter:card" content="summary">
-    <meta name="twitter:title" content="SYNAPSE">
-    <meta name="twitter:description" content="A convergence platform where historical philosophy meets modern strategic thinking. The Architecture of Wisdom.">
+    <meta property="og:url" content="https://synapse-beryl-nine.vercel.app/">
+    <meta property="og:site_name" content="Synapse">
+    <meta property="og:title" content="Synapse: a council of thinkers for your dilemma">
+    <meta property="og:description" content="Describe a dilemma, choose a council of historical thinkers, and watch them debate it to a verdict.">
+    <meta property="og:locale" content="en_US">
+    <meta property="og:locale:alternate" content="el_GR">
+    <meta property="og:image" content="https://synapse-beryl-nine.vercel.app/og-image.png">
+    <meta property="og:image:type" content="image/png">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="Synapse: the logo and the line: describe a dilemma, choose a council of thinkers, watch them debate it to a verdict.">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="twitter:title" content="Synapse: a council of thinkers for your dilemma">
+    <meta name="twitter:description" content="Describe a dilemma, choose a council of historical thinkers, and watch them debate it to a verdict.">
+    <meta name="twitter:image" content="https://synapse-beryl-nine.vercel.app/og-image.png">
     
     <!-- Google Fonts -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&display=swap" rel="stylesheet">
     
+    <!-- Before the stylesheet and without defer: the saved theme is set before the first paint (theme.js) -->
+    <script src="config.js"></script>
+    <script src="theme.js"></script>
+    <meta name="theme-color" content="#f4f3f1" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#111111" media="(prefers-color-scheme: dark)">
     <link rel="stylesheet" href="style.css">
     <!-- Pinned by hash: this page holds the user's API key, so a changed CDN file must not run.
          Deferred: only the verdict chart uses it, so it must not hold up the first paint. -->
@@ -32,13 +45,14 @@
             crossorigin="anonymous" defer></script>
 </head>
 <body>
+    <a class="skip-link" href="#main" data-i18n="skip_to_content"></a>
     <div class="app-container">
         <!-- Header -->
         <header class="header">
             <div class="header-content">
                 <div class="brand-container">
                     <h1 class="brand-heading">
-                        <button type="button" class="logo-container" id="logo-home" aria-label="Synapse, return to home">
+                        <button type="button" class="logo-container" id="logo-home" data-i18n-aria="home_label">
                             <img src="logo.svg" alt="" class="logo-img" id="logo-reset">
                             <span class="title">Synapse</span>
                         </button>
@@ -49,6 +63,11 @@
                     <span class="header-link lang-toggle">
                         <button type="button" id="lang-en" class="lang-btn" aria-pressed="true">EN</button><span aria-hidden="true">|</span><button type="button" id="lang-gr" class="lang-btn" aria-pressed="false" lang="el">GR</button>
                     </span>
+                    <!-- Light or dark: the icon shows the theme it switches to (style.css .theme-toggle) -->
+                    <button type="button" id="theme-toggle" class="header-link theme-toggle">
+                        <svg class="link-icon icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                        <svg class="link-icon icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+                    </button>
                     <button id="api-key-btn" class="header-link">
                         <svg class="link-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                         <span class="link-text">API Key</span>
@@ -62,7 +81,7 @@
         </header>
 
         <!-- Main Content -->
-        <main class="main-content">
+        <main id="main" class="main-content" tabindex="-1">
             <!-- Phase 1: Question Input -->
             <section id="question-phase" class="phase active">
                 <div class="question-container">
@@ -90,6 +109,8 @@
                 <div class="selection-container">
                     <h2 class="phase-title" data-i18n="selectionTitle"></h2>
                     <div id="selection-seats" class="seats" aria-hidden="true"></div>
+                    <!-- The quote of the thinker just picked: touch screens have no hover or focus ring (app.js toggleThinker) -->
+                    <p id="seat-quote" class="seat-quote" aria-hidden="true"></p>
                     <div class="preset-buttons">
                         <button id="preset-disruptor" class="btn-preset" data-i18n="preset_disruptor"></button>
                         <button id="preset-wisdom" class="btn-preset" data-i18n="preset_wisdom"></button>
@@ -111,7 +132,7 @@
                         <button id="debate-back" class="btn-back" type="button" data-i18n="change_council"></button>
                         <div id="current-speaker" class="current-speaker" aria-live="polite"></div>
                         <div class="debate-controls">
-                            <button id="pause-debate" class="btn-icon" type="button" aria-pressed="false" aria-label="Pause" title="Pause">
+                            <button id="pause-debate" class="btn-icon" type="button" aria-pressed="false">
                                 <svg class="icon-pause" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><rect x="3" y="2" width="3.5" height="12" rx="1"/><rect x="9.5" y="2" width="3.5" height="12" rx="1"/></svg>
                                 <svg class="icon-play" width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M4 2.6v10.8a1 1 0 0 0 1.5.86l8.9-5.4a1 1 0 0 0 0-1.72L5.5 1.74A1 1 0 0 0 4 2.6z"/></svg>
                             </button>
@@ -197,14 +218,13 @@
     </div>
 
     <!-- About Modal -->
-    <div id="aboutModal" class="about-modal">
-        <div class="about-modal-backdrop"></div>
+    <dialog id="aboutModal" class="about-modal" aria-labelledby="about-title">
         <div class="about-modal-content">
-            <button id="about-close" class="about-close-btn" aria-label="Close">×</button>
+            <button type="button" id="about-close" class="about-close-btn" data-i18n-aria="close_label">×</button>
             <div class="about-logo">
-                <img src="logo.svg" alt="SYNAPSE Logo" class="about-logo-img">
+                <img src="logo.svg" alt="" class="about-logo-img">
             </div>
-            <h2 class="about-title" data-i18n="about_title"></h2>
+            <h2 id="about-title" class="about-title" data-i18n="about_title"></h2>
             <p class="about-subheadline">The Architecture of Wisdom.</p>
             <div class="about-body">
                 <h3 data-i18n="mission_title"></h3>
@@ -238,14 +258,13 @@
             
             <p class="about-signature"><span data-i18n="footer_credit"></span> <a data-credit target="_blank" rel="noopener noreferrer" class="about-signature-link"></a></p>
         </div>
-    </div>
+    </dialog>
     
     <!-- Settings Modal -->
-    <div id="settingsModal" class="settings-modal">
-        <div class="settings-modal-backdrop"></div>
+    <dialog id="settingsModal" class="settings-modal" aria-labelledby="settings-title">
         <div class="settings-modal-content">
-            <button id="settings-close" class="settings-close-btn" aria-label="Close">×</button>
-            <h2 class="settings-modal-title" data-i18n="settings_title"></h2>
+            <button type="button" id="settings-close" class="settings-close-btn" data-i18n-aria="close_label">×</button>
+            <h2 id="settings-title" class="settings-modal-title" data-i18n="settings_title"></h2>
             <div class="settings-content">
                 <label for="provider-input" class="settings-label" data-i18n="provider_label"></label>
                 <div class="settings-input-row">
@@ -254,13 +273,12 @@
                         <option value="openrouter">OpenRouter</option>
                     </select>
                 </div>
-                <label for="api-key-input" class="settings-label">
-                    <span data-i18n="apiKeyLabel"></span>
-                    <span class="info-icon" id="privacy-info-icon" title="Privacy Information">ⓘ</span>
-                    <div class="privacy-tooltip" id="privacy-tooltip">
-                        <span data-i18n="privacyTooltip"></span>
-                    </div>
-                </label>
+                <div class="settings-label settings-label-row">
+                    <label for="api-key-input" data-i18n="apiKeyLabel"></label>
+                    <!-- Discloses the privacy note: click, Enter or hover opens it; Escape or leaving closes it (modals.js) -->
+                    <button type="button" class="info-icon" id="privacy-info-icon" aria-expanded="false" aria-controls="privacy-tooltip" data-i18n-aria="privacy_label">ⓘ</button>
+                    <p class="privacy-tooltip" id="privacy-tooltip" data-i18n="privacyTooltip"></p>
+                </div>
                 <div class="settings-input-row">
                     <input 
                         type="password" 
@@ -268,6 +286,7 @@
                         class="settings-input" 
                         placeholder="sk-..."
                         autocomplete="off"
+                        aria-describedby="privacy-tooltip"
                     >
                     <div class="settings-actions">
                         <button id="save-api-key" class="btn-settings" data-i18n="save_key"></button>
@@ -292,12 +311,11 @@
                 <p class="settings-note" data-i18n="settingsNote"></p>
             </div>
         </div>
-    </div>
+    </dialog>
 
     <script src="roster.js"></script>
     <script src="personas.js"></script>
     <script src="engine.js"></script>
-    <script src="config.js"></script>
     <script src="i18n.js"></script>
     <script src="api.js"></script>
     <script src="pdf.js"></script>

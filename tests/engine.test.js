@@ -911,7 +911,7 @@ test('config: both providers complete; the OpenRouter list is vendor/name, uniqu
     }
     assert.equal(CONFIG.PROVIDERS.openai.storage.key, 'synapse_api_key', 'existing OpenAI keys keep working');
     assert.equal(CONFIG.PROVIDERS.openai.storage.model, 'synapse_model');
-    assert.deepEqual({ ...CONFIG.STORAGE }, { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', lang: 'selectedLang' }, 'saved choices keep working');
+    assert.deepEqual({ ...CONFIG.STORAGE }, { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', lang: 'selectedLang', theme: 'synapse_theme' }, 'saved choices keep working');
     assert.ok(Number.isFinite(CONFIG.AUTO_START_DELAY) && CONFIG.AUTO_START_DELAY >= 1000, 'a full council leaves time to undo a mis-tap');
     for (const m of CONFIG.PROVIDERS.openrouter.models) assert.match(m, /^[a-z0-9-]+\/[a-z0-9._-]+$/, m);
     assert.equal(CONFIG.API_KEY, '', 'no key in committed code');
@@ -1068,7 +1068,8 @@ test('config: both providers complete; the OpenRouter list is vendor/name, uniqu
 
     test('logo.svg: its colours are the accent tokens (an <img> cannot read CSS variables)', () => {
         const css = read('style.css');
-        const token = name => new RegExp('--' + name + ':\\s*(#[0-9a-fA-F]{6})').exec(css)[1].toLowerCase();
+        // the favicon is the light theme's: the first value of light-dark()
+        const token = name => new RegExp('--' + name + ':\\s*light-dark\\((#[0-9a-fA-F]{6}),').exec(css)[1].toLowerCase();
         const stops = [...read('logo.svg').matchAll(/stop-color:(#[0-9a-fA-F]{6})/g)].map(m => m[1].toLowerCase());
         assert.deepEqual(stops, [token('accent'), token('accent-secondary')]);
     });
@@ -1087,6 +1088,77 @@ test('config: both providers complete; the OpenRouter list is vendor/name, uniqu
             assert.ok(/^(<\/|$)/.test(after) || /^\s*$/.test(after.split('<')[0]), key + ' has text in index.html');
         }
         assert.ok(!html.includes('polytonik.co'), 'footer credit link comes from CONFIG.CREDIT');
+    });
+
+    test('style.css: every themed token has a light and a dark value, both #rrggbb', () => {
+        const css = read('style.css');
+        const themed = [...css.matchAll(/^\s*(--[a-z-]+):\s*light-dark\(([^;]*)\);/gm)];
+        assert.ok(themed.length >= 14, 'the ledger palette is themed');
+        for (const [, name, args] of themed) {
+            if (name === '--backdrop') continue; // two color-mix() values
+            assert.match(args, /^#[0-9a-f]{6}, #[0-9a-f]{6}$/i, name);
+        }
+        assert.match(read('theme.js'), /CONFIG\.STORAGE\.theme/, 'theme.js reads the key from CONFIG');
+        const html = read('index.html');
+        assert.ok(html.indexOf('src="config.js"') < html.indexOf('src="theme.js"') && html.indexOf('src="theme.js"') < html.indexOf('href="style.css"'),
+            'config.js, then theme.js, then the stylesheet: the theme is set before the first paint');
+    });
+
+    test('vercel.json: the policy lets in only what the app uses', () => {
+        const headers = Object.fromEntries(JSON.parse(read('vercel.json')).headers[0].headers.map(h => [h.key, h.value]));
+        const csp = Object.fromEntries(headers['Content-Security-Policy'].split(';').map(d => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v]));
+        for (const p of Object.values(CONFIG.PROVIDERS)) {
+            assert.ok(csp['connect-src'].includes(new URL(p.url).origin), p.url + ' is in connect-src');
+        }
+        const html = read('index.html');
+        for (const [, src] of html.matchAll(/<script src="(https:[^"]+)"/g)) {
+            assert.ok(csp['script-src'].includes(new URL(src).origin), src + ' is in script-src');
+        }
+        assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(html), 'no inline <script>: the policy blocks it');
+        assert.ok(!/\son[a-z]+="/.test(html), 'no on*= handlers: the policy blocks them');
+        assert.deepEqual(csp['default-src'], ["'none'"]);
+        assert.deepEqual(csp['frame-ancestors'], ["'none'"]);
+        assert.ok(!csp['script-src'].some(s => s.includes('unsafe')), 'scripts stay strict');
+        for (const h of ['Strict-Transport-Security', 'X-Content-Type-Options', 'Referrer-Policy', 'Permissions-Policy', 'Cross-Origin-Opener-Policy']) {
+            assert.ok(headers[h], h);
+        }
+        assert.match(read('.vercelignore'), /^changes\/$/m, 'plans and notes are not deployed');
+    });
+
+    test('index.html: the link card points at a 1200x630 PNG by absolute URL', () => {
+        const html = read('index.html');
+        const meta = p => new RegExp(`(?:property|name)="${p}" content="([^"]+)"`).exec(html)?.[1];
+        const url = meta('og:url');
+        assert.match(url, /^https:\/\/[^/]+\/$/);
+        for (const p of ['og:image', 'twitter:image']) assert.equal(meta(p), url + 'og-image.png', p);
+        assert.equal(meta('twitter:card'), 'summary_large_image');
+        const png = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'og-image.png'));
+        assert.equal(png.toString('latin1', 1, 4), 'PNG');
+        assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630]);
+        assert.deepEqual([meta('og:image:width'), meta('og:image:height')], ['1200', '630']);
+    });
+
+    test('index.html: names of icon controls follow the language', () => {
+        const ctx = { localStorage: { getItem: () => null }, CONFIG };
+        require('node:vm').runInNewContext(read('i18n.js') + ';this.T = translations;', ctx);
+        const html = read('index.html');
+        assert.ok(!/\s(aria-label|title)="/.test(html), 'aria-label and title come from data-i18n-aria');
+        const keys = [...html.matchAll(/data-i18n-aria="([^"]+)"/g)].map(m => m[1]);
+        assert.ok(keys.length >= 4);
+        for (const key of keys) assert.ok(ctx.T.EN[key] && ctx.T.GR[key], 'no EN/GR text for ' + key);
+    });
+
+    test('index.html: About and Settings are named dialogs; the privacy note describes the key field', () => {
+        const html = read('index.html');
+        for (const id of ['aboutModal', 'settingsModal']) {
+            const tag = new RegExp(`<dialog id="${id}"[^>]*aria-labelledby="([^"]+)"`).exec(html);
+            assert.ok(tag, id + ' is a <dialog> with aria-labelledby');
+            assert.ok(html.includes(`id="${tag[1]}"`), id + ' names an element that exists');
+        }
+        assert.match(html, /id="api-key-input"[^>]*aria-describedby="privacy-tooltip"/);
+        assert.match(html, /aria-controls="privacy-tooltip"/);
+        assert.match(html, /<body>\s*<a class="skip-link" href="#main"/, 'skip link is the first Tab stop');
+        assert.match(html, /<main id="main"/);
     });
 
     test('mock-fetch: the prompt lines it reads are still in the prompts', () => {

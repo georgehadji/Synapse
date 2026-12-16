@@ -32,9 +32,16 @@ function setLanguage(lang) {
         langEn.setAttribute('aria-pressed', String(lang === 'EN'));
         langGr.setAttribute('aria-pressed', String(lang === 'GR'));
     }
+    // Names of icon-only controls: the same home, set as the accessible name (and tooltip)
+    document.querySelectorAll('[data-i18n-aria]').forEach(el => {
+        const text = tr(el.getAttribute('data-i18n-aria'), lang);
+        el.setAttribute('aria-label', text);
+        el.title = text;
+    });
     document.documentElement.lang = lang === 'GR' ? 'el' : 'en';
 
     updatePauseButton();
+    updateThemeToggle();
     updateSelectionCounter();
     renderEra();
 }
@@ -45,8 +52,44 @@ function thinkerColor(thinker) {
 }
 
 // Design tokens live in style.css :root; read them instead of repeating values here.
+// A themed colour is light-dark(a, b): it is resolved to the one in use, as #rrggbb (the chart appends alpha).
 function cssVar(name) {
-    return getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    const value = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+    if (!value.startsWith('light-dark(')) return value;
+    const probe = document.body.appendChild(document.createElement('span'));
+    probe.style.color = `var(${name})`;
+    const rgb = getComputedStyle(probe).color.match(/\d+/g).slice(0, 3);
+    probe.remove();
+    return '#' + rgb.map(n => Number(n).toString(16).padStart(2, '0')).join('');
+}
+
+// The theme in use: the saved choice (theme.js), else the device's
+function currentTheme() {
+    return document.documentElement.dataset.theme
+        || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+}
+
+// The header toggle: its name says what it switches to (the icon too, style.css .theme-toggle)
+function updateThemeToggle() {
+    const btn = document.getElementById('theme-toggle');
+    const label = tr(currentTheme() === 'dark' ? 'theme_to_light' : 'theme_to_dark');
+    btn.setAttribute('aria-label', label);
+    btn.title = label;
+}
+
+function initThemeToggle() {
+    const redraw = () => {
+        updateThemeToggle();
+        // The chart read its colours when drawn: draw it again in the new ones
+        if (window.insightChartInstance) createInsightChart(window.insightChartInstance.dimensions);
+    };
+    document.getElementById('theme-toggle').addEventListener('click', () => {
+        const next = currentTheme() === 'dark' ? 'light' : 'dark';
+        document.documentElement.dataset.theme = next;
+        try { localStorage.setItem(CONFIG.STORAGE.theme, next); } catch (err) { /* this visit only */ }
+        redraw();
+    });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
 }
 
 // ============================================
@@ -362,8 +405,19 @@ function renderThinkers() {
 
         // Tooltip: the sourced quote; for the living, a reminder that their turns interpret them.
         const quote = gr ? thinker.quoteGr : thinker.quote;
+        // Shown on hover and keyboard focus, read as the card's description (not its name: aria-hidden).
         const tip = [quote && quoted(quote), living && tr('living_note')].filter(Boolean);
-        if (tip.length) card.setAttribute('title', tip.join('\n'));
+        if (tip.length) {
+            const note = el('span', 'thinker-quote', tip.join(' '));
+            note.id = `quote-${thinker.id}`;
+            note.setAttribute('aria-hidden', 'true');
+            card.append(note);
+            card.setAttribute('aria-describedby', note.id);
+            card.dataset.quote = quote ? quoted(quote) : '';
+        }
+        // Escape hides the tooltip until focus moves on
+        card.addEventListener('keydown', (e) => { if (e.key === 'Escape') card.classList.add('quote-dismissed'); });
+        card.addEventListener('blur', () => card.classList.remove('quote-dismissed'));
         
         card.addEventListener('click', () => toggleThinker(thinker, card));
         groups[SynapseEngine.eraGroup(thinker.era)].appendChild(card);
@@ -379,6 +433,7 @@ function toggleThinker(thinker, cardElement) {
         // Deselect
         state.selectedThinkers.splice(index, 1);
         cardElement.classList.remove('selected');
+        document.getElementById('seat-quote').textContent = '';
         cardElement.setAttribute('aria-pressed', 'false');
         
     } else {
@@ -386,6 +441,7 @@ function toggleThinker(thinker, cardElement) {
         if (state.selectedThinkers.length < CONFIG.MAX_THINKERS) {
             state.selectedThinkers.push(thinker);
             cardElement.classList.add('selected');
+            document.getElementById('seat-quote').textContent = cardElement.dataset.quote || '';
             cardElement.setAttribute('aria-pressed', 'true');
             
             // A full council convenes by itself (the seats close the arc: .seats.is-full);
@@ -957,6 +1013,7 @@ function createInsightChart(dimensions) {
         }
     });
 
+    window.insightChartInstance.dimensions = dimensions; // kept for a redraw in the other theme
     return window.insightChartInstance;
 }
 
@@ -1638,6 +1695,8 @@ function init() {
     initDebatePhase();
     initVerdictPhase();
     
+    initThemeToggle();
+
     // Initialize About modal
     initAboutModal();
     

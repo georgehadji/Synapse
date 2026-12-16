@@ -57,7 +57,7 @@ const CONFIG = {
         },
     },
     // localStorage keys of the other settings (the provider keys are in PROVIDERS[...].storage).
-    STORAGE: { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', lang: 'selectedLang' },
+    STORAGE: { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', lang: 'selectedLang', theme: 'synapse_theme' },
     // Linked from the page footer, the About box and the PDF footer.
     CREDIT: { name: 'Polytonik', url: 'https://polytonik.co/el/?utm_source=tourkikanea&utm_medium=footer&utm_campaign=polytonik&utm_content=site-credit' }, // design and development credit: footer, About, PDF, print
     MIN_THINKERS: 3,

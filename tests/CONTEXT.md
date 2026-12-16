@@ -8,7 +8,7 @@ One job: check Synapse without a real OpenAI key or paid calls.
 
 ## Process
 1. `node tests/engine.test.js` — pure logic in `engine.js`; prints `all passed` or the failing test, and exits 1 on a failure. GitHub runs it on every push and pull request (`.github/workflows/tests.yml`).
-2. Browser check: serve the repo (`python -m http.server 8000`), run `localStorage.setItem(CONFIG.PROVIDERS.openai.storage.key, 'mock-key')` in the page console (for OpenRouter also `localStorage.setItem(CONFIG.STORAGE.provider, 'openrouter')` and `localStorage.setItem(CONFIG.PROVIDERS.openrouter.storage.key, 'mock-key')`), then run `tests/mock-fetch.js` in the page console. `__mock.mode` selects a scenario; the modes are listed at the top of the file. Remove the mock key afterwards.
+2. Browser check: serve the repo (`python -m http.server 8000`), run `localStorage.setItem(CONFIG.PROVIDERS.openai.storage.key, 'mock-key')` in the page console (for OpenRouter also `localStorage.setItem(CONFIG.STORAGE.provider, 'openrouter')` and `localStorage.setItem(CONFIG.PROVIDERS.openrouter.storage.key, 'mock-key')`), then run `tests/mock-fetch.js` in the page console. `__mock.mode` selects a scenario; the modes are listed at the top of the file. Remove the mock key afterwards. The local server sends none of the headers in `vercel.json`: to check the Content-Security-Policy, serve a temporary copy of `index.html` with the policy as a `<meta http-equiv>` (all but `frame-ancestors`) and `tests/mock-fetch.js` as a `<script>` before `roster.js` (the policy blocks running it from the console with `eval`), then delete the copy.
 
 ## Outputs
 - Pass or fail in the console. Nothing is written to disk.

@@ -6,21 +6,32 @@
 
 @layer app { /* every screen rule; contents not indented, closes before the print layer */
 
+:root[data-theme="light"] {
+    color-scheme: light;
+}
+
+:root[data-theme="dark"] {
+    color-scheme: dark;
+}
+
 :root {
-    color-scheme: light; /* native controls and popups render light */
-    /* Palette: the ledger. Stone ground, white sheets, ink, and one hue for what happens now */
-    --ground: #f4f3f1;    /* the page: pale stone, one level off white */
-    --surface: #ffffff;   /* sheets: question, roster, script, verdict, modals */
-    --raised: #eeeeee;    /* segmented track, secondary pill, selected row */
-    --border: #e6e6e6;    /* sheet edges */
-    --rule: #f0f0f0;      /* row rules inside a sheet */
-    --control: #949494;   /* control edges: 3:1 on white, so every field and button is findable */
-    --text: #0a0a0a;
-    --muted: #6b6b6b;     /* labels and meta: 4.9:1 on --ground, 5.3:1 on white */
-    --now: #1d5fbf;       /* the one hue: the speaking seat, consensus, the Insight Map */
-    --negative: #c4242a;  /* errors and the safety note */
-    --positive: #2e7d32;  /* copy done */
-    --on-accent: #ffffff; /* label on the near-black primary */
+    /* The device decides light or dark until the user picks one (theme.js sets data-theme);
+       native controls, scrollbars and light-dark() follow color-scheme */
+    color-scheme: light dark;
+    /* Palette: the ledger. Stone ground, white sheets, ink, and one hue for what happens now.
+       Each themed token is light-dark(<light>, <dark>); the dark theme is the ledger at night. */
+    --ground: light-dark(#f4f3f1, #111111);    /* the page: pale stone, one level off white */
+    --surface: light-dark(#ffffff, #1a1a1a);   /* sheets: question, roster, script, verdict, modals */
+    --raised: light-dark(#eeeeee, #262626);    /* segmented track, secondary pill, selected row */
+    --border: light-dark(#e6e6e6, #2e2e2e);    /* sheet edges */
+    --rule: light-dark(#f0f0f0, #222222);      /* row rules inside a sheet */
+    --control: light-dark(#949494, #6b6b6b);   /* control edges: 3:1 on white, so every field and button is findable */
+    --text: light-dark(#0a0a0a, #ececec);
+    --muted: light-dark(#6b6b6b, #9a9a9a);     /* labels and meta: 4.9:1 on --ground, 5.3:1 on white */
+    --now: light-dark(#1d5fbf, #6ea8fe);       /* the one hue: the speaking seat, consensus, the Insight Map */
+    --negative: light-dark(#c4242a, #ff7a73);  /* errors and the safety note */
+    --positive: light-dark(#2e7d32, #6cc579);  /* copy done */
+    --on-accent: light-dark(#ffffff, #111111); /* label on the near-black primary */
     --bg-primary: var(--ground);
     --bg-secondary: var(--ground);
     --bg-elevated: var(--surface);
@@ -31,16 +42,16 @@
     --text-muted: var(--muted);
     --touch-target: 44px; /* minimum tap size */
     --touch-target-narrow: 32px; /* EN/GR width, so the 320px header fits */
-    --accent: #141414; /* near-black: the one primary action, focus, the logo */
+    --accent: light-dark(#141414, #ececec); /* near-black: the one primary action, focus, the logo */
     --accent-glow: color-mix(in srgb, var(--accent) 12%, transparent);
     --accent-tint: color-mix(in srgb, var(--accent) 5%, transparent);
-    --accent-secondary: #3a3a3a; /* primary button hover, the logo's second stop */
+    --accent-secondary: light-dark(#3a3a3a, #cfcfcf); /* primary button hover, the logo's second stop */
     --focus-outline: 2px solid var(--now); /* an outline, not a box-shadow: forced-colour modes keep it */
     --focus-offset: 2px;
     --error: var(--negative);
     --success: var(--positive);
     --overlay-faint: color-mix(in srgb, var(--text) 4%, transparent);
-    --backdrop: color-mix(in srgb, var(--text) 30%, transparent); /* behind both modals */
+    --backdrop: light-dark(color-mix(in srgb, black 30%, transparent), color-mix(in srgb, black 60%, transparent)); /* behind both modals */
     --modal-shadow: 0 24px 64px color-mix(in srgb, black 16%, transparent);
     --scrollbar-thumb: color-mix(in srgb, var(--muted) 35%, transparent);
     --scrollbar-thumb-hover: color-mix(in srgb, var(--muted) 60%, transparent);
@@ -149,6 +160,49 @@ body {
     opacity: 0;
 }
 
+/* Skip link: the first Tab stop, off screen until it has focus */
+.skip-link {
+    position: absolute;
+    inset: var(--space-2) auto auto 50%;
+    translate: -50% 0; /* centred over the header: it covers no control */
+    z-index: 10002;
+    padding: var(--space-2) var(--space-4);
+    background: var(--accent);
+    color: var(--on-accent);
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+    text-decoration: none;
+}
+
+.skip-link:not(:focus-visible) {
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.skip-link:focus-visible {
+    /* shown only while focused */
+    clip-path: none;
+}
+
+/* The skip link's target takes focus without a ring: it is a region, not a control */
+#main:focus {
+    outline: none;
+}
+
+/* Read by screen readers, not shown */
+.visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
 /* ============================================
    Header
    ============================================ */
@@ -241,6 +295,13 @@ body {
     display: none;
 }
 
+/* Narrow phones: four header controls leave no room for the word; the logo stays (its button keeps the name) */
+@media (width < 400px) {
+    .logo-container .title {
+        display: none;
+    }
+}
+
 
 /* ============================================
    Main Content
@@ -291,8 +352,9 @@ body {
 }
 
 #question-phase.active {
+    /* A short form: it sits in the middle of the screen, not on top of an empty one */
     align-items: center;
-    justify-content: flex-start;
+    justify-content: safe center;
     padding-top: var(--space-6);
 }
 
@@ -401,7 +463,10 @@ body {
     font-size: var(--fs-lg);
     line-height: 1.5;
     resize: vertical;
-    min-height: 12rem;
+    /* Sized to a question, not a page: it grows with the text up to half the screen */
+    field-sizing: content;
+    min-height: 8rem;
+    max-height: 50dvh;
     transition: var(--transition-magic);
     width: 100%;
 }
@@ -598,6 +663,7 @@ body {
     display: grid;
     grid-template-columns: 0.625rem minmax(0, 1fr) auto;
     grid-template-areas: "dot name era" ". field field" ". living living";
+    position: relative; /* anchors .thinker-quote */
     column-gap: var(--space-3);
     align-items: baseline;
     padding: var(--space-3) var(--space-2);
@@ -609,6 +675,53 @@ body {
     cursor: pointer;
     font-family: var(--font-sans);
     transition: var(--transition-magic);
+}
+
+/* The sourced quote: a small sheet under the row on hover and keyboard focus (Escape hides it) */
+.thinker-quote {
+    position: absolute;
+    inset: 100% 0 auto auto;
+    z-index: 20;
+    width: min(22rem, 100%);
+    margin-top: var(--space-1);
+    padding: var(--space-3) var(--space-4);
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    box-shadow: 0 8px 24px color-mix(in srgb, black 10%, transparent); /* it floats */
+    color: var(--text-primary);
+    font-size: var(--fs-sm);
+    font-weight: 400;
+    line-height: 1.5;
+    text-align: left;
+    opacity: 0;
+    visibility: hidden;
+    pointer-events: none;
+    transition: var(--transition-magic), visibility var(--dur-fast);
+}
+
+@media (hover: hover) {
+    .thinker-card:hover:not(.quote-dismissed) .thinker-quote {
+        opacity: 1;
+        visibility: visible;
+    }
+}
+
+.thinker-card:focus-visible:not(.quote-dismissed) .thinker-quote {
+    opacity: 1;
+    visibility: visible;
+}
+
+/* Under the seats: the quote of the thinker just picked */
+.seat-quote {
+    min-height: 1.5em;
+    margin: 0;
+    font-size: var(--fs-sm);
+    color: var(--text-secondary);
+    text-align: center;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
 }
 
 .thinker-card:hover {
@@ -1581,6 +1694,38 @@ body {
     line-height: 1;
 }
 
+/* Theme toggle: the moon switches to dark, the sun to light. With no choice saved it follows the device. */
+.theme-toggle .icon-sun {
+    display: none;
+}
+
+:root[data-theme="dark"] .theme-toggle .icon-sun {
+    display: block;
+}
+
+/* logo.svg is an <img>, so it cannot read --accent: in dark, invert its near-black ink to near-white */
+:root[data-theme="dark"] :is(.logo-img, .about-logo-img) {
+    filter: invert(1);
+}
+
+:root[data-theme="dark"] .theme-toggle .icon-moon {
+    display: none;
+}
+
+@media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) .theme-toggle .icon-sun {
+        display: block;
+    }
+
+    :root:not([data-theme="light"]) .theme-toggle .icon-moon {
+        display: none;
+    }
+
+    :root:not([data-theme="light"]) :is(.logo-img, .about-logo-img) {
+        filter: invert(1);
+    }
+}
+
 .link-text {
     display: inline-block;
     position: absolute;
@@ -1636,33 +1781,43 @@ body {
 
 
 /* About Modal */
-.about-modal {
+.about-modal,
+.settings-modal {
+    /* A native <dialog> (showModal): the browser moves focus in, makes the page inert and closes on Escape.
+       The dialog is the full-screen frame, its sheet the -content child; a click on the frame closes it. */
     position: fixed;
     inset: 0;
-    z-index: 10000;
+    width: 100%;
+    height: 100%;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
     display: none;
     align-items: center;
     justify-content: center;
     opacity: 0;
-    /* display is discrete: allow-discrete keeps the modal in the page while it fades out */
-    transition: opacity var(--dur-screen) var(--ease-out), display var(--dur-screen) allow-discrete;
-    pointer-events: none;
+    /* display and overlay are discrete: allow-discrete keeps the dialog in the top layer while it fades out */
+    transition: opacity var(--dur-screen) var(--ease-out), display var(--dur-screen) allow-discrete, overlay var(--dur-screen) allow-discrete;
 }
 
-.about-modal.active {
+.about-modal[open],
+.settings-modal[open] {
     display: flex;
     opacity: 1;
-    pointer-events: auto;
 }
 
-.about-modal-backdrop {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
+.about-modal::backdrop,
+.settings-modal::backdrop {
     background: var(--backdrop);
-    z-index: -1;
+}
+
+/* The page behind an open dialog does not scroll */
+body:has(dialog[open]) {
+    overflow: hidden;
 }
 
 .about-modal-content {
@@ -1716,7 +1871,7 @@ body {
     scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
-.about-modal.active .about-modal-content {
+.about-modal[open] .about-modal-content {
     transform: translateY(0) scale(1);
     opacity: 1;
 }
@@ -1882,6 +2037,10 @@ body {
 }
 
 .info-icon {
+    /* A button now: the circle stays 1.25rem, the ::after below gives it a 44px hit area */
+    position: relative;
+    padding: 0;
+    font-family: inherit;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -1902,8 +2061,20 @@ body {
     background: var(--accent-glow);
 }
 
+.info-icon::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    translate: -50% -50%;
+}
+
 .privacy-tooltip {
     position: absolute;
+    margin-block-end: 0;
+    font-weight: 400;
+    text-align: left;
     top: 100%;
     left: 0;
     margin-top: 0.5rem;
@@ -1924,7 +2095,7 @@ body {
     pointer-events: none;
 }
 
-.settings-label:hover .privacy-tooltip,
+.info-icon[aria-expanded="true"] + .privacy-tooltip,
 .info-icon:hover + .privacy-tooltip,
 .privacy-tooltip:hover {
     opacity: 1;
@@ -2104,35 +2275,6 @@ body {
    Settings Modal
    ============================================ */
 
-.settings-modal {
-    position: fixed;
-    inset: 0;
-    z-index: 10000;
-    display: none;
-    align-items: center;
-    justify-content: center;
-    opacity: 0;
-    /* display is discrete: allow-discrete keeps the modal in the page while it fades out */
-    transition: opacity var(--dur-screen) var(--ease-out), display var(--dur-screen) allow-discrete;
-    pointer-events: none;
-}
-
-.settings-modal.active {
-    display: flex;
-    opacity: 1;
-    pointer-events: auto;
-}
-
-.settings-modal-backdrop {
-    position: fixed;
-    top: 0;
-    left: 0;
-    width: 100%;
-    height: 100%;
-    background: var(--backdrop);
-    z-index: -1;
-}
-
 .settings-modal-content {
     position: relative;
     background: var(--bg-glass);
@@ -2165,20 +2307,20 @@ body {
     scrollbar-width: none;
 }
 
-.settings-modal.active .settings-modal-content {
+.settings-modal[open] .settings-modal-content {
     transform: translateY(0) scale(1);
     opacity: 1;
 }
 
 /* Modals enter from display: none, so their first frame is set here; closing reverses the transition */
 @starting-style {
-    .about-modal.active,
-    .settings-modal.active {
+    .about-modal[open],
+    .settings-modal[open] {
         opacity: 0;
     }
 
-    .about-modal.active .about-modal-content,
-    .settings-modal.active .settings-modal-content {
+    .about-modal[open] .about-modal-content,
+    .settings-modal[open] .settings-modal-content {
         opacity: 0;
         transform: translateY(8px) scale(0.98);
     }
@@ -2276,12 +2418,6 @@ body {
 
     .debate-message {
         grid-template-columns: 11rem minmax(0, 1fr);
-    }
-
-    #question-input {
-        /* The composer fills the first screen it answers, on tall tablets too */
-        min-height: max(20rem, 50vh);
-        min-height: max(20rem, 50dvh);
     }
 
 }
@@ -2547,6 +2683,15 @@ h1, h2, h3, h4 {
    where JS sets the same property inline (display): inline styles beat every layer. */
 @layer print {
 @media print {
+    /* Paper is light, whatever the screen theme (the print layer wins over the app layer) */
+    :root {
+        color-scheme: light;
+    }
+
+    :is(.logo-img, .about-logo-img) {
+        filter: none;
+    }
+
     * {
         background: #ffffff;
         color: #000000;

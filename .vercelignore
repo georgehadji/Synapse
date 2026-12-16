@@ -1,0 +1,10 @@
+# Only the app's own files are deployed: notes, plans, tests and evals stay in the repo.
+changes/
+map/
+tests/
+evals/
+_archive/
+.github/
+.taste-skill/
+*.md
+api key.txt

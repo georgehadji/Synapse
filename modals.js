@@ -4,55 +4,17 @@
    init() in app.js wires them up.
    ============================================ */
 
+// A <dialog> opened with showModal(): the browser moves focus in, makes the page inert, closes on
+// Escape and gives focus back to the opening button. A click on the frame around the sheet closes it too.
+function wireDialog(dialog, openBtn, closeBtn) {
+    if (!dialog) return;
+    openBtn?.addEventListener('click', () => dialog.showModal());
+    closeBtn?.addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+}
+
 function initAboutModal() {
-    // Open modal function
-    function openAboutModal() {
-        if (elements.aboutModal) {
-            // Show modal
-            elements.aboutModal.classList.add('active');
-            // Prevent body scroll when modal is open
-            document.body.style.overflow = 'hidden';
-        }
-    }
-    
-    // Close modal function
-    function closeAboutModal() {
-        if (elements.aboutModal) {
-            elements.aboutModal.classList.remove('active');
-            // Restore body scroll
-            document.body.style.overflow = '';
-        }
-    }
-    
-    // Consolidated event listeners for About modal
-    [elements.aboutBtn].forEach(btn => {
-        if (btn) {
-            btn.addEventListener('click', openAboutModal);
-        }
-    });
-    
-    if (elements.aboutClose) {
-        elements.aboutClose.addEventListener('click', closeAboutModal);
-    }
-    
-    // Close on backdrop click
-    if (elements.aboutModal) {
-        const backdrop = elements.aboutModal.querySelector('.about-modal-backdrop');
-        if (backdrop) {
-            backdrop.addEventListener('click', (e) => {
-                if (e.target === backdrop) {
-                    closeAboutModal();
-                }
-            });
-        }
-    }
-    
-    // Close on Escape key
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && elements.aboutModal?.classList.contains('active')) {
-            closeAboutModal();
-        }
-    });
+    wireDialog(elements.aboutModal, elements.aboutBtn, elements.aboutClose);
 }
 
 // ============================================
@@ -118,14 +80,10 @@ function initSettingsModal() {
         }
     }
 
-    // Open settings modal
-    function openSettingsModal() {
-        if (elements.settingsModal) {
-            elements.settingsModal.classList.add('active');
-            document.body.style.overflow = 'hidden';
-            loadProviderFields();
-            if (deeperInput) deeperInput.checked = getDebateMode() === 'turns';
-        }
+    // Each opening shows the current provider's fields
+    function loadSettingsFields() {
+        loadProviderFields();
+        if (deeperInput) deeperInput.checked = getDebateMode() === 'turns';
     }
 
     // Switches the stored provider and reloads its fields. Returns false if it could not be saved.
@@ -192,43 +150,21 @@ function initSettingsModal() {
     }
     if (modelInput) modelInput.addEventListener('change', saveModel);
     
-    // Close settings modal
-    function closeSettingsModal() {
-        saveModel();
-        if (elements.settingsModal) {
-            elements.settingsModal.classList.remove('active');
-            document.body.style.overflow = '';
-        }
-    }
-    
-    // Event listeners for opening modal
-    [elements.apiKeyBtn].forEach(btn => {
-        if (btn) {
-            btn.addEventListener('click', openSettingsModal);
-        }
-    });
-    
-    // Close button
-    if (elements.settingsClose) {
-        elements.settingsClose.addEventListener('click', closeSettingsModal);
-    }
-    
-    // Close on backdrop click
-    if (elements.settingsModal) {
-        const backdrop = elements.settingsModal.querySelector('.settings-modal-backdrop');
-        if (backdrop) {
-            backdrop.addEventListener('click', (e) => {
-                if (e.target === backdrop) {
-                    closeSettingsModal();
-                }
-            });
-        }
-    }
-    
-    // Close on Escape key
-    document.addEventListener('keydown', (e) => {
-        if (e.key === 'Escape' && elements.settingsModal?.classList.contains('active')) {
-            closeSettingsModal();
+    // Every way out (button, frame, Escape) ends in the dialog's close event, so the model is always kept
+    elements.apiKeyBtn?.addEventListener('click', loadSettingsFields);
+    wireDialog(elements.settingsModal, elements.apiKeyBtn, elements.settingsClose);
+    elements.settingsModal?.addEventListener('close', saveModel);
+
+    // The privacy note: a disclosure. Click or Enter toggles it, hover shows it; Escape closes it
+    // before it closes the dialog, and so does focus leaving the button.
+    const privacyBtn = document.getElementById('privacy-info-icon');
+    const setPrivacy = (open) => privacyBtn?.setAttribute('aria-expanded', String(open));
+    privacyBtn?.addEventListener('click', () => setPrivacy(privacyBtn.getAttribute('aria-expanded') !== 'true'));
+    privacyBtn?.addEventListener('blur', () => setPrivacy(false));
+    elements.settingsModal?.addEventListener('cancel', (e) => {
+        if (privacyBtn?.getAttribute('aria-expanded') === 'true') {
+            e.preventDefault();
+            setPrivacy(false);
         }
     });
     
