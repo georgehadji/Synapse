@@ -1,6 +1,6 @@
 ---
 status: done   # planned | approved | done
-commits: [a9cf842]
+commits: [a9cf842, b02fb39]
 ---
 
 # One home per fact (SSOT)
