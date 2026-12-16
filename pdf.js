@@ -40,17 +40,10 @@ function exportToPDF(event) {
         let chartImage = '';
         if (window.insightChartInstance && window.insightChartInstance.canvas) {
             try {
-                // Get the canvas element directly
-                const canvas = window.insightChartInstance.canvas;
-                chartImage = canvas.toDataURL('image/png');
-                } catch (e) {
-                    // Fallback to Chart.js method
-                    try {
-                        chartImage = window.insightChartInstance.toBase64Image();
-                    } catch (e2) {
-                        // Chart export failed - continue without image
-                    }
-                }
+                chartImage = window.insightChartInstance.canvas.toDataURL('image/png');
+            } catch (e) {
+                // Chart export failed - continue without image
+            }
         }
         
         // logo.svg is the only copy of the logo; the print step below waits for it to load.
@@ -318,35 +311,12 @@ function exportToPDF(event) {
         
         printWindow.document.close();
         
-        // Wait for document to fully render and logo image to load, then print
+        // Print once the document has rendered and the logo has loaded (or failed to).
+        const print = () => setTimeout(() => printWindow.print(), 500);
         const waitForLogoAndPrint = () => {
             const logoImg = printWindow.document.querySelector('.pdf-logo');
-            if (logoImg) {
-                if (logoImg.complete) {
-                    // Image already loaded (base64 should be instant)
-                    setTimeout(() => {
-                        printWindow.print();
-                    }, 500);
-                } else {
-                    // Wait for image to load
-                    logoImg.onload = () => {
-                        setTimeout(() => {
-                            printWindow.print();
-                        }, 500);
-                    };
-                    logoImg.onerror = () => {
-                        // If image fails, print anyway after delay
-                        setTimeout(() => {
-                            printWindow.print();
-                        }, 500);
-                    };
-                }
-            } else {
-                // No logo found, print anyway
-                setTimeout(() => {
-                    printWindow.print();
-                }, 500);
-            }
+            if (!logoImg || logoImg.complete) print();
+            else logoImg.onload = logoImg.onerror = print;
         };
         
         // Exactly one of the two, or the dialog can open twice.

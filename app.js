@@ -37,15 +37,6 @@ function setLanguage(lang) {
     updatePauseButton();
     updateSelectionCounter();
     renderEra();
-
-    // Update privacy tooltip text
-    const privacyTooltip = document.getElementById('privacy-tooltip');
-    if (privacyTooltip) {
-        const tooltipSpan = privacyTooltip.querySelector('span[data-i18n="privacyTooltip"]');
-        if (tooltipSpan && translations[lang] && translations[lang].privacyTooltip) {
-            tooltipSpan.textContent = translations[lang].privacyTooltip;
-        }
-    }
 }
 
 // THINKERS (the roster) lives in roster.js. Each id has a --color-<id> in style.css.
@@ -104,10 +95,7 @@ function cancelRun() {
 
 const elements = {
     // Phases
-    questionPhase: document.getElementById('question-phase'),
     selectionPhase: document.getElementById('selection-phase'),
-    debatePhase: document.getElementById('debate-phase'),
-    verdictPhase: document.getElementById('verdict-phase'),
     
     // Question Phase
     questionInput: document.getElementById('question-input'),
@@ -127,7 +115,6 @@ const elements = {
     
     // Verdict Phase
     verdictContent: document.getElementById('verdict-content'),
-    verdictExport: document.getElementById('verdict-export'),
     logoHome: document.getElementById('logo-home'),
     
     // Footer
@@ -279,25 +266,9 @@ async function waitForResume(signal) {
 // Phase Management
 // ============================================
 
+// Shows `<name>-phase` and hides every other <section class="phase">.
 function showPhase(phaseName) {
-    // Hide all phases
-    elements.questionPhase.classList.remove('active');
-    elements.selectionPhase.classList.remove('active');
-    elements.debatePhase.classList.remove('active');
-    elements.verdictPhase.classList.remove('active');
-    
-    // Show target phase
-    const phaseMap = {
-        'question': elements.questionPhase,
-        'selection': elements.selectionPhase,
-        'debate': elements.debatePhase,
-        'verdict': elements.verdictPhase,
-        'brainstorm': document.getElementById('brainstorm-phase'),
-    };
-    
-    if (phaseMap[phaseName]) {
-        phaseMap[phaseName].classList.add('active');
-    }
+    document.querySelectorAll('.phase').forEach(p => p.classList.toggle('active', p.id === `${phaseName}-phase`));
 }
 
 // ============================================
@@ -627,12 +598,7 @@ async function startDebate() {
         // A cancelled run (Back, Change Council, New Inquiry) ends silently.
         if (error.name === 'AbortError' || signal.aborted) return;
         run.status = 'error';
-        elements.arena.innerHTML += `
-            <div class="debate-message is-error" role="alert">
-                <div class="debate-speaker">${tr('error_label')}</div>
-                <div class="debate-text">${escapeHtml(errorMessage(error))}</div>
-            </div>
-        `;
+        elements.arena.appendChild(errorBox(error));
     }
 }
 
@@ -1033,6 +999,14 @@ function el(tag, className, text) {
     return node;
 }
 
+// The alert a failed run leaves (debate arena, brainstorm phase).
+function errorBox(error, lang = currentLang) {
+    const box = el('div', 'debate-message is-error');
+    box.setAttribute('role', 'alert');
+    box.append(el('div', 'debate-speaker', tr('error_label', lang)), el('div', 'debate-text', errorMessage(error)));
+    return box;
+}
+
 // Writes the verdict phase from requestVerdict()'s result. With a checked verdict: sections,
 // safety callout, agreement meter and Insight Map. Without one: the raw reply and a note,
 // and no scores at all (nothing is shown that the model did not produce).
@@ -1215,37 +1189,9 @@ function resetApp() {
         // UI Restoration
         // ============================================
         
-        // 1. Clear selection styling from all thinker cards
-        const allThinkerCards = document.querySelectorAll('.thinker-card');
-        allThinkerCards.forEach(card => {
-            card.classList.remove('selected');
-            card.style.transform = '';
-            card.style.boxShadow = '';
-            card.style.animation = '';
-            card.style.opacity = '1';
-        });
-        
         // 2. Remove pulse animation from grid
         if (elements.thinkersGrid) {
             elements.thinkersGrid.classList.remove('magic-start-pulse');
-        }
-        
-        // 3. Reset Analyze button visibility and state
-        if (elements.selectionProceed) {
-            elements.selectionProceed.style.opacity = '1';
-            elements.selectionProceed.style.transform = 'translateY(0)';
-            elements.selectionProceed.style.pointerEvents = 'auto';
-            elements.selectionProceed.disabled = true;
-        }
-        
-        // 4. Hide Arena/Analysis section
-        if (elements.debatePhase) {
-            elements.debatePhase.style.display = ''; // visibility comes from .phase.active
-        }
-        
-        // 5. Hide Verdict section
-        if (elements.verdictPhase) {
-            elements.verdictPhase.style.display = ''; // visibility comes from .phase.active
         }
         
         // 6. Hide verdict actions (Export PDF and New Inquiry buttons)
@@ -1267,45 +1213,17 @@ function resetApp() {
             analyticalDimensions.style.transform = 'translateY(20px)';
         }
         
-        // 9. Show selection grid and input area
-        if (elements.questionPhase) {
-            elements.questionPhase.style.display = ''; // visibility comes from .phase.active
-        }
-        if (elements.selectionPhase) {
-            elements.selectionPhase.style.display = ''; // visibility comes from .phase.active
-        }
-        
         restoreSelectionView();
 
-        const thinkersGrid = document.querySelector('.thinkers-grid');
-        if (thinkersGrid) {
-            thinkersGrid.style.display = 'grid';
-        }
-        
-        // 10. Re-render thinkers to clear any visual state (also clears suggestions)
+        // 10. Redraw the cards (clears selection) and reset the Analyze button
         renderThinkers();
         updateSelectionCounter();
 
         // 12. Reset era display
         setEra('');
         
-        // 13. Reset Consensus Bar
+        // 13. Reset the progress bar (fill, status text, percentage)
         updateConsensus(0);
-        if (elements.statusMessage) {
-            elements.statusMessage.textContent = tr('status_debating');
-        }
-        if (elements.consensusPercentage) {
-            elements.consensusPercentage.textContent = '0%';
-        }
-        
-        // Clear consensus bar fill
-        if (elements.consensusBar) {
-            const fillElement = elements.consensusBar.querySelector('.consensus-bar-fill');
-            if (fillElement) {
-                fillElement.style.width = '0%';
-            }
-            elements.consensusBar.classList.remove('complete');
-        }
         
         // 14. Destroy chart if it exists
         if (window.insightChartInstance) {
@@ -1561,11 +1479,7 @@ async function startBrainstorm() {
         run.status = 'error';
         status.textContent = '';
         document.getElementById('brainstorm-actions').hidden = false;
-        const box = el('div', 'debate-message is-error');
-        box.setAttribute('role', 'alert');
-        box.append(el('div', 'debate-speaker', tr('error_label', lang)),
-            el('div', 'debate-text', errorMessage(error)));
-        grid.before(box);
+        grid.before(errorBox(error, lang));
     }
 }
 
