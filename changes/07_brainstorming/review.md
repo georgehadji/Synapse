@@ -1,6 +1,6 @@
 # Review: Brainstorm mode
 
-Review of the uncommitted working tree after implementation (self-review against the plan, the tests and the mock browser check). Outcome is filled in after the fixes: `fixed`, `skipped` (with the reason) or `no_change_needed`.
+Review of the working tree before commit d39d170, after implementation (self-review against the plan, the tests and the mock browser check). Outcome is filled in after the fixes: `fixed`, `skipped` (with the reason) or `no_change_needed`.
 
 Checked: `node tests/engine.test.js` (10 new tests, all pass; one caught a real bug during implementation: a nameless theme still claimed its ids, fixed before this review). Mock browser check on localhost, OpenAI provider: brainstorm with 3 thinkers (4 requests: 3 idea + 1 converge, `response_format` sent, 12 cards, 3 rare badges, shortlist of one idea per thinker, themes, Copy), 5 thinkers via Magic Start (20 cards), `ideasfail` (one thinker shown as failed, map built from 8 ideas), `badmap` (2 converge attempts, ideas listed with the note), `401` (every thinker fails, the API error is shown), Greek labels, mode switch label/placeholder in both languages, 375px layout of the switch, logo during generation (asks, aborts all 3 requests, resets to Decide), Decide mode after a brainstorm (debate + verdict, verdict Copy button present). No console errors. Not checked: OpenRouter in the browser (requests go through the unchanged `openaiText()`), any live call.
 

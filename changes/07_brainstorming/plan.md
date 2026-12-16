@@ -1,6 +1,6 @@
 ---
 status: done   # planned | approved | done
-commits: []
+commits: [d39d170]
 ---
 
 # Brainstorm mode
