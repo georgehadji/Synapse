@@ -902,9 +902,10 @@ test('withoutRejectedParam: OpenRouter "no endpoints" drops response_format; cla
     assert.equal(classifyHttpError(402, { error: { message: 'Insufficient credits' } }), 'quota');
 });
 
-test('config: both providers complete; the OpenRouter list is vendor/name, unique, with its default', () => {
+test('config: every provider complete; the OpenRouter list is vendor/name, unique, with its default', () => {
     for (const [id, p] of Object.entries(CONFIG.PROVIDERS)) {
-        for (const k of ['name', 'url', 'model']) assert.ok(p[k], `${id}.${k}`);
+        for (const k of ['name', 'model']) assert.ok(p[k], `${id}.${k}`);
+        assert.ok(p.url || p.storage.address, `${id}: a URL, or an address set in Settings`);
         assert.ok(p.storage.key && p.storage.model, `${id}.storage`);
         assert.ok(p.models.includes(p.model), `${id} default in its list`);
         assert.equal(new Set(p.models).size, p.models.length, `${id} no duplicates`);
@@ -1062,7 +1063,8 @@ test('config: both providers complete; the OpenRouter list is vendor/name, uniqu
 
     test('localEndpoint: only a server on this computer', () => {
         const url = 'http://localhost:3001/v1/chat/completions';
-        for (const a of ['http://localhost:3001', 'http://localhost:3001/', 'http://localhost:3001/v1', ' HTTP://LOCALHOST:3001/v1/ ']) {
+        for (const a of ['http://localhost:3001', 'http://localhost:3001/', 'http://localhost:3001/v1', ' HTTP://LOCALHOST:3001/v1/ ',
+            'localhost:3001', 'http://localhost:3001/v1/chat/completions']) {
             assert.equal(E.localEndpoint(a), url, a);
         }
         assert.equal(E.localEndpoint('http://127.0.0.1:31415'), 'http://127.0.0.1:31415/v1/chat/completions');
@@ -1071,8 +1073,8 @@ test('config: both providers complete; the OpenRouter list is vendor/name, uniqu
             assert.equal(E.localEndpoint(a), null, String(a));
         }
         for (const p of Object.values(CONFIG.PROVIDERS).filter(p => p.storage.address)) {
-            assert.equal(E.localEndpoint(new URL(p.url).origin), p.url, 'the default address passes its own check');
-            for (const a of p.addresses) assert.ok(E.localEndpoint(a), a);
+            assert.equal(p.url, undefined, 'no default address: the key never goes to a guessed port');
+            assert.ok(p.addresses.length && p.addresses.every(a => E.localEndpoint(a)), 'suggested addresses pass the check');
         }
     });
 
@@ -1126,7 +1128,7 @@ test('config: both providers complete; the OpenRouter list is vendor/name, uniqu
         // A source is an origin, or `scheme://host:*` for any port on that host
         const allows = (sources, url) => sources.some(s => s === url.origin || s === `${url.protocol}//${url.hostname}:*`);
         for (const p of Object.values(CONFIG.PROVIDERS)) {
-            assert.ok(allows(csp['connect-src'], new URL(p.url)), p.url + ' is in connect-src');
+            if (p.url) assert.ok(allows(csp['connect-src'], new URL(p.url)), p.url + ' is in connect-src');
             for (const a of p.addresses || []) assert.ok(allows(csp['connect-src'], new URL(a)), a + ' is in connect-src');
         }
         const html = read('index.html');

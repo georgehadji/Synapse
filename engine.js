@@ -84,11 +84,11 @@ function requestBody({ model, messages, schema, maxTokens, temperature }, provid
     };
 }
 
-// The chat URL of a server on this computer, from the address typed in Settings
-// ("http://localhost:3001", with or without a trailing slash or /v1), or null for any other address:
+// The chat URL of a server on this computer, from the address typed in Settings ("http://localhost:3001";
+// the scheme may be left out, and /v1 or the full /v1/chat/completions path may follow), or null for any other address:
 // the site's Content-Security-Policy lets the page reach only localhost and 127.0.0.1.
 function localEndpoint(address) {
-    const match = /^http:\/\/(localhost|127\.0\.0\.1):(\d{1,5})(\/v1)?\/?$/i.exec(String(address || '').trim());
+    const match = /^(?:http:\/\/)?(localhost|127\.0\.0\.1):(\d{1,5})(\/v1(\/chat\/completions)?)?\/?$/i.exec(String(address || '').trim());
     if (!match || Number(match[2]) < 1 || Number(match[2]) > 65535) return null;
     return `http://${match[1].toLowerCase()}:${Number(match[2])}/v1/chat/completions`;
 }

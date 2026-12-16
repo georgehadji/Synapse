@@ -28,3 +28,17 @@ The owner accepted every finding as it stands.
 | 2 | Medium | Default address | Port 3001 is already in use on this computer, so a FreeLLMAPI started with Docker's default would clash. The owner either runs FreeLLMAPI on another port (and types it in Settings) or uses the desktop app's `http://127.0.0.1:31415`.  | skipped: accepted by the owner. |
 | 3 | Minor | Key field | The key field's placeholder stays `sk-...`; FreeLLMAPI's key starts `freellmapi-`. Cosmetic.  | skipped: accepted by the owner. |
 | 4 | Minor | Errors | A server that answers but refuses the origin (CORS) and one that is not running give the same message; the browser does not tell them apart. The message names both causes.  | skipped: accepted by the owner. |
+
+## Code review (after aa68c4a)
+| # | Severity | Where | Finding | Outcome |
+|---|---|---|---|---|
+| 5 | Important | `api.js` errorMessage | A reply cut off mid-stream showed the "can't reach / DASHBOARD_ORIGINS" text. | fixed: only a fetch with no response raises the new `unreachable` code (for address providers); a broken stream keeps `network`. |
+| 6 | Important | `config.js` default address | With no address saved, the key and question went to whatever listened on `localhost:3001` (another program here). | fixed: no default (`url` removed for FreeLLMAPI); `getUrl()` is null and calls stop with `no_address` until one is saved; the eval needs `--address`. Supersedes finding 2. |
+| 7 | Important | `evals/socratic/run.js` | `auto` as dialogue and judge model made scores belong to no model. | fixed: with an address provider, `--model` and `--judge-model` must be model ids, not `auto`. |
+| 8 | Nit | `config.js` timeout | 90 s idle limit could cut FreeLLMAPI's failover. | fixed: `idleTimeoutMs: 180000` on the provider, used by `api.js`. |
+| 9 | Nit | Settings spacing | The address field lost the 0.75rem gap. | fixed: `#address-field:not([hidden])` is a flex column with the same gap (measured 20px, as Model and Provider). |
+| 10 | Nit | Copied values | Example address in both message strings; site URL in the map. | fixed: the message fills `{address}` from `addresses[0]`; the map points at the canonical URL in `index.html`. |
+| 11 | Nit | `localEndpoint()` | Full `/v1/chat/completions` path or no scheme was refused. | fixed: both accepted (tests added); the message names the `http://localhost` / `http://127.0.0.1` start. |
+| 12 | Nit | `vercel.json` connect-src | Every local port allowed. | skipped: the owner must be able to pick a free port (3001 is taken here); script-src still blocks injected script. |
+
+Checked: tests all pass; lint 0 FAIL, inspect 0 FAIL 0 WARN; browser: `no_address` message before an address is saved, `unreachable` with the address in EN and GR for a closed port, the generic network text for a stream cut without finish, `localhost:59999/v1/chat/completions` saved as `http://localhost:59999`, the invalid message names the example, a mock debate to the verdict through `http://127.0.0.1:31415`; eval refuses `auto` and a missing `--address`.

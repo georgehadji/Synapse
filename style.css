@@ -2275,6 +2275,13 @@ body:has(dialog[open]) {
     color: var(--negative);
 }
 
+/* The address field's wrapper keeps the spacing the other Settings fields get from .settings-content */
+#address-field:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
 /* ============================================
    Settings Modal
    ============================================ */

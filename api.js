@@ -17,11 +17,11 @@ function getModel(provider = getProvider()) {
     return (localStorage.getItem(p.storage.model) || '').trim() || p.model;
 }
 
-// Where the provider's calls go: the address saved in Settings for a server on this computer
-// (CONFIG.PROVIDERS[id].storage.address), else the provider's own URL.
+// Where the provider's calls go: its URL, or for a server on this computer (storage.address) the
+// address saved in Settings, null while none is saved.
 function getUrl(provider = getProvider()) {
     const p = CONFIG.PROVIDERS[provider];
-    return (p.storage.address && SynapseEngine.localEndpoint(localStorage.getItem(p.storage.address))) || p.url;
+    return p.storage.address ? SynapseEngine.localEndpoint(localStorage.getItem(p.storage.address)) : p.url;
 }
 
 function getApiKey(provider = getProvider()) {
@@ -52,12 +52,15 @@ class ApiError extends Error {
 // ('stop', 'length', ...), so a truncated reply is reported, not thrown.
 // `schema` ({ name, schema }) asks for strict JSON output where the model supports it.
 // Every request is bounded: it is abandoned with ApiError('timeout') when nothing arrives for
-// CONFIG.REQUEST_IDLE_TIMEOUT_MS, retried once after a 429 rate limit or a 5xx (honouring
+// CONFIG.REQUEST_IDLE_TIMEOUT_MS (or the provider's idleTimeoutMs), retried once after a 429 rate limit or a 5xx (honouring
 // Retry-After), and logged once to the console with model, outcome, time and token usage.
 async function* openaiStream({ messages, maxTokens, temperature, schema, signal, onFinish }) {
     const provider = getProvider();
     const apiKey = getApiKey(provider);
     if (!apiKey) throw new ApiError('no_key');
+    const url = getUrl(provider);
+    if (!url) throw new ApiError('no_address');
+    const idleMs = CONFIG.PROVIDERS[provider].idleTimeoutMs || CONFIG.REQUEST_IDLE_TIMEOUT_MS;
     const model = getModel(provider);
     const origin = provider === 'openrouter' && /^https?:/.test(location.protocol) ? location.origin : null;
     const extraHeaders = SynapseEngine.providerHeaders(provider, { title: CONFIG.PROVIDERS[provider].title, origin });
@@ -73,7 +76,7 @@ async function* openaiStream({ messages, maxTokens, temperature, schema, signal,
     let timedOut = false;
     const arm = () => {
         clearTimeout(timer);
-        timer = setTimeout(() => { timedOut = true; controller.abort(); }, CONFIG.REQUEST_IDLE_TIMEOUT_MS);
+        timer = setTimeout(() => { timedOut = true; controller.abort(); }, idleMs);
     };
     // An abort from the idle timer is a timeout; one from the caller stays an AbortError.
     const fail = (error, fallback) => {
@@ -99,7 +102,7 @@ async function* openaiStream({ messages, maxTokens, temperature, schema, signal,
         for (let attempt = 0; ; attempt++) {
             arm();
             try {
-                response = await fetch(getUrl(provider), {
+                response = await fetch(url, {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',
@@ -110,7 +113,8 @@ async function* openaiStream({ messages, maxTokens, temperature, schema, signal,
                     signal: controller.signal,
                 });
             } catch (error) {
-                throw fail(error, 'network');
+                // No response at all: for a server on this computer, not running or refusing this origin
+                throw fail(error, CONFIG.PROVIDERS[provider].storage.address ? 'unreachable' : 'network');
             }
             if (response.ok) break;
             const body = await response.json().catch(() => null);
@@ -187,13 +191,12 @@ async function openaiText(request) {
 
 function errorMessage(error) {
     if (error instanceof ApiError) {
-        // Error texts name the provider: "{provider}" becomes its name. A server on this computer that
-        // cannot be reached (not running, or refusing this site's origin) gets its own text with the address.
+        // Error texts name the provider ("{provider}") and, for a server on this computer, its address.
         const provider = getProvider();
-        const local = error.code === 'network' && CONFIG.PROVIDERS[provider].storage.address;
-        const base = tr(local ? 'error_network_local' : 'error_' + error.code)
+        const url = getUrl(provider);
+        const base = tr('error_' + error.code)
             .replace('{provider}', CONFIG.PROVIDERS[provider].name)
-            .replace('{address}', local ? new URL(getUrl(provider)).origin : '');
+            .replace('{address}', url ? new URL(url).origin : '');
         return error.code === 'unknown' && error.detail ? `${base} ${error.detail}` : base;
     }
     return error.message || tr('error_unknown');

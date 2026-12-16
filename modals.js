@@ -76,7 +76,7 @@ function initSettingsModal() {
         if (addressError) addressError.hidden = true;
         if (address && addressInput) {
             addressInput.value = localStorage.getItem(address) || '';
-            addressInput.placeholder = new URL(CONFIG.PROVIDERS[provider].url).origin;
+            addressInput.placeholder = CONFIG.PROVIDERS[provider].addresses[0];
             document.getElementById('address-options')?.replaceChildren(...CONFIG.PROVIDERS[provider].addresses.map(value => {
                 const option = document.createElement('option');
                 option.value = value;
@@ -156,7 +156,10 @@ function initSettingsModal() {
         const value = addressInput.value.trim();
         const endpoint = value ? SynapseEngine.localEndpoint(value) : '';
         if (endpoint === null) {
-            if (addressError) addressError.hidden = false;
+            if (addressError) {
+                addressError.textContent = tr('provider_address_invalid').replace('{address}', CONFIG.PROVIDERS[getProvider()].addresses[0]);
+                addressError.hidden = false;
+            }
             return;
         }
         if (addressError) addressError.hidden = true;

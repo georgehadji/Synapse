@@ -5,8 +5,8 @@
 //   node evals/socratic/run.js --dry-run
 //   OPENAI_API_KEY=... node evals/socratic/run.js --max-calls 270 --out changes/05_socratic-optimization/eval-baseline.md
 //   OPENROUTER_API_KEY=... node evals/socratic/run.js --provider openrouter --model anthropic/claude-sonnet-5 --max-calls 270
-//   FREELLMAPI_API_KEY=... node evals/socratic/run.js --provider freellmapi --max-calls 270   (free models, via a FreeLLMAPI
-//     server at its default address, http://localhost:3001)
+//   FREELLMAPI_API_KEY=... node evals/socratic/run.js --provider freellmapi --address http://127.0.0.1:31415 \
+//     --model <model id> --judge-model <model id> --max-calls 270   (free models through a FreeLLMAPI server; pinned, not auto)
 //
 // The key comes only from the provider's environment variable, never from a file.
 
@@ -30,7 +30,7 @@ const CALLS_PER_DIALOGUE = 2 * (E.SOCRATIC_MAX_ANSWERS + 1) + E.SOCRATIC_MAX_ANS
 // ---------- options ----------
 
 function parseArgs(argv) {
-    const opts = { dryRun: false, force: false, only: null, maxCalls: null, provider: 'openai', model: null, judgeModel: null, out: null };
+    const opts = { dryRun: false, force: false, only: null, maxCalls: null, provider: 'openai', model: null, judgeModel: null, address: null, out: null };
     const value = (i, flag) => {
         if (i + 1 >= argv.length) throw new Error(`${flag} needs a value`);
         return argv[i + 1];
@@ -45,6 +45,7 @@ function parseArgs(argv) {
         else if (a === '--model') opts.model = value(i++, a);
         else if (a === '--judge-model') opts.judgeModel = value(i++, a);
         else if (a === '--out') opts.out = value(i++, a);
+        else if (a === '--address') opts.address = value(i++, a);
         else throw new Error(`unknown option ${a}`);
     }
     if (!opts.dryRun && !(Number.isInteger(opts.maxCalls) && opts.maxCalls > 0)) {
@@ -262,6 +263,15 @@ async function main() {
     if (!scenarios.length) throw new Error('no scenario matches --only');
     const model = opts.model || cfg.model;
     const judgeModel = opts.judgeModel || model;
+    if (cfg.storage.address) {
+        // A router such as FreeLLMAPI picks a different model per call under "auto": the scores would
+        // belong to no model, so both must be pinned; and its address is never guessed.
+        if (/^auto(:|$)/i.test(model) || /^auto(:|$)/i.test(judgeModel)) {
+            throw new Error(`--provider ${opts.provider} needs --model and --judge-model set to model ids, not auto (auto picks a different model per call)`);
+        }
+        cfg.url = E.localEndpoint(opts.address);
+        if (!cfg.url && !opts.dryRun) throw new Error(`--provider ${opts.provider} needs --address, e.g. ${cfg.addresses[0]}`);
+    }
 
     if (opts.dryRun) {
         const calls = scenarios.length * CALLS_PER_DIALOGUE;

@@ -56,14 +56,15 @@ const CONFIG = {
         ],
         },
         // A FreeLLMAPI server on this computer: it routes each call to a free model (changes/18_freellmapi/plan.md).
-        // `storage.address` marks a provider whose server address is set in Settings; `url` is the default address.
+        // `storage.address` marks a provider with no fixed URL: its server address must be set in Settings
+        // (no default, so the key never goes to another program on a guessed port); `addresses` are suggestions.
         freellmapi: {
             name: 'FreeLLMAPI',
-            url: 'http://localhost:3001/v1/chat/completions',
             storage: { key: 'synapse_freellmapi_key', model: 'synapse_freellmapi_model', address: 'synapse_freellmapi_address' },
             model: 'auto',
             models: ['auto', 'auto:smart', 'auto:fast', 'auto:reliable', 'auto:balanced'],
             addresses: ['http://localhost:3001', 'http://127.0.0.1:31415'], // Docker or source run, desktop app
+            idleTimeoutMs: 180000, // its router may try several slow free providers before the first byte
         },
     },
     // localStorage keys of the other settings (the provider keys are in PROVIDERS[...].storage).

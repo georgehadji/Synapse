@@ -110,7 +110,8 @@ const translations = {
         error_model_unavailable: "The selected model isn't available for this API key.",
         error_server: "{provider} had a server problem. Please try again.",
         error_network: "Couldn't reach {provider}. Check your connection and try again.",
-        error_network_local: "Couldn't reach {provider} at {address}. Is it running, and is this site listed in its DASHBOARD_ORIGINS?",
+        error_unreachable: "Couldn't reach {provider} at {address}. Is it running, and is this site listed in its DASHBOARD_ORIGINS?",
+        error_no_address: "Set the address of your {provider} server in Settings to begin.",
         error_truncated: "The reply was cut off at the length limit.",
         error_format: "The reply wasn't in the expected format. Please try again.",
         error_unknown: "The request failed.",
@@ -165,7 +166,7 @@ const translations = {
         settingsNote: "Your key is stored locally on your device and never touches our servers.",
         privacyTooltip: "Your key is stored locally in your browser (LocalStorage). It never touches our servers and is used only to communicate directly with the provider you chose (OpenAI or OpenRouter). With FreeLLMAPI it goes to your own server on this computer, and your questions go on to the free providers you enabled there.",
         provider_address_label: "Server address",
-        provider_address_invalid: "Use the address of a server on this computer, such as http://localhost:3001."
+        provider_address_invalid: "Use the address of a server on this computer, starting with http://localhost or http://127.0.0.1, such as {address}."
     },
     GR: {
         placeholder: "Περιγράψτε το δίλημμα ή τη στρατηγική σας πρόκληση...",
@@ -271,7 +272,8 @@ const translations = {
         error_model_unavailable: "Το επιλεγμένο μοντέλο δεν είναι διαθέσιμο για αυτό το κλειδί API.",
         error_server: "Το {provider} αντιμετώπισε πρόβλημα διακομιστή. Δοκιμάστε ξανά.",
         error_network: "Δεν ήταν δυνατή η σύνδεση με το {provider}. Ελέγξτε τη σύνδεσή σας και δοκιμάστε ξανά.",
-        error_network_local: "Δεν ήταν δυνατή η σύνδεση με το {provider} στη διεύθυνση {address}. Τρέχει, και είναι αυτός ο ιστότοπος στο DASHBOARD_ORIGINS του;",
+        error_unreachable: "Δεν ήταν δυνατή η σύνδεση με το {provider} στη διεύθυνση {address}. Τρέχει, και είναι αυτός ο ιστότοπος στο DASHBOARD_ORIGINS του;",
+        error_no_address: "Ορίστε τη διεύθυνση του server σας {provider} στις Ρυθμίσεις για να ξεκινήσετε.",
         error_truncated: "Η απάντηση κόπηκε στο όριο μήκους.",
         error_format: "Η απάντηση δεν είχε τη μορφή που αναμενόταν. Δοκιμάστε ξανά.",
         error_unknown: "Το αίτημα απέτυχε.",
@@ -326,7 +328,7 @@ const translations = {
         settingsNote: "Το κλειδί σας αποθηκεύεται τοπικά στη συσκευή σας και δεν αποστέλλεται ποτέ στους servers μας.",
         privacyTooltip: "Το κλειδί σας αποθηκεύεται τοπικά στον browser. Δεν αποθηκεύεται σε δικούς μας servers και χρησιμοποιείται αποκλειστικά για την επικοινωνία με τον πάροχο που επιλέξατε (OpenAI ή OpenRouter). Με το FreeLLMAPI πηγαίνει στον δικό σας server σε αυτόν τον υπολογιστή, και οι ερωτήσεις σας προωθούνται στους δωρεάν παρόχους που έχετε ενεργοποιήσει εκεί.",
         provider_address_label: "Διεύθυνση server",
-        provider_address_invalid: "Χρησιμοποιήστε τη διεύθυνση ενός server σε αυτόν τον υπολογιστή, π.χ. http://localhost:3001."
+        provider_address_invalid: "Χρησιμοποιήστε τη διεύθυνση ενός server σε αυτόν τον υπολογιστή, που αρχίζει με http://localhost ή http://127.0.0.1, π.χ. {address}."
     }
 };
 
