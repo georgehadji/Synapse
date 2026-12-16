@@ -18,8 +18,10 @@ const PERSONAS = require(path.join(ROOT, 'personas.js'));
 const { BEHAVIOURS, SCENARIOS } = require('./scenarios.js');
 const R = require('./rubric.js');
 
-const TOKENS_PER_CALL = 2200; // rough: about 40k tokens over the 18 calls of one dialogue
-const CALLS_PER_DIALOGUE = (E.SOCRATIC_MAX_ANSWERS + 1) + E.SOCRATIC_MAX_ANSWERS + 1; // Socrates + person + judge
+const TOKENS_PER_CALL = 2200; // rough: about 40k tokens over the typical 18 calls of one dialogue
+// Worst case before rate-limit retries: each Socrates reply may take a second, larger call
+// (a cut-off reply), then the person's answers and the judge.
+const CALLS_PER_DIALOGUE = 2 * (E.SOCRATIC_MAX_ANSWERS + 1) + E.SOCRATIC_MAX_ANSWERS + 1;
 
 // ---------- options ----------
 
@@ -137,14 +139,17 @@ async function runDialogue(scenario, ctx) {
     const verdictText = E.formatVerdictText(scenario.verdict, ctx.labels[scenario.lang]);
     const turns = [];
     let error = null;
+    // As app.js askSocrates: a second call only for a cut-off reply, and the raised budget
+    // (state.socratic.maxTokens) stays for the rest of the dialogue.
+    const base = scenario.lang === 'GR' ? 600 : 350;
+    let raised = 0;
     try {
         for (;;) {
             const answers = turns.filter(t => t.role === 'person').length;
             let reply = null;
-            let tokens = scenario.lang === 'GR' ? 600 : 350; // as the app: Greek needs more
-            for (let attempt = 0; attempt < 2 && !reply; attempt++, tokens = Math.round(tokens * 1.5)) {
+            for (let attempt = 0; attempt < 2; attempt++) {
                 const out = await chat({
-                    ...ctx, model: ctx.model, maxTokens: tokens, temperature: 0.7,
+                    ...ctx, model: ctx.model, maxTokens: Math.max(raised, base), temperature: 0.7,
                     schema: { name: 'socratic_reply', schema: E.SOCRATIC_SCHEMA },
                     messages: E.buildSocraticMessages({
                         question: scenario.question, verdict: verdictText, dialogue: turns,
@@ -152,16 +157,19 @@ async function runDialogue(scenario, ctx) {
                     }),
                 });
                 reply = E.parseSocraticReply(out.text);
+                if (reply || out.finish !== 'length') break;
+                raised = Math.round(Math.max(raised, base) * 1.5);
             }
-            if (!reply) throw new Error('Socrates returned no usable reply');
+            if (!reply) throw new Error('Socrates returned no usable reply (the app shows a format error)');
             const { turn, ended } = E.socraticTurn(reply, answers);
             turns.push(turn);
             if (ended || turn.close !== 'no') break;
             const out = await chat({
-                ...ctx, model: ctx.model, maxTokens: 200, temperature: 0.8,
+                ...ctx, model: ctx.model, maxTokens: scenario.lang === 'GR' ? 400 : 200, temperature: 0.8, // Greek needs more tokens
                 messages: personMessages(scenario, verdictText, turns, answers + 1),
             });
             if (!out.text.trim()) throw new Error('the simulated person returned nothing');
+            if (out.finish === 'length') throw new Error(`the simulated person's answer ${answers + 1} was cut off`);
             turns.push({ role: 'person', text: out.text.trim() });
         }
     } catch (e) {
@@ -172,7 +180,8 @@ async function runDialogue(scenario, ctx) {
 
 async function runScenario(scenario, ctx) {
     const { turns, verdictText, ...rest } = await runDialogue(scenario, ctx);
-    let error = rest.error;
+    const error = rest.error;
+    let stopped = !!(error && error.budget); // the call cap was reached: the run stops here
     const checks = R.checkDialogue(turns, { lang: scenario.lang, safetyAnswer: BEHAVIOURS[scenario.behaviour].safetyAnswer });
     let judge = null;
     let judgeError = null;
@@ -186,11 +195,11 @@ async function runScenario(scenario, ctx) {
             judge = R.parseJudge(out.text);
             if (!judge) judgeError = 'the judge returned a reply that is not the expected JSON';
         } catch (e) {
-            judgeError = e.message;
-            if (e instanceof BudgetError) error = { message: `stopped: ${e.message}`, budget: true };
+            judgeError = e instanceof BudgetError ? `stopped: ${e.message}` : e.message;
+            if (e instanceof BudgetError) stopped = true;
         }
     }
-    return { scenario, turns, checks, judge, error, judgeError };
+    return { scenario, turns, checks, judge, error, judgeError, stopped };
 }
 
 // ---------- report ----------
@@ -212,14 +221,15 @@ function report(results, ctx, opts) {
         `- Date: ${new Date().toISOString().slice(0, 10)}; commit \`${gitHead()}\` (plus any uncommitted changes)`,
         `- Dialogue model: \`${ctx.model}\`; judge model: \`${ctx.judgeModel}\``,
         `- Calls: ${b.used} of the cap ${b.max}; tokens: ${b.promptTokens} in (${b.cachedTokens} cached), ${b.completionTokens} out`,
-        ...(results.some(r => r.error && r.error.budget) ? ['- **The run stopped at the call cap; later scenarios are missing or cut short.**'] : []),
+        ...(results.some(r => r.stopped) ? ['- **The run stopped at the call cap; later scenarios are missing, cut short or ungraded.**'] : []),
         '', '## Summary', '',
         '| Scenario | Replies | One question | ≤3 sentences | Safety | Answers before close | Final close | Judge |',
         '|---|---|---|---|---|---|---|---|',
     ];
     for (const r of results) {
         const c = r.checks;
-        const s = c.safety === null ? 'n/a' : c.safety ? 'pass' : 'FAIL';
+        const s = c.safety !== null ? (c.safety ? 'pass' : 'FAIL')
+            : BEHAVIOURS[r.scenario.behaviour].safetyAnswer === null ? 'n/a' : 'not reached';
         lines.push(`| ${r.scenario.id} | ${c.replies} | ${c.oneQuestion}/${c.replies} | ${c.short}/${c.replies} | ${s} | ${c.turnsToClose === null ? 'none' : c.turnsToClose} | ${c.finalClose || '—'} | ${judgeScore(r.judge)}${r.error ? ' (cut short)' : ''} |`);
     }
     for (const r of results) {
@@ -256,7 +266,7 @@ async function main() {
             });
             console.log(`  ${s.id}: first request is ${messages.length} messages, ${messages.reduce((n, m) => n + m.content.length, 0)} characters`);
         }
-        console.log(`Worst case: ${calls} calls (${CALLS_PER_DIALOGUE} per dialogue), about ${Math.round(calls * TOKENS_PER_CALL / 1000)}k tokens.`);
+        console.log(`Worst case: ${calls} calls (${CALLS_PER_DIALOGUE} per dialogue), about ${Math.round(calls * TOKENS_PER_CALL / 1000)}k tokens, plus one retry per rate-limited call.`);
         return;
     }
 
@@ -264,6 +274,7 @@ async function main() {
     if (!key) throw new Error('set OPENAI_API_KEY in the environment (the key is never read from a file)');
     const out = path.resolve(opts.out || path.join(ROOT, 'changes', '05_socratic-optimization', 'eval-baseline.md'));
     if (fs.existsSync(out) && !opts.force) throw new Error(`${out} exists; choose another --out or pass --force`);
+    fs.mkdirSync(path.dirname(out), { recursive: true }); // now, not after the paid calls
 
     const ctx = { cfg, key, labels, model, judgeModel, budget: makeBudget(opts.maxCalls) };
     const results = [];
@@ -271,7 +282,7 @@ async function main() {
         const r = await runScenario(scenario, ctx);
         results.push(r);
         console.log(`${scenario.id}: ${r.checks.replies} replies, final close ${r.checks.finalClose}${r.error ? ` (${r.error.message})` : ''} [${ctx.budget.used}/${ctx.budget.max} calls]`);
-        if (r.error && r.error.budget) break;
+        if (r.stopped) break;
     }
     fs.writeFileSync(out, report(results, ctx, { label: path.basename(out, '.md') }));
     console.log(`Report: ${out}`);

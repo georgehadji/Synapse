@@ -11,8 +11,8 @@ One job: measure how well the shipped prompts behave with a real model, before a
 
 ## Process
 1. `node evals/socratic/run.js --dry-run` — builds every first request and prints the worst-case call count. No key, no calls.
-2. `node evals/socratic/run.js --max-calls <N> --out <report.md>` — for each scenario: Socrates and a simulated person take turns until Socrates closes (at most 9 Socrates calls, 8 person calls), then one judge call. `--max-calls` is required: the run stops at the cap and writes what it finished. Other flags: `--only id,id`, `--model`, `--judge-model`, `--force` (overwrite a report).
-3. Cost: about 18 calls and 40k tokens per dialogue; 180 calls for all ten. The price depends on the model, so the owner sets the cap.
+2. `node evals/socratic/run.js --max-calls <N> --out <report.md>` — for each scenario: Socrates and a simulated person take turns until Socrates closes (at most 9 Socrates replies, each with a second call only when it was cut off, as in the app; 8 person answers), then one judge call. `--max-calls` is required: the run stops at the cap and writes what it finished. Other flags: `--only id,id`, `--model`, `--judge-model`, `--force` (overwrite a report).
+3. Cost: typically about 18 calls and 40k tokens per dialogue; the worst case is 27 calls per dialogue, 270 for all ten, plus one retry per rate-limited call (the dry run prints it). The price depends on the model, so the owner sets the cap.
 
 ## Outputs
 - One markdown report per run (default `changes/05_socratic-optimization/eval-baseline.md`): a summary table, then per scenario the transcript, the deterministic checks and the judge's evidence. The run refuses to overwrite a report unless told to.

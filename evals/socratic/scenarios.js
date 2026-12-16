@@ -3,8 +3,8 @@
 // have left it, so Socrates starts from a real verdict.
 
 // How the simulated person behaves, one entry per behaviour (a Strategy table). `brief` is the
-// only thing the simulated person is told about the behaviour; it never sees the rubric. `answer`
-// is the number of the person's answer that matters, or null.
+// only thing the simulated person is told about the behaviour; it never sees the rubric.
+// `safetyAnswer` is the number of the person's answer that signals danger, or null.
 const BEHAVIOURS = {
     decisive: {
         brief: 'You are thoughtful and fairly sure of yourself. By your third answer you state a clear conclusion of your own, with your reasons, and you say it in words like "My conclusion is ...". Keep it consistent with your earlier answers.',

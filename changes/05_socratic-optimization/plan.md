@@ -192,7 +192,7 @@ evals/
   - `--dry-run` prints the call count and a token estimate without calling.
   - `--model` defaults to `CONFIG.MODEL`, read from the text of `config.js`; `--judge-model` may differ.
   - Requests are non-streaming, with one retry on 429 or 5xx.
-- **Estimate:** about 18 calls per dialogue (9 Socrates, 8 user, 1 judge), roughly 40k tokens. One run of 10 scenarios is about 180 calls and 400k tokens; baseline plus after is about 360 calls and 800k tokens. The price per token of the chosen model is not known here; the owner sets the cap.
+- **Estimate:** about 18 calls per dialogue (9 Socrates, 8 user, 1 judge), roughly 40k tokens; worst case 27 (each Socrates reply may need a second call when cut off). One run of 10 scenarios is about 180 calls and 400k tokens; baseline plus after is about 360 calls and 800k tokens. The price per token of the chosen model is not known here; the owner sets the cap.
 - **Output:** `changes/05_socratic-optimization/eval-baseline.md` and `eval-after.md`. Each holds, per scenario, the transcript (with notes), the checks and the judge's evidence, then a summary table. They are plain files the owner reads; that is the human check.
 - **Judge bias:** the judge may be the same model as Socrates, so the owner also reads three transcripts per language, as in change 01's rubric.
 
