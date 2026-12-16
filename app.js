@@ -83,6 +83,12 @@ function beginRun() {
     return state.run;
 }
 
+// While a request is open and nothing streams yet (before the first turn, while the verdict is
+// written), the progress track sweeps: the one loop in the app.
+function setWaiting(on) {
+    elements.consensusBar?.classList.toggle('is-waiting', on);
+}
+
 // Aborts the in-flight run (fetch, typewriter, sleeps). Safe to call when idle.
 function cancelRun() {
     if (state.run.controller) state.run.controller.abort();
@@ -375,18 +381,6 @@ function toggleThinker(thinker, cardElement) {
         cardElement.classList.remove('selected');
         cardElement.setAttribute('aria-pressed', 'false');
         
-        // Cancel auto-start if user deselects before delay ends
-        if (state.autoStartTimeout) {
-            clearTimeout(state.autoStartTimeout);
-            state.autoStartTimeout = null;
-            
-            // Show Analyze button again
-            if (elements.selectionProceed) {
-                elements.selectionProceed.style.opacity = '1';
-                elements.selectionProceed.style.transform = 'translateY(0)';
-                elements.selectionProceed.style.pointerEvents = 'auto';
-            }
-        }
     } else {
         // Select (if under limit)
         if (state.selectedThinkers.length < CONFIG.MAX_THINKERS) {
@@ -394,24 +388,16 @@ function toggleThinker(thinker, cardElement) {
             cardElement.classList.add('selected');
             cardElement.setAttribute('aria-pressed', 'true');
             
-            // Magic Start: Auto-trigger when the council is full (the seats close the arc: .seats.is-full)
+            // A full council convenes by itself (the seats close the arc: .seats.is-full);
+            // the button says so, and a deselect inside the delay cancels it.
             if (state.selectedThinkers.length === CONFIG.MAX_THINKERS) {
-                
-                // Hide/fade out Analyze button
-                if (elements.selectionProceed) {
-                    elements.selectionProceed.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
-                    elements.selectionProceed.style.opacity = '0';
-                    elements.selectionProceed.style.transform = 'translateY(-10px)';
-                    elements.selectionProceed.style.pointerEvents = 'none';
-                }
-                
-                // Auto-start after elegant delay
+                setConvening(true);
                 state.autoStartTimeout = setTimeout(() => {
+                    state.autoStartTimeout = null;
                     if (state.selectedThinkers.length === CONFIG.MAX_THINKERS && elements.selectionPhase.classList.contains('active')) {
                         RUNS[state.mode]();
                     }
-                    state.autoStartTimeout = null;
-                }, 600);
+                }, CONFIG.AUTO_START_DELAY);
             }
         }
     }
@@ -429,13 +415,21 @@ function updateSelectionCounter() {
     elements.selectionProceed.disabled = 
         selectedCount < CONFIG.MIN_THINKERS || selectedCount > CONFIG.MAX_THINKERS;
     
-    // Reset button visibility if count drops below the Magic Start threshold
-    if (selectedCount < CONFIG.MAX_THINKERS && elements.selectionProceed) {
-        elements.selectionProceed.style.opacity = '1';
-        elements.selectionProceed.style.transform = 'translateY(0)';
-        elements.selectionProceed.style.pointerEvents = 'auto';
-    }
+    if (selectedCount < CONFIG.MAX_THINKERS) setConvening(false);
     renderSeats();
+}
+
+// The Convene button while a full council waits to start: label "Convening...", .is-convening.
+// Off cancels the pending start. The label goes through data-i18n, so a language switch keeps it.
+function setConvening(on) {
+    const button = elements.selectionProceed;
+    if (!on && state.autoStartTimeout) {
+        clearTimeout(state.autoStartTimeout);
+        state.autoStartTimeout = null;
+    }
+    button.classList.toggle('is-convening', on);
+    button.setAttribute('data-i18n', on ? 'convening' : 'analyze_button');
+    button.textContent = tr(on ? 'convening' : 'analyze_button');
 }
 
 // The council table: one seat per possible member, filled in selection order; the seat of
@@ -462,26 +456,15 @@ function renderSeats(speakerId = null) {
     }
 }
 
-// Undoes the fade-out from triggerDebateStart() and the hide from startDebate().
+// Undoes the hide from startDebate().
 function restoreSelectionView() {
     const selectionContainer = document.querySelector('.selection-container');
-    if (selectionContainer) {
-        selectionContainer.style.display = 'flex';
-        selectionContainer.style.opacity = '1';
-        selectionContainer.style.transform = 'translateY(0)';
-    }
+    if (selectionContainer) selectionContainer.style.display = 'flex';
 }
 
 // Consolidated function to trigger debate start (used by both Magic Start and manual button)
 function triggerDebateStart() {
-    const selectionContainer = document.querySelector('.selection-container');
-
-    if (selectionContainer) {
-        selectionContainer.style.transition = 'opacity 0.5s ease-out, transform 0.5s ease-out';
-        selectionContainer.style.opacity = '0';
-        selectionContainer.style.transform = 'translateY(-20px)';
-    }
-
+    setConvening(false);
     const debateQuestion = document.getElementById('debate-question');
     if (debateQuestion) debateQuestion.textContent = state.question;
 
@@ -568,6 +551,7 @@ async function startDebate() {
     state.debateMessages = [];
     elements.arena.innerHTML = '';
     elements.currentSpeaker.textContent = tr('status_initializing');
+    setWaiting(true);
     renderSeats();
     
     const selectionContainer = document.querySelector('.selection-container');
@@ -592,6 +576,7 @@ async function startDebate() {
         if (analyticalDimensions) analyticalDimensions.style.display = 'none';
         
         elements.currentSpeaker.textContent = tr('status_verdict');
+        setWaiting(true);
         run.status = 'judging';
         const result = await requestVerdict(signal, lang);
         signal.throwIfAborted();
@@ -605,7 +590,7 @@ async function startDebate() {
         // Set data attribute for print footer
         if (elements.mainContent) {
             elements.mainContent.setAttribute('data-year', new Date().getFullYear().toString());
-            elements.mainContent.setAttribute('data-author', CONFIG.AUTHOR.name);
+            elements.mainContent.setAttribute('data-credit', CONFIG.CREDIT.name);
         }
         run.status = 'done';
 
@@ -614,6 +599,8 @@ async function startDebate() {
         if (error.name === 'AbortError' || signal.aborted) return;
         run.status = 'error';
         elements.arena.appendChild(errorBox(error));
+    } finally {
+        if (state.run === run) setWaiting(false); // a newer run owns the track otherwise
     }
 }
 
@@ -776,6 +763,7 @@ async function renderDebate(events, signal, plan) {
             turn = { thinker, node, text: '', bubble };
 
             elements.currentSpeaker.textContent = `${tr('status_speaking')}: ${thinker.name}`;
+            setWaiting(false);
             renderSeats(thinker.id);
             updateEraDisplay(thinker.name);
             updateConsensus(Math.min(95, (state.debateMessages.length / expectedTurns) * 100));
@@ -1150,11 +1138,9 @@ function resetApp() {
     // ============================================
     // Smooth Fade-Out Transition
     // ============================================
+    // The page fades out (.is-leaving, --dur-screen in style.css); the question screen then fades in by itself
     const appContainer = document.querySelector('.app-container');
-    if (appContainer) {
-        appContainer.style.transition = 'opacity 0.3s ease-out';
-        appContainer.style.opacity = '0';
-    }
+    appContainer?.classList.add('is-leaving');
     
     setTimeout(() => {
         // ============================================
@@ -1247,34 +1233,10 @@ function resetApp() {
         
         // 16. Show question phase
         showPhase('question');
-        
-        // ============================================
-        // Smooth Transition - Fade Back In
-        // ============================================
-        if (appContainer) {
-            setTimeout(() => {
-                appContainer.style.transition = 'opacity 0.3s ease-out';
-                appContainer.style.opacity = '1';
-            }, 50);
-        }
-        
-        // ============================================
-        // Smooth Scroll to Top
-        // ============================================
-        window.scrollTo({
-            top: 0,
-            behavior: scrollBehavior()
-        });
-        
-        // ============================================
-        // Auto-Focus Input
-        // ============================================
-        setTimeout(() => {
-            if (elements.questionInput) {
-                elements.questionInput.focus();
-            }
-        }, 500);
-    }, 300);
+        appContainer?.classList.remove('is-leaving');
+        window.scrollTo({ top: 0, behavior: scrollBehavior() });
+        elements.questionInput?.focus();
+    }, 300); // shortcut: a little over --dur-screen (240ms); change both together
 }
 
 // ============================================
@@ -1641,6 +1603,7 @@ function renderIdeaMap(lang) {
 }
 
 function triggerBrainstormStart() {
+    setConvening(false);
     document.getElementById('brainstorm-question').textContent = state.question;
     showPhase('brainstorm');
     setTimeout(() => window.scrollTo({ top: 0, behavior: scrollBehavior() }), 100);
@@ -1667,7 +1630,7 @@ function applyMode(mode) {
 function init() {
     // Set current year
     elements.currentYear.textContent = new Date().getFullYear();
-    document.querySelectorAll('a[data-author]').forEach(a => { a.href = CONFIG.AUTHOR.url; a.textContent = CONFIG.AUTHOR.name; });
+    document.querySelectorAll('a[data-credit]').forEach(a => { a.href = CONFIG.CREDIT.url; a.textContent = CONFIG.CREDIT.name; });
     
     // Initialize phases
     initQuestionPhase();

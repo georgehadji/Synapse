@@ -59,9 +59,10 @@ const CONFIG = {
     // localStorage keys of the other settings (the provider keys are in PROVIDERS[...].storage).
     STORAGE: { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', lang: 'selectedLang' },
     // Linked from the page footer, the About box and the PDF footer.
-    AUTHOR: { name: 'Georgios Chatzivantsidis', url: 'https://www.linkedin.com/in/jorgis-chatzivantsidis-81a053110/' },
+    CREDIT: { name: 'Polytonik', url: 'https://polytonik.co/el/?utm_source=tourkikanea&utm_medium=footer&utm_campaign=polytonik&utm_content=site-credit' }, // design and development credit: footer, About, PDF, print
     MIN_THINKERS: 3,
     MAX_THINKERS: 5,
+    AUTO_START_DELAY: 1500, // ms a full council waits before it convenes; a deselect inside it cancels
     TYPEWRITER_DELAY: 20, // milliseconds per rendered text piece, only while the screen is behind the stream
     // A request is abandoned when no response or stream chunk arrives for this long.
     // shortcut: one value for all models; raise it if slow reasoning models time out.

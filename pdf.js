@@ -303,7 +303,7 @@ function exportToPDF(event) {
         <div style="margin-bottom: 10px; font-family: 'Courier New', monospace; font-size: 9pt; color: #666;">
             ${escapeHtml(trVerdict('era_label'))}: ${currentEra}
         </div>
-        <div>© ${new Date().getFullYear()} <a href="${escapeHtml(CONFIG.AUTHOR.url)}" target="_blank" rel="noopener noreferrer" style="color: #666; text-decoration: none;">${escapeHtml(CONFIG.AUTHOR.name)}</a> | SYNAPSE COUNCIL</div>
+        <div>© ${new Date().getFullYear()} ${escapeHtml(tr('footer_credit'))} <a href="${escapeHtml(CONFIG.CREDIT.url)}" target="_blank" rel="noopener noreferrer" style="color: #666; text-decoration: none;">${escapeHtml(CONFIG.CREDIT.name)}</a> | SYNAPSE COUNCIL</div>
     </footer>
 </body>
 </html>

@@ -912,6 +912,7 @@ test('config: both providers complete; the OpenRouter list is vendor/name, uniqu
     assert.equal(CONFIG.PROVIDERS.openai.storage.key, 'synapse_api_key', 'existing OpenAI keys keep working');
     assert.equal(CONFIG.PROVIDERS.openai.storage.model, 'synapse_model');
     assert.deepEqual({ ...CONFIG.STORAGE }, { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', lang: 'selectedLang' }, 'saved choices keep working');
+    assert.ok(Number.isFinite(CONFIG.AUTO_START_DELAY) && CONFIG.AUTO_START_DELAY >= 1000, 'a full council leaves time to undo a mis-tap');
     for (const m of CONFIG.PROVIDERS.openrouter.models) assert.match(m, /^[a-z0-9-]+\/[a-z0-9._-]+$/, m);
     assert.equal(CONFIG.API_KEY, '', 'no key in committed code');
 });
@@ -1085,7 +1086,7 @@ test('config: both providers complete; the OpenRouter list is vendor/name, uniqu
             const after = html.slice(m.index + tag.length);
             assert.ok(/^(<\/|$)/.test(after) || /^\s*$/.test(after.split('<')[0]), key + ' has text in index.html');
         }
-        assert.ok(!html.includes('linkedin'), 'author link comes from CONFIG.AUTHOR');
+        assert.ok(!html.includes('polytonik.co'), 'footer credit link comes from CONFIG.CREDIT');
     });
 
     test('mock-fetch: the prompt lines it reads are still in the prompts', () => {
@@ -1126,8 +1127,8 @@ test('config: both providers complete; the OpenRouter list is vendor/name, uniqu
         assert.ok(!/box-shadow:\s*var\(--focus/.test(css), 'forced-colour modes drop box-shadows');
     });
 
-    test('style.css: the author name lives only in CONFIG.AUTHOR', () => {
-        assert.ok(!css.includes(CONFIG.AUTHOR.name), 'print footer reads attr(data-author)');
+    test('style.css: the credit name lives only in CONFIG.CREDIT', () => {
+        assert.ok(!css.includes(CONFIG.CREDIT.name), 'print footer reads attr(data-credit)');
     });
 }
 

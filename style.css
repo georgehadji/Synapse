@@ -78,8 +78,12 @@
     --content-width: 720px;     /* reading column: verdict text and chart */
     --seat: 44px;               /* one seat at the council table */
 
-    /* Transitions */
-    --transition-magic: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease, opacity 0.15s ease, outline-color 0.15s ease;
+    /* Motion: feedback only. Fast for press and hover, base for small state changes, screen for modals and screens */
+    --dur-fast: 120ms;
+    --dur-base: 200ms;
+    --dur-screen: 240ms;
+    --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* things arriving */
+    --transition-magic: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, opacity var(--dur-fast) ease, outline-color var(--dur-fast) ease, scale var(--dur-fast) ease;
     
     /* Thinker colours: one lightness and chroma so all 25 sit together; identity on the seat dot and tint only; each keeps its hue.
        The four originally muted ones (marble, silver, lilac, olive) keep a lower chroma. */
@@ -137,6 +141,12 @@ body {
     min-height: 100dvh; /* phones: excludes the hidden address bar */
     overflow: visible;
     position: relative;
+    transition: opacity var(--dur-screen) var(--ease-out);
+}
+
+/* New inquiry: the page fades out before the reset (app.js waits a little over --dur-screen) */
+.app-container.is-leaving {
+    opacity: 0;
 }
 
 /* ============================================
@@ -197,7 +207,7 @@ body {
 
 #logo-home {
     cursor: pointer;
-    transition: opacity 0.15s ease;
+    transition: var(--transition-magic);
 }
 
 #logo-home:hover {
@@ -268,6 +278,16 @@ body {
     flex-direction: column;
     align-items: center;
     justify-content: center;
+    /* Every screen change is the same one motion: the new screen fades and settles in.
+       @starting-style, not a view transition: the DOM swaps at once, so code after showPhase() sees it. */
+    transition: opacity var(--dur-screen) var(--ease-out), translate var(--dur-screen) var(--ease-out);
+}
+
+@starting-style {
+    .phase.active {
+        opacity: 0;
+        translate: 0 0.5rem;
+    }
 }
 
 #question-phase.active {
@@ -349,7 +369,7 @@ body {
     font-weight: 500;
     color: var(--text-secondary);
     cursor: pointer;
-    transition: background-color 0.15s ease, color 0.15s ease;
+    transition: var(--transition-magic);
 }
 
 .mode-option input:checked + span {
@@ -382,7 +402,7 @@ body {
     line-height: 1.5;
     resize: vertical;
     min-height: 12rem;
-    transition: border-color 0.15s ease;
+    transition: var(--transition-magic);
     width: 100%;
 }
 
@@ -432,7 +452,7 @@ body {
     background: var(--surface);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
-    transition: gap 0.4s ease;
+    transition: gap var(--dur-screen) var(--ease-out);
 }
 
 /* The table's edge under the seats: it lights and the seats close in when the council is full */
@@ -445,7 +465,7 @@ body {
     height: var(--space-6);
     border-top: 1px solid var(--border-color);
     border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-    transition: border-color 0.4s ease;
+    transition: border-color var(--dur-screen) ease;
 }
 
 .seats.is-full {
@@ -554,7 +574,7 @@ body {
     font-size: var(--fs-sm);
     font-weight: 500;
     cursor: pointer;
-    transition: background-color 0.15s ease;
+    transition: var(--transition-magic);
 }
 
 .btn-preset:hover {
@@ -588,7 +608,7 @@ body {
     color: var(--text-primary);
     cursor: pointer;
     font-family: var(--font-sans);
-    transition: background-color 0.15s ease;
+    transition: var(--transition-magic);
 }
 
 .thinker-card:hover {
@@ -741,7 +761,7 @@ body {
     padding: 0.5rem 1rem;
     color: var(--text-primary);
     cursor: pointer;
-    transition: border-color 0.2s ease, color 0.2s ease;
+    transition: var(--transition-magic);
     font-size: var(--fs-base);
 }
 
@@ -786,6 +806,26 @@ body {
     width: 0%;
     background: var(--now);
     border-radius: 999px; /* no width transition: the fill and the percentage change together */
+}
+
+/* Waiting on the model: a segment sweeps the track, the one loop in the app */
+.consensus-bar.is-waiting .consensus-bar-fill {
+    opacity: 0;
+}
+
+.consensus-bar.is-waiting::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: 30%;
+    background: var(--now);
+    border-radius: 999px;
+    animation: track-sweep 1.2s ease-in-out infinite;
+}
+
+@keyframes track-sweep {
+    from { translate: -100% 0; }
+    to { translate: 334% 0; }
 }
 
 .consensus-percentage {
@@ -988,7 +1028,7 @@ body {
     font-size: var(--fs-xs);
     font-weight: 500;
     cursor: pointer;
-    transition: background-color 0.15s ease;
+    transition: var(--transition-magic);
     display: flex;
     align-items: center;
     gap: 0.5rem;
@@ -1003,7 +1043,7 @@ body {
     border-color: var(--success);
     color: var(--success);
     background: color-mix(in srgb, var(--success) 10%, transparent);
-    animation: copy-success 0.5s ease;
+    animation: copy-success var(--dur-screen) var(--ease-out);
 }
 
 @keyframes copy-success {
@@ -1374,7 +1414,7 @@ body {
     font-size: var(--fs-base);
     font-weight: 500;
     cursor: pointer;
-    transition: background-color 0.2s ease, color 0.2s ease;
+    transition: var(--transition-magic);
 }
 
 .btn-new-inquiry:hover {
@@ -1402,7 +1442,7 @@ body {
     font-size: var(--fs-sm);
     font-weight: 500;
     cursor: pointer;
-    transition: background-color 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+    transition: var(--transition-magic);
     width: 100%;
 }
 
@@ -1415,6 +1455,11 @@ body {
 .btn-primary:hover:not(:disabled) {
     background: var(--accent-secondary);
     border-color: var(--accent-secondary);
+}
+
+/* A full council waiting to convene: the button stays, its label says what is about to happen */
+.btn-primary.is-convening {
+    cursor: progress;
 }
 
 .btn-primary:disabled {
@@ -1572,7 +1617,7 @@ body {
     cursor: pointer;
     padding: 0.2rem 0.3rem;
     border-radius: var(--radius-sm);
-    transition: color 0.2s ease, background 0.2s ease;
+    transition: var(--transition-magic);
     min-height: var(--touch-target);
     min-width: var(--touch-target-narrow);
 }
@@ -1599,7 +1644,8 @@ body {
     align-items: center;
     justify-content: center;
     opacity: 0;
-    transition: opacity 0.3s ease;
+    /* display is discrete: allow-discrete keeps the modal in the page while it fades out */
+    transition: opacity var(--dur-screen) var(--ease-out), display var(--dur-screen) allow-discrete;
     pointer-events: none;
 }
 
@@ -1634,9 +1680,9 @@ body {
     -webkit-overflow-scrolling: touch;
     text-align: left;
     box-shadow: var(--modal-shadow);
-    transform: translateY(-30px) scale(0.95);
+    transform: translateY(8px) scale(0.98);
     opacity: 0;
-    transition: var(--transition-magic);
+    transition: opacity var(--dur-screen) var(--ease-out), transform var(--dur-screen) var(--ease-out);
     z-index: 10001;
     font-family: var(--font-sans);
     display: flex;
@@ -1657,7 +1703,7 @@ body {
 .about-modal-content::-webkit-scrollbar-thumb {
     background: var(--scrollbar-thumb);
     border-radius: var(--radius-sm);
-    transition: background 0.3s ease;
+    transition: var(--transition-magic);
 }
 
 .about-modal-content::-webkit-scrollbar-thumb:hover {
@@ -1854,7 +1900,6 @@ body {
 
 .info-icon:hover {
     background: var(--accent-glow);
-    transform: scale(1.1);
 }
 
 .privacy-tooltip {
@@ -2002,10 +2047,6 @@ body {
     border-color: var(--accent-secondary);
 }
 
-.btn-settings:active {
-    transform: scale(0.95);
-}
-
 .btn-settings.btn-success {
     background: var(--accent);
     color: var(--bg-primary);
@@ -2071,7 +2112,8 @@ body {
     align-items: center;
     justify-content: center;
     opacity: 0;
-    transition: opacity 0.3s ease;
+    /* display is discrete: allow-discrete keeps the modal in the page while it fades out */
+    transition: opacity var(--dur-screen) var(--ease-out), display var(--dur-screen) allow-discrete;
     pointer-events: none;
 }
 
@@ -2104,9 +2146,9 @@ body {
     overflow-y: auto;
     text-align: center;
     box-shadow: var(--modal-shadow);
-    transform: translateY(-30px) scale(0.95);
+    transform: translateY(8px) scale(0.98);
     opacity: 0;
-    transition: var(--transition-magic);
+    transition: opacity var(--dur-screen) var(--ease-out), transform var(--dur-screen) var(--ease-out);
     z-index: 10001;
     font-family: var(--font-sans);
     display: flex;
@@ -2126,6 +2168,20 @@ body {
 .settings-modal.active .settings-modal-content {
     transform: translateY(0) scale(1);
     opacity: 1;
+}
+
+/* Modals enter from display: none, so their first frame is set here; closing reverses the transition */
+@starting-style {
+    .about-modal.active,
+    .settings-modal.active {
+        opacity: 0;
+    }
+
+    .about-modal.active .about-modal-content,
+    .settings-modal.active .settings-modal-content {
+        opacity: 0;
+        transform: translateY(8px) scale(0.98);
+    }
 }
 
 .settings-close-btn {
@@ -2467,7 +2523,6 @@ button,
 @media (pointer: coarse) {
     .header-link:active {
         opacity: 0.6;
-        transform: scale(0.95);
     }
 }
 
@@ -2579,7 +2634,7 @@ h1, h2, h3, h4 {
     
     /* Add footer */
     .main-content::after {
-        content: '© ' attr(data-year) ' ' attr(data-author); /* set from CONFIG.AUTHOR in app.js */
+        content: '© ' attr(data-year) ' ' attr(data-credit); /* set from CONFIG.CREDIT in app.js */
         display: block;
         margin-top: 50px;
         padding-top: 20px;
@@ -2626,11 +2681,12 @@ a:focus-visible,
     font-size: inherit;
     line-height: inherit;
     text-align: left;
-    transition: background-color 0.2s ease, transform 0.2s ease;
+    transition: var(--transition-magic);
 }
 
-.thinker-card:active {
-    transform: scale(0.98);
+/* Press: every control answers the tap at once, also where there is no hover */
+:where(.btn-primary, .btn-secondary, .btn-copy, .btn-preset, .btn-settings, .btn-back, .btn-icon, .header-link, .thinker-card, .mode-option span):active:not(:disabled) {
+    scale: 0.98;
 }
 
 /* Notice toast (replaces alert()) */
@@ -2652,7 +2708,7 @@ a:focus-visible,
     line-height: 1.5;
     opacity: 0;
     transform: translate(-50%, 0.5rem);
-    transition: opacity 0.3s ease, transform 0.3s ease;
+    transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
     pointer-events: none;
 }
 
@@ -2706,6 +2762,13 @@ a:focus-visible,
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
+    }
+
+    /* The wait stays visible without moving: a still half-tint across the track */
+    .consensus-bar.is-waiting::before {
+        animation-name: none;
+        width: 100%;
+        opacity: 0.5;
     }
 }
 
