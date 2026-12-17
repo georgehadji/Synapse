@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [c4dd6c7]
 ---
 
 # A passing API error degrades a Critique round
