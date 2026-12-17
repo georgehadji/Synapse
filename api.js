@@ -17,6 +17,12 @@ function getModel(provider = getProvider()) {
     return (localStorage.getItem(p.storage.model) || '').trim() || p.model;
 }
 
+// Critique mode's second model (the critic's) from Settings, else the provider's default ('' for none).
+function getCriticModel(provider = getProvider()) {
+    const p = CONFIG.PROVIDERS[provider];
+    return (localStorage.getItem(p.storage.criticModel) || '').trim() || p.criticModel;
+}
+
 // Where the provider's calls go: its URL, or for a server on this computer (storage.address) the
 // address saved in Settings, null while none is saved.
 function getUrl(provider = getProvider()) {
@@ -51,17 +57,18 @@ class ApiError extends Error {
 // Yields text deltas. `onFinish(reason)` is called with the stream's finish_reason
 // ('stop', 'length', ...), so a truncated reply is reported, not thrown.
 // `schema` ({ name, schema }) asks for strict JSON output where the model supports it.
+// `model` overrides the model from Settings (Critique mode's critic speaks through its own).
 // Every request is bounded: it is abandoned with ApiError('timeout') when nothing arrives for
 // CONFIG.REQUEST_IDLE_TIMEOUT_MS (or the provider's idleTimeoutMs), retried once after a 429 rate limit or a 5xx (honouring
 // Retry-After), and logged once to the console with model, outcome, time and token usage.
-async function* openaiStream({ messages, maxTokens, temperature, schema, signal, onFinish }) {
+async function* openaiStream({ messages, model: modelOverride, maxTokens, temperature, schema, signal, onFinish }) {
     const provider = getProvider();
     const apiKey = getApiKey(provider);
     if (!apiKey) throw new ApiError('no_key');
     const url = getUrl(provider);
     if (!url) throw new ApiError('no_address');
     const idleMs = CONFIG.PROVIDERS[provider].idleTimeoutMs || CONFIG.REQUEST_IDLE_TIMEOUT_MS;
-    const model = getModel(provider);
+    const model = modelOverride || getModel(provider);
     const origin = provider === 'openrouter' && /^https?:/.test(location.protocol) ? location.origin : null;
     const extraHeaders = SynapseEngine.providerHeaders(provider, { title: CONFIG.PROVIDERS[provider].title, origin });
 
@@ -187,6 +194,54 @@ async function openaiText(request) {
     let text = '';
     for await (const delta of openaiStream(request)) text += delta;
     return text;
+}
+
+// jev, TypeSafe's scoring model, on Critique's four dimensions through OpenRouter's /systemone
+// endpoint (not chat completions): { scores, total }, or null to leave the round to the critic
+// model. Only with OpenRouter, and never for a question and answer over CONFIG.CRITIQUE.jevMaxChars.
+// Throws only when `signal` aborts: a failure, a bad reply or a timeout is null. Logged like openaiStream.
+async function jevScores(problem, answer, signal) {
+    const c = CONFIG.CRITIQUE;
+    if (localStorage.getItem(CONFIG.STORAGE.jev) !== 'on') return null; // off unless turned on in Settings
+    const apiKey = getProvider() === 'openrouter' && getApiKey('openrouter');
+    if (!apiKey || problem.length + answer.length > c.jevMaxChars) return null;
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), c.jevTimeoutMs);
+    const onCallerAbort = () => controller.abort();
+    signal?.addEventListener('abort', onCallerAbort, { once: true });
+    const origin = /^https?:/.test(location.protocol) ? location.origin : null;
+    const started = Date.now();
+    let outcome = 'network';
+    let cost = null;
+    try {
+        const response = await fetch(c.jevUrl, {
+            method: 'POST',
+            headers: {
+                'Content-Type': 'application/json',
+                'Authorization': `Bearer ${apiKey}`,
+                ...SynapseEngine.providerHeaders('openrouter', { title: CONFIG.PROVIDERS.openrouter.title, origin }),
+            },
+            body: JSON.stringify({ model: c.jevModel, state: { problem, answer }, questions: SynapseEngine.CRITIQUE_JEV_QUESTIONS }),
+            signal: controller.signal,
+        });
+        if (!response.ok) {
+            outcome = `HTTP ${response.status}`;
+            return null;
+        }
+        const data = await response.json();
+        cost = data.usage && typeof data.usage.cost === 'number' ? data.usage.cost : null;
+        const result = SynapseEngine.jevToScores(data.answers);
+        outcome = result ? 'ok' : 'malformed';
+        return result;
+    } catch (error) {
+        signal?.throwIfAborted();
+        if (error.name === 'AbortError') outcome = 'timeout';
+        return null;
+    } finally {
+        clearTimeout(timer);
+        signal?.removeEventListener('abort', onCallerAbort);
+        console.info('[synapse] jev', { model: c.jevModel, outcome, ms: Date.now() - started, cost });
+    }
 }
 
 function errorMessage(error) {

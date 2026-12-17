@@ -14,16 +14,18 @@ const CONFIG = {
         openai: {
             name: 'OpenAI',
             url: 'https://api.openai.com/v1/chat/completions',
-            storage: { key: 'synapse_api_key', model: 'synapse_model' },
+            storage: { key: 'synapse_api_key', model: 'synapse_model', criticModel: 'synapse_critic_model' },
             model: 'gpt-6.1-terra',
+            criticModel: 'gpt-6.2-sol', // Critique mode's second model; the default pair is one lab
             models: ['gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6-luna'],
         },
         openrouter: {
             name: 'OpenRouter',
             url: 'https://openrouter.ai/api/v1/chat/completions',
             title: 'Synapse', // sent as X-Title: OpenRouter's app attribution
-            storage: { key: 'synapse_openrouter_key', model: 'synapse_openrouter_model' },
+            storage: { key: 'synapse_openrouter_key', model: 'synapse_openrouter_model', criticModel: 'synapse_openrouter_critic_model' },
             model: 'openai/gpt-5.6-terra',
+            criticModel: 'mistralai/mistral-medium-3-5', // Reasoner's premium critic, another lab than the default model
         // Chat models Reasoner routes through OpenRouter (changes/06_openrouter/plan.md lists what was
         // left out and why). shortcut: a static list; replace with OpenRouter's /models catalogue if it drifts.
         models: [
@@ -60,15 +62,16 @@ const CONFIG = {
         // (no default, so the key never goes to another program on a guessed port); `addresses` are suggestions.
         freellmapi: {
             name: 'FreeLLMAPI',
-            storage: { key: 'synapse_freellmapi_key', model: 'synapse_freellmapi_model', address: 'synapse_freellmapi_address' },
+            storage: { key: 'synapse_freellmapi_key', model: 'synapse_freellmapi_model', criticModel: 'synapse_freellmapi_critic_model', address: 'synapse_freellmapi_address' },
             model: 'auto',
+            criticModel: '', // none: Critique needs two named models, and auto may route both to one
             models: ['auto', 'auto:smart', 'auto:fast', 'auto:reliable', 'auto:balanced'],
             addresses: ['http://localhost:3001', 'http://127.0.0.1:31415'], // Docker or source run, desktop app
             idleTimeoutMs: 180000, // its router may try several slow free providers before the first byte
         },
     },
     // localStorage keys of the other settings (the provider keys are in PROVIDERS[...].storage).
-    STORAGE: { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', lang: 'selectedLang', theme: 'synapse_theme' },
+    STORAGE: { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', jev: 'synapse_jev', lang: 'selectedLang', theme: 'synapse_theme' },
     // Linked from the page footer, the About box and the PDF footer.
     CREDIT: { name: 'Polytonik', url: 'https://polytonik.co/el/?utm_source=tourkikanea&utm_medium=footer&utm_campaign=polytonik&utm_content=site-credit' }, // design and development credit: footer, About, PDF, print
     MIN_THINKERS: 3,
@@ -78,4 +81,18 @@ const CONFIG = {
     // A request is abandoned when no response or stream chunk arrives for this long.
     // shortcut: one value for all models; raise it if slow reasoning models time out.
     REQUEST_IDLE_TIMEOUT_MS: 90000,
+    // Critique mode (changes/21_iterative-critique): Reasoner's iterative critique between two thinkers.
+    CRITIQUE: {
+        maxRounds: 4, // at most 8 model requests, plus up to 4 jev checks
+        acceptScore: 8, // an ACCEPT needs every dimension at or above it
+        window: 3, // real rounds the plateau and stalemate rules look at
+        plateauDelta: 0.5, // mean scores of those rounds closer than this: the scores stopped moving
+        degradedLimit: 2, // unreadable rounds in a row that end the run
+        timeBudgetMs: 300000, // no round starts that, as slow as the slowest so far, would end later
+        // jev: TypeSafe's scoring model on OpenRouter, the fast accept check (Settings can turn it off)
+        jevUrl: 'https://openrouter.ai/api/v1/systemone',
+        jevModel: 'typesafe/jev-1.13',
+        jevTimeoutMs: 5000,
+        jevMaxChars: 8000, // a question and answer longer than this skip jev
+    },
 };

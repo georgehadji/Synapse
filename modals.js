@@ -70,6 +70,12 @@ function initSettingsModal() {
             modelInput.value = localStorage.getItem(storage().model) || '';
             modelInput.placeholder = CONFIG.PROVIDERS[provider].model;
         }
+        if (criticInput) {
+            criticInput.value = localStorage.getItem(storage().criticModel) || '';
+            criticInput.placeholder = CONFIG.PROVIDERS[provider].criticModel;
+        }
+        if (jevField) jevField.hidden = provider !== 'openrouter';
+        if (jevInput) jevInput.checked = localStorage.getItem(CONFIG.STORAGE.jev) === 'on';
         // The server address, only for a provider on this computer; empty means none (calls fail with no_address).
         const address = CONFIG.PROVIDERS[provider].storage.address;
         if (addressField) addressField.hidden = !address;
@@ -142,8 +148,24 @@ function initSettingsModal() {
         });
     }
 
-    // Model: saved on change; empty means the default.
+    // jev, Critique's fast accept check: off unless turned on here (its price is unverified), saved on change.
+    const jevField = document.getElementById('jev-field');
+    const jevInput = document.getElementById('jev-input');
+    if (jevInput) {
+        jevInput.addEventListener('change', () => {
+            try {
+                if (jevInput.checked) localStorage.setItem(CONFIG.STORAGE.jev, 'on');
+                else localStorage.removeItem(CONFIG.STORAGE.jev);
+            } catch (err) {
+                jevInput.checked = !jevInput.checked;
+                showNotice(tr('notice_setting_save_failed'));
+            }
+        });
+    }
+
+    // Model and critic model (Critique mode's second model): saved on change; empty means the default.
     const modelInput = document.getElementById('model-input');
+    const criticInput = document.getElementById('critic-model-input');
 
     // Server address: saved on change as an origin; anything but localhost or 127.0.0.1 is refused
     // (the site's Content-Security-Policy would block it) and the saved one stays. Returns false then.
@@ -171,15 +193,14 @@ function initSettingsModal() {
         }
     }
     if (addressInput) addressInput.addEventListener('change', saveAddress);
-    function saveModel() {
-        if (!modelInput) return;
-        const key = storage().model;
-        const value = modelInput.value.trim();
+    function saveModelInput(input, key) {
+        if (!input) return;
+        const value = input.value.trim();
         if (value === (localStorage.getItem(key) || '')) return;
         // OpenRouter ids carry a vendor: "anthropic/claude-sonnet-5".
         if (value && !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}(\/[A-Za-z0-9][A-Za-z0-9._:-]{0,63})?$/.test(value)) {
             showNotice(tr('notice_invalid_model'));
-            modelInput.value = localStorage.getItem(key) || '';
+            input.value = localStorage.getItem(key) || '';
             return;
         }
         try {
@@ -189,7 +210,12 @@ function initSettingsModal() {
             showNotice(tr('notice_model_save_failed'));
         }
     }
+    function saveModel() {
+        saveModelInput(modelInput, storage().model);
+        saveModelInput(criticInput, storage().criticModel);
+    }
     if (modelInput) modelInput.addEventListener('change', saveModel);
+    if (criticInput) criticInput.addEventListener('change', saveModel);
     
     // Every way out (button, frame, Escape) ends in the dialog's close event, so the model is always kept
     elements.apiKeyBtn?.addEventListener('click', loadSettingsFields);

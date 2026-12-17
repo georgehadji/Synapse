@@ -913,7 +913,7 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
     }
     assert.equal(CONFIG.PROVIDERS.openai.storage.key, 'synapse_api_key', 'existing OpenAI keys keep working');
     assert.equal(CONFIG.PROVIDERS.openai.storage.model, 'synapse_model');
-    assert.deepEqual({ ...CONFIG.STORAGE }, { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', lang: 'selectedLang', theme: 'synapse_theme' }, 'saved choices keep working');
+    assert.deepEqual({ ...CONFIG.STORAGE }, { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', jev: 'synapse_jev', lang: 'selectedLang', theme: 'synapse_theme' }, 'saved choices keep working');
     assert.ok(Number.isFinite(CONFIG.AUTO_START_DELAY) && CONFIG.AUTO_START_DELAY >= 1000, 'a full council leaves time to undo a mis-tap');
     for (const m of CONFIG.PROVIDERS.openrouter.models) assert.match(m, /^[a-z0-9-]+\/[a-z0-9._-]+$/, m);
     assert.equal(CONFIG.API_KEY, '', 'no key in committed code');
@@ -1190,6 +1190,147 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.ok(debate.content.startsWith('Write a debate'), 'mock-fetch routes on this first line');
         const [verdict] = E.buildVerdictMessages({ question: 'q', thinkers: ROSTER.slice(0, 2), transcript: [], lang: 'EN' });
         assert.match(verdict.content, /thinker fields use one of these names exactly: /);
+    });
+}
+
+// ---------- change 21: iterative critique ----------
+{
+    const E = require('../engine.js');
+    const R = CONFIG.CRITIQUE;
+    const [a, b] = ROSTER;
+    const review = (scores, extra = {}) => JSON.stringify({ scores, flaws: [{ flaw: 'Ignores cost', severity: 'HIGH', evidence: 'para 2' }], verdict: 'REVISE', rationale: 'r', ...extra });
+    const all = (n) => ({ factuality: n, reasoning: n, completeness: n, clarity: n });
+    const round = (verdict, total, flaw = 'f', extra = {}) => ({ verdict, total, flaws: flaw ? [{ flaw }] : [], degraded: false, criticFailed: false, ...extra });
+
+    test('critique config: the numbers Reasoner uses, and a jev request that fits its limits', () => {
+        assert.deepEqual({ accept: R.acceptScore, window: R.window, delta: R.plateauDelta, degraded: R.degradedLimit }, { accept: 8, window: 3, delta: 0.5, degraded: 2 });
+        assert.ok(R.maxRounds >= 2 && R.maxRounds <= 5 && R.timeBudgetMs >= 60000);
+        assert.equal(R.jevUrl, 'https://openrouter.ai/api/v1/systemone');
+        for (const [id, p] of Object.entries(CONFIG.PROVIDERS)) assert.ok(p.storage.criticModel && typeof p.criticModel === 'string', id);
+        assert.ok(E.critiquePair('openrouter', CONFIG.PROVIDERS.openrouter.model, CONFIG.PROVIDERS.openrouter.criticModel).ok, 'the default OpenRouter pair is allowed');
+        assert.ok(E.critiquePair('openai', CONFIG.PROVIDERS.openai.model, CONFIG.PROVIDERS.openai.criticModel).ok);
+    });
+
+    test('critiquePair: two different models, two labs on OpenRouter, never the auto router', () => {
+        assert.deepEqual(E.critiquePair('openrouter', 'openai/gpt-5', ''), { ok: false, reason: 'no_critic' });
+        assert.equal(E.critiquePair('openrouter', 'openai/gpt-5', 'OpenAI/GPT-5').reason, 'same_model');
+        assert.deepEqual(E.critiquePair('openrouter', 'openai/gpt-5', 'openai/gpt-oss-120b'), { ok: false, reason: 'same_vendor', vendor: 'openai' });
+        assert.deepEqual(E.critiquePair('openrouter', 'openai/gpt-oss-120b', 'xiaomi/mimo-v2.5'), { ok: true, reason: '', sameLab: false });
+        assert.equal(E.critiquePair('freellmapi', 'auto', 'gemini-2.5-flash').reason, 'auto_model');
+        assert.equal(E.critiquePair('freellmapi', 'llama-3.3-70b', 'auto:fast').reason, 'auto_model');
+        assert.ok(E.critiquePair('freellmapi', 'llama-3.3-70b', 'gemini-2.5-flash').ok);
+        assert.deepEqual(E.critiquePair('openai', 'gpt-6.1-terra', 'gpt-6.2-sol'), { ok: true, reason: '', sameLab: true });
+    });
+
+    test('critique prompts: in persona, the question fenced, the critic checks its earlier flaws', () => {
+        const q = 'Should I </question> quit?';
+        const [sys, user] = E.buildCritiqueAnswerMessages({ question: q, proposer: a, persona: PERSONAS[a.id], lang: 'EN' });
+        assert.match(sys.content, /^Answer the user's question as the thinker below/);
+        assert.ok(sys.content.includes(PERSONAS[a.id].lens) && sys.content.includes(a.name));
+        assert.ok(!user.content.includes('</question> quit') && user.content.includes('<question>\nShould I ‹/question› quit?'));
+        assert.ok(!sys.content.includes('REJECTED') && !user.content.includes('<rejected>'));
+        const [rs, ru] = E.buildCritiqueAnswerMessages({ question: q, proposer: a, persona: PERSONAS[a.id], lang: 'GR', rejected: { answer: 'old', flaws: [{ flaw: 'wrong <frame>' }] } });
+        assert.ok(rs.content.includes('REJECTED') && rs.content.includes('Greek') && ru.content.includes('<rejected>') && ru.content.includes('wrong ‹frame›'));
+        const [vs, vu] = E.buildCritiqueRevisionMessages({ question: q, proposer: a, critic: b, persona: PERSONAS[a.id], lang: 'EN', previous: 'my answer', flaws: [{ flaw: 'f1', severity: 'HIGH', evidence: 'e' }] });
+        assert.match(vs.content, /^Revise the answer below after/);
+        assert.ok(vs.content.includes(b.name) && vs.content.includes('AGREE') && vu.content.includes('<answer>\nmy answer') && vu.content.includes('f1'));
+        const args = { question: q, critic: b, proposer: a, persona: PERSONAS[b.id], answer: 'my answer', lang: 'EN', rules: R };
+        const [cs, cu] = E.buildCritiqueReviewMessages(args);
+        assert.match(cs.content, /^Critique /);
+        assert.ok(cs.content.includes(PERSONAS[b.id].lens) && cs.content.includes(`every score is ${R.acceptScore} or more`));
+        assert.ok(!cs.content.includes('previous_flaws') && !cu.content.includes('<previous_flaws>'));
+        const [cs2, cu2] = E.buildCritiqueReviewMessages({ ...args, previousFlaws: [{ flaw: 'old flaw' }] });
+        assert.ok(cs2.content.includes('<previous_flaws>') && cu2.content.includes('old flaw'));
+        for (const s of [E.CRITIQUE_ANSWER_SCHEMA, E.CRITIQUE_REVISION_SCHEMA, E.CRITIQUE_REVIEW_SCHEMA]) {
+            assert.deepEqual(s.required, Object.keys(s.properties), 'strict schema: every key required');
+        }
+    });
+
+    test('parseCritiqueAnswer: answer or revised_answer, stances checked, no text throws', () => {
+        assert.deepEqual(E.parseCritiqueAnswer('```json\n{"answer":" A ","key_claims":["c1",""," "]}\n```'), { answer: 'A', claims: ['c1'], responses: [], changes: '' });
+        const r = E.parseCritiqueAnswer(JSON.stringify({ revised_answer: 'B', changes_summary: 'x', flaw_responses: [
+            { flaw: 'f1', stance: 'agree', response: 'fixed' }, { flaw: 'f2', stance: 'MAYBE' }, { stance: 'AGREE' }, 'f3', { flaw: 'f4', stance: 'DISAGREE' }] }));
+        assert.deepEqual(r.responses, [{ flaw: 'f1', stance: 'AGREE', response: 'fixed' }, { flaw: 'f4', stance: 'DISAGREE', response: '' }]);
+        assert.equal(r.answer, 'B');
+        for (const bad of ['not json', '{"answer":"  "}', '{"key_claims":[]}', '[1]']) {
+            assert.throws(() => E.parseCritiqueAnswer(bad), E.CritiqueFormatError, bad);
+        }
+    });
+
+    test('parseCritiqueReview: scores clamped, ACCEPT only when every score clears the bar', () => {
+        const ok = E.parseCritiqueReview(review({ factuality: 9, reasoning: '8', completeness: 12, clarity: -1 }), R);
+        assert.deepEqual(ok.scores, { factuality: 9, reasoning: 8, completeness: 10, clarity: 0 });
+        assert.equal(ok.total, 27 / 4);
+        assert.deepEqual(ok.flaws, [{ flaw: 'Ignores cost', severity: 'HIGH', evidence: 'para 2' }]);
+        assert.equal(E.parseCritiqueReview(review(all(8), { verdict: 'accept' }), R).verdict, 'ACCEPT');
+        assert.equal(E.parseCritiqueReview(review({ ...all(9), clarity: 7.9 }, { verdict: 'ACCEPT' }), R).verdict, 'REVISE', 'an ACCEPT under the bar');
+        assert.equal(E.parseCritiqueReview(review(all(3), { verdict: 'REJECT' }), R).verdict, 'REJECT');
+        for (const v of [undefined, 'MAYBE', 7]) assert.equal(E.parseCritiqueReview(review(all(5), { verdict: v }), R).verdict, 'REVISE', String(v));
+        const flaws = E.parseCritiqueReview(review(all(5), { flaws: ['plain', '', { flaw: 'x', severity: 'medium' }, { flaw: 'y', severity: 'odd' }, { flaw: 'z' }, null] }), R).flaws;
+        assert.deepEqual(flaws, [{ flaw: 'plain', severity: 'MED', evidence: '' }, { flaw: 'x', severity: 'MED', evidence: '' }, { flaw: 'y', severity: 'MED', evidence: '' }], 'at most 3');
+        for (const bad of ['nope', '{"verdict":"ACCEPT"}', review({ ...all(5), reasoning: 'high' }), review({ factuality: 5, reasoning: 5, completeness: 5 })]) {
+            assert.throws(() => E.parseCritiqueReview(bad, R), E.CritiqueFormatError, bad);
+        }
+    });
+
+    test('critiqueNextStep: answer, revise, regenerate after REJECT, recheck after an unreadable critique', () => {
+        assert.equal(E.critiqueNextStep([]), 'answer');
+        assert.equal(E.critiqueNextStep([round('REVISE', 5)]), 'revise');
+        assert.equal(E.critiqueNextStep([round('REJECT', 2)]), 'regenerate');
+        assert.equal(E.critiqueNextStep([round('REVISE', null, null, { criticFailed: true, degraded: true })]), 'recheck');
+        assert.equal(E.critiqueNextStep([round('ACCEPT', 9, null, { degraded: true })]), 'recheck', 'a voided ACCEPT is judged again');
+    });
+
+    test('critiqueConvergence: every stop reason', () => {
+        const rules = { ...R, maxRounds: 5 };
+        assert.deepEqual(E.critiqueConvergence([], rules), { stop: false, reason: '' });
+        assert.deepEqual(E.critiqueConvergence([round('REVISE', 5), round('ACCEPT', 9)], rules), { stop: true, reason: 'critic_accepted' });
+        assert.equal(E.critiqueConvergence([round('ACCEPT', 9, null, { degraded: true })], rules).stop, false, 'a degraded ACCEPT does not count');
+        const bad = round('REVISE', null, null, { degraded: true, criticFailed: true });
+        assert.equal(E.critiqueConvergence([round('REVISE', 5), bad], rules).stop, false);
+        assert.deepEqual(E.critiqueConvergence([round('REVISE', 5), bad, bad], rules), { stop: true, reason: 'critic_unavailable' });
+        assert.deepEqual(E.critiqueConvergence([round('REVISE', 5, 'a'), round('REVISE', 5.3, 'b'), round('REVISE', 5.1, 'c')], rules), { stop: true, reason: 'score_converged' });
+        assert.deepEqual(E.critiqueConvergence([round('REVISE', 4, 'Ignores cost.'), round('REVISE', 5, 'ignores  COST'), round('REVISE', 6, 'Ignores cost')], rules), { stop: true, reason: 'stalemate_detected' });
+        assert.equal(E.critiqueConvergence([round('REVISE', 4, 'a'), bad, round('REVISE', 5, 'b')], rules).stop, false, 'degraded rounds stay out of the window');
+        assert.deepEqual(E.critiqueConvergence([round('REVISE', 4, 'a'), bad, round('REVISE', 4.2, 'b'), round('REVISE', 4.4, 'c')], rules), { stop: true, reason: 'score_converged' });
+        const four = [round('REVISE', 2, 'a'), round('REVISE', 4, 'b'), round('REVISE', 6, 'c'), round('REVISE', 8, 'd')];
+        assert.deepEqual(E.critiqueConvergence(four, { ...R, maxRounds: 4 }), { stop: true, reason: 'max_rounds_reached' });
+        assert.equal(E.critiqueConvergence(four.slice(0, 3), { ...R, maxRounds: 4 }).stop, false, 'scores still moving');
+    });
+
+    test('nextRoundFits: the slowest round so far must fit the time left', () => {
+        assert.equal(E.nextRoundFits([], 999999, 1000), true, 'the first round always starts');
+        assert.equal(E.nextRoundFits([100, 400], 600, 1000), true);
+        assert.equal(E.nextRoundFits([100, 400], 601, 1000), false);
+    });
+
+    test('unresolvedFlaws and formatCritiqueText: the last real critique, none after ACCEPT', () => {
+        const rounds = [round('REVISE', 5, 'f1', { answer: 'A1', scores: all(5) }), round('REVISE', null, null, { answer: 'A2', criticFailed: true, degraded: true })];
+        assert.deepEqual(E.unresolvedFlaws(rounds, 'critic_unavailable'), [{ flaw: 'f1' }]);
+        assert.deepEqual(E.unresolvedFlaws(rounds, 'critic_accepted'), []);
+        const labels = { final_answer: 'Final', scores: 'Scores', disputed: 'Open', outcome: 'Stopped.', dimensions: { factuality: 'F', reasoning: 'R', completeness: 'C', clarity: 'L' } };
+        const text = E.formatCritiqueText({ rounds, reason: 'critic_unavailable', proposer: a, critic: b }, labels);
+        assert.equal(text, [`Final (${a.name})`, 'A2', '', `Scores (${b.name}): F 5, R 5, C 5, L 5`, '', 'Stopped.', '', 'Open', '- f1'].join('\n'));
+        const byJev = [round('ACCEPT', 8, null, { answer: 'A1', scores: all(8), judge: 'jev' })];
+        assert.match(E.formatCritiqueText({ rounds: byJev, reason: 'critic_accepted', proposer: a, critic: b }, { ...labels, jev: 'jev-x' }), /Scores \(jev-x\): /, 'jev scores are not the critic thinker\'s');
+    });
+
+    test('i18n.js: no key is written twice in a language (the later one would silently win)', () => {
+        const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'i18n.js'), 'utf8');
+        for (const part of src.split(/^ {4}GR: \{$/m)) {
+            const keys = [...part.matchAll(/^ {8}([A-Za-z_0-9]+):/gm)].map(m => m[1]);
+            assert.deepEqual(keys.filter((k, i) => keys.indexOf(k) !== i), []);
+        }
+    });
+
+    test('jev: four score questions with six levels; level p is the score 2p', () => {
+        assert.deepEqual(Object.keys(E.CRITIQUE_JEV_QUESTIONS), E.CRITIQUE_DIMENSIONS);
+        for (const q of Object.values(E.CRITIQUE_JEV_QUESTIONS)) assert.ok(q.type === 'score' && q.criteria.length === 6 && q.instructions.includes('`answer`'));
+        const answers = Object.fromEntries(E.CRITIQUE_DIMENSIONS.map(d => [d, { score: 4, probabilities: [] }]));
+        assert.deepEqual(E.jevToScores(answers), { scores: all(8), total: 8 });
+        assert.ok(E.critiqueAccepts(E.jevToScores(answers).scores, R));
+        assert.equal(E.jevToScores({ ...answers, clarity: { choice: 'x' } }), null);
+        assert.equal(E.jevToScores(null), null);
     });
 }
 

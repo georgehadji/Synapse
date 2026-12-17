@@ -91,6 +91,7 @@
                         <span class="mode-options">
                             <label class="mode-option"><input type="radio" name="mode" value="debate" checked><span data-i18n="mode_decide"></span></label>
                             <label class="mode-option"><input type="radio" name="mode" value="brainstorm"><span data-i18n="mode_brainstorm"></span></label>
+                            <label class="mode-option"><input type="radio" name="mode" value="critique"><span data-i18n="mode_critique"></span></label>
                         </span>
                     </fieldset>
                     <label for="question-input" class="input-label" data-i18n="questionLabel"></label>
@@ -111,6 +112,8 @@
                     <div id="selection-seats" class="seats" aria-hidden="true"></div>
                     <!-- The quote of the thinker just picked: touch screens have no hover or focus ring (app.js toggleThinker) -->
                     <p id="seat-quote" class="seat-quote" aria-hidden="true"></p>
+                    <!-- Critique only: trades proposer and critic (app.js initSelectionPhase) -->
+                    <button id="swap-roles" class="btn-preset btn-swap" type="button" data-i18n="swap_roles" hidden></button>
                     <div class="preset-buttons">
                         <button id="preset-disruptor" class="btn-preset" data-i18n="preset_disruptor"></button>
                         <button id="preset-wisdom" class="btn-preset" data-i18n="preset_wisdom"></button>
@@ -200,6 +203,23 @@
                     <div id="idea-grid" class="idea-grid"></div>
                     <div class="verdict-actions" id="brainstorm-actions" hidden>
                         <button id="brainstorm-new-inquiry" class="btn-secondary" data-i18n="new_inquiry"></button>
+                    </div>
+                </div>
+            </section>
+
+            <!-- Critique: two thinkers on two models, answer, critique and revision (app.js startCritique) -->
+            <section id="critique-phase" class="phase">
+                <div class="verdict-container critique-container">
+                    <button id="critique-back" class="btn-back" type="button" data-i18n="change_council"></button>
+                    <h2 class="phase-title" data-i18n="critique_title"></h2>
+                    <p id="critique-question" class="verdict-question"></p>
+                    <div id="critique-pair" class="critique-pair"></div>
+                    <p id="critique-status" class="brainstorm-status" aria-live="polite"></p>
+                    <div id="critique-result" class="critique-result"></div>
+                    <h3 class="dimensions-title" data-i18n="critique_rounds_title"></h3>
+                    <ol id="critique-rounds" class="critique-rounds"></ol>
+                    <div class="verdict-actions" id="critique-actions" hidden>
+                        <button id="critique-new-inquiry" class="btn-secondary" data-i18n="new_inquiry"></button>
                     </div>
                 </div>
             </section>
@@ -313,6 +333,19 @@
                     <datalist id="model-options"></datalist><!-- filled from CONFIG.PROVIDERS by modals.js -->
                 </div>
                 <p class="settings-note" data-i18n="model_note"></p>
+                <label for="critic-model-input" class="settings-label" data-i18n="critic_model_label"></label>
+                <div class="settings-input-row">
+                    <input type="text" id="critic-model-input" class="settings-input" list="model-options" autocomplete="off" spellcheck="false" aria-describedby="critic-model-note">
+                </div>
+                <p class="settings-note" id="critic-model-note" data-i18n="critic_model_note"></p>
+                <!-- jev, Critique's fast accept check: OpenRouter only, so modals.js shows it only there -->
+                <div id="jev-field" hidden>
+                    <label class="settings-toggle" for="jev-input">
+                        <input type="checkbox" id="jev-input" aria-describedby="jev-note">
+                        <span data-i18n="jev_label"></span>
+                    </label>
+                    <p class="settings-note" id="jev-note" data-i18n="jev_note"></p>
+                </div>
                 <label class="settings-toggle" for="deeper-debate-input">
                     <input type="checkbox" id="deeper-debate-input">
                     <span data-i18n="deeper_label"></span>

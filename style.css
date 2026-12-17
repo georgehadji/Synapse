@@ -2908,6 +2908,253 @@ a:focus-visible,
     display: block;
 }
 
+/* Critique phase (changes/21_iterative-critique): who plays which role, the result, the rounds */
+.critique-container > .btn-back {
+    align-self: flex-start;
+}
+
+/* Two seats face each other: no arc, and room for each role under its seat */
+.seats.is-pair {
+    gap: var(--space-6);
+}
+
+.seats.is-pair .seat {
+    translate: none;
+}
+
+.btn-swap {
+    align-self: center;
+}
+
+.seat-role {
+    font-size: var(--fs-xs);
+    line-height: 1.2;
+    text-align: center;
+    color: var(--text-muted);
+}
+
+.critique-pair {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: var(--space-2) var(--space-5);
+    font-size: var(--fs-sm);
+}
+
+.critique-pair:empty {
+    display: none;
+}
+
+.critique-role {
+    display: inline-flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-2);
+}
+
+.critique-role strong::before {
+    content: '';
+    display: inline-block;
+    width: 0.5rem;
+    height: 0.5rem;
+    margin-right: var(--space-2);
+    border-radius: 50%;
+    background: var(--thinker-color, var(--muted));
+}
+
+.critique-role-label,
+.critique-model {
+    font-size: var(--fs-xs);
+    font-weight: 400;
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
+}
+
+.critique-model {
+    margin-left: var(--space-2);
+}
+
+.critique-pair > .critique-note {
+    flex-basis: 100%;
+    margin: 0;
+    text-align: center;
+}
+
+.critique-result,
+.critique-rounds {
+    /* white sheets, like the ruling and the Idea Map */
+    width: 100%;
+    max-width: var(--content-width);
+    margin: 0;
+    padding: var(--space-2) var(--space-5) var(--space-4);
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
+    text-align: left;
+}
+
+.critique-result:empty,
+.critique-rounds:empty {
+    display: none;
+}
+
+.critique-rounds {
+    list-style: none;
+}
+
+.critique-round + .critique-round {
+    border-top: 1px solid var(--rule);
+}
+
+.critique-round-title {
+    margin: var(--space-4) 0 var(--space-2);
+    font-size: var(--fs-base);
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.critique-turn {
+    margin: 0 0 var(--space-3);
+    padding: var(--space-2) var(--space-4);
+    border-left: 2px solid var(--thinker-color, var(--border-color));
+}
+
+.critique-answer,
+.critique-rationale {
+    max-width: var(--measure);
+    margin: var(--space-2) 0 0;
+    line-height: 1.6;
+    color: var(--text-primary);
+    white-space: pre-wrap;
+    overflow-wrap: break-word;
+}
+
+.critique-rationale {
+    font-size: var(--fs-sm);
+    color: var(--text-secondary);
+}
+
+.critique-note {
+    margin: var(--space-2) 0 0;
+    font-size: var(--fs-sm);
+    color: var(--text-muted);
+}
+
+.critique-outcome {
+    margin: var(--space-3) 0;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.critique-outcome.is-accepted {
+    color: var(--positive);
+}
+
+.critique-verdict-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-3);
+    margin: var(--space-2) 0;
+    font-size: var(--fs-sm);
+    color: var(--text-secondary);
+}
+
+/* Verdict, stance and severity: a word in a frame. Only an ACCEPT or an agreement takes a colour
+   (--positive, success); a REJECT or a HIGH flaw is ink, the rest muted */
+.verdict-tag,
+.stance-tag,
+.severity-tag {
+    display: inline-block;
+    padding: 0 var(--space-2);
+    border: 1px solid currentColor;
+    border-radius: var(--radius-sm);
+    font-size: var(--fs-xs);
+    font-weight: 600;
+    line-height: 1.6;
+    white-space: nowrap;
+    color: var(--text-secondary);
+}
+
+.verdict-tag.is-accept,
+.stance-tag.is-agree {
+    color: var(--positive);
+}
+
+.verdict-tag.is-reject,
+.severity-tag.is-high {
+    color: var(--text-primary);
+}
+
+/* The four scores: name, bar (--score, 0 to 100%), number */
+.critique-scores {
+    display: grid;
+    grid-template-columns: max-content minmax(4rem, 12rem) auto;
+    align-items: center;
+    justify-content: start;
+    gap: var(--space-1) var(--space-3);
+    margin: var(--space-2) 0;
+    font-size: var(--fs-sm);
+}
+
+.critique-scores dt {
+    color: var(--text-secondary);
+}
+
+.critique-scores dd {
+    display: contents;
+}
+
+.score-bar {
+    position: relative;
+    height: 4px;
+    overflow: hidden;
+    border-radius: var(--radius-sm);
+    background: var(--border-color);
+}
+
+.score-bar::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    width: var(--score);
+    background: var(--now);
+}
+
+.score-value {
+    font-variant-numeric: tabular-nums;
+    color: var(--text-primary);
+}
+
+.critique-flaws,
+.critique-stances {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-2);
+    margin: var(--space-2) 0 0;
+    padding: 0;
+    list-style: none;
+    font-size: var(--fs-sm);
+}
+
+.critique-flaws li,
+.critique-stances li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-2);
+}
+
+.critique-flaw {
+    flex: 1 1 16rem;
+    color: var(--text-primary);
+}
+
+.critique-evidence {
+    flex-basis: 100%;
+    color: var(--text-muted);
+}
+
 /* High contrast (forced colours) replaces backgrounds: what only a background showed needs a system colour */
 @media (forced-colors: active) {
     .thinker-card.selected {
@@ -2918,7 +3165,8 @@ a:focus-visible,
     .thinker-card.selected .thinker-dot,
     .consensus-bar-fill,
     .consensus-bar.is-waiting::before, /* a pseudo-element: a plain list, since :is() cannot hold one */
-    .verdict-agreement-fill {
+    .verdict-agreement-fill,
+    .score-bar::before {
         forced-color-adjust: none;
         background: Highlight;
     }
