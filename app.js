@@ -379,15 +379,16 @@ function initQuestionPhase() {
         const question = elements.questionInput.value.trim();
         if (question) {
             state.question = question; // as typed: every sink escapes it (textContent, escapeHtml, fenceSafe)
-            if (state.mode === 'critique' || state.mode === 'refine') return RUNS[state.mode](); // fixed models, no council
+            if (PAID_AT_ONCE.includes(state.mode)) return RUNS[state.mode](); // fixed models, no council
             showPhase('selection');
             renderThinkers();
         }
     });
     
-    // Allow Enter key (with Shift for new line)
+    // Enter sends (Shift+Enter: a new line), except in Critique and Refine, which start paid requests at
+    // once: there Enter is a new line and only the button starts the run (change 48).
     elements.questionInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
+        if (e.key === 'Enter' && !e.shiftKey && !PAID_AT_ONCE.includes(state.mode)) {
             e.preventDefault();
             elements.questionSubmit.click();
         }
@@ -842,6 +843,9 @@ function applyTier() {
     document.getElementById('premium-note').hidden = button.hidden || !premium;
 }
 
+// The modes the question phase starts directly, with paid requests and no council to pick first.
+const PAID_AT_ONCE = ['critique', 'refine'];
+
 // What each mode starts: the selection phase starts Decide and Brainstorm, the question phase Critique and Refine.
 const RUNS = { debate: triggerDebateStart, brainstorm: triggerBrainstormStart, critique: triggerCritiqueStart, refine: triggerRefineStart };
 
@@ -852,7 +856,8 @@ function applyMode(mode) {
     const suffix = state.mode === 'debate' ? '' : '_' + state.mode;
     document.querySelector('label[for="question-input"]').setAttribute('data-i18n', 'questionLabel' + suffix);
     elements.questionInput.setAttribute('data-i18n', 'placeholder' + suffix);
-    elements.questionSubmit.querySelector('.composer-send-label').setAttribute('data-i18n', ['critique', 'refine'].includes(state.mode) ? 'questionSubmit_' + state.mode : 'questionSubmit');
+    elements.questionSubmit.querySelector('.composer-send-label').setAttribute('data-i18n', PAID_AT_ONCE.includes(state.mode) ? 'questionSubmit_' + state.mode : 'questionSubmit');
+    document.querySelector('.composer-hint').setAttribute('data-i18n', PAID_AT_ONCE.includes(state.mode) ? 'composer_hint_button' : 'composer_hint');
     document.querySelectorAll('input[name="mode"]').forEach(r => { r.checked = r.value === state.mode; });
     setLanguage(currentLang);
 }

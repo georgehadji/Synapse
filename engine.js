@@ -1367,6 +1367,8 @@ function formatCritiqueText({ steps }, labels) {
 // 0-10 score), and revises it against its own flaws until the grade reaches the target. The grade
 // is the model's own, not a check. An unreadable reply is a CritiqueFormatError, as in Critique.
 const REFINE_SEVERITIES = ['HIGH', 'MED', 'LOW'];
+// Labels models send outside the schema, read as the nearest severity (change 48).
+const REFINE_SEVERITY_ALIASES = { CRITICAL: 'HIGH', SEVERE: 'HIGH', MAJOR: 'HIGH', MEDIUM: 'MED' };
 const REFINE_SCHEMA = {
     type: 'object',
     properties: {
@@ -1425,14 +1427,15 @@ function buildRefineReviseMessages({ question, answer, flaws, score, lang }) {
 }
 
 // A 0-10 grade from what the model wrote, read leniently as Reasoner does: "85%" or a number from 20
-// to 100 is out of 100; "8/10" is 8. null when there is no number: never a grade the model did not give.
+// to 100 is out of 100; "8/10" is 8. Rounded to one decimal. null when there is no number: never a
+// grade the model did not give.
 function refineScore(value) {
     const match = /(-?\d+(?:[.,]\d+)?)\s*(%)?/.exec(value === null || value === undefined ? '' : String(value));
     if (!match) return null;
     let score = Number(match[1].replace(',', '.'));
     if (!Number.isFinite(score) || score < 0) return null;
     if (match[2] || (score >= 20 && score <= 100)) score /= 10;
-    return Math.min(score, 10);
+    return Math.round(Math.min(score, 10) * 10) / 10;
 }
 
 // An evaluation reply: { score, flaws: [{ flaw, severity, fix }], rationale }, or CritiqueFormatError
@@ -1454,16 +1457,17 @@ function parseRefineEval(text) {
         .filter(f => f && typeof f.flaw === 'string' && f.flaw.trim())
         .slice(0, 5)
         .map(f => {
-            const severity = String(f.severity || '').trim().toUpperCase();
+            const label = String(f.severity || '').trim().toUpperCase();
+            const severity = REFINE_SEVERITY_ALIASES[label] || label;
             return { flaw: f.flaw.trim(), severity: REFINE_SEVERITIES.includes(severity) ? severity : 'MED', fix: typeof f.fix === 'string' ? f.fix.trim() : '' };
         });
     return { score, flaws, rationale: typeof data.rationale === 'string' ? data.rationale.trim() : '' };
 }
 
-// A grade at or above the target beside a HIGH flaw in its own list contradicts itself: it is capped
-// just under the target (Reasoner's effective_score).
+// A grade at or above the target beside a HIGH or MED flaw in its own list contradicts itself: it is
+// capped just under the target (Reasoner's effective_score and _SERIOUS). Only LOW flaws let it stand.
 function effectiveScore(score, flaws, target) {
-    return score >= target && flaws.some(f => f.severity === 'HIGH') ? Math.round((target - 0.1) * 10) / 10 : score;
+    return score >= target && flaws.some(f => f.severity !== 'LOW') ? Math.round((target - 0.1) * 10) / 10 : score;
 }
 
 // Why the run ends after these rounds, or '' to run another. `rounds`: [{ score, degraded }];

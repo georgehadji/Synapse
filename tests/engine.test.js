@@ -1454,25 +1454,29 @@ test('getTier, thinkerModel, judgeModel: Premium on OpenRouter only', () => {
     });
 
     test('refineScore: read leniently, never a grade the model did not give', () => {
-        assert.deepEqual([9, '8.5', '85%', 85, '8/10', '7,5', 150].map(E.refineScore), [9, 8.5, 8.5, 8.5, 8, 7.5, 10]);
+        assert.deepEqual([9, '8.5', '85%', 85, '8/10', '7,5', 150, 8.333, 83.33].map(E.refineScore), [9, 8.5, 8.5, 8.5, 8, 7.5, 10, 8.3, 8.3]);
         for (const bad of [null, undefined, '', 'high', -2, '-3']) assert.equal(E.refineScore(bad), null, String(bad));
     });
 
     test('parseRefineEval: flaws cleaned and capped at five, an unknown severity is MED; no JSON or no score throws', () => {
-        const flaws = Array.from({ length: 7 }, (_, i) => ({ flaw: ` F${i} `, severity: i ? 'low' : 'severe', fix: 'X' }));
+        const flaws = Array.from({ length: 7 }, (_, i) => ({ flaw: ` F${i} `, severity: i ? 'low' : 'grave', fix: 'X' }));
         const got = E.parseRefineEval('```json\n' + JSON.stringify({ flaws: [{ flaw: '' }, ...flaws], score: '8', rationale: ' R ' }) + '\n```');
         assert.equal(got.score, 8);
         assert.equal(got.flaws.length, 5);
         assert.deepEqual(got.flaws[0], { flaw: 'F0', severity: 'MED', fix: 'X' });
         assert.equal(got.flaws[1].severity, 'LOW');
+        const labels = ['critical', 'Severe', 'MAJOR', 'medium', 'odd'].map(severity => ({ flaw: 'F', severity, fix: '' }));
+        assert.deepEqual(E.parseRefineEval(JSON.stringify({ flaws: labels, score: 9 })).flaws.map(f => f.severity), ['HIGH', 'HIGH', 'HIGH', 'MED', 'MED']);
         assert.equal(got.rationale, 'R');
         for (const bad of ['', 'about a nine', '{"flaws": []}', '{"score": "high"}', '{bad json}']) assert.throws(() => E.parseRefineEval(bad), E.CritiqueFormatError, bad);
     });
 
-    test('effectiveScore: a target grade beside a HIGH flaw is capped at 8.9', () => {
-        const high = [{ severity: 'HIGH' }], med = [{ severity: 'MED' }];
+    test('effectiveScore: a target grade beside a HIGH or MED flaw is capped at 8.9; LOW flaws let it stand', () => {
+        const high = [{ severity: 'HIGH' }], med = [{ severity: 'LOW' }, { severity: 'MED' }];
         assert.equal(E.effectiveScore(9.5, high, 9), 8.9);
-        assert.equal(E.effectiveScore(9.5, med, 9), 9.5);
+        assert.equal(E.effectiveScore(9.5, med, 9), 8.9);
+        assert.equal(E.effectiveScore(9.5, [{ severity: 'LOW' }], 9), 9.5);
+        assert.equal(E.effectiveScore(9.5, [], 9), 9.5);
         assert.equal(E.effectiveScore(8, high, 9), 8);
     });
 

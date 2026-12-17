@@ -17,7 +17,7 @@ the trail of scores and flaws that led to it.
 - Round 1: draft, then evaluate. Each later round: revise against the last flaws, then evaluate.
 - Evaluator prompt as in Reasoner: list the flaws first, then score; 9 means a careful expert would change nothing
   material, 7 sound with real gaps, 5 significant problems. A score of 9 or more beside a HIGH flaw in its own list is
-  capped at 8.9 (Reasoner's `effective_score`).
+  capped at 8.9 (Reasoner's `effective_score`). Change 48 corrected this: Reasoner caps beside a HIGH or MED flaw.
 - The score is read leniently as in Reasoner's parser: "85%" or 85 out of 100 becomes 8.5; a missing or unreadable
   score is "unavailable", never 0.
 - Stops at: score 9 or more (`target_reached`), 5 rounds (`max_rounds`), no gain (of three real scores, the last two no

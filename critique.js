@@ -48,8 +48,13 @@ async function startCritique(pair) {
         if (error.name === 'AbortError' || signal.aborted) return;
         run.status = 'error';
         status.textContent = '';
-        document.getElementById('critique-actions').hidden = false;
         document.getElementById('critique-result').before(errorBox(error, c.lang));
+        // An answer already written stands (change 48): the error above, the last answer below.
+        if (!c.steps.some(s => s.answer)) document.getElementById('critique-actions').hidden = false;
+        else {
+            c.reason = 'error';
+            renderCritiqueResult(c);
+        }
     }
 }
 

@@ -51,8 +51,13 @@ async function startRefine() {
         if (error.name === 'AbortError' || signal.aborted) return;
         run.status = 'error';
         status.textContent = '';
-        document.getElementById('refine-actions').hidden = false;
         document.getElementById('refine-result').before(errorBox(error, r.lang));
+        // Graded rounds stand (change 48): the error above, the best answer so far below.
+        if (!r.rounds.length) document.getElementById('refine-actions').hidden = false;
+        else {
+            r.reason = 'error';
+            renderRefineResult(r);
+        }
     }
 }
 

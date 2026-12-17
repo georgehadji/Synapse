@@ -31,6 +31,9 @@
 //   "You are revising" requests get a plain revised answer.
 //   mode 'badgraderound'       the 1st grade and its retry are not JSON (round 1 is degraded), later ones are read
 //   mode 'badgrade'            every grade is not JSON (two degraded rounds stop the run)
+//   The 9/10 grade lists a LOW flaw (a MED one would cap it at 8.9, change 48).
+//   mode 'revise401'           the 2nd revision (Refine) or 2nd relay step (Critique) gets HTTP 401 (the run ends,
+//                              the answers so far stand)
 // OpenAI (api.openai.com) and OpenRouter (openrouter.ai) requests are both answered; a system
 // message sent with cache_control (content parts) is read as its text.
 //   per-turn mode ("Write one turn" requests) answers with one plain turn, every other one labelled
@@ -194,6 +197,10 @@
             const [status, json] = HTTP['429rate'];
             return new Response(slowBody([JSON.stringify(json)], signal), { status, headers: { 'Content-Type': 'application/json' } });
         }
+        if (mock.mode === 'revise401' && (kind === 'revise' || kind === 'relay') && mock.calls.filter(c => c.kind === kind).length === 2) {
+            const [status, json] = HTTP['401'];
+            return new Response(slowBody([JSON.stringify(json)], signal), { status, headers: { 'Content-Type': 'application/json' } });
+        }
         if (mock.mode === 'relay500' && kind === 'relay') {
             const text = JSON.stringify({ error: { message: 'The server had an error while processing your request.' } });
             return new Response(slowBody([text], signal), { status: 500, headers: { 'Content-Type': 'application/json', 'Retry-After': '1' } });
@@ -238,7 +245,7 @@
             const nth = mock.calls.filter(c => c.kind === 'grade').length;
             const unread = mock.mode === 'badgrade' ? nth : mock.mode === 'badgraderound' ? Math.min(nth, 2) : 0;
             text = nth <= unread ? 'The answer looks good to me, about a nine.'
-                : JSON.stringify({ flaws: [{ flaw: `Mock flaw ${nth - unread}: it misses an edge case.`, severity: 'MED', fix: 'Cover the edge case.' }],
+                : JSON.stringify({ flaws: [{ flaw: `Mock flaw ${nth - unread}: it misses an edge case.`, severity: nth - unread >= 3 ? 'LOW' : 'MED', fix: 'Cover the edge case.' }],
                     score: [6, 8, 9][Math.min(nth - unread - 1, 2)], rationale: 'Mock rationale.' });
         }
         else if (kind === 'revise') text = `Mock revised answer ${mock.calls.filter(c => c.kind === 'revise').length} from ${body.model}. It covers the edge case.`;
