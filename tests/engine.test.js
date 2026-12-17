@@ -1149,6 +1149,17 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.match(read('.vercelignore'), /^changes\/$/m, 'plans and notes are not deployed');
     });
 
+    test('fonts: every @font-face file exists and is cached for a year (a changed font needs a new file name)', () => {
+        const fs = require('node:fs');
+        const path = require('node:path');
+        const files = [...read('style.css').matchAll(/url\((fonts\/[^)]+\.woff2)\)/g)].map(m => m[1]);
+        assert.equal(files.length, 3);
+        for (const f of files) assert.ok(fs.existsSync(path.join(__dirname, '..', f)), f);
+        assert.match(read('index.html'), /<link rel="preload" href="fonts\/commissioner-latin\.woff2" as="font" type="font\/woff2" crossorigin>/);
+        const rule = JSON.parse(read('vercel.json')).headers.find(r => r.source === '/fonts/(.*)');
+        assert.deepEqual(rule && rule.headers, [{ key: 'Cache-Control', value: 'public, max-age=31536000, immutable' }]);
+    });
+
     test('index.html: the link card points at a 1200x630 PNG by absolute URL', () => {
         const html = read('index.html');
         const meta = p => new RegExp(`(?:property|name)="${p}" content="([^"]+)"`).exec(html)?.[1];
