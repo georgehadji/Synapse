@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [f0a4a88]
 ---
 
 # Grok above 4.5 only
