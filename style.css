@@ -155,6 +155,15 @@
     --color-25: oklch(0.62 0.12 125); /* Nelson Mandela - Green-gold */
 }
 
+/* Higher contrast asked for: sheet edges and secondary text move towards the ink */
+@media (prefers-contrast: more) {
+    :root {
+        --border: light-dark(#767676, #8a8a8a);
+        --rule: light-dark(#949494, #6b6b6b);
+        --muted: light-dark(#3d3d3d, #c4c4c4);
+    }
+}
+
 * {
     margin: 0;
     padding: 0;
@@ -188,6 +197,7 @@ body {
 /* New inquiry: the page fades out before the reset (app.js waits a little over --dur-screen) */
 .app-container.is-leaving {
     opacity: 0;
+    pointer-events: none; /* the fading page takes no clicks: a second tap would land on a control no one can see */
 }
 
 /* Skip link: the first Tab stop, off screen until it has focus */
@@ -1870,7 +1880,8 @@ body:has(dialog[open]) {
     -webkit-overflow-scrolling: touch;
     text-align: left;
     box-shadow: var(--modal-shadow);
-    transform: translateY(8px) scale(0.98);
+    transform: translateY(-8px) scale(0.98);
+    transform-origin: top right; /* grows from the header buttons that open it */
     opacity: 0;
     transition: opacity var(--dur-screen) var(--ease-out), transform var(--dur-screen) var(--ease-out);
     font-family: var(--font-sans);
@@ -2333,7 +2344,8 @@ body:has(dialog[open]) {
     overflow-y: auto;
     text-align: center;
     box-shadow: var(--modal-shadow);
-    transform: translateY(8px) scale(0.98);
+    transform: translateY(-8px) scale(0.98);
+    transform-origin: top right; /* grows from the header buttons that open it */
     opacity: 0;
     transition: opacity var(--dur-screen) var(--ease-out), transform var(--dur-screen) var(--ease-out);
     font-family: var(--font-sans);
@@ -2366,7 +2378,7 @@ body:has(dialog[open]) {
     .about-modal[open] .about-modal-content,
     .settings-modal[open] .settings-modal-content {
         opacity: 0;
-        transform: translateY(8px) scale(0.98);
+        transform: translateY(-8px) scale(0.98);
     }
 }
 
@@ -3215,6 +3227,19 @@ a:focus-visible,
         animation-iteration-count: 1 !important;
         transition-duration: 0.01ms !important;
         scroll-behavior: auto !important;
+    }
+
+    /* Screens, dialogs and the notice keep their fade, which says what changed; the travel and the
+       scaling are dropped, because transform is left out of the transition */
+    .phase.active,
+    .app-container,
+    .about-modal,
+    .settings-modal,
+    .about-modal-content,
+    .settings-modal-content,
+    .notice-toast {
+        transition-property: opacity, display, overlay !important;
+        transition-duration: var(--dur-base) !important;
     }
 
     /* The wait stays visible without moving: a still half-tint across the track */

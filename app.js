@@ -85,9 +85,15 @@ function initThemeToggle() {
     };
     document.getElementById('theme-toggle').addEventListener('click', () => {
         const next = currentTheme() === 'dark' ? 'light' : 'dark';
-        document.documentElement.dataset.theme = next;
-        try { localStorage.setItem(CONFIG.STORAGE.theme, next); } catch (err) { /* this visit only */ }
-        redraw();
+        const apply = () => {
+            document.documentElement.dataset.theme = next;
+            try { localStorage.setItem(CONFIG.STORAGE.theme, next); } catch (err) { /* this visit only */ }
+            redraw();
+        };
+        // The whole page changes brightness: a cross-fade instead of a one-frame flash. Opacity only, so it
+        // also runs under reduced motion; browsers without view transitions switch at once.
+        if (document.startViewTransition) document.startViewTransition(apply);
+        else apply();
     });
     matchMedia('(prefers-color-scheme: dark)').addEventListener('change', redraw);
 }
