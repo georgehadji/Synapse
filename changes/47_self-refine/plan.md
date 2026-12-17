@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done  # planned | approved | done
+commits: [094d279]
 ---
 
 # Change 47: Refine, a fourth mode with Reasoner's evaluator
