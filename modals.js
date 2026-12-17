@@ -230,9 +230,35 @@ function initSettingsModal() {
         }
     }
     if (addressInput) addressInput.addEventListener('change', () => { if (saveAddress() !== false) loadServerModels(true); });
+    // A datalist suggests only the names that contain the field's text, so a field holding a model
+    // offered just that model. On focus the name moves to the placeholder and the field empties, so the
+    // whole list shows; left untouched, the name comes back. Emptied on purpose, it means the default.
+    function showWholeList(input) {
+        if (!input) return;
+        input.addEventListener('focus', () => {
+            if (!input.value) return;
+            input.dataset.kept = input.value;
+            input.dataset.placeholder = input.placeholder;
+            input.placeholder = input.value;
+            input.value = '';
+        });
+        input.addEventListener('input', () => { input.dataset.edited = 'true'; });
+        input.addEventListener('blur', () => {
+            if (input.dataset.kept !== undefined) {
+                if (!input.value && !input.dataset.edited) input.value = input.dataset.kept;
+                input.placeholder = input.dataset.placeholder;
+            }
+            delete input.dataset.kept;
+            delete input.dataset.edited;
+        });
+    }
+    showWholeList(modelInput);
+    showWholeList(criticInput);
+
     function saveModelInput(input, key) {
         if (!input) return;
-        const value = input.value.trim();
+        // Still in the field, untouched: the name it held (showWholeList)
+        const value = (input.value || (input.dataset.edited ? '' : input.dataset.kept || '')).trim();
         if (value === (localStorage.getItem(key) || '')) return;
         // OpenRouter ids carry a vendor: "anthropic/claude-sonnet-5".
         if (value && !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}(\/[A-Za-z0-9][A-Za-z0-9._:-]{0,63})?$/.test(value)) {
