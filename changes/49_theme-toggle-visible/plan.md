@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done  # planned | approved | done
+commits: [2f41fba]
 ---
 
 # Change 49: show the theme toggle on wide screens in light mode
