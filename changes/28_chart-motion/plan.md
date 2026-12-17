@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [f20c2d3]
 ---
 
 # The verdict chart keeps its place and respects reduced motion
