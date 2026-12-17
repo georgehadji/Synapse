@@ -1149,6 +1149,25 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.match(read('.vercelignore'), /^changes\/$/m, 'plans and notes are not deployed');
     });
 
+    test('scripts: every script exists, the mode files load before app.js, no function is declared twice', () => {
+        const fs = require('node:fs');
+        const path = require('node:path');
+        const local = [...read('index.html').matchAll(/<script src="([^":]+)"/g)].map(m => m[1]);
+        for (const f of local) assert.ok(fs.existsSync(path.join(__dirname, '..', f)), f);
+        const app = local.indexOf('app.js');
+        for (const f of ['debate.js', 'brainstorm.js', 'critique.js']) {
+            assert.ok(local.indexOf(f) > local.indexOf('modals.js') && local.indexOf(f) < app, f + ' loads between modals.js and app.js');
+        }
+        // Classic scripts share one scope: a second declaration silently replaces the first.
+        const seen = new Map();
+        for (const f of local) {
+            for (const [, name] of read(f).matchAll(/^(?:async\s+)?function\*?\s+([A-Za-z_$][\w$]*)/gm)) {
+                assert.ok(!seen.has(name), `${name} is declared in ${seen.get(name)} and ${f}`);
+                seen.set(name, f);
+            }
+        }
+    });
+
     test('fonts: every @font-face file exists and is cached for a year (a changed font needs a new file name)', () => {
         const fs = require('node:fs');
         const path = require('node:path');
