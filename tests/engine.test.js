@@ -1360,6 +1360,11 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8'), /toast\.showPopover\(\)/, 'the toast must show above an open dialog');
     });
 
+    test('style.css: the theme toggle always shows an icon (change 49)', () => {
+        // Wide screens hide .link-icon; the moon must be shown by its own rule, outside any media query.
+        assert.match(css, /\n\.theme-toggle \.icon-moon \{\s*display: block;\s*\}/);
+    });
+
     test('style.css: the credit name lives only in CONFIG.CREDIT', () => {
         assert.ok(!css.includes(CONFIG.CREDIT.name), 'print footer reads attr(data-credit)');
     });
