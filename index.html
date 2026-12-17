@@ -27,10 +27,9 @@
     <meta name="twitter:description" content="Describe a dilemma, choose a council of historical thinkers, and watch them debate it to a verdict.">
     <meta name="twitter:image" content="https://synapse-beryl-nine.vercel.app/og-image.png">
     
-    <!-- Google Fonts -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Commissioner:wght@400;500;600&display=swap" rel="stylesheet">
+    <!-- Commissioner is self-hosted (@font-face in style.css): no third-party stylesheet holds up the first paint.
+         Latin is preloaded, since every page uses it; Greek loads when a Greek character is drawn. -->
+    <link rel="preload" href="fonts/commissioner-latin.woff2" as="font" type="font/woff2" crossorigin>
     
     <!-- Before the stylesheet and without defer: the saved theme is set before the first paint (theme.js) -->
     <script src="config.js"></script>
