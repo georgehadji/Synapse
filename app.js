@@ -1174,12 +1174,16 @@ function renderVerdict({ verdict, text, lang }) {
     requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: scrollBehavior() }));
 }
 
+// A manual popover, so the top layer shows it above an open Settings or About dialog; placed inside
+// that dialog, since a modal dialog makes the rest of the page inert (not clickable, not announced).
 function showNotice(message) {
     const toast = document.createElement('div');
     toast.className = 'notice-toast';
     toast.setAttribute('role', 'alert');
+    toast.popover = 'manual';
     toast.textContent = message;
-    document.body.appendChild(toast);
+    (document.querySelector('dialog[open]') || document.body).appendChild(toast);
+    toast.showPopover();
     requestAnimationFrame(() => toast.classList.add('show'));
     setTimeout(() => {
         toast.classList.remove('show');

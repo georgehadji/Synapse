@@ -1223,6 +1223,16 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.ok(!/box-shadow:\s*var\(--focus/.test(css), 'forced-colour modes drop box-shadows');
     });
 
+    test('style.css: top layer, forced colours and range media queries', () => {
+        assert.ok(!/@media[^{]*\((min|max)-(width|height)/.test(css), 'range syntax: (width > 480px)');
+        assert.match(css, /@media \(forced-colors: active\)/, 'states shown only by a background need a system colour');
+        const zIndexOf = (sel) => (css.match(new RegExp('\\n' + sel.replace('.', '\\.') + ' \\{[^}]*\\}')) || [''])[0].includes('z-index');
+        for (const sel of ['.notice-toast', '.about-modal-content', '.settings-modal-content']) {
+            assert.ok(!zIndexOf(sel), sel + ': the top layer decides, z-index does nothing');
+        }
+        assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8'), /toast\.showPopover\(\)/, 'the toast must show above an open dialog');
+    });
+
     test('style.css: the credit name lives only in CONFIG.CREDIT', () => {
         assert.ok(!css.includes(CONFIG.CREDIT.name), 'print footer reads attr(data-credit)');
     });
