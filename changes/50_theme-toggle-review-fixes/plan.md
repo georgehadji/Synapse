@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done  # planned | approved | done
+commits: [00c53af]
 ---
 
 # Change 50: fix the three review findings on the theme toggle
