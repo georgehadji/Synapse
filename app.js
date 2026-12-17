@@ -434,15 +434,19 @@ function renderThinkers() {
             <span class="thinker-field">${escapeHtml(gr ? thinker.fieldGr : thinker.field)}</span>
         `;
         // The model this thinker speaks through, where it has its own (OpenRouter).
-        if (getProvider() === 'openrouter') card.append(el('span', 'thinker-model', thinker.model.split('/').pop()));
-        // Visible, so touch screens and screen readers get it too (the tooltip below does not reach them).
-        const living = SynapseEngine.eraFacts(thinker.era).isLiving;
-        if (living) card.append(el('span', 'thinker-living', tr('living_badge')));
-
-        // Tooltip: the sourced quote; for the living, a reminder that their turns interpret them.
+        // and its cost tier as $ to $$$$$ (roster.js says how the tier is set).
+        if (getProvider() === 'openrouter') {
+            const price = el('span', 'thinker-price', '$'.repeat(thinker.price));
+            price.setAttribute('role', 'img');
+            price.setAttribute('aria-label', tr('price_tier').replace('{n}', thinker.price));
+            const model = el('span', 'thinker-model', thinker.model.split('/').pop() + ' ');
+            model.appendChild(price);
+            card.append(model);
+        }
+        // Tooltip: the sourced quote, shown on hover and keyboard focus, read as the card's description
+        // (not its name: aria-hidden).
         const quote = gr ? thinker.quoteGr : thinker.quote;
-        // Shown on hover and keyboard focus, read as the card's description (not its name: aria-hidden).
-        const tip = [quote && quoted(quote), living && tr('living_note')].filter(Boolean);
+        const tip = [quote && quoted(quote)].filter(Boolean);
         if (tip.length) {
             const note = el('span', 'thinker-quote', tip.join(' '));
             note.id = `quote-${thinker.id}`;

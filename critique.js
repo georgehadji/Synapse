@@ -2,26 +2,22 @@
    SYNAPSE - Critique mode
    ============================================ */
 
-// Rounds of answer, critique and revision between two thinkers on two models.
+// A review-and-improve relay between two models (changes/42_models-answer-plainly).
 // Loaded after modals.js and before app.js (index.html): app.js builds RUNS from the start
 // function below when it loads. Top-level code here runs before app.js, so it may use only the
 // scripts loaded earlier; the functions run after init() and may use anything app.js declares.
 
-// ============================================
-// Critique Phase (changes/21_iterative-critique)
-// ============================================
-
-// Rounds of answer, critique and revision between the two thinkers, each on its own model, until
-// SynapseEngine.critiqueConvergence stops the run or the next round would overrun
-// CONFIG.CRITIQUE.timeBudgetMs. Uses state.run like the other modes, so Back, the logo and New
-// Inquiry cancel it. `pair`: SynapseEngine.critiquePair's verdict on the two models.
+// The first thinker's model answers; then the second reviews and improves that answer, then the
+// first improves the second's, and so on, until SynapseEngine.critiqueStop ends the run or the next
+// step would overrun CONFIG.CRITIQUE.timeBudgetMs. Uses state.run like the other modes, so Back,
+// the logo and New Inquiry cancel it. `pair`: SynapseEngine.critiquePair's verdict on the two models.
 async function startCritique(pair) {
     const run = beginRun();
     const signal = run.controller.signal;
     const provider = getProvider();
     const [proposer, critic] = state.selectedThinkers;
     const c = state.critique = {
-        rounds: [], reason: '', lang: currentLang, proposer, critic, sameLab: pair.sameLab,
+        steps: [], reason: '', lang: currentLang, proposer, critic, sameLab: pair.sameLab,
         models: critiqueModels(provider, proposer, critic),
     };
     const list = document.getElementById('critique-rounds');
@@ -38,17 +34,17 @@ async function startCritique(pair) {
                 c.reason = 'time_budget';
                 break;
             }
-            const roundStart = Date.now();
-            const item = el('li', 'critique-round');
-            item.appendChild(el('h4', 'critique-round-title', `${tr('round_label', c.lang)} ${c.rounds.length + 1}`));
-            list.appendChild(item);
-            c.rounds.push(await critiqueRound(c, signal, item, status));
-            durations.push(Date.now() - roundStart);
-            const { stop, reason } = SynapseEngine.critiqueConvergence(c.rounds, CONFIG.CRITIQUE);
-            if (stop) {
-                c.reason = reason;
+            const stepStart = Date.now();
+            const step = await critiqueStep(c, signal, status);
+            durations.push(Date.now() - stepStart);
+            if (!step) { // a relay step failed twice: the last good answer stands
+                c.reason = 'unavailable';
                 break;
             }
+            c.steps.push(step);
+            list.appendChild(renderCritiqueStep(step, c));
+            c.reason = SynapseEngine.critiqueStop(c.steps, CONFIG.CRITIQUE);
+            if (c.reason) break;
         }
         status.textContent = '';
         renderCritiqueResult(c);
@@ -57,103 +53,46 @@ async function startCritique(pair) {
         if (error.name === 'AbortError' || signal.aborted) return;
         run.status = 'error';
         status.textContent = '';
-        list.querySelector('.critique-round:last-child:not(:has(.is-critic))')?.remove(); // the round cut short
         document.getElementById('critique-actions').hidden = false;
         document.getElementById('critique-result').before(errorBox(error, c.lang));
     }
 }
 
-// One round: the proposer answers, revises, answers afresh after a REJECT, or (step 'recheck')
-// stays silent; then jev, where it runs, and the critic model judge the answer. A reply that
-// cannot be read, or a request that fails in passing (SynapseEngine.critiqueSurvives), degrades the
-// round instead of ending the run, except the first answer. A failed fresh answer after a REJECT
-// leaves nothing new to judge: the rejected answer is not critiqued again.
-async function critiqueRound(c, signal, item, status) {
-    const { rounds, proposer, critic, models, lang } = c;
-    const rules = CONFIG.CRITIQUE;
-    const plan = SynapseEngine.planCritique(lang);
-    const prev = rounds[rounds.length - 1];
-    const step = SynapseEngine.critiqueNextStep(rounds);
-    const round = { step, answer: prev ? prev.answer : '', claims: [], responses: [], changes: '', proposerFailed: false, criticFailed: false, judge: 'model' };
-    const say = (key, who) => { status.textContent = tr(key, lang).replace('{name}', who.name).replace('{n}', rounds.length + 1); };
-
-    if (step !== 'recheck') {
-        const revising = step === 'revise';
-        say(revising ? 'status_revising' : 'status_answering', proposer);
-        const persona = PERSONAS[proposer.id];
-        const messages = revising
-            ? SynapseEngine.buildCritiqueRevisionMessages({ question: state.question, proposer, critic, persona, lang, previous: prev.answer, flaws: prev.flaws })
-            : SynapseEngine.buildCritiqueAnswerMessages({ question: state.question, proposer, persona, lang, rejected: step === 'regenerate' ? prev : null });
-        let maxTokens = plan.answerMaxTokens;
-        for (let attempt = 0; attempt < 2; attempt++) {
-            let truncated = false;
-            try {
-                const text = await openaiText({
-                    messages, model: models.proposer, temperature: 0.7, maxTokens, signal,
-                    schema: revising ? { name: 'revision', schema: SynapseEngine.CRITIQUE_REVISION_SCHEMA } : { name: 'answer', schema: SynapseEngine.CRITIQUE_ANSWER_SCHEMA },
-                    onFinish: (reason) => { truncated = reason === 'length'; },
-                });
-                Object.assign(round, SynapseEngine.parseCritiqueAnswer(text));
-                break;
-            } catch (error) {
-                if (!SynapseEngine.critiqueSurvives(error)) throw error;
-                const unreadable = error instanceof SynapseEngine.CritiqueFormatError;
-                if (unreadable && truncated && attempt === 0) { maxTokens *= 2; continue; } // cut off: once more with room to finish
-                if (!prev) throw unreadable ? new Error(tr('error_critique_no_answer', lang)) : error; // nothing to critique
-                round.proposerFailed = true; // the previous answer stands
-                round.proposerUnreachable = !unreadable;
-                break;
-            }
-        }
-        item.appendChild(renderProposerTurn(round, c));
-        if (round.proposerFailed && step === 'regenerate') {
-            // The REJECT and its flaws stand; critiqueNextStep() asks for a fresh answer again.
-            Object.assign(round, { verdict: 'REJECT', flaws: prev.flaws, rationale: prev.rationale, scores: null, total: null, degraded: true });
-            return round;
-        }
-    }
-
-    say('status_critiquing', critic);
-    // A recheck critiques the same answer: jev's scores for it stand (null when it did not run or failed).
-    const jev = step === 'recheck' ? prev.jev : await jevScores(state.question, round.answer, signal);
-    round.jev = jev;
-    if (jev && SynapseEngine.critiqueAccepts(jev.scores, rules)) {
-        Object.assign(round, jev, { flaws: [], verdict: 'ACCEPT', rationale: '', judge: 'jev' });
-    } else {
-        const lastReal = [...rounds].reverse().find(r => !r.criticFailed);
-        const messages = SynapseEngine.buildCritiqueReviewMessages({
-            question: state.question, critic, proposer, persona: PERSONAS[critic.id], answer: round.answer,
-            previousFlaws: lastReal ? lastReal.flaws : [], lang, rules,
-        });
-        // A thorough critic (several flaws, each with evidence) can outrun the budget: a review cut off
-        // mid-JSON is asked once more with twice the room, as the answer is above.
-        let maxTokens = plan.reviewMaxTokens;
-        for (let attempt = 0; attempt < 2; attempt++) {
-            let truncated = false;
-            try {
-                const text = await openaiText({
-                    messages, model: models.critic, temperature: 0.3, maxTokens, signal,
-                    schema: { name: 'critique', schema: SynapseEngine.CRITIQUE_REVIEW_SCHEMA },
-                    onFinish: (reason) => { truncated = reason === 'length'; },
-                });
-                Object.assign(round, SynapseEngine.parseCritiqueReview(text, rules));
-                break;
-            } catch (error) {
-                if (!SynapseEngine.critiqueSurvives(error)) throw error;
-                const unreadable = error instanceof SynapseEngine.CritiqueFormatError;
-                if (unreadable && truncated && attempt === 0) { maxTokens *= 2; continue; } // cut off: once more with room to finish
-                Object.assign(round, { criticFailed: true, criticUnreachable: !unreadable,
-                    scores: null, total: null, flaws: [], verdict: 'REVISE', rationale: '' });
-                break;
+// One step: the first answer, or a review and improvement of the last answer by the other model.
+// A reply that cannot be read, or a request that fails in passing (SynapseEngine.critiqueSurvives),
+// is tried once more (with twice the budget when it was cut off). A second failure of the first
+// answer ends the run; of a relay step, returns null so the last good answer stands.
+async function critiqueStep(c, signal, status) {
+    const { steps, proposer, critic, models, lang } = c;
+    const n = steps.length;
+    const thinker = n % 2 === 0 ? proposer : critic;
+    const model = n % 2 === 0 ? models.proposer : models.critic;
+    const previous = steps.filter(s => s.answer).at(-1);
+    status.textContent = tr(n ? 'status_reviewing' : 'status_answering', lang).replace('{name}', thinker.name).replace('{n}', n + 1);
+    const messages = n
+        ? SynapseEngine.buildCritiqueRelayMessages({ question: state.question, answer: previous.answer, lang })
+        : SynapseEngine.buildCritiqueAnswerMessages({ question: state.question, lang });
+    let maxTokens = SynapseEngine.planCritique(lang).maxTokens;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        let truncated = false;
+        try {
+            const text = await openaiText({
+                messages, model, temperature: 0.7, maxTokens, signal,
+                onFinish: (reason) => { truncated = reason === 'length'; },
+            });
+            const reply = n ? SynapseEngine.parseCritiqueRelay(text) : { done: false, review: '', ...SynapseEngine.parseCritiqueAnswer(text) };
+            return { thinker, model, ...reply };
+        } catch (error) {
+            if (!SynapseEngine.critiqueSurvives(error)) throw error;
+            if (truncated) maxTokens *= 2; // cut off: once more with room to finish
+            if (attempt === 1) {
+                if (n) return null;
+                throw error instanceof SynapseEngine.CritiqueFormatError ? new Error(tr('error_critique_no_answer', lang)) : error;
             }
         }
     }
-    round.degraded = round.proposerFailed || round.criticFailed;
-    item.appendChild(renderCriticTurn(round, c));
-    return round;
 }
 
-// Empties the critique phase (a new run, New Inquiry).
 function clearCritiquePhase() {
     for (const id of ['critique-pair', 'critique-status', 'critique-result', 'critique-rounds']) document.getElementById(id).textContent = '';
     document.getElementById('critique-actions').hidden = true;
@@ -170,76 +109,26 @@ function critiqueTurn(thinker, model, className = '') {
     return turn;
 }
 
-function formatScore(value, lang) {
-    return new Intl.NumberFormat(lang === 'GR' ? 'el' : 'en', { maximumFractionDigits: 1 }).format(value);
-}
-
-// The four scores, each a bar (--now) and its number.
-function critiqueScores(scores, lang) {
-    const dl = el('dl', 'critique-scores');
-    for (const d of SynapseEngine.CRITIQUE_DIMENSIONS) {
-        const value = el('dd', '');
-        const bar = el('span', 'score-bar');
-        bar.setAttribute('aria-hidden', 'true');
-        bar.style.setProperty('--score', `${scores[d] * 10}%`);
-        value.append(bar, el('span', 'score-value', formatScore(scores[d], lang)));
-        dl.append(el('dt', '', tr('dim_' + d, lang)), value);
-    }
-    return dl;
-}
-
-function flawList(flaws, lang) {
-    const list = el('ul', 'critique-flaws');
-    for (const f of flaws) {
-        const item = el('li', '');
-        item.append(el('span', 'severity-tag is-' + f.severity.toLowerCase(), tr('severity_' + f.severity.toLowerCase(), lang)), el('span', 'critique-flaw', f.flaw));
-        if (f.evidence) item.appendChild(el('span', 'critique-evidence', f.evidence));
-        list.appendChild(item);
-    }
-    return list;
-}
-
-function renderProposerTurn(round, c) {
-    const turn = critiqueTurn(c.proposer, c.models.proposer);
-    if (round.step === 'regenerate' && !round.proposerFailed) turn.appendChild(el('p', 'critique-note', tr('regenerated_note', c.lang)));
-    if (round.proposerFailed) {
-        const note = round.step === 'regenerate' ? 'regenerate_failed_note' : round.proposerUnreachable ? 'proposer_unreachable_note' : 'proposer_failed_note';
-        turn.appendChild(el('p', 'critique-note', tr(note, c.lang)));
-        return turn;
-    }
-    if (round.responses.length) {
-        const list = el('ul', 'critique-stances');
-        for (const r of round.responses) {
-            const stance = r.stance.toLowerCase();
-            const item = el('li', '');
-            item.append(el('span', 'stance-tag is-' + stance, tr('stance_' + stance, c.lang)), el('span', 'critique-flaw', r.flaw));
-            if (r.response) item.appendChild(el('span', 'critique-evidence', r.response));
-            list.appendChild(item);
+// One step in the list: its review (relay steps), and the answer, or a note that nothing changed.
+function renderCritiqueStep(step, c) {
+    const item = el('li', 'critique-round');
+    item.appendChild(el('h4', 'critique-round-title', `${tr('step_label', c.lang)} ${c.steps.length}`));
+    const turn = critiqueTurn(step.thinker, step.model);
+    if (step.done) {
+        turn.appendChild(el('p', 'critique-note', tr('no_changes_note', c.lang)));
+    } else {
+        if (step.review) {
+            const review = el('details', 'critique-review');
+            review.append(el('summary', '', tr('review_label', c.lang)), el('p', 'critique-answer', step.review));
+            turn.appendChild(review);
         }
-        turn.appendChild(list);
+        turn.appendChild(el('p', 'critique-answer', step.answer));
     }
-    turn.appendChild(el('p', 'critique-answer', round.answer));
-    return turn;
+    item.appendChild(turn);
+    return item;
 }
 
-function renderCriticTurn(round, c) {
-    const jev = round.judge === 'jev';
-    const turn = critiqueTurn(c.critic, jev ? CONFIG.CRITIQUE.jevModel : c.models.critic, 'is-critic');
-    if (round.criticFailed) {
-        turn.appendChild(el('p', 'critique-note', tr(round.criticUnreachable ? 'critic_unreachable_note' : 'critic_failed_note', c.lang)));
-        return turn;
-    }
-    const top = el('p', 'critique-verdict-row');
-    top.append(el('span', 'verdict-tag is-' + round.verdict.toLowerCase(), tr('verdict_' + round.verdict.toLowerCase(), c.lang)),
-        el('span', 'critique-total', tr('score_mean', c.lang).replace('{score}', formatScore(round.total, c.lang))));
-    turn.append(top, critiqueScores(round.scores, c.lang));
-    if (jev) turn.appendChild(el('p', 'critique-note', tr('jev_accept_note', c.lang).replace('{score}', CONFIG.CRITIQUE.acceptScore)));
-    if (round.flaws.length) turn.appendChild(flawList(round.flaws, c.lang));
-    if (round.rationale) turn.appendChild(el('p', 'critique-rationale', round.rationale));
-    return turn;
-}
-
-// Who proposes and who critiques, with their models.
+// Who answers first and who reviews first, with their models.
 function renderCritiquePair(c) {
     const box = document.getElementById('critique-pair');
     for (const [role, thinker, model] of [['role_proposer', c.proposer, c.models.proposer], ['role_critic', c.critic, c.models.critic]]) {
@@ -253,30 +142,24 @@ function renderCritiquePair(c) {
 
 function critiqueLabels(c) {
     const t = (key) => tr(key, c.lang);
+    const last = c.steps.at(-1);
     return {
-        final_answer: t('final_answer_title'), scores: t('critique_scores_title'), disputed: t('disputed_title'), jev: CONFIG.CRITIQUE.jevModel,
-        outcome: t('outcome_' + c.reason).replace('{n}', c.rounds.length),
-        dimensions: Object.fromEntries(SynapseEngine.CRITIQUE_DIMENSIONS.map(d => [d, t('dim_' + d)])),
+        final_answer: t('final_answer_title'),
+        outcome: t('outcome_' + c.reason).replace('{n}', c.steps.length).replace('{name}', last ? last.thinker.name : ''),
     };
 }
 
-// The end of a run: how it ended, the final answer, its last scores and what is still disputed.
+// The last answer, who wrote it, and why the relay stopped.
 function renderCritiqueResult(c) {
     const labels = critiqueLabels(c);
     const box = document.getElementById('critique-result');
     const bar = el('div', 'verdict-header-actions');
     bar.appendChild(copyButton(() => SynapseEngine.formatCritiqueText(c, labels), c.lang));
-    box.append(bar, el('p', 'critique-outcome' + (c.reason === 'critic_accepted' ? ' is-accepted' : ''), labels.outcome));
-    const final = critiqueTurn(c.proposer, c.models.proposer, 'is-final');
-    final.appendChild(el('p', 'critique-answer', c.rounds.filter(r => r.answer).at(-1).answer));
+    box.append(bar, el('p', 'critique-outcome' + (c.reason === 'converged' ? ' is-accepted' : ''), labels.outcome));
+    const last = c.steps.filter(s => s.answer).at(-1);
+    const final = critiqueTurn(last.thinker, last.model, 'is-final');
+    final.appendChild(el('p', 'critique-answer', last.answer));
     box.append(el('h3', 'dimensions-title', labels.final_answer), final);
-    const judged = c.rounds.filter(r => r.scores);
-    if (judged.length) {
-        const last = judged.at(-1);
-        box.append(el('h3', 'dimensions-title', `${labels.scores} (${last.judge === 'jev' ? labels.jev : c.critic.name})`), critiqueScores(last.scores, c.lang));
-    }
-    const open = SynapseEngine.unresolvedFlaws(c.rounds, c.reason);
-    if (open.length) box.append(el('h3', 'dimensions-title', labels.disputed), flawList(open, c.lang));
     box.appendChild(runCostLine(c.lang));
     box.appendChild(el('p', 'ai-disclaimer', tr('disclaimer_ai', c.lang)));
     document.getElementById('critique-actions').hidden = false;

@@ -74,8 +74,6 @@ function initSettingsModal() {
             criticInput.value = localStorage.getItem(storage().criticModel) || '';
             criticInput.placeholder = CONFIG.PROVIDERS[provider].criticModel;
         }
-        if (jevField) jevField.hidden = provider !== 'openrouter';
-        if (jevInput) jevInput.checked = localStorage.getItem(CONFIG.STORAGE.jev) === 'on';
         // The server address, only for a provider on this computer; empty means none (calls fail with no_address).
         const address = CONFIG.PROVIDERS[provider].storage.address;
         if (addressField) addressField.hidden = !address;
@@ -181,21 +179,6 @@ function initSettingsModal() {
                 else localStorage.removeItem(CONFIG.STORAGE.debateMode);
             } catch (err) {
                 deeperInput.checked = getDebateMode() === 'turns';
-                showNotice(tr('notice_setting_save_failed'));
-            }
-        });
-    }
-
-    // jev, Critique's fast accept check: off unless turned on here (its price is unverified), saved on change.
-    const jevField = document.getElementById('jev-field');
-    const jevInput = document.getElementById('jev-input');
-    if (jevInput) {
-        jevInput.addEventListener('change', () => {
-            try {
-                if (jevInput.checked) localStorage.setItem(CONFIG.STORAGE.jev, 'on');
-                else localStorage.removeItem(CONFIG.STORAGE.jev);
-            } catch (err) {
-                jevInput.checked = !jevInput.checked;
                 showNotice(tr('notice_setting_save_failed'));
             }
         });

@@ -88,7 +88,7 @@ async function* singleCallDebate({ signal, plan, lang }) {
     const parser = SynapseEngine.createTurnParser(state.selectedThinkers);
     const stream = openaiStream({
         messages: SynapseEngine.buildDebateMessages({
-            question: state.question, thinkers: state.selectedThinkers, personas: PERSONAS, lang,
+            question: state.question, thinkers: state.selectedThinkers, lang,
         }),
         temperature: 0.85,
         maxTokens: plan.maxTokens,
@@ -119,7 +119,7 @@ async function* perTurnDebate({ signal, plan, lang }) {
             const cleaner = SynapseEngine.createTurnCleaner(thinker);
             const stream = openaiStream({
                 messages: SynapseEngine.buildTurnMessages({
-                    question: state.question, thinkers, personas: PERSONAS, speaker: thinker, transcript, round, lang,
+                    question: state.question, thinkers, speaker: thinker, transcript, round, lang,
                 }),
                 model: thinkerModel(thinker),
                 temperature: 0.85,

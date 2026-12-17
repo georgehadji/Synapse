@@ -699,10 +699,10 @@ body {
 }
 
 .thinker-card {
-    /* One index row: dot, name, years / field / model (OpenRouter) / living note */
+    /* One index row: dot, name, years / field / model (OpenRouter) */
     display: grid;
     grid-template-columns: 0.625rem minmax(0, 1fr) auto;
-    grid-template-areas: "dot name era" ". field field" ". model model" ". living living";
+    grid-template-areas: "dot name era" ". field field" ". model model";
     position: relative; /* anchors .thinker-quote */
     column-gap: var(--space-3);
     align-items: baseline;
@@ -831,10 +831,9 @@ body {
     overflow-wrap: anywhere;
 }
 
-.thinker-living {
-    grid-area: living;
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
+.thinker-price {
+    color: var(--text-secondary);
+    letter-spacing: 0.05em;
 }
 
 .selection-actions {
@@ -3114,99 +3113,16 @@ a:focus-visible,
     color: var(--text-secondary);
 }
 
-/* Verdict, stance and severity: a word in a frame. Only an ACCEPT or an agreement takes a colour
-   (--positive, success); a REJECT or a HIGH flaw is ink, the rest muted */
-.verdict-tag,
-.stance-tag,
-.severity-tag {
-    display: inline-block;
-    padding: 0 var(--space-2);
-    border: 1px solid currentColor;
-    border-radius: var(--radius-sm);
-    font-size: var(--fs-xs);
-    font-weight: 600;
-    line-height: 1.6;
-    white-space: nowrap;
-    color: var(--text-secondary);
-}
-
-.verdict-tag.is-accept,
-.stance-tag.is-agree {
-    color: var(--positive);
-}
-
-.verdict-tag.is-reject,
-.severity-tag.is-high {
-    color: var(--text-primary);
-}
-
-/* The four scores: name, bar (--score, 0 to 100%), number */
-.critique-scores {
-    display: grid;
-    grid-template-columns: max-content minmax(4rem, 12rem) auto;
-    align-items: center;
-    justify-content: start;
-    gap: var(--space-1) var(--space-3);
+/* A relay step's review: folded under its summary, so the improved answer leads */
+.critique-review {
     margin: var(--space-2) 0;
     font-size: var(--fs-sm);
-}
-
-.critique-scores dt {
     color: var(--text-secondary);
 }
 
-.critique-scores dd {
-    display: contents;
-}
-
-.score-bar {
-    position: relative;
-    height: 4px;
-    overflow: hidden;
-    border-radius: var(--radius-sm);
-    background: var(--border-color);
-}
-
-.score-bar::before {
-    content: '';
-    position: absolute;
-    inset: 0 auto 0 0;
-    width: var(--score);
-    background: var(--now);
-}
-
-.score-value {
-    font-variant-numeric: tabular-nums;
-    color: var(--text-primary);
-}
-
-.critique-flaws,
-.critique-stances {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-2);
-    margin: var(--space-2) 0 0;
-    padding: 0;
-    list-style: none;
-    font-size: var(--fs-sm);
-}
-
-.critique-flaws li,
-.critique-stances li {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-1) var(--space-2);
-}
-
-.critique-flaw {
-    flex: 1 1 16rem;
-    color: var(--text-primary);
-}
-
-.critique-evidence {
-    flex-basis: 100%;
-    color: var(--text-muted);
+.critique-review summary {
+    cursor: pointer;
+    color: var(--text-secondary);
 }
 
 /* High contrast (forced colours) replaces backgrounds: what only a background showed needs a system colour */
@@ -3219,8 +3135,7 @@ a:focus-visible,
     .thinker-card.selected .thinker-dot,
     .consensus-bar-fill,
     .consensus-bar.is-waiting::before, /* a pseudo-element: a plain list, since :is() cannot hold one */
-    .verdict-agreement-fill,
-    .score-bar::before {
+    .verdict-agreement-fill {
         forced-color-adjust: none;
         background: Highlight;
     }

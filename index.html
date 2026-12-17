@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Synapse: a council of thinkers for your dilemma</title>
-    <meta name="description" content="Describe a dilemma, choose a council of historical thinkers, and watch them debate it to a verdict.">
+    <meta name="description" content="Describe a dilemma, choose a council of AI models, and watch them debate it to a verdict.">
     <link rel="canonical" href="https://synapse-beryl-nine.vercel.app/">
     <link rel="icon" type="image/svg+xml" href="logo.svg">
 
@@ -14,7 +14,7 @@
     <meta property="og:url" content="https://synapse-beryl-nine.vercel.app/">
     <meta property="og:site_name" content="Synapse">
     <meta property="og:title" content="Synapse: a council of thinkers for your dilemma">
-    <meta property="og:description" content="Describe a dilemma, choose a council of historical thinkers, and watch them debate it to a verdict.">
+    <meta property="og:description" content="Describe a dilemma, choose a council of AI models, and watch them debate it to a verdict.">
     <meta property="og:locale" content="en_US">
     <meta property="og:locale:alternate" content="el_GR">
     <meta property="og:image" content="https://synapse-beryl-nine.vercel.app/og-image.png">
@@ -24,7 +24,7 @@
     <meta property="og:image:alt" content="Synapse: the logo and the line: describe a dilemma, choose a council of thinkers, watch them debate it to a verdict.">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="Synapse: a council of thinkers for your dilemma">
-    <meta name="twitter:description" content="Describe a dilemma, choose a council of historical thinkers, and watch them debate it to a verdict.">
+    <meta name="twitter:description" content="Describe a dilemma, choose a council of AI models, and watch them debate it to a verdict.">
     <meta name="twitter:image" content="https://synapse-beryl-nine.vercel.app/og-image.png">
     
     <!-- Commissioner is self-hosted (@font-face in style.css): no third-party stylesheet holds up the first paint.
@@ -201,7 +201,7 @@
                 </div>
             </section>
 
-            <!-- Critique: two thinkers on two models, answer, critique and revision (app.js startCritique) -->
+            <!-- Critique: two models review and improve each other's answer in turn (critique.js startCritique) -->
             <section id="critique-phase" class="phase">
                 <div class="verdict-container critique-container">
                     <button id="critique-back" class="btn-back" type="button" data-i18n="change_council"></button>
@@ -332,14 +332,6 @@
                     <input type="text" id="critic-model-input" class="settings-input" list="model-options" autocomplete="off" spellcheck="false" aria-describedby="critic-model-note">
                 </div>
                 <p class="settings-note" id="critic-model-note" data-i18n="critic_model_note"></p>
-                <!-- jev, Critique's fast accept check: OpenRouter only, so modals.js shows it only there -->
-                <div id="jev-field" hidden>
-                    <label class="settings-toggle" for="jev-input">
-                        <input type="checkbox" id="jev-input" aria-describedby="jev-note">
-                        <span data-i18n="jev_label"></span>
-                    </label>
-                    <p class="settings-note" id="jev-note" data-i18n="jev_note"></p>
-                </div>
                 <label class="settings-toggle" for="deeper-debate-input">
                     <input type="checkbox" id="deeper-debate-input">
                     <span data-i18n="deeper_label"></span>

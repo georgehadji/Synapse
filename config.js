@@ -69,7 +69,7 @@ const CONFIG = {
         },
     },
     // localStorage keys of the other settings (the provider keys are in PROVIDERS[...].storage).
-    STORAGE: { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', jev: 'synapse_jev', lang: 'selectedLang', theme: 'synapse_theme' },
+    STORAGE: { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', lang: 'selectedLang', theme: 'synapse_theme' },
     // Linked from the page footer, the About box and the PDF footer.
     CREDIT: { name: 'Polytonik', url: 'https://polytonik.co/el/?utm_source=tourkikanea&utm_medium=footer&utm_campaign=polytonik&utm_content=site-credit' }, // design and development credit: footer, About, PDF, print
     MIN_THINKERS: 3,
@@ -86,18 +86,9 @@ const CONFIG = {
         src: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js',
         integrity: 'sha256-Mh46P6mNpKqpV9EL5Xy7UU3gmJ7tj51ya10FkCzQGQQ=',
     },
-    // Critique mode (changes/21_iterative-critique): Reasoner's iterative critique between two thinkers.
+    // Critique mode (changes/42_models-answer-plainly): two models review and improve each other's answer in turn.
     CRITIQUE: {
-        maxRounds: 4, // at most 8 model requests, plus up to 4 jev checks
-        acceptScore: 8, // an ACCEPT needs every dimension at or above it
-        window: 3, // real rounds the plateau and stalemate rules look at
-        plateauDelta: 0.5, // mean scores of those rounds closer than this: the scores stopped moving
-        degradedLimit: 2, // unreadable rounds in a row that end the run
-        timeBudgetMs: 300000, // no round starts that, as slow as the slowest so far, would end later
-        // jev: TypeSafe's scoring model on OpenRouter, the fast accept check (Settings can turn it off)
-        jevUrl: 'https://openrouter.ai/api/v1/systemone',
-        jevModel: 'typesafe/jev-1.13',
-        jevTimeoutMs: 5000,
-        jevMaxChars: 8000, // a question and answer longer than this skip jev
+        maxRounds: 4, // relay steps after the first answer, so at most 5 model requests (plus retries)
+        timeBudgetMs: 300000, // no step starts that, as slow as the slowest so far, would end later
     },
 };

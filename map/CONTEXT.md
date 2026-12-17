@@ -11,7 +11,7 @@ One job: answer "what is X" and "what else changes if I change X" for Synapse. T
 |---|---|
 | Model, token budgets, request parameters | `CONFIG`, API client |
 | UI text, language switch | `translations` |
-| Adding or editing a thinker | `THINKERS`, `PERSONAS` |
+| Adding or editing a thinker | `THINKERS` (`PERSONAS` holds only Socrates) |
 | Debate prompt, parser, streaming | Debate, Deeper debate |
 | Verdict, scores, Insight Map | Verdict, Export |
 | Socratic dialogue | Socratic dialogue, Reset |

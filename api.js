@@ -211,55 +211,6 @@ async function openaiText(request) {
     return text;
 }
 
-// jev, TypeSafe's scoring model, on Critique's four dimensions through OpenRouter's /systemone
-// endpoint (not chat completions): { scores, total }, or null to leave the round to the critic
-// model. Only with OpenRouter, and never for a question and answer over CONFIG.CRITIQUE.jevMaxChars.
-// Throws only when `signal` aborts: a failure, a bad reply or a timeout is null. Logged like openaiStream.
-async function jevScores(problem, answer, signal) {
-    const c = CONFIG.CRITIQUE;
-    if (localStorage.getItem(CONFIG.STORAGE.jev) !== 'on') return null; // off unless turned on in Settings
-    const apiKey = getProvider() === 'openrouter' && getApiKey('openrouter');
-    if (!apiKey || problem.length + answer.length > c.jevMaxChars) return null;
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), c.jevTimeoutMs);
-    const onCallerAbort = () => controller.abort();
-    signal?.addEventListener('abort', onCallerAbort, { once: true });
-    const origin = /^https?:/.test(location.protocol) ? location.origin : null;
-    const started = Date.now();
-    let outcome = 'network';
-    let cost = null;
-    try {
-        const response = await fetch(c.jevUrl, {
-            method: 'POST',
-            headers: {
-                'Content-Type': 'application/json',
-                'Authorization': `Bearer ${apiKey}`,
-                ...SynapseEngine.providerHeaders('openrouter', { title: CONFIG.PROVIDERS.openrouter.title, origin }),
-            },
-            body: JSON.stringify({ model: c.jevModel, state: { problem, answer }, questions: SynapseEngine.CRITIQUE_JEV_QUESTIONS }),
-            signal: controller.signal,
-        });
-        if (!response.ok) {
-            outcome = `HTTP ${response.status}`;
-            return null;
-        }
-        const data = await response.json();
-        cost = data.usage && typeof data.usage.cost === 'number' ? data.usage.cost : null;
-        const result = SynapseEngine.jevToScores(data.answers);
-        outcome = result ? 'ok' : 'malformed';
-        return result;
-    } catch (error) {
-        signal?.throwIfAborted();
-        if (error.name === 'AbortError') outcome = 'timeout';
-        return null;
-    } finally {
-        clearTimeout(timer);
-        signal?.removeEventListener('abort', onCallerAbort);
-        console.info('[synapse] jev', { model: c.jevModel, outcome, ms: Date.now() - started, cost });
-        reportUsage(signal, outcome === 'ok' || outcome === 'malformed', cost);
-    }
-}
-
 function errorMessage(error) {
     if (error instanceof ApiError) {
         // Error texts name the provider ("{provider}") and, for a server on this computer, its address.
