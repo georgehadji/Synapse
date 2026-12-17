@@ -39,7 +39,7 @@ const CONFIG = {
             'google/gemini-3.1-pro-preview', 'google/gemini-3.8-flash', 'google/gemini-3.7-flash', 'google/gemini-3.6-flash',
             'google/gemini-3.5-flash-lite', 'google/gemini-3.1-flash-lite', 'google/gemini-2.5-flash-lite',
             'google/gemma-4-31b-it', 'google/gemma-4-26b-a4b-it', 'google/gemma-3-12b-it',
-            'x-ai/grok-4.7', 'x-ai/grok-4.6', 'x-ai/grok-4.5', 'x-ai/grok-4.3',
+            'x-ai/grok-4.7', 'x-ai/grok-4.6', // the owner's choice: Grok above 4.5 only
             'deepseek/deepseek-v4-pro', 'deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4.1-flash',
             'qwen/qwen4-max', 'qwen/qwen4-35b-a3b', 'qwen/qwen3.8-max-0902', 'qwen/qwen3.8-flash', 'qwen/qwen3.8-27b', 'qwen/qwen3.7-max', 'qwen/qwen3.7-plus', 'qwen/qwen3.7-flash',
             'qwen/qwen3.6-plus', 'qwen/qwen3.6-flash', 'qwen/qwen3.6-35b-a3b', 'qwen/qwen3.6-27b', 'qwen/qwen3.5-397b-a17b',
