@@ -1149,7 +1149,7 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.match(read('.vercelignore'), /^changes\/$/m, 'plans and notes are not deployed');
     });
 
-    test('scripts: every script exists, the mode files load before app.js, no function is declared twice', () => {
+    test('scripts: every script exists, the mode files load before app.js, no top-level name is declared twice', () => {
         const fs = require('node:fs');
         const path = require('node:path');
         const local = [...read('index.html').matchAll(/<script src="([^":]+)"/g)].map(m => m[1]);
@@ -1158,10 +1158,11 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         for (const f of ['debate.js', 'brainstorm.js', 'critique.js']) {
             assert.ok(local.indexOf(f) > local.indexOf('modals.js') && local.indexOf(f) < app, f + ' loads between modals.js and app.js');
         }
-        // Classic scripts share one scope: a second declaration silently replaces the first.
+        // Classic scripts share one scope: a second function silently replaces the first, a second
+        // const, let or class stops the later script with a SyntaxError.
         const seen = new Map();
         for (const f of local) {
-            for (const [, name] of read(f).matchAll(/^(?:async\s+)?function\*?\s+([A-Za-z_$][\w$]*)/gm)) {
+            for (const [, name] of read(f).matchAll(/^(?:(?:async\s+)?function\*?|const|let|class)\s+([A-Za-z_$][\w$]*)/gm)) {
                 assert.ok(!seen.has(name), `${name} is declared in ${seen.get(name)} and ${f}`);
                 seen.set(name, f);
             }
@@ -1322,17 +1323,21 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.equal(E.critiqueNextStep([round('REVISE', 5)]), 'revise');
         assert.equal(E.critiqueNextStep([round('REJECT', 2)]), 'regenerate');
         assert.equal(E.critiqueNextStep([round('REVISE', null, null, { criticFailed: true, degraded: true })]), 'recheck');
-        assert.equal(E.critiqueNextStep([round('ACCEPT', 9, null, { degraded: true })]), 'recheck', 'a voided ACCEPT is judged again');
+        assert.equal(E.critiqueNextStep([round('ACCEPT', 9)]), 'recheck', 'an ACCEPT, should the run go on, is judged again');
     });
 
     test('critiqueConvergence: every stop reason', () => {
         const rules = { ...R, maxRounds: 5 };
         assert.deepEqual(E.critiqueConvergence([], rules), { stop: false, reason: '' });
         assert.deepEqual(E.critiqueConvergence([round('REVISE', 5), round('ACCEPT', 9)], rules), { stop: true, reason: 'critic_accepted' });
-        assert.equal(E.critiqueConvergence([round('ACCEPT', 9, null, { degraded: true })], rules).stop, false, 'a degraded ACCEPT does not count');
+        assert.deepEqual(E.critiqueConvergence([round('REVISE', 5), round('ACCEPT', 9, null, { degraded: true, proposerFailed: true })], rules),
+            { stop: true, reason: 'critic_accepted' }, 'a failed revision does not void the critic\'s ACCEPT of the answer that stands');
+        const lost = round('REVISE', 5, 'f', { degraded: true, proposerFailed: true });
+        assert.deepEqual(E.critiqueConvergence([round('REVISE', 5), lost, lost], rules), { stop: true, reason: 'proposer_unavailable' });
         const bad = round('REVISE', null, null, { degraded: true, criticFailed: true });
         assert.equal(E.critiqueConvergence([round('REVISE', 5), bad], rules).stop, false);
         assert.deepEqual(E.critiqueConvergence([round('REVISE', 5), bad, bad], rules), { stop: true, reason: 'critic_unavailable' });
+        assert.deepEqual(E.critiqueConvergence([round('REVISE', 5), lost, bad], rules), { stop: true, reason: 'critic_unavailable' }, 'a critic failure among them names the critic');
         assert.deepEqual(E.critiqueConvergence([round('REVISE', 5, 'a'), round('REVISE', 5.3, 'b'), round('REVISE', 5.1, 'c')], rules), { stop: true, reason: 'score_converged' });
         assert.deepEqual(E.critiqueConvergence([round('REVISE', 4, 'Ignores cost.'), round('REVISE', 5, 'ignores  COST'), round('REVISE', 6, 'Ignores cost')], rules), { stop: true, reason: 'stalemate_detected' });
         assert.equal(E.critiqueConvergence([round('REVISE', 4, 'a'), bad, round('REVISE', 5, 'b')], rules).stop, false, 'degraded rounds stay out of the window');

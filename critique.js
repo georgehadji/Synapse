@@ -4,8 +4,8 @@
 
 // Rounds of answer, critique and revision between two thinkers on two models.
 // Loaded after modals.js and before app.js (index.html): app.js builds RUNS from the start
-// function below when it loads. Everything else here runs only after init(), so it may use
-// anything app.js declares.
+// function below when it loads. Top-level code here runs before app.js, so it may use only the
+// scripts loaded earlier; the functions run after init() and may use anything app.js declares.
 
 // ============================================
 // Critique Phase (changes/21_iterative-critique)
@@ -65,7 +65,9 @@ async function startCritique(pair) {
 
 // One round: the proposer answers, revises, answers afresh after a REJECT, or (step 'recheck')
 // stays silent; then jev, where it runs, and the critic model judge the answer. A reply that
-// cannot be read degrades the round instead of ending the run, except the first answer.
+// cannot be read, or a request that fails in passing (SynapseEngine.critiqueSurvives), degrades the
+// round instead of ending the run, except the first answer. A failed fresh answer after a REJECT
+// leaves nothing new to judge: the rejected answer is not critiqued again.
 async function critiqueRound(c, signal, item, status) {
     const { rounds, proposer, critic, models, lang } = c;
     const rules = CONFIG.CRITIQUE;
@@ -104,6 +106,11 @@ async function critiqueRound(c, signal, item, status) {
             }
         }
         item.appendChild(renderProposerTurn(round, c));
+        if (round.proposerFailed && step === 'regenerate') {
+            // The REJECT and its flaws stand; critiqueNextStep() asks for a fresh answer again.
+            Object.assign(round, { verdict: 'REJECT', flaws: prev.flaws, rationale: prev.rationale, scores: null, total: null, degraded: true });
+            return round;
+        }
     }
 
     say('status_critiquing', critic);
@@ -183,9 +190,10 @@ function flawList(flaws, lang) {
 
 function renderProposerTurn(round, c) {
     const turn = critiqueTurn(c.proposer, c.models.proposer);
-    if (round.step === 'regenerate') turn.appendChild(el('p', 'critique-note', tr('regenerated_note', c.lang)));
+    if (round.step === 'regenerate' && !round.proposerFailed) turn.appendChild(el('p', 'critique-note', tr('regenerated_note', c.lang)));
     if (round.proposerFailed) {
-        turn.appendChild(el('p', 'critique-note', tr(round.proposerUnreachable ? 'proposer_unreachable_note' : 'proposer_failed_note', c.lang)));
+        const note = round.step === 'regenerate' ? 'regenerate_failed_note' : round.proposerUnreachable ? 'proposer_unreachable_note' : 'proposer_failed_note';
+        turn.appendChild(el('p', 'critique-note', tr(note, c.lang)));
         return turn;
     }
     if (round.responses.length) {

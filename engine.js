@@ -1413,7 +1413,7 @@ function critiqueSurvives(error) {
 
 // What the proposer does in the next round: 'answer' first, 'regenerate' after a REJECT, 'revise'
 // against the last critique's flaws, or 'recheck' (no proposer request, the same answer critiqued
-// again) when the last critique was unreadable or was an ACCEPT that a degraded round voids.
+// again) when the last critique failed, or after an ACCEPT (a safe default: an ACCEPT ends the run).
 function critiqueNextStep(rounds) {
     const prev = rounds[rounds.length - 1];
     if (!prev) return 'answer';
@@ -1424,15 +1424,19 @@ function critiqueNextStep(rounds) {
 const flawKey = (text) => String(text).toLowerCase().replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 
 // Whether the run stops after the last round, and why. Rounds: { verdict, total, flaws, degraded }.
-// Degraded rounds (a reply could not be read) never count as an ACCEPT and are left out of the
-// plateau and stalemate windows; rules.degradedLimit of them in a row end the run.
+// Degraded rounds (a reply failed: critiqueSurvives()) are left out of the plateau and stalemate
+// windows; rules.degradedLimit of them in a row end the run, as 'proposer_unavailable' when only the
+// proposer failed in them, else 'critic_unavailable'. A round whose proposer failed but whose critic
+// accepted the answer that stands is an ACCEPT.
 function critiqueConvergence(rounds, rules) {
     const last = rounds[rounds.length - 1];
     if (!last) return { stop: false, reason: '' };
-    if (last.verdict === 'ACCEPT' && !last.degraded) return { stop: true, reason: 'critic_accepted' };
+    if (last.verdict === 'ACCEPT' && !last.criticFailed) return { stop: true, reason: 'critic_accepted' };
     let trailing = 0;
     for (let i = rounds.length - 1; i >= 0 && rounds[i].degraded; i--) trailing++;
-    if (trailing >= rules.degradedLimit) return { stop: true, reason: 'critic_unavailable' };
+    if (trailing >= rules.degradedLimit) {
+        return { stop: true, reason: rounds.slice(-trailing).some(r => r.criticFailed) ? 'critic_unavailable' : 'proposer_unavailable' };
+    }
     if (rounds.length >= rules.maxRounds) return { stop: true, reason: 'max_rounds_reached' };
     const real = rounds.filter(r => !r.degraded).slice(-rules.window);
     if (real.length === rules.window) {

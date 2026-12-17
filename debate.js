@@ -4,8 +4,8 @@
 
 // The debate, the verdict and the Socratic dialogue that may follow it.
 // Loaded after modals.js and before app.js (index.html): app.js builds RUNS from the start
-// function below when it loads. Everything else here runs only after init(), so it may use
-// anything app.js declares.
+// function below when it loads. Top-level code here runs before app.js, so it may use only the
+// scripts loaded earlier; the functions run after init() and may use anything app.js declares.
 
 // ============================================
 // Debate Phase

@@ -21,7 +21,8 @@
 //   per flaw and a revision, "Critique" requests a review (REVISE, then ACCEPT); OpenRouter's jev
 //   (/systemone), when turned on in Settings, scores every dimension 6, so the critic model still runs.
 //   mode 'critic500'           every review answers HTTP 500 (after its retry: two degraded rounds stop the run)
-//   mode 'revision500'         every revision answers HTTP 500 (the previous answer stands)
+//   mode 'revision500'         every revision answers HTTP 500 (the previous answer stands, and the critic accepts it)
+//   mode 'regen500'            reviews always REJECT; every answer after the first answers HTTP 500 (stops: proposer unavailable)
 //   mode 'cutansweronce'       the 1st answer stops at the token budget (finish_reason length), cut mid-JSON
 //   mode 'critiquereject'      reviews: REJECT, REVISE, ACCEPT (round 2 is a fresh answer)
 //   mode 'critiquemax'         reviews always REVISE with rising scores and new flaws (the round limit stops it)
@@ -156,6 +157,7 @@
         if (mock.mode === 'badreview') return 'The answer is good, I think.';
         const plans = {
             critiquereject: [['REJECT', 2], ['REVISE', 6], ['ACCEPT', 9]],
+            regen500: [['REJECT', 2]],
             critiquemax: [['REVISE', 3], ['REVISE', 5], ['REVISE', 6], ['REVISE', 7]],
             critiqueplateau: [['REVISE', 6]],
             critiquestalemate: [['REVISE', 3], ['REVISE', 5], ['REVISE', 7]],
@@ -217,7 +219,8 @@
             const [status, json] = HTTP['429rate'];
             return new Response(slowBody([JSON.stringify(json)], signal), { status, headers: { 'Content-Type': 'application/json' } });
         }
-        if ((mock.mode === 'critic500' && kind === 'review') || (mock.mode === 'revision500' && kind === 'revision')) {
+        if ((mock.mode === 'critic500' && kind === 'review') || (mock.mode === 'revision500' && kind === 'revision')
+            || (mock.mode === 'regen500' && kind === 'answer' && mock.calls.filter(c => c.kind === 'answer').length > 1)) {
             const text = JSON.stringify({ error: { message: 'The server had an error while processing your request.' } });
             return new Response(slowBody([text], signal), { status: 500, headers: { 'Content-Type': 'application/json', 'Retry-After': '1' } });
         }
