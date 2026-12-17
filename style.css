@@ -153,6 +153,9 @@
     --color-23: oklch(0.62 0.12 40); /* Daniel Kahneman - Coral */
     --color-24: oklch(0.62 0.05 105); /* Hannah Arendt - Olive */
     --color-25: oklch(0.62 0.12 125); /* Nelson Mandela - Green-gold */
+    /* Critique's two models (no thinkers since change 44), in the thinker colours' lightness and chroma */
+    --critique-first: oklch(0.62 0.12 255);
+    --critique-second: oklch(0.62 0.12 40);
 }
 
 /* Higher contrast asked for: sheet edges and secondary text move towards the ink */
@@ -483,6 +486,39 @@ body {
 .mode-option input:focus-visible + span {
     outline: var(--focus-outline);
     outline-offset: var(--focus-offset);
+}
+
+/* Premium (changes/44_premium-tier): an on/off button beside the modes, OpenRouter only */
+.premium-toggle {
+    min-height: var(--touch-target);
+    padding: 0 var(--space-4);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: transparent;
+    font: inherit;
+    font-size: var(--fs-sm);
+    font-weight: 500;
+    color: var(--text-secondary);
+    cursor: pointer;
+    transition: var(--transition-magic);
+}
+
+.premium-toggle[aria-pressed="true"] {
+    border-color: var(--accent);
+    background: var(--accent);
+    color: var(--surface);
+}
+
+.premium-toggle:focus-visible {
+    outline: var(--focus-outline);
+    outline-offset: var(--focus-offset);
+}
+
+.premium-note {
+    flex-basis: 100%;
+    margin: 0;
+    font-size: var(--fs-xs);
+    color: var(--text-muted);
 }
 
 .input-label {
@@ -2964,26 +3000,6 @@ a:focus-visible,
 /* Critique phase (changes/21_iterative-critique): who plays which role, the result, the rounds */
 .critique-container > .btn-back {
     align-self: flex-start;
-}
-
-/* Two seats face each other: no arc, and room for each role under its seat */
-.seats.is-pair {
-    gap: var(--space-6);
-}
-
-.seats.is-pair .seat {
-    translate: none;
-}
-
-.btn-swap {
-    align-self: center;
-}
-
-.seat-role {
-    font-size: var(--fs-xs);
-    line-height: 1.2;
-    text-align: center;
-    color: var(--text-muted);
 }
 
 .critique-pair {

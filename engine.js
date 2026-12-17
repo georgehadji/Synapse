@@ -1359,7 +1359,7 @@ function critiquePair(provider, proposer, critic) {
 // `steps`: [{ thinker, answer, done }]; `labels`: { final_answer, outcome }.
 function formatCritiqueText({ steps }, labels) {
     const last = steps.filter(s => s.answer).at(-1);
-    return [`${labels.final_answer} (${last.thinker.name})`, last.answer, '', labels.outcome].join('\n');
+    return [`${labels.final_answer} (${last.seat.name})`, last.answer, '', labels.outcome].join('\n');
 }
 
 const SynapseEngine = { modelParams, supportsJsonSchema, withCacheControl, requestBody, localEndpoint, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,

@@ -87,6 +87,9 @@
                             <label class="mode-option"><input type="radio" name="mode" value="brainstorm"><span data-i18n="mode_brainstorm"></span></label>
                             <label class="mode-option"><input type="radio" name="mode" value="critique"><span data-i18n="mode_critique"></span></label>
                         </span>
+                        <!-- Premium: the strongest models for every mode, OpenRouter only (app.js applyTier) -->
+                        <button id="premium-toggle" class="premium-toggle" type="button" aria-pressed="false" aria-describedby="premium-note" data-i18n="premium_label" hidden></button>
+                        <p id="premium-note" class="premium-note" data-i18n="premium_note" hidden></p>
                     </fieldset>
                     <label for="question-input" class="input-label" data-i18n="questionLabel"></label>
                     <textarea 
@@ -107,7 +110,6 @@
                     <!-- The quote of the thinker just picked: touch screens have no hover or focus ring (app.js toggleThinker) -->
                     <p id="seat-quote" class="seat-quote" aria-hidden="true"></p>
                     <!-- Critique only: trades proposer and critic (app.js initSelectionPhase) -->
-                    <button id="swap-roles" class="btn-preset btn-swap" type="button" data-i18n="swap_roles" hidden></button>
                     <div class="preset-buttons">
                         <button id="preset-disruptor" class="btn-preset" data-i18n="preset_disruptor"></button>
                         <button id="preset-wisdom" class="btn-preset" data-i18n="preset_wisdom"></button>
@@ -204,7 +206,7 @@
             <!-- Critique: two models review and improve each other's answer in turn (critique.js startCritique) -->
             <section id="critique-phase" class="phase">
                 <div class="verdict-container critique-container">
-                    <button id="critique-back" class="btn-back" type="button" data-i18n="change_council"></button>
+                    <button id="critique-back" class="btn-back" type="button" data-i18n="change_question"></button>
                     <h2 class="phase-title" data-i18n="critique_title"></h2>
                     <p id="critique-question" class="verdict-question"></p>
                     <div id="critique-pair" class="critique-pair"></div>

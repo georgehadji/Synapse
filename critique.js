@@ -7,23 +7,18 @@
 // function below when it loads. Top-level code here runs before app.js, so it may use only the
 // scripts loaded earlier; the functions run after init() and may use anything app.js declares.
 
-// The first thinker's model answers; then the second reviews and improves that answer, then the
-// first improves the second's, and so on, until SynapseEngine.critiqueStop ends the run or the next
+// The first model answers; then the second reviews and improves that answer, then the first
+// improves the second's, and so on, until SynapseEngine.critiqueStop ends the run or the next
 // step would overrun CONFIG.CRITIQUE.timeBudgetMs. Uses state.run like the other modes, so Back,
 // the logo and New Inquiry cancel it. `pair`: SynapseEngine.critiquePair's verdict on the two models.
 async function startCritique(pair) {
     const run = beginRun();
     const signal = run.controller.signal;
-    const provider = getProvider();
-    const [proposer, critic] = state.selectedThinkers;
-    const c = state.critique = {
-        steps: [], reason: '', lang: currentLang, proposer, critic, sameLab: pair.sameLab,
-        models: critiqueModels(provider, proposer, critic),
-    };
+    const { proposer, critic } = critiqueSeats(getProvider());
+    const c = state.critique = { steps: [], reason: '', lang: currentLang, proposer, critic, sameLab: pair.sameLab };
     const list = document.getElementById('critique-rounds');
     const status = document.getElementById('critique-status');
     clearCritiquePhase();
-    document.querySelector('.selection-container').style.display = 'none';
     renderCritiquePair(c);
 
     const started = Date.now();
@@ -63,12 +58,11 @@ async function startCritique(pair) {
 // is tried once more (with twice the budget when it was cut off). A second failure of the first
 // answer ends the run; of a relay step, returns null so the last good answer stands.
 async function critiqueStep(c, signal, status) {
-    const { steps, proposer, critic, models, lang } = c;
+    const { steps, proposer, critic, lang } = c;
     const n = steps.length;
-    const thinker = n % 2 === 0 ? proposer : critic;
-    const model = n % 2 === 0 ? models.proposer : models.critic;
+    const seat = n % 2 === 0 ? proposer : critic;
     const previous = steps.filter(s => s.answer).at(-1);
-    status.textContent = tr(n ? 'status_reviewing' : 'status_answering', lang).replace('{name}', thinker.name).replace('{n}', n + 1);
+    status.textContent = tr(n ? 'status_reviewing' : 'status_answering', lang).replace('{name}', seat.name).replace('{n}', n + 1);
     const messages = n
         ? SynapseEngine.buildCritiqueRelayMessages({ question: state.question, answer: previous.answer, lang })
         : SynapseEngine.buildCritiqueAnswerMessages({ question: state.question, lang });
@@ -77,11 +71,11 @@ async function critiqueStep(c, signal, status) {
         let truncated = false;
         try {
             const text = await openaiText({
-                messages, model, temperature: 0.7, maxTokens, signal,
+                messages, model: seat.model, temperature: 0.7, maxTokens, signal,
                 onFinish: (reason) => { truncated = reason === 'length'; },
             });
             const reply = n ? SynapseEngine.parseCritiqueRelay(text) : { done: false, review: '', ...SynapseEngine.parseCritiqueAnswer(text) };
-            return { thinker, model, ...reply };
+            return { seat, ...reply };
         } catch (error) {
             if (!SynapseEngine.critiqueSurvives(error)) throw error;
             if (truncated) maxTokens *= 2; // cut off: once more with room to finish
@@ -99,13 +93,11 @@ function clearCritiquePhase() {
     document.querySelectorAll('#critique-phase .is-error').forEach(n => n.remove());
 }
 
-// A turn card: the thinker's name and the model that wrote it.
-function critiqueTurn(thinker, model, className = '') {
+// A turn card headed by the model that wrote it.
+function critiqueTurn(seat, className = '') {
     const turn = el('article', ('critique-turn ' + className).trim());
-    turn.style.setProperty('--thinker-color', thinkerColor(thinker));
-    const head = el('div', 'debate-speaker', thinker.name);
-    head.appendChild(el('span', 'critique-model', model));
-    turn.appendChild(head);
+    turn.style.setProperty('--thinker-color', seat.color);
+    turn.appendChild(el('div', 'debate-speaker', seat.name));
     return turn;
 }
 
@@ -113,7 +105,7 @@ function critiqueTurn(thinker, model, className = '') {
 function renderCritiqueStep(step, c) {
     const item = el('li', 'critique-round');
     item.appendChild(el('h4', 'critique-round-title', `${tr('step_label', c.lang)} ${c.steps.length}`));
-    const turn = critiqueTurn(step.thinker, step.model);
+    const turn = critiqueTurn(step.seat);
     if (step.done) {
         turn.appendChild(el('p', 'critique-note', tr('no_changes_note', c.lang)));
     } else {
@@ -128,13 +120,13 @@ function renderCritiqueStep(step, c) {
     return item;
 }
 
-// Who answers first and who reviews first, with their models.
+// Which model answers first and which reviews first.
 function renderCritiquePair(c) {
     const box = document.getElementById('critique-pair');
-    for (const [role, thinker, model] of [['role_proposer', c.proposer, c.models.proposer], ['role_critic', c.critic, c.models.critic]]) {
+    for (const [role, seat] of [['role_proposer', c.proposer], ['role_critic', c.critic]]) {
         const item = el('span', 'critique-role');
-        item.style.setProperty('--thinker-color', thinkerColor(thinker));
-        item.append(el('span', 'critique-role-label', tr(role, c.lang)), el('strong', '', thinker.name), el('span', 'critique-model', model));
+        item.style.setProperty('--thinker-color', seat.color);
+        item.append(el('span', 'critique-role-label', tr(role, c.lang)), el('strong', '', seat.name));
         box.appendChild(item);
     }
     if (c.sameLab) box.appendChild(el('p', 'critique-note', tr('same_lab_note', c.lang)));
@@ -145,7 +137,7 @@ function critiqueLabels(c) {
     const last = c.steps.at(-1);
     return {
         final_answer: t('final_answer_title'),
-        outcome: t('outcome_' + c.reason).replace('{n}', c.steps.length).replace('{name}', last ? last.thinker.name : ''),
+        outcome: t('outcome_' + c.reason).replace('{n}', c.steps.length).replace('{name}', last ? last.seat.name : ''),
     };
 }
 
@@ -157,7 +149,7 @@ function renderCritiqueResult(c) {
     bar.appendChild(copyButton(() => SynapseEngine.formatCritiqueText(c, labels), c.lang));
     box.append(bar, el('p', 'critique-outcome' + (c.reason === 'converged' ? ' is-accepted' : ''), labels.outcome));
     const last = c.steps.filter(s => s.answer).at(-1);
-    const final = critiqueTurn(last.thinker, last.model, 'is-final');
+    const final = critiqueTurn(last.seat, 'is-final');
     final.appendChild(el('p', 'critique-answer', last.answer));
     box.append(el('h3', 'dimensions-title', labels.final_answer), final);
     box.appendChild(runCostLine(c.lang));
@@ -165,26 +157,24 @@ function renderCritiqueResult(c) {
     document.getElementById('critique-actions').hidden = false;
 }
 
-// The two models of a critique: on OpenRouter the thinkers' own (changes/40_thinker-models),
-// elsewhere the Model and the Critic model from Settings.
-function critiqueModels(provider, proposer, critic) {
-    return provider === 'openrouter'
-        ? { proposer: thinkerModel(proposer, provider), critic: thinkerModel(critic, provider) }
-        : { proposer: getModel(provider), critic: getCriticModel(provider) };
+// The two models of a critique (changes/44_premium-tier): on OpenRouter the tier's pair, elsewhere
+// the Model and the Critic model from Settings. Each seat is labelled by the model's short name.
+function critiqueSeats(provider) {
+    const [first, second] = provider === 'openrouter'
+        ? CONFIG.TIERS[getTier(provider)].critique
+        : [getModel(provider), getCriticModel(provider)];
+    const seat = (model, color) => ({ model, name: model.split('/').pop(), color });
+    return { proposer: seat(first, 'var(--critique-first)'), critic: seat(second, 'var(--critique-second)') };
 }
 
-// Starts a critique only with two models that may form a pair; otherwise says why, in the
-// selection phase, and names the Settings field to change.
+// Starts a critique from the question phase (no council) only with two models that may form a
+// pair; otherwise says why and names the Settings field to change.
 function triggerCritiqueStart() {
-    setConvening(false);
     const provider = getProvider();
-    const [proposer, critic] = state.selectedThinkers;
-    const models = critiqueModels(provider, proposer, critic);
-    const pair = SynapseEngine.critiquePair(provider, models.proposer, models.critic);
+    const { proposer, critic } = critiqueSeats(provider);
+    const pair = SynapseEngine.critiquePair(provider, proposer.model, critic.model);
     if (!pair.ok) {
-        // On OpenRouter the models are the thinkers' own, so the fix is another thinker, not Settings.
-        const key = 'critique_pair_' + pair.reason + (provider === 'openrouter' && pair.reason === 'same_vendor' ? '_thinkers' : '');
-        showNotice(tr(key).replace('{vendor}', pair.vendor || ''));
+        showNotice(tr('critique_pair_' + pair.reason).replace('{vendor}', pair.vendor || ''));
         return;
     }
     document.getElementById('critique-question').textContent = state.question;

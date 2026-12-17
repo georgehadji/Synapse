@@ -900,7 +900,7 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
     }
     assert.equal(CONFIG.PROVIDERS.openai.storage.key, 'synapse_api_key', 'existing OpenAI keys keep working');
     assert.equal(CONFIG.PROVIDERS.openai.storage.model, 'synapse_model');
-    assert.deepEqual({ ...CONFIG.STORAGE }, { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', lang: 'selectedLang', theme: 'synapse_theme' }, 'saved choices keep working');
+    assert.deepEqual({ ...CONFIG.STORAGE }, { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', tier: 'synapse_tier', lang: 'selectedLang', theme: 'synapse_theme' }, 'saved choices keep working');
     assert.ok(Number.isFinite(CONFIG.AUTO_START_DELAY) && CONFIG.AUTO_START_DELAY >= 1000, 'a full council leaves time to undo a mis-tap');
     for (const m of CONFIG.PROVIDERS.openrouter.models) assert.match(m, /^[a-z0-9-]+\/[a-z0-9._-]+$/, m);
     assert.equal(CONFIG.API_KEY, '', 'no key in committed code');
@@ -1313,8 +1313,9 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
     });
 
     test('formatCritiqueText: the last answer, its writer, the outcome', () => {
-        const steps = [{ thinker: a, answer: 'A1', done: false }, { thinker: b, answer: 'B1', done: false }, { thinker: a, answer: '', done: true }];
-        assert.equal(E.formatCritiqueText({ steps }, { final_answer: 'Final', outcome: 'Stopped.' }), [`Final (${b.name})`, 'B1', '', 'Stopped.'].join('\n'));
+        const [sa, sb] = [{ name: 'gpt-6.2-sol' }, { name: 'gemini-4-hydrogen' }];
+        const steps = [{ seat: sa, answer: 'A1', done: false }, { seat: sb, answer: 'B1', done: false }, { seat: sa, answer: '', done: true }];
+        assert.equal(E.formatCritiqueText({ steps }, { final_answer: 'Final', outcome: 'Stopped.' }), ['Final (gemini-4-hydrogen)', 'B1', '', 'Stopped.'].join('\n'));
     });
 }
 
@@ -1364,8 +1365,6 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
     });
 }
 
-if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
-console.log('\nall passed');
 
 // ---------- change 40: each thinker speaks through its own model ----------
 
@@ -1387,3 +1386,46 @@ test('thinkerModel: the thinker\'s own model on OpenRouter, the Settings Model e
     assert.equal(ctx.thinkerModel(socrates), 'anthropic/claude-opus-5.5');
     assert.equal(ctx.thinkerModel({ id: 99, name: 'No model' }), CONFIG.PROVIDERS.openrouter.model, 'no model: the Settings Model');
 });
+
+// ---------- change 44: Standard and Premium ----------
+
+test('tiers: Critique pairs from two labs, every model on the curated list, premium cost tiers 1-5', () => {
+    const curated = CONFIG.PROVIDERS.openrouter.models;
+    const E = require('../engine.js');
+    for (const [tier, t] of Object.entries(CONFIG.TIERS)) {
+        assert.ok(E.critiquePair('openrouter', ...t.critique).ok, tier + ': the Critique pair is allowed (two labs)');
+        for (const m of t.critique) assert.ok(curated.includes(m), m);
+    }
+    const premium = CONFIG.TIERS.premium;
+    assert.ok(curated.includes(premium.judge));
+    for (const [vendor, seat] of Object.entries(premium.thinkers)) {
+        assert.equal(seat.model.split('/')[0], vendor);
+        assert.ok(curated.includes(seat.model) && [1, 2, 3, 4, 5].includes(seat.price), seat.model);
+    }
+});
+
+test('getTier, thinkerModel, judgeModel: Premium on OpenRouter only', () => {
+    const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+    const store = {};
+    const ctx = { CONFIG, localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } } };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'api.js'), 'utf8'), ctx);
+    const by = n => ROSTER.find(t => t.name === n);
+    store[CONFIG.STORAGE.tier] = 'premium';
+    assert.equal(ctx.getTier(), 'standard', 'OpenAI direct: always standard');
+    assert.equal(ctx.judgeModel(), CONFIG.PROVIDERS.openai.model);
+    store[CONFIG.STORAGE.provider] = 'openrouter';
+    store[CONFIG.STORAGE.tier] = 'standard';
+    assert.equal(ctx.thinkerModel(by('David Deutsch')), 'openai/gpt-6.2-sol');
+    assert.equal(ctx.judgeModel(), CONFIG.PROVIDERS.openrouter.model);
+    store[CONFIG.STORAGE.tier] = 'premium';
+    assert.equal(ctx.getTier(), 'premium');
+    assert.equal(ctx.thinkerModel(by('David Deutsch')), 'openai/gpt-6.3-astra');
+    assert.equal(ctx.thinkerModel(by('Marcus Aurelius')), 'anthropic/claude-opus-5.5');
+    assert.equal(ctx.thinkerModel(by('Aristotle')), 'google/gemini-4-neon');
+    assert.equal(ctx.thinkerModel(by('Isaac Newton')), 'deepseek/deepseek-v4-pro', 'other labs keep their own');
+    assert.equal(ctx.thinkerSeat(by('Steve Jobs')).price, 5);
+    assert.equal(ctx.judgeModel(), 'openai/gpt-6.3-astra');
+});
+
+if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
+console.log('\nall passed');

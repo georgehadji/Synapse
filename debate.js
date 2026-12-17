@@ -294,6 +294,7 @@ async function requestVerdict(signal, lang) {
         // A model that rejects json_schema is retried without it by openaiStream; the prompt
         // still spells out the shape.
         text = await openaiText({
+            model: judgeModel(),
             messages,
             temperature: 0.3,
             maxTokens,
@@ -331,7 +332,12 @@ function initDebatePhase() {
     });
     // The brainstorm phase's "Change council" does the same.
     document.getElementById('brainstorm-back').addEventListener('click', () => elements.debateBack.click());
-    document.getElementById('critique-back').addEventListener('click', () => elements.debateBack.click());
+    // Critique has no council (changes/44_premium-tier): its back button returns to the question.
+    document.getElementById('critique-back').addEventListener('click', () => {
+        if (state.run.status === 'debating' && !confirm(tr(leaveRunText()))) return;
+        cancelRun();
+        showPhase('question');
+    });
 
 }
 
@@ -634,6 +640,7 @@ async function askSocrates() {
         for (let attempt = 0; attempt < 2; attempt++) {
             let truncated = false;
             const text = await openaiText({
+                model: judgeModel(),
                 messages: SynapseEngine.buildSocraticMessages({
                     question: state.question, verdict: state.verdict, dialogue: s.turns,
                     thinker: socrates, persona: PERSONAS[socrates.id], lang: currentLang,

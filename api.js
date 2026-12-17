@@ -17,10 +17,29 @@ function getModel(provider = getProvider()) {
     return (localStorage.getItem(p.storage.model) || '').trim() || p.model;
 }
 
-// The model a thinker speaks through (changes/40_thinker-models): its own on OpenRouter, the only
-// provider that reaches every lab; elsewhere the one Model from Settings.
+// 'premium' or 'standard' (changes/44_premium-tier). Only OpenRouter reaches every lab, so elsewhere
+// the tier is always standard.
+function getTier(provider = getProvider()) {
+    return provider === 'openrouter' && localStorage.getItem(CONFIG.STORAGE.tier) === 'premium' ? 'premium' : 'standard';
+}
+
+// The model and cost tier a thinker speaks through: on OpenRouter its own (changes/40_thinker-models),
+// or on Premium its company's premium model when CONFIG.TIERS names one; elsewhere the one Model
+// from Settings (price null).
+function thinkerSeat(thinker, provider = getProvider()) {
+    if (provider !== 'openrouter' || !thinker.model) return { model: getModel(provider), price: null };
+    const premium = getTier(provider) === 'premium' && CONFIG.TIERS.premium.thinkers[thinker.model.split('/')[0]];
+    return premium || { model: thinker.model, price: thinker.price };
+}
+
 function thinkerModel(thinker, provider = getProvider()) {
-    return provider === 'openrouter' && thinker.model ? thinker.model : getModel(provider);
+    return thinkerSeat(thinker, provider).model;
+}
+
+// The model that judges and synthesises (verdict, Idea Map, idea development, Socratic dialogue):
+// Premium's judge, else the Model from Settings.
+function judgeModel(provider = getProvider()) {
+    return getTier(provider) === 'premium' ? CONFIG.TIERS.premium.judge : getModel(provider);
 }
 
 // Critique mode's second model (the critic's) from Settings, else the provider's default ('' for none).

@@ -69,7 +69,7 @@ const CONFIG = {
         },
     },
     // localStorage keys of the other settings (the provider keys are in PROVIDERS[...].storage).
-    STORAGE: { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', lang: 'selectedLang', theme: 'synapse_theme' },
+    STORAGE: { provider: 'synapse_provider', debateMode: 'synapse_debate_mode', tier: 'synapse_tier', lang: 'selectedLang', theme: 'synapse_theme' },
     // Linked from the page footer, the About box and the PDF footer.
     CREDIT: { name: 'Polytonik', url: 'https://polytonik.co/el/?utm_source=tourkikanea&utm_medium=footer&utm_campaign=polytonik&utm_content=site-credit' }, // design and development credit: footer, About, PDF, print
     MIN_THINKERS: 3,
@@ -90,5 +90,21 @@ const CONFIG = {
     CRITIQUE: {
         maxRounds: 4, // relay steps after the first answer, so at most 5 model requests (plus retries)
         timeBudgetMs: 300000, // no step starts that, as slow as the slowest so far, would end later
+    },
+    // Standard and Premium (changes/44_premium-tier), on OpenRouter only: the Critique pair (two labs,
+    // answers first, reviews first), and for Premium the judge model (verdict, Idea Map, idea
+    // development, Socratic dialogue) and the model each company's thinkers move to, with its cost tier.
+    // Picked from the Artificial Analysis leaderboard on 2026-12-17.
+    TIERS: {
+        standard: { critique: ['openai/gpt-6.2-sol', 'google/gemini-4-hydrogen'] },
+        premium: {
+            critique: ['openai/gpt-6.3-astra', 'google/gemini-4-neon'],
+            judge: 'openai/gpt-6.3-astra',
+            thinkers: {
+                anthropic: { model: 'anthropic/claude-opus-5.5', price: 5 },
+                openai: { model: 'openai/gpt-6.3-astra', price: 5 },
+                google: { model: 'google/gemini-4-neon', price: 4 },
+            },
+        },
     },
 };

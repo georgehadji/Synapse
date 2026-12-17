@@ -117,7 +117,7 @@ const state = {
     socratic: newSocratic(), // dialogue with Socrates after the verdict
     mode: 'debate', // 'debate' (Decide) | 'brainstorm' | 'critique', from the question phase's switch
     brainstorm: null, // { ideas, map, lang } of the last brainstorm (startBrainstorm)
-    critique: null, // { rounds, reason, lang, proposer, critic, models, sameLab } of the last critique (startCritique)
+    critique: null, // { steps, reason, lang, proposer, critic, sameLab } of the last critique (startCritique); proposer and critic are { model, name, color }
 };
 
 // turns: [{ role: 'socrates' | 'person', text, close }] (SynapseEngine.socraticTurn); ended: no
@@ -368,10 +368,17 @@ function initQuestionPhase() {
         radio.addEventListener('change', () => applyMode(radio.value));
     });
 
+    document.getElementById('premium-toggle').addEventListener('click', () => {
+        localStorage.setItem(CONFIG.STORAGE.tier, getTier() === 'premium' ? 'standard' : 'premium');
+        applyTier();
+    });
+    applyTier();
+
     elements.questionSubmit.addEventListener('click', () => {
         const question = elements.questionInput.value.trim();
         if (question) {
             state.question = question; // as typed: every sink escapes it (textContent, escapeHtml, fenceSafe)
+            if (state.mode === 'critique') return triggerCritiqueStart(); // two fixed models, no council
             showPhase('selection');
             renderThinkers();
         }
@@ -433,13 +440,14 @@ function renderThinkers() {
             <span class="thinker-era">${escapeHtml(cardEra(thinker.era))}</span>
             <span class="thinker-field">${escapeHtml(gr ? thinker.fieldGr : thinker.field)}</span>
         `;
-        // The model this thinker speaks through, where it has its own (OpenRouter).
+        // The model this thinker speaks through on the current tier, where it has its own (OpenRouter),
         // and its cost tier as $ to $$$$$ (roster.js says how the tier is set).
-        if (getProvider() === 'openrouter') {
-            const price = el('span', 'thinker-price', '$'.repeat(thinker.price));
+        const seat = thinkerSeat(thinker);
+        if (seat.price) {
+            const price = el('span', 'thinker-price', '$'.repeat(seat.price));
             price.setAttribute('role', 'img');
-            price.setAttribute('aria-label', tr('price_tier').replace('{n}', thinker.price));
-            const model = el('span', 'thinker-model', thinker.model.split('/').pop() + ' ');
+            price.setAttribute('aria-label', tr('price_tier').replace('{n}', seat.price));
+            const model = el('span', 'thinker-model', seat.model.split('/').pop() + ' ');
             model.appendChild(price);
             card.append(model);
         }
@@ -502,21 +510,20 @@ function toggleThinker(thinker, cardElement) {
     updateSelectionCounter();
 }
 
-// How many thinkers the mode takes: Critique exactly two (proposer, critic), the others a council.
+// How many thinkers a council takes (Critique has none: changes/44_premium-tier).
 function councilSize() {
-    return state.mode === 'critique' ? { min: 2, max: 2 } : { min: CONFIG.MIN_THINKERS, max: CONFIG.MAX_THINKERS };
+    return { min: CONFIG.MIN_THINKERS, max: CONFIG.MAX_THINKERS };
 }
 
 function updateSelectionCounter() {
     const selectedCount = state.selectedThinkers.length;
     const { min, max } = councilSize();
     if (elements.selectedCount) {
-        elements.selectedCount.textContent = tr(state.mode === 'critique' ? 'selected_count_critique' : 'selected_count').replace('{n}', selectedCount);
+        elements.selectedCount.textContent = tr('selected_count').replace('{n}', selectedCount);
     }
     
     // Enable/disable proceed button (but keep it visible as fallback)
     elements.selectionProceed.disabled = selectedCount < min || selectedCount > max;
-    document.getElementById('swap-roles').hidden = state.mode !== 'critique' || selectedCount !== 2;
 
     if (selectedCount < max) setConvening(false);
     renderSeats();
@@ -543,7 +550,6 @@ function renderSeats(speakerId = null) {
     for (const box of document.querySelectorAll('.seats')) {
         box.textContent = '';
         box.classList.toggle('is-full', members.length === max);
-        box.classList.toggle('is-pair', max === 2); // Critique: two seats face each other, no arc
         for (let i = 0; i < max; i++) {
             const thinker = members[i];
             const seat = el('span', i < min ? 'seat' : 'seat is-optional');
@@ -556,7 +562,6 @@ function renderSeats(speakerId = null) {
                 disc.textContent = thinker.name[0];
                 seat.appendChild(el('span', 'seat-name', thinker.name));
             }
-            if (state.mode === 'critique') seat.appendChild(i18nEl('span', 'seat-role', i === 0 ? 'role_proposer' : 'role_critic'));
             box.appendChild(seat);
         }
     }
@@ -633,14 +638,6 @@ function initSelectionPhase() {
         if (state.selectedThinkers.length >= min && state.selectedThinkers.length <= max) {
             RUNS[state.mode]();
         }
-    });
-
-    // Critique: the first thinker chosen proposes, the second critiques; Swap trades the roles
-    // and holds a pending start, so the swap is seen before the run begins.
-    document.getElementById('swap-roles').addEventListener('click', () => {
-        setConvening(false);
-        state.selectedThinkers.reverse();
-        renderSeats();
     });
 }
 
@@ -832,23 +829,28 @@ function i18nEl(tag, className, key) {
     return node;
 }
 
-// What the selection phase starts, by the mode chosen on the question phase.
+// The Premium button (changes/44_premium-tier): shown on OpenRouter only, pressed on Premium, with
+// its note. The thinker cards show the tier's models when renderThinkers() next draws them.
+function applyTier() {
+    const premium = getTier() === 'premium';
+    const button = document.getElementById('premium-toggle');
+    button.hidden = getProvider() !== 'openrouter';
+    button.setAttribute('aria-pressed', String(premium));
+    document.getElementById('premium-note').hidden = button.hidden || !premium;
+}
+
+// What each mode starts: the selection phase starts Decide and Brainstorm, the question phase Critique.
 const RUNS = { debate: triggerDebateStart, brainstorm: triggerBrainstormStart, critique: triggerCritiqueStart };
 
-// The mode switch on the question phase: label, placeholder, selection title and council size
-// follow it. A selection larger than the new mode takes keeps its first members.
+// The mode switch on the question phase: label and placeholder follow it, and Critique, which has no
+// council, names its own start on the submit button.
 function applyMode(mode) {
     state.mode = Object.hasOwn(RUNS, mode) ? mode : 'debate';
     const suffix = state.mode === 'debate' ? '' : '_' + state.mode;
     document.querySelector('label[for="question-input"]').setAttribute('data-i18n', 'questionLabel' + suffix);
     elements.questionInput.setAttribute('data-i18n', 'placeholder' + suffix);
-    document.querySelector('#selection-phase .phase-title').setAttribute('data-i18n', state.mode === 'critique' ? 'selectionTitle_critique' : 'selectionTitle');
+    elements.questionSubmit.setAttribute('data-i18n', state.mode === 'critique' ? 'questionSubmit_critique' : 'questionSubmit');
     document.querySelectorAll('input[name="mode"]').forEach(r => { r.checked = r.value === state.mode; });
-    if (state.selectedThinkers.length > councilSize().max) {
-        state.selectedThinkers.length = councilSize().max;
-        renderThinkers();
-    }
-    updateSelectionCounter();
     setLanguage(currentLang);
 }
 
