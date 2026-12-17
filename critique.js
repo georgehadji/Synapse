@@ -121,20 +121,31 @@ async function critiqueRound(c, signal, item, status) {
         Object.assign(round, jev, { flaws: [], verdict: 'ACCEPT', rationale: '', judge: 'jev' });
     } else {
         const lastReal = [...rounds].reverse().find(r => !r.criticFailed);
-        try {
-            const text = await openaiText({
-                messages: SynapseEngine.buildCritiqueReviewMessages({
-                    question: state.question, critic, proposer, persona: PERSONAS[critic.id], answer: round.answer,
-                    previousFlaws: lastReal ? lastReal.flaws : [], lang, rules,
-                }),
-                model: models.critic, temperature: 0.3, maxTokens: plan.reviewMaxTokens, signal,
-                schema: { name: 'critique', schema: SynapseEngine.CRITIQUE_REVIEW_SCHEMA },
-            });
-            Object.assign(round, SynapseEngine.parseCritiqueReview(text, rules));
-        } catch (error) {
-            if (!SynapseEngine.critiqueSurvives(error)) throw error;
-            Object.assign(round, { criticFailed: true, criticUnreachable: !(error instanceof SynapseEngine.CritiqueFormatError),
-                scores: null, total: null, flaws: [], verdict: 'REVISE', rationale: '' });
+        const messages = SynapseEngine.buildCritiqueReviewMessages({
+            question: state.question, critic, proposer, persona: PERSONAS[critic.id], answer: round.answer,
+            previousFlaws: lastReal ? lastReal.flaws : [], lang, rules,
+        });
+        // A thorough critic (several flaws, each with evidence) can outrun the budget: a review cut off
+        // mid-JSON is asked once more with twice the room, as the answer is above.
+        let maxTokens = plan.reviewMaxTokens;
+        for (let attempt = 0; attempt < 2; attempt++) {
+            let truncated = false;
+            try {
+                const text = await openaiText({
+                    messages, model: models.critic, temperature: 0.3, maxTokens, signal,
+                    schema: { name: 'critique', schema: SynapseEngine.CRITIQUE_REVIEW_SCHEMA },
+                    onFinish: (reason) => { truncated = reason === 'length'; },
+                });
+                Object.assign(round, SynapseEngine.parseCritiqueReview(text, rules));
+                break;
+            } catch (error) {
+                if (!SynapseEngine.critiqueSurvives(error)) throw error;
+                const unreadable = error instanceof SynapseEngine.CritiqueFormatError;
+                if (unreadable && truncated && attempt === 0) { maxTokens *= 2; continue; } // cut off: once more with room to finish
+                Object.assign(round, { criticFailed: true, criticUnreachable: !unreadable,
+                    scores: null, total: null, flaws: [], verdict: 'REVISE', rationale: '' });
+                break;
+            }
         }
     }
     round.degraded = round.proposerFailed || round.criticFailed;

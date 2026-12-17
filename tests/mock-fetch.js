@@ -25,6 +25,8 @@
 //   mode 'revision500'         every revision answers HTTP 500 (the previous answer stands, and the critic accepts it)
 //   mode 'regen500'            reviews always REJECT; every answer after the first answers HTTP 500 (stops: proposer unavailable)
 //   mode 'cutansweronce'       the 1st answer stops at the token budget (finish_reason length), cut mid-JSON
+//   mode 'cutreview'           every first try at a review is cut mid-JSON (the retry with twice the budget completes)
+//   mode 'cutreviewalways'     every review is cut mid-JSON (two degraded rounds stop: critic unavailable)
 //   mode 'critiquereject'      reviews: REJECT, REVISE, ACCEPT (round 2 is a fresh answer)
 //   mode 'critiquemax'         reviews always REVISE with rising scores and new flaws (the round limit stops it)
 //   mode 'critiqueplateau'     reviews always REVISE with the same scores (stops in round 3)
@@ -290,6 +292,11 @@
         if (kind === 'verdict' && mock.mode === 'truncatedverdict') ending = 'length';
         if (cutSocratic) ending = 'length';
         if (kind === 'answer' && mock.mode === 'cutansweronce' && mock.calls.filter(c => c.kind === 'answer').length === 1) {
+            text = text.slice(0, 40);
+            ending = 'length';
+        }
+        // Every first try at a review stops at the budget, as a thorough critic did (anthropic/claude-opus-5, 800 tokens)
+        if (kind === 'review' && /^cutreview/.test(mock.mode) && (mock.mode === 'cutreviewalways' || mock.calls.filter(c => c.kind === 'review').length % 2 === 1)) {
             text = text.slice(0, 40);
             ending = 'length';
         }
