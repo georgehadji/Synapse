@@ -17,7 +17,7 @@ const CONFIG = {
             storage: { key: 'synapse_api_key', model: 'synapse_model', criticModel: 'synapse_critic_model' },
             model: 'gpt-6.1-terra',
             criticModel: 'gpt-6.2-sol', // Critique mode's second model; the default pair is one lab
-            models: ['gpt-6.1-terra', 'gpt-6.2-sol', 'gpt-6-luna'],
+            models: ['gpt-6.1-terra', 'gpt-6.2-sol'], // the owner's choice: GPT above version 6 only
         },
         openrouter: {
             name: 'OpenRouter',
@@ -34,12 +34,7 @@ const CONFIG = {
         models: [
             'anthropic/claude-opus-5.5', 'anthropic/claude-sonnet-5.5', 'anthropic/claude-haiku-5.5', // the owner's choice: Claude 5.5 only
             'openai/gpt-6.3-astra', 'openai/gpt-6.2-astra', 'openai/gpt-6.2-astra-pro', 'openai/gpt-6.2-sol', 'openai/gpt-6.2-sol-pro',
-            'openai/gpt-6.1-terra', 'openai/gpt-6.1-terra-pro', 'openai/gpt-6.1-sol', 'openai/gpt-6.1-sol-pro', 'openai/gpt-6-astra',
-            'openai/gpt-6-astra-pro', 'openai/gpt-6-sol', 'openai/gpt-6-sol-pro', 'openai/gpt-6-luna', 'openai/gpt-6-luna-pro',
-            'openai/gpt-5.6-sol', 'openai/gpt-5.6-terra', 'openai/gpt-5.6-luna', 'openai/gpt-5.6-sol-pro', 'openai/gpt-5.6-terra-pro',
-            'openai/gpt-5.6-luna-pro', 'openai/gpt-5.5', 'openai/gpt-5.5-pro', 'openai/gpt-5.4', 'openai/gpt-5.4-pro', 'openai/gpt-5.4-mini',
-            'openai/gpt-5.4-nano', 'openai/gpt-5', 'openai/gpt-5-mini', 'openai/gpt-5-nano', 'openai/gpt-oss-120b',
-            'openai/gpt-oss-20b', 'openai/gpt-4o-mini',
+            'openai/gpt-6.1-terra', 'openai/gpt-6.1-terra-pro', 'openai/gpt-6.1-sol', 'openai/gpt-6.1-sol-pro', // GPT above 6 only
             'google/gemini-4-neon', 'google/gemini-4-hydrogen', 'google/gemini-4-carbon', 'google/gemini-4-argon',
             'google/gemini-3.1-pro-preview', 'google/gemini-3.8-flash', 'google/gemini-3.7-flash', 'google/gemini-3.6-flash',
             'google/gemini-3.5-flash-lite', 'google/gemini-3.1-flash-lite', 'google/gemini-2.5-flash-lite',
