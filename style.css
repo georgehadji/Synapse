@@ -534,8 +534,9 @@ body {
     transition: var(--transition-magic);
 }
 
+/* Hover takes half the tint, so it never looks like on (changes/46_composer-fixes) */
 .premium-toggle:hover {
-    background: var(--raised);
+    background: color-mix(in oklch, var(--raised) 50%, transparent);
     color: var(--text-primary);
 }
 
@@ -552,14 +553,18 @@ body {
     background: currentColor;
 }
 
+/* The send button names what it starts, then the arrow (changes/46_composer-fixes) */
 .composer-send {
-    display: grid;
-    place-items: center;
-    width: var(--touch-target);
-    height: var(--touch-target);
-    padding: 0;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: var(--touch-target);
+    padding: 0 var(--space-4) 0 var(--space-5);
     border: 0;
-    border-radius: 50%;
+    border-radius: 999px;
+    font: inherit;
+    font-size: var(--fs-sm);
+    font-weight: 500;
     background: var(--accent);
     color: var(--on-accent);
     cursor: pointer;
@@ -631,11 +636,13 @@ body {
     background: transparent;
     border: 0;
     padding-bottom: var(--space-2);
-    resize: none;
 }
 
-.composer .question-input:focus {
-    outline: none;
+/* Where :has() works the whole box is outlined (.composer:has(...)); elsewhere the field keeps its ring */
+@supports selector(:has(*)) {
+    .composer .question-input:focus {
+        outline: none;
+    }
 }
 
 /* ============================================
@@ -3225,6 +3232,12 @@ a:focus-visible,
         outline-offset: -2px;
     }
 
+    .premium-toggle[aria-pressed="true"] {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
+
+    .premium-toggle[aria-pressed="true"]::before,
     .thinker-card.selected .thinker-dot,
     .consensus-bar-fill,
     .consensus-bar.is-waiting::before, /* a pseudo-element: a plain list, since :is() cannot hold one */

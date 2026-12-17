@@ -849,7 +849,7 @@ function applyMode(mode) {
     const suffix = state.mode === 'debate' ? '' : '_' + state.mode;
     document.querySelector('label[for="question-input"]').setAttribute('data-i18n', 'questionLabel' + suffix);
     elements.questionInput.setAttribute('data-i18n', 'placeholder' + suffix);
-    elements.questionSubmit.setAttribute('data-i18n-aria', state.mode === 'critique' ? 'questionSubmit_critique' : 'questionSubmit');
+    elements.questionSubmit.querySelector('.composer-send-label').setAttribute('data-i18n', state.mode === 'critique' ? 'questionSubmit_critique' : 'questionSubmit');
     document.querySelectorAll('input[name="mode"]').forEach(r => { r.checked = r.value === state.mode; });
     setLanguage(currentLang);
 }
