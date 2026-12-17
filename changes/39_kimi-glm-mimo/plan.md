@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done       # planned | approved | done
+commits: [e20381b]
 ---
 # Change 39: Kimi 3.1, GLM above 5.2, MiMo 2.6 only
 

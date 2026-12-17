@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done       # planned | approved | done
+commits: [e20381b]
 ---
 
 # Gemini 4 and on only

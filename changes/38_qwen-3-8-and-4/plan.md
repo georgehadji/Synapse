@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done       # planned | approved | done
+commits: [e20381b]
 ---
 
 # Qwen 3.8 and 4 only
