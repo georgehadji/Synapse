@@ -100,22 +100,30 @@ function initSettingsModal() {
         loadServerModels();
     }
 
-    // A server on this computer (FreeLLMAPI) knows its own model names: they join the suggestions, read
-    // from its /v1/models with the saved key, so Critique's two named models can be picked, not guessed.
-    // On any failure the list keeps the config's names, and a name can still be typed.
-    async function loadServerModels() {
+    // A provider with listModels (OpenRouter, FreeLLMAPI) knows its own model names: they join the
+    // suggestions after the config's, read from its /models with the saved key, so Critique's two named
+    // models can be picked, not guessed. Read once per page (OpenRouter's catalogue is several hundred KB),
+    // again after a key is saved or the address changes. On any failure the suggestions stay the config's,
+    // and a name can still be typed.
+    const listedModels = new Map(); // models URL -> ids
+    async function loadServerModels(fresh = false) {
         const provider = getProvider();
         const url = getUrl(provider);
         const key = getApiKey(provider);
         const options = document.getElementById('model-options');
-        if (!CONFIG.PROVIDERS[provider].storage.address || !url || !key || !options) return;
+        if (!CONFIG.PROVIDERS[provider].listModels || !url || !key || !options) return;
+        const modelsUrl = url.replace(/chat\/completions$/, 'models');
         try {
-            const response = await fetch(url.replace(/chat\/completions$/, 'models'), {
-                headers: { Authorization: `Bearer ${key}` },
-                signal: AbortSignal.timeout(5000),
-            });
-            if (!response.ok) return;
-            const ids = ((await response.json()).data || []).map(m => m && m.id).filter(id => typeof id === 'string');
+            let ids = fresh ? undefined : listedModels.get(modelsUrl);
+            if (!ids) {
+                const response = await fetch(modelsUrl, {
+                    headers: { Authorization: `Bearer ${key}` },
+                    signal: AbortSignal.timeout(10000),
+                });
+                if (!response.ok) return;
+                ids = ((await response.json()).data || []).map(m => m && m.id).filter(id => typeof id === 'string');
+                listedModels.set(modelsUrl, ids);
+            }
             if (getProvider() !== provider) return; // the provider changed while the list was on its way
             const known = new Set([...options.options].map(o => o.value));
             options.append(...ids.filter(id => !known.has(id) && known.add(id)).map(id => {
@@ -221,7 +229,7 @@ function initSettingsModal() {
             showNotice(tr('notice_setting_save_failed'));
         }
     }
-    if (addressInput) addressInput.addEventListener('change', () => { if (saveAddress() !== false) loadServerModels(); });
+    if (addressInput) addressInput.addEventListener('change', () => { if (saveAddress() !== false) loadServerModels(true); });
     function saveModelInput(input, key) {
         if (!input) return;
         const value = input.value.trim();
@@ -298,7 +306,7 @@ function initSettingsModal() {
                 localStorage.setItem(storage().key, keyValue);
                 updateApiKeyStatus();
                 loadApiKeyToInput();
-                loadServerModels();
+                loadServerModels(true);
                 
                 // Visual feedback - Success state with green color
                 saveApiKeyBtn.textContent = tr('saved');

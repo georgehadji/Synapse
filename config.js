@@ -27,7 +27,8 @@ const CONFIG = {
             model: 'openai/gpt-5.6-terra',
             criticModel: 'mistralai/mistral-medium-3-5', // Reasoner's premium critic, another lab than the default model
         // Chat models Reasoner routes through OpenRouter (changes/06_openrouter/plan.md lists what was
-        // left out and why). shortcut: a static list; replace with OpenRouter's /models catalogue if it drifts.
+        // left out and why). They are suggested first; OpenRouter's /models catalogue adds the rest (listModels).
+        listModels: true, // Settings adds the provider's own /models list to the suggestions (modals.js)
         models: [
             'anthropic/claude-fable-5.1', 'anthropic/claude-fable-5', 'anthropic/claude-opus-5', 'anthropic/claude-opus-4.8',
             'anthropic/claude-sonnet-5', 'anthropic/claude-haiku-5.5', 'anthropic/claude-haiku-4.5',
@@ -68,6 +69,7 @@ const CONFIG = {
             models: ['auto', 'auto:smart', 'auto:fast', 'auto:reliable', 'auto:balanced'],
             addresses: ['http://localhost:3001', 'http://127.0.0.1:31415'], // Docker or source run, desktop app
             idleTimeoutMs: 180000, // its router may try several slow free providers before the first byte
+            listModels: true, // its auto router hides the names Critique needs: Settings lists them (modals.js)
         },
     },
     // localStorage keys of the other settings (the provider keys are in PROVIDERS[...].storage).
