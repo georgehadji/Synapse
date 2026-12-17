@@ -97,6 +97,35 @@ function initSettingsModal() {
                 return option;
             }));
         }
+        loadServerModels();
+    }
+
+    // A server on this computer (FreeLLMAPI) knows its own model names: they join the suggestions, read
+    // from its /v1/models with the saved key, so Critique's two named models can be picked, not guessed.
+    // On any failure the list keeps the config's names, and a name can still be typed.
+    async function loadServerModels() {
+        const provider = getProvider();
+        const url = getUrl(provider);
+        const key = getApiKey(provider);
+        const options = document.getElementById('model-options');
+        if (!CONFIG.PROVIDERS[provider].storage.address || !url || !key || !options) return;
+        try {
+            const response = await fetch(url.replace(/chat\/completions$/, 'models'), {
+                headers: { Authorization: `Bearer ${key}` },
+                signal: AbortSignal.timeout(5000),
+            });
+            if (!response.ok) return;
+            const ids = ((await response.json()).data || []).map(m => m && m.id).filter(id => typeof id === 'string');
+            if (getProvider() !== provider) return; // the provider changed while the list was on its way
+            const known = new Set([...options.options].map(o => o.value));
+            options.append(...ids.filter(id => !known.has(id) && known.add(id)).map(id => {
+                const option = document.createElement('option');
+                option.value = id;
+                return option;
+            }));
+        } catch (err) {
+            // No server, no list: the suggestions stay as they are.
+        }
     }
 
     // Each opening shows the current provider's fields
@@ -192,7 +221,7 @@ function initSettingsModal() {
             showNotice(tr('notice_setting_save_failed'));
         }
     }
-    if (addressInput) addressInput.addEventListener('change', saveAddress);
+    if (addressInput) addressInput.addEventListener('change', () => { if (saveAddress() !== false) loadServerModels(); });
     function saveModelInput(input, key) {
         if (!input) return;
         const value = input.value.trim();
@@ -269,6 +298,7 @@ function initSettingsModal() {
                 localStorage.setItem(storage().key, keyValue);
                 updateApiKeyStatus();
                 loadApiKeyToInput();
+                loadServerModels();
                 
                 // Visual feedback - Success state with green color
                 saveApiKeyBtn.textContent = tr('saved');

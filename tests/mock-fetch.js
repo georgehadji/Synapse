@@ -17,6 +17,7 @@
 //   first step, risk and test for each listed id.
 //   mode 'ideasfail'           the 2nd idea request returns text that is not JSON (that thinker fails)
 //   mode 'badmap'              every converge reply is not JSON (the ideas are listed without a map)
+//   FreeLLMAPI's /v1/models (Settings) lists auto and two named models from two labs.
 //   Critique: "Answer the user's question" requests get an answer, "Revise the answer" requests a stance
 //   per flaw and a revision, "Critique" requests a review (REVISE, then ACCEPT); OpenRouter's jev
 //   (/systemone), when turned on in Settings, scores every dimension 6, so the critic model still runs.
@@ -176,6 +177,12 @@
 
     window.fetch = async (url, init = {}) => {
         if (!/api\.openai\.com|openrouter\.ai|\/\/(localhost|127\.0\.0\.1):\d+\/v1\//.test(String(url))) return realFetch(url, init);
+        // FreeLLMAPI's model list (Settings suggestions): two named models from two labs, and an auto id already listed
+        if (/\/v1\/models$/.test(String(url))) {
+            mock.calls.push({ kind: 'models', body: null, aborted: false });
+            return new Response(JSON.stringify({ data: [{ id: 'auto' }, { id: 'meta/llama-3.3-70b' }, { id: 'google/gemini-2.5-flash' }] }),
+                { status: 200, headers: { 'Content-Type': 'application/json' } });
+        }
         const { signal } = init;
         if (signal && signal.aborted) throw aborted();
         const body = JSON.parse(init.body);
