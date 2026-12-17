@@ -1870,6 +1870,12 @@ body {
 }
 
 /* Theme toggle: the moon switches to dark, the sun to light. With no choice saved it follows the device. */
+/* The moon needs its own rule: wide screens hide .link-icon (the other links show text), and this
+   button has no text (change 49). */
+.theme-toggle .icon-moon {
+    display: block;
+}
+
 .theme-toggle .icon-sun {
     display: none;
 }
