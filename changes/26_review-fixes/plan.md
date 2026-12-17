@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [da77554]
 ---
 
 # Fixes from the review of changes 22-25
