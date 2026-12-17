@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [baca74c]
 ---
 
 # Change 43: a cheaper OpenAI model for David Deutsch

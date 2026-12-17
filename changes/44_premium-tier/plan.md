@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [baca74c]
 ---
 
 # Change 44: a Premium tier, and Critique without thinkers
