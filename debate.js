@@ -371,11 +371,16 @@ function loadChart() {
 // Radar chart of the verdict's own dimension scores (0-100 each, judged independently).
 function createInsightChart(dimensions) {
     if (!elements.insightChart) return null;
+    const box = elements.insightChart.closest('.chart-container');
+    box.hidden = false;
     if (typeof Chart === 'undefined') {
-        // Drawn when the file arrives, unless another verdict or New Inquiry came first.
+        // Drawn when the file arrives, unless another verdict or New Inquiry came first; without the
+        // file the kept space goes.
         chartFor = dimensions;
         loadChart().then(ok => {
-            if (ok && chartFor === dimensions && document.getElementById('verdict-phase').classList.contains('active')) createInsightChart(dimensions);
+            if (chartFor !== dimensions || !document.getElementById('verdict-phase').classList.contains('active')) return;
+            if (ok) createInsightChart(dimensions);
+            else box.hidden = true;
         });
         return null;
     }
@@ -413,7 +418,9 @@ function createInsightChart(dimensions) {
         options: {
             responsive: true,
             maintainAspectRatio: true,
-            aspectRatio: 1.2,
+            aspectRatio: 1.2, // .chart-container in style.css keeps this shape
+            // A canvas is out of reach of the stylesheet's reduced-motion rule: no grow-in here either.
+            ...(window.matchMedia('(prefers-reduced-motion: reduce)').matches ? { animation: false } : {}),
             plugins: {
                 legend: {
                     display: false

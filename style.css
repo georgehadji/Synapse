@@ -1097,9 +1097,14 @@ body {
     margin: 0 auto;
     max-width: 500px;
     width: 100%;
+    aspect-ratio: 1.2; /* the chart's aspectRatio (debate.js): its space is kept while Chart.js downloads */
     display: flex;
     justify-content: center;
     align-items: center;
+}
+
+.chart-container[hidden] {
+    display: none;
 }
 
 #insightChart {
