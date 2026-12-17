@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done      # planned | approved | done
+commits: [a35437f]
 ---
 
 # Change 40: each thinker speaks through its own model
