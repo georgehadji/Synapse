@@ -17,6 +17,12 @@ function getModel(provider = getProvider()) {
     return (localStorage.getItem(p.storage.model) || '').trim() || p.model;
 }
 
+// The model a thinker speaks through (changes/40_thinker-models): its own on OpenRouter, the only
+// provider that reaches every lab; elsewhere the one Model from Settings.
+function thinkerModel(thinker, provider = getProvider()) {
+    return provider === 'openrouter' && thinker.model ? thinker.model : getModel(provider);
+}
+
 // Critique mode's second model (the critic's) from Settings, else the provider's default ('' for none).
 function getCriticModel(provider = getProvider()) {
     const p = CONFIG.PROVIDERS[provider];

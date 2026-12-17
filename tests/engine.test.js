@@ -1452,3 +1452,23 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');
+
+// ---------- change 40: each thinker speaks through its own model ----------
+
+test('roster: every thinker has its own model, on the curated OpenRouter list', () => {
+    const curated = CONFIG.PROVIDERS.openrouter.models;
+    for (const t of ROSTER) assert.ok(curated.includes(t.model), t.name + ': ' + t.model + ' is not on the OpenRouter list');
+    assert.equal(new Set(ROSTER.map(t => t.model)).size, ROSTER.length, 'no two thinkers share a model');
+});
+
+test('thinkerModel: the thinker\'s own model on OpenRouter, the Settings Model elsewhere', () => {
+    const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
+    const store = {};
+    const ctx = { CONFIG, localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } };
+    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'api.js'), 'utf8'), ctx);
+    const socrates = ROSTER.find(t => t.name === 'Socrates');
+    assert.equal(ctx.thinkerModel(socrates), CONFIG.PROVIDERS.openai.model, 'OpenAI: one model for all');
+    store[CONFIG.STORAGE.provider] = 'openrouter';
+    assert.equal(ctx.thinkerModel(socrates), 'anthropic/claude-opus-5.5');
+    assert.equal(ctx.thinkerModel({ id: 99, name: 'No model' }), CONFIG.PROVIDERS.openrouter.model, 'no model: the Settings Model');
+});

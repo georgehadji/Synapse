@@ -433,6 +433,8 @@ function renderThinkers() {
             <span class="thinker-era">${escapeHtml(cardEra(thinker.era))}</span>
             <span class="thinker-field">${escapeHtml(gr ? thinker.fieldGr : thinker.field)}</span>
         `;
+        // The model this thinker speaks through, where it has its own (OpenRouter).
+        if (getProvider() === 'openrouter') card.append(el('span', 'thinker-model', thinker.model.split('/').pop()));
         // Visible, so touch screens and screen readers get it too (the tooltip below does not reach them).
         const living = SynapseEngine.eraFacts(thinker.era).isLiving;
         if (living) card.append(el('span', 'thinker-living', tr('living_badge')));

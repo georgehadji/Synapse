@@ -153,6 +153,7 @@ function initSettingsModal() {
             return false;
         }
         loadProviderFields();
+        renderThinkers(); // the cards show each thinker's model on OpenRouter only
         return true;
     }
 

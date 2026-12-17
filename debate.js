@@ -39,7 +39,8 @@ async function startDebate() {
     try {
         const lang = currentLang;
         const plan = SynapseEngine.planRounds(state.selectedThinkers.length, lang);
-        const strategy = DEBATE_STRATEGIES[getDebateMode()];
+        // On OpenRouter each thinker speaks through its own model, so the debate goes turn by turn.
+        const strategy = DEBATE_STRATEGIES[getProvider() === 'openrouter' ? 'turns' : getDebateMode()];
         await renderDebate(strategy({ signal, plan, lang }), signal, plan);
         await sleep(500, signal); // Wait for any final animations
         
@@ -120,6 +121,7 @@ async function* perTurnDebate({ signal, plan, lang }) {
                 messages: SynapseEngine.buildTurnMessages({
                     question: state.question, thinkers, personas: PERSONAS, speaker: thinker, transcript, round, lang,
                 }),
+                model: thinkerModel(thinker),
                 temperature: 0.85,
                 maxTokens: plan.turnMaxTokens,
                 signal,

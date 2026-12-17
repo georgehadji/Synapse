@@ -699,10 +699,10 @@ body {
 }
 
 .thinker-card {
-    /* One index row: dot, name, years / field / living note */
+    /* One index row: dot, name, years / field / model (OpenRouter) / living note */
     display: grid;
     grid-template-columns: 0.625rem minmax(0, 1fr) auto;
-    grid-template-areas: "dot name era" ". field field" ". living living";
+    grid-template-areas: "dot name era" ". field field" ". model model" ". living living";
     position: relative; /* anchors .thinker-quote */
     column-gap: var(--space-3);
     align-items: baseline;
@@ -822,6 +822,13 @@ body {
     grid-area: field;
     font-size: var(--fs-sm);
     color: var(--text-secondary);
+}
+
+.thinker-model {
+    grid-area: model;
+    font-size: var(--fs-xs);
+    color: var(--text-muted);
+    overflow-wrap: anywhere;
 }
 
 .thinker-living {

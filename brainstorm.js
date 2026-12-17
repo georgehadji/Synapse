@@ -91,6 +91,7 @@ async function* generateIdeas({ signal, plan, lang, thinkers }) {
         // gets one 429 retry each from openaiStream, so start them two at a time if 429s show up.
         const request = openaiText({
             messages: SynapseEngine.buildIdeaMessages({ question: state.question, thinker, persona: PERSONAS[thinker.id], lang }),
+            model: thinkerModel(thinker),
             // Reasoning models (the default) take no temperature: diversity then rests on the prompt.
             temperature: 0.9,
             maxTokens: plan.generateMaxTokens,

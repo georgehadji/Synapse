@@ -22,7 +22,7 @@ async function startCritique(pair) {
     const [proposer, critic] = state.selectedThinkers;
     const c = state.critique = {
         rounds: [], reason: '', lang: currentLang, proposer, critic, sameLab: pair.sameLab,
-        models: { proposer: getModel(provider), critic: getCriticModel(provider) },
+        models: critiqueModels(provider, proposer, critic),
     };
     const list = document.getElementById('critique-rounds');
     const status = document.getElementById('critique-status');
@@ -282,14 +282,26 @@ function renderCritiqueResult(c) {
     document.getElementById('critique-actions').hidden = false;
 }
 
+// The two models of a critique: on OpenRouter the thinkers' own (changes/40_thinker-models),
+// elsewhere the Model and the Critic model from Settings.
+function critiqueModels(provider, proposer, critic) {
+    return provider === 'openrouter'
+        ? { proposer: thinkerModel(proposer, provider), critic: thinkerModel(critic, provider) }
+        : { proposer: getModel(provider), critic: getCriticModel(provider) };
+}
+
 // Starts a critique only with two models that may form a pair; otherwise says why, in the
 // selection phase, and names the Settings field to change.
 function triggerCritiqueStart() {
     setConvening(false);
     const provider = getProvider();
-    const pair = SynapseEngine.critiquePair(provider, getModel(provider), getCriticModel(provider));
+    const [proposer, critic] = state.selectedThinkers;
+    const models = critiqueModels(provider, proposer, critic);
+    const pair = SynapseEngine.critiquePair(provider, models.proposer, models.critic);
     if (!pair.ok) {
-        showNotice(tr('critique_pair_' + pair.reason).replace('{vendor}', pair.vendor || ''));
+        // On OpenRouter the models are the thinkers' own, so the fix is another thinker, not Settings.
+        const key = 'critique_pair_' + pair.reason + (provider === 'openrouter' && pair.reason === 'same_vendor' ? '_thinkers' : '');
+        showNotice(tr(key).replace('{vendor}', pair.vendor || ''));
         return;
     }
     document.getElementById('critique-question').textContent = state.question;
