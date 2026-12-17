@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done  # planned | approved | done
+commits: [feca474]
 ---
 
 # Change 42: models answer as themselves; Critique becomes review-and-improve
