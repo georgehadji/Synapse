@@ -488,12 +488,43 @@ body {
     outline-offset: var(--focus-offset);
 }
 
-/* Premium (changes/44_premium-tier): an on/off button beside the modes, OpenRouter only */
+/* The composer (changes/45_reasoner-composer, after Reasoner's): one sheet holding the question and,
+   on its floor, how it runs (Premium) and the round send button. Focus in the question outlines the
+   whole sheet; the buttons keep their own rings. */
+.composer {
+    display: flex;
+    flex-direction: column;
+    background: var(--surface);
+    border: 1px solid var(--control);
+    border-radius: var(--radius-md);
+    transition: var(--transition-magic);
+}
+
+.composer:has(.question-input:focus) {
+    outline: var(--focus-outline);
+    outline-offset: -1px;
+    border-color: transparent;
+}
+
+.composer-bar {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    align-items: center;
+    gap: var(--space-2);
+    padding: 0 var(--space-3) var(--space-3);
+}
+
+/* Premium (changes/44_premium-tier), OpenRouter only: a pill; on, it takes a tint and a leading dot,
+   so the state is a shape as well as a tone */
 .premium-toggle {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
     min-height: var(--touch-target);
     padding: 0 var(--space-4);
-    border: 1px solid var(--border);
-    border-radius: var(--radius-md);
+    border: 0;
+    border-radius: 999px;
     background: transparent;
     font: inherit;
     font-size: var(--fs-sm);
@@ -503,22 +534,60 @@ body {
     transition: var(--transition-magic);
 }
 
-.premium-toggle[aria-pressed="true"] {
-    border-color: var(--accent);
-    background: var(--accent);
-    color: var(--surface);
+.premium-toggle:hover {
+    background: var(--raised);
+    color: var(--text-primary);
 }
 
-.premium-toggle:focus-visible {
+.premium-toggle[aria-pressed="true"] {
+    background: var(--raised);
+    color: var(--text-primary);
+}
+
+.premium-toggle[aria-pressed="true"]::before {
+    content: '';
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+}
+
+.composer-send {
+    display: grid;
+    place-items: center;
+    width: var(--touch-target);
+    height: var(--touch-target);
+    padding: 0;
+    border: 0;
+    border-radius: 50%;
+    background: var(--accent);
+    color: var(--on-accent);
+    cursor: pointer;
+    transition: var(--transition-magic);
+}
+
+.composer-send:hover {
+    background: var(--accent-secondary);
+}
+
+.premium-toggle:focus-visible,
+.composer-send:focus-visible {
     outline: var(--focus-outline);
     outline-offset: var(--focus-offset);
 }
 
-.premium-note {
-    flex-basis: 100%;
+.premium-note,
+.composer-hint {
     margin: 0;
     font-size: var(--fs-xs);
     color: var(--text-muted);
+}
+
+/* No keyboard to press Enter on */
+@media (hover: none) {
+    .composer-hint {
+        display: none;
+    }
 }
 
 .input-label {
@@ -555,6 +624,18 @@ body {
 
 .question-input::placeholder {
     color: var(--text-muted);
+}
+
+/* Inside the composer the sheet is the box: the field has no edge or ring of its own */
+.composer .question-input {
+    background: transparent;
+    border: 0;
+    padding-bottom: var(--space-2);
+    resize: none;
+}
+
+.composer .question-input:focus {
+    outline: none;
 }
 
 /* ============================================
@@ -2574,10 +2655,6 @@ body:has(dialog[open]) {
 
     .question-container {
         gap: 1.5rem;
-    }
-
-    #question-submit {
-        align-self: flex-start;
     }
 
     .roster {

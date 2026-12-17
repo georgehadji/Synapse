@@ -87,18 +87,26 @@
                             <label class="mode-option"><input type="radio" name="mode" value="brainstorm"><span data-i18n="mode_brainstorm"></span></label>
                             <label class="mode-option"><input type="radio" name="mode" value="critique"><span data-i18n="mode_critique"></span></label>
                         </span>
-                        <!-- Premium: the strongest models for every mode, OpenRouter only (app.js applyTier) -->
-                        <button id="premium-toggle" class="premium-toggle" type="button" aria-pressed="false" aria-describedby="premium-note" data-i18n="premium_label" hidden></button>
-                        <p id="premium-note" class="premium-note" data-i18n="premium_note" hidden></p>
                     </fieldset>
                     <label for="question-input" class="input-label" data-i18n="questionLabel"></label>
-                    <textarea 
-                        id="question-input" 
-                        class="question-input" 
-                        data-i18n="placeholder"
-                        rows="4"
-                    ></textarea>
-                    <button id="question-submit" class="btn-primary" data-i18n="questionSubmit"></button>
+                    <!-- The composer (changes/45_reasoner-composer, after Reasoner's): the question, and on its
+                         floor how it runs (Premium, OpenRouter only: app.js applyTier) and the send button -->
+                    <div class="composer">
+                        <textarea 
+                            id="question-input" 
+                            class="question-input" 
+                            data-i18n="placeholder"
+                            rows="4"
+                        ></textarea>
+                        <div class="composer-bar">
+                            <button id="premium-toggle" class="premium-toggle" type="button" aria-pressed="false" aria-describedby="premium-note" data-i18n="premium_label" hidden></button>
+                            <button id="question-submit" class="composer-send" type="button" data-i18n-aria="questionSubmit">
+                                <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+                            </button>
+                        </div>
+                    </div>
+                    <p id="premium-note" class="premium-note" data-i18n="premium_note" hidden></p>
+                    <p class="composer-hint" data-i18n="composer_hint"></p>
                 </div>
             </section>
 
