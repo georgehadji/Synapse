@@ -1780,10 +1780,13 @@ async function critiqueRound(c, signal, item, status) {
                 Object.assign(round, SynapseEngine.parseCritiqueAnswer(text));
                 break;
             } catch (error) {
-                if (!(error instanceof SynapseEngine.CritiqueFormatError)) throw error;
-                if (truncated && attempt === 0) { maxTokens *= 2; continue; } // cut off: once more with room to finish
-                if (!prev) throw new Error(tr('error_critique_no_answer', lang)); // nothing to critique
+                if (!SynapseEngine.critiqueSurvives(error)) throw error;
+                const unreadable = error instanceof SynapseEngine.CritiqueFormatError;
+                if (unreadable && truncated && attempt === 0) { maxTokens *= 2; continue; } // cut off: once more with room to finish
+                if (!prev) throw unreadable ? new Error(tr('error_critique_no_answer', lang)) : error; // nothing to critique
                 round.proposerFailed = true; // the previous answer stands
+                round.proposerUnreachable = !unreadable;
+                break;
             }
         }
         item.appendChild(renderProposerTurn(round, c));
@@ -1808,8 +1811,9 @@ async function critiqueRound(c, signal, item, status) {
             });
             Object.assign(round, SynapseEngine.parseCritiqueReview(text, rules));
         } catch (error) {
-            if (!(error instanceof SynapseEngine.CritiqueFormatError)) throw error;
-            Object.assign(round, { criticFailed: true, scores: null, total: null, flaws: [], verdict: 'REVISE', rationale: '' });
+            if (!SynapseEngine.critiqueSurvives(error)) throw error;
+            Object.assign(round, { criticFailed: true, criticUnreachable: !(error instanceof SynapseEngine.CritiqueFormatError),
+                scores: null, total: null, flaws: [], verdict: 'REVISE', rationale: '' });
         }
     }
     round.degraded = round.proposerFailed || round.criticFailed;
@@ -1867,7 +1871,7 @@ function renderProposerTurn(round, c) {
     const turn = critiqueTurn(c.proposer, c.models.proposer);
     if (round.step === 'regenerate') turn.appendChild(el('p', 'critique-note', tr('regenerated_note', c.lang)));
     if (round.proposerFailed) {
-        turn.appendChild(el('p', 'critique-note', tr('proposer_failed_note', c.lang)));
+        turn.appendChild(el('p', 'critique-note', tr(round.proposerUnreachable ? 'proposer_unreachable_note' : 'proposer_failed_note', c.lang)));
         return turn;
     }
     if (round.responses.length) {
@@ -1889,7 +1893,7 @@ function renderCriticTurn(round, c) {
     const jev = round.judge === 'jev';
     const turn = critiqueTurn(c.critic, jev ? CONFIG.CRITIQUE.jevModel : c.models.critic, 'is-critic');
     if (round.criticFailed) {
-        turn.appendChild(el('p', 'critique-note', tr('critic_failed_note', c.lang)));
+        turn.appendChild(el('p', 'critique-note', tr(round.criticUnreachable ? 'critic_unreachable_note' : 'critic_failed_note', c.lang)));
         return turn;
     }
     const top = el('p', 'critique-verdict-row');

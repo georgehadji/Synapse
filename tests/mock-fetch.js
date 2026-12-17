@@ -20,6 +20,8 @@
 //   Critique: "Answer the user's question" requests get an answer, "Revise the answer" requests a stance
 //   per flaw and a revision, "Critique" requests a review (REVISE, then ACCEPT); OpenRouter's jev
 //   (/systemone), when turned on in Settings, scores every dimension 6, so the critic model still runs.
+//   mode 'critic500'           every review answers HTTP 500 (after its retry: two degraded rounds stop the run)
+//   mode 'revision500'         every revision answers HTTP 500 (the previous answer stands)
 //   mode 'cutansweronce'       the 1st answer stops at the token budget (finish_reason length), cut mid-JSON
 //   mode 'critiquereject'      reviews: REJECT, REVISE, ACCEPT (round 2 is a fresh answer)
 //   mode 'critiquemax'         reviews always REVISE with rising scores and new flaws (the round limit stops it)
@@ -214,6 +216,10 @@
         if (kind === 'turn' && mock.mode === 'turn429once' && nthTurn === 2) {
             const [status, json] = HTTP['429rate'];
             return new Response(slowBody([JSON.stringify(json)], signal), { status, headers: { 'Content-Type': 'application/json' } });
+        }
+        if ((mock.mode === 'critic500' && kind === 'review') || (mock.mode === 'revision500' && kind === 'revision')) {
+            const text = JSON.stringify({ error: { message: 'The server had an error while processing your request.' } });
+            return new Response(slowBody([text], signal), { status: 500, headers: { 'Content-Type': 'application/json', 'Retry-After': '1' } });
         }
         if (HTTP[mock.mode]) {
             const [status, json] = HTTP[mock.mode];

@@ -1273,6 +1273,20 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         }
     });
 
+    test('critiqueSurvives: an unreadable reply or a passing API error degrades the round; the rest end the run', () => {
+        const apiError = (code) => Object.assign(new Error(code), { name: 'ApiError', code });
+        assert.equal(E.critiqueSurvives(new E.CritiqueFormatError('x')), true);
+        for (const code of ['timeout', 'server', 'rate_limit', 'network']) assert.equal(E.critiqueSurvives(apiError(code)), true, code);
+        for (const code of ['no_key', 'invalid_key', 'quota', 'model_unavailable', 'unreachable', 'no_address', 'unknown']) {
+            assert.equal(E.critiqueSurvives(apiError(code)), false, code);
+        }
+        const abort = new Error('Aborted');
+        abort.name = 'AbortError';
+        abort.code = 20; // DOMException.ABORT_ERR
+        assert.equal(E.critiqueSurvives(abort), false, 'a cancel ends the run');
+        assert.equal(E.critiqueSurvives(new TypeError('x')), false);
+    });
+
     test('critiqueNextStep: answer, revise, regenerate after REJECT, recheck after an unreadable critique', () => {
         assert.equal(E.critiqueNextStep([]), 'answer');
         assert.equal(E.critiqueNextStep([round('REVISE', 5)]), 'revise');

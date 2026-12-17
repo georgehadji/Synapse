@@ -1403,6 +1403,14 @@ function parseCritiqueReview(text, rules) {
     return { scores, total: critiqueTotal(scores), flaws, verdict, rationale: nonEmpty(data.rationale) || '' };
 }
 
+// Errors that degrade a Critique round instead of ending the run: an unreadable reply, or an
+// ApiError that passes (a timeout, a 5xx or a 429 after openaiStream's one retry, a dropped
+// connection). A missing key, no credit, an unknown model or a cancel still end the run.
+const CRITIQUE_PASSING_ERRORS = ['timeout', 'server', 'rate_limit', 'network'];
+function critiqueSurvives(error) {
+    return error instanceof CritiqueFormatError || CRITIQUE_PASSING_ERRORS.includes(error && error.code);
+}
+
 // What the proposer does in the next round: 'answer' first, 'regenerate' after a REJECT, 'revise'
 // against the last critique's flaws, or 'recheck' (no proposer request, the same answer critiqued
 // again) when the last critique was unreadable or was an ACCEPT that a degraded round voids.
@@ -1520,6 +1528,6 @@ const SynapseEngine = { modelParams, supportsJsonSchema, withCacheControl, reque
     IdeaMapFormatError, parseIdeaMap, DEVELOP_SCHEMA, buildDevelopMessages, parseDevelopments, rankIdeas, topIdeas, formatIdeaMapText,
     CRITIQUE_DIMENSIONS, CritiqueFormatError, CRITIQUE_ANSWER_SCHEMA, CRITIQUE_REVISION_SCHEMA, CRITIQUE_REVIEW_SCHEMA, planCritique,
     buildCritiqueAnswerMessages, buildCritiqueRevisionMessages, buildCritiqueReviewMessages, parseCritiqueAnswer, parseCritiqueReview,
-    critiqueAccepts, critiqueNextStep, critiqueConvergence, nextRoundFits, unresolvedFlaws, critiquePair, CRITIQUE_JEV_QUESTIONS, jevToScores,
+    critiqueAccepts, critiqueSurvives, critiqueNextStep, critiqueConvergence, nextRoundFits, unresolvedFlaws, critiquePair, CRITIQUE_JEV_QUESTIONS, jevToScores,
     formatCritiqueText };
 if (typeof module !== 'undefined') module.exports = SynapseEngine;
