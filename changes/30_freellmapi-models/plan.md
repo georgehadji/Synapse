@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [3cbab80]
 ---
 
 # FreeLLMAPI's model names in Settings
