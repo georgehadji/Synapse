@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [d0196ae]
 ---
 
 # Change 46: fix the five review findings on the composer
