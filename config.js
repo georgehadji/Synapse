@@ -24,38 +24,43 @@ const CONFIG = {
             url: 'https://openrouter.ai/api/v1/chat/completions',
             title: 'Synapse', // sent as X-Title: OpenRouter's app attribution
             storage: { key: 'synapse_openrouter_key', model: 'synapse_openrouter_model', criticModel: 'synapse_openrouter_critic_model' },
-            model: 'openai/gpt-5.6-terra',
+            model: 'openai/gpt-6.1-terra', // the same model as OpenAI's default
             criticModel: 'mistralai/mistral-medium-3-5', // Reasoner's premium critic, another lab than the default model
         // Chat models Reasoner routes through OpenRouter (changes/06_openrouter/plan.md lists what was
-        // left out and why). They are suggested first; OpenRouter's /models catalogue adds the rest (listModels).
+        // left out and why), refreshed against OpenRouter's catalogue in December 2026 (change 34): the newest
+        // of each lab added, ids the catalogue no longer has removed. They are suggested first; the
+        // catalogue adds the rest (listModels).
         listModels: true, // Settings adds the provider's own /models list to the suggestions (modals.js)
         models: [
-            'anthropic/claude-fable-5.1', 'anthropic/claude-fable-5', 'anthropic/claude-opus-5', 'anthropic/claude-opus-4.8',
-            'anthropic/claude-sonnet-5', 'anthropic/claude-haiku-5.5', 'anthropic/claude-haiku-4.5',
+            'anthropic/claude-opus-5.5', 'anthropic/claude-sonnet-5.5', 'anthropic/claude-haiku-5.5', // the owner's choice: Claude 5.5 only
+            'openai/gpt-6.3-astra', 'openai/gpt-6.2-astra', 'openai/gpt-6.2-astra-pro', 'openai/gpt-6.2-sol', 'openai/gpt-6.2-sol-pro',
+            'openai/gpt-6.1-terra', 'openai/gpt-6.1-terra-pro', 'openai/gpt-6.1-sol', 'openai/gpt-6.1-sol-pro', 'openai/gpt-6-astra',
+            'openai/gpt-6-astra-pro', 'openai/gpt-6-sol', 'openai/gpt-6-sol-pro', 'openai/gpt-6-luna', 'openai/gpt-6-luna-pro',
             'openai/gpt-5.6-sol', 'openai/gpt-5.6-terra', 'openai/gpt-5.6-luna', 'openai/gpt-5.6-sol-pro', 'openai/gpt-5.6-terra-pro',
             'openai/gpt-5.6-luna-pro', 'openai/gpt-5.5', 'openai/gpt-5.5-pro', 'openai/gpt-5.4', 'openai/gpt-5.4-pro', 'openai/gpt-5.4-mini',
-            'openai/gpt-5.4-nano', 'openai/gpt-5', 'openai/gpt-5-pro', 'openai/gpt-5-mini', 'openai/gpt-5-nano', 'openai/gpt-oss-120b',
-            'openai/gpt-oss-20b', 'openai/gpt-4o-mini', 'openai/o3', 'openai/o3-pro',
+            'openai/gpt-5.4-nano', 'openai/gpt-5', 'openai/gpt-5-mini', 'openai/gpt-5-nano', 'openai/gpt-oss-120b',
+            'openai/gpt-oss-20b', 'openai/gpt-4o-mini',
+            'google/gemini-4-neon', 'google/gemini-4-hydrogen', 'google/gemini-4-carbon', 'google/gemini-4-argon',
             'google/gemini-3.1-pro-preview', 'google/gemini-3.8-flash', 'google/gemini-3.7-flash', 'google/gemini-3.6-flash',
-            'google/gemini-3.5-flash-lite', 'google/gemini-3.1-flash-lite', 'google/gemini-2.5-flash', 'google/gemini-2.5-flash-lite',
+            'google/gemini-3.5-flash-lite', 'google/gemini-3.1-flash-lite', 'google/gemini-2.5-flash-lite',
             'google/gemma-4-31b-it', 'google/gemma-4-26b-a4b-it', 'google/gemma-3-12b-it',
-            'x-ai/grok-4.6', 'x-ai/grok-4.5', 'x-ai/grok-4.3',
+            'x-ai/grok-4.7', 'x-ai/grok-4.6', 'x-ai/grok-4.5', 'x-ai/grok-4.3',
             'deepseek/deepseek-v4-pro', 'deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4.1-flash',
-            'qwen/qwen3.8-max-0902', 'qwen/qwen3.8-flash', 'qwen/qwen3.8-27b', 'qwen/qwen3.7-max', 'qwen/qwen3.7-plus', 'qwen/qwen3.7-flash',
+            'qwen/qwen4-max', 'qwen/qwen4-35b-a3b', 'qwen/qwen3.8-max-0902', 'qwen/qwen3.8-flash', 'qwen/qwen3.8-27b', 'qwen/qwen3.7-max', 'qwen/qwen3.7-plus', 'qwen/qwen3.7-flash',
             'qwen/qwen3.6-plus', 'qwen/qwen3.6-flash', 'qwen/qwen3.6-35b-a3b', 'qwen/qwen3.6-27b', 'qwen/qwen3.5-397b-a17b',
             'qwen/qwen3.5-122b-a10b', 'qwen/qwen3.5-35b-a3b', 'qwen/qwen3.5-27b', 'qwen/qwen3.5-9b', 'qwen/qwen3.5-flash-02-23', 'qwen/qwen3-30b-a3b',
-            'mistralai/mistral-large-2512', 'mistralai/mistral-medium-3-5', 'mistralai/mistral-medium-3.1', 'mistralai/mistral-small-2603',
+            'mistralai/mistral-large-4-0', 'mistralai/mistral-large-2512', 'mistralai/mistral-medium-3-5', 'mistralai/mistral-small-2603',
             'mistralai/mistral-small-3.2-24b-instruct', 'mistralai/ministral-14b-2512', 'mistralai/ministral-3b-2512',
-            'moonshotai/kimi-k3', 'moonshotai/kimi-k2.6', 'moonshotai/kimi-k2.5', 'moonshotai/kimi-k2', 'moonshotai/kimi-k2-thinking',
-            'meta/muse-spark-1.2-contributor', 'meta/muse-spark-1.1', 'meta/muse-ember', 'meta-llama/llama-4-maverick', 'meta-llama/llama-4-scout',
+            'moonshotai/kimi-k3.1-pro', 'moonshotai/kimi-k3', 'moonshotai/kimi-k2.6', 'moonshotai/kimi-k2.5',
+            'meta/muse-spark-1.3', 'meta/muse-ember-1.1', 'meta/muse-spark-1.2-contributor', 'meta/muse-spark-1.1', 'meta/muse-ember', 'meta-llama/llama-4-maverick', 'meta-llama/llama-4-scout',
             'meta-llama/llama-3.3-70b-instruct',
-            'z-ai/glm-5.3', 'z-ai/glm-5.3-flash', 'z-ai/glm-5.2',
-            'xiaomi/mimo-v2.6-pro', 'xiaomi/mimo-v2.6-flash', 'xiaomi/mimo-v2.5-pro', 'xiaomi/mimo-v2.5',
-            'minimax/minimax-m3', 'minimax/minimax-m2.7', 'minimax/minimax-m2.5',
-            'thinkingmachines/inkling', 'thinkingmachines/inkling-small', 'tencent/hy4', 'tencent/hy3', 'bytedance-seed/seed-2.0-lite',
+            'z-ai/glm-5.4', 'z-ai/glm-5.3', 'z-ai/glm-5.3-flash', 'z-ai/glm-5.2',
+            'xiaomi/mimo-v2.6-pro', 'xiaomi/mimo-v2.6-flash',
+            'minimax/minimax-m4', 'minimax/minimax-m3', 'minimax/minimax-m2.7', 'minimax/minimax-m2.5',
+            'thinkingmachines/inkling', 'thinkingmachines/inkling-small', 'tencent/hy4-flash', 'tencent/hy4', 'bytedance-seed/seed-2.0-lite',
             'bytedance-seed/seed-2.0-mini', 'inclusionai/ling-3.1-flash', 'inclusionai/ling-3.0-flash', 'nvidia/nemotron-3-ultra-550b-a55b',
-            'nvidia/nemotron-3-nano-30b-a3b', 'stepfun/step-3.7-flash', 'nousresearch/hermes-4-405b', 'sakana/fugu-ultra', 'cohere/command-a',
-            'cohere/command-r-plus-08-2024', 'upstage/solar-mini4', 'perplexity/sonar-pro', 'perplexity/sonar',
+            'nvidia/nemotron-3-nano-30b-a3b', 'stepfun/step-5', 'stepfun/step-3.7-flash', 'nousresearch/hermes-4-405b', 'sakana/fugu-ultra', 'cohere/command-a-plus', 'cohere/command-a',
+            'cohere/command-r-plus-08-2024', 'upstage/solar-pro4', 'upstage/solar-mini-4-5', 'perplexity/sonar-pro', 'perplexity/sonar',
         ],
         },
         // A FreeLLMAPI server on this computer: it routes each call to a free model (changes/18_freellmapi/plan.md).

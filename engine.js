@@ -17,9 +17,9 @@ function isReasoningModel(model) {
 
 // OpenRouter (as Reasoner uses it): always max_tokens, effort as `reasoning: { effort }`, and no
 // temperature for models that only run at their own (Reasoner's name list, less gpt-4: gpt-4o and
-// gpt-4.1 take one).
+// gpt-4.1 take one; every Claude from version 5, per OpenRouter's catalogue in December 2026).
 function fixedTemperature(model) {
-    return /gpt-5|\/o[134]|claude-opus|claude-fable|pareto-code/i.test(model) || isReasoningModel(model);
+    return /gpt-5|\/o[134]|claude-opus|claude-fable|claude-[a-z]+-[5-9]|pareto-code/i.test(model) || isReasoningModel(model);
 }
 
 // OpenRouter models that always reason before answering: their token limit includes the

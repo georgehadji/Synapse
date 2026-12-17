@@ -852,7 +852,6 @@ const CONFIG = require('node:vm').runInNewContext(require('node:fs').readFileSyn
 
 test('modelParams on OpenRouter: max_tokens, reasoning effort, no temperature for fixed-temperature models', () => {
     const p = (m) => modelParams(m, { maxTokens: 10, temperature: 0.5 }, 'openrouter');
-    assert.deepEqual(p('anthropic/claude-sonnet-5'), { max_tokens: 10, temperature: 0.5 });
     assert.deepEqual(p('x-ai/grok-4.3'), { max_tokens: 10, temperature: 0.5 });
     assert.deepEqual(p('openai/gpt-oss-120b'), { max_tokens: 10, temperature: 0.5 }, 'gpt-oss takes a temperature');
     assert.deepEqual(p('anthropic/claude-opus-5'), { max_tokens: 10 });
@@ -865,6 +864,11 @@ test('modelParams on OpenRouter: max_tokens, reasoning effort, no temperature fo
     assert.deepEqual(p('google/gemini-2.5-flash'), { max_tokens: 10, temperature: 0.5 }, 'flash models are not on the list');
     assert.deepEqual(p('openai/gpt-5.6-terra'), { max_tokens: 4010, reasoning: { effort: 'low' } });
     assert.deepEqual(p('openai/o3'), { max_tokens: 4010, reasoning: { effort: 'low' } });
+    for (const m of ['anthropic/claude-sonnet-5', 'anthropic/claude-haiku-5.5', 'anthropic/claude-mythos-5.2', 'anthropic/claude-sonnet-5.5']) {
+        assert.deepEqual(p(m), { max_tokens: 10 }, `${m}: every Claude from 5 runs at its own temperature`);
+    }
+    assert.deepEqual(p('anthropic/claude-haiku-4.5'), { max_tokens: 10, temperature: 0.5 }, 'Claude 4 Haiku takes one');
+    assert.deepEqual(p('openai/gpt-6.1-terra'), { max_tokens: 4010, reasoning: { effort: 'low' } }, 'the new default thinks');
     assert.deepEqual(modelParams('gpt-5', { maxTokens: 10, temperature: 0.5 }), { max_completion_tokens: 4010, reasoning_effort: 'low' }, 'OpenAI unchanged');
 });
 
