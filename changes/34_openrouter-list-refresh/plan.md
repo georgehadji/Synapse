@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [cf7d09e]
 ---
 
 # The curated OpenRouter list, refreshed
