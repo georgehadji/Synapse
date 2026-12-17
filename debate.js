@@ -332,8 +332,9 @@ function initDebatePhase() {
     });
     // The brainstorm phase's "Change council" does the same.
     document.getElementById('brainstorm-back').addEventListener('click', () => elements.debateBack.click());
-    // Critique has no council (changes/44_premium-tier): its back button returns to the question.
-    document.getElementById('critique-back').addEventListener('click', () => {
+    // Critique and Refine have no council (changes/44_premium-tier, 47_self-refine): their back button
+    // returns to the question.
+    for (const id of ['critique-back', 'refine-back']) document.getElementById(id).addEventListener('click', () => {
         if (state.run.status === 'debating' && !confirm(tr(leaveRunText()))) return;
         cancelRun();
         showPhase('question');
@@ -717,7 +718,7 @@ function initVerdictPhase() {
         
         // Handle New Inquiry button (can be clicked directly or on child elements)
         const isNewInquiryBtn = target.id === 'new-inquiry-btn' || 
-                                target.closest('#new-inquiry-btn, #brainstorm-new-inquiry, #critique-new-inquiry') ||
+                                target.closest('#new-inquiry-btn, #brainstorm-new-inquiry, #critique-new-inquiry, #refine-new-inquiry') ||
                                 (target.closest('.btn-secondary') && target.closest('.btn-secondary').id === 'new-inquiry-btn');
         
         if (isNewInquiryBtn) {

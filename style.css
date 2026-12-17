@@ -3225,6 +3225,22 @@ a:focus-visible,
     color: var(--text-secondary);
 }
 
+/* Refine (changes/47_self-refine): the flaws a grade listed, severity first, the fix after */
+.refine-flaws {
+    margin: var(--space-2) 0 0;
+    padding-inline-start: var(--space-5);
+    font-size: var(--fs-sm);
+    color: var(--text-secondary);
+}
+
+.refine-flaws li + li {
+    margin-top: var(--space-1);
+}
+
+.refine-fix {
+    color: var(--text-muted);
+}
+
 /* High contrast (forced colours) replaces backgrounds: what only a background showed needs a system colour */
 @media (forced-colors: active) {
     .thinker-card.selected {

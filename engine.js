@@ -1362,6 +1362,140 @@ function formatCritiqueText({ steps }, labels) {
     return [`${labels.final_answer} (${last.seat.name})`, last.answer, '', labels.outcome].join('\n');
 }
 
+// ---- Refine mode (changes/47_self-refine): Reasoner's Self-Refine. One model answers (the draft
+// uses buildCritiqueAnswerMessages), grades its answer as a strict evaluator (flaws first, then a
+// 0-10 score), and revises it against its own flaws until the grade reaches the target. The grade
+// is the model's own, not a check. An unreadable reply is a CritiqueFormatError, as in Critique.
+const REFINE_SEVERITIES = ['HIGH', 'MED', 'LOW'];
+const REFINE_SCHEMA = {
+    type: 'object',
+    properties: {
+        flaws: {
+            type: 'array',
+            items: {
+                type: 'object',
+                properties: { flaw: { type: 'string' }, severity: { type: 'string', enum: REFINE_SEVERITIES }, fix: { type: 'string' } },
+                required: ['flaw', 'severity', 'fix'],
+                additionalProperties: false,
+            },
+        },
+        score: { type: 'number' },
+        rationale: { type: 'string' },
+    },
+    required: ['flaws', 'score', 'rationale'],
+    additionalProperties: false,
+};
+
+// What the next revision works on when a grade could not be read (Reasoner's stand-in flaw).
+const REFINE_FALLBACK_FLAW = { flaw: 'Self-evaluation was unavailable; re-check the answer for errors and gaps.', severity: 'MED', fix: '' };
+
+function refineLanguage(lang) {
+    return lang === 'GR'
+        ? 'Write the flaws, fixes and rationale in Greek (Ελληνικά). The JSON keys and the severity values HIGH, MED and LOW stay in English.'
+        : 'Write in English.';
+}
+
+// The evaluation of one round's answer. `target`: the grade that ends the run.
+function buildRefineEvalMessages({ question, answer, lang, target }) {
+    const system = [
+        'You are a strict, sceptical evaluator of an answer to the user\'s question. List the concrete flaws first (factual errors, logical gaps, missing cases, unsupported claims, ambiguity), then give an overall score from 0 to 10.',
+        '9 means a careful expert would change nothing material; 7 means sound with real gaps; 5 means significant problems. Do not inflate: a score of 9 or more with a HIGH flaw in your own list is inconsistent.',
+        '', 'LANGUAGE', refineLanguage(lang),
+        '', 'OUTPUT',
+        `Reply with only a JSON object: {"flaws": [{"flaw": "...", "severity": "HIGH|MED|LOW", "fix": "..."}], "score": 0-10, "rationale": "..."}. List 1 to 5 flaws, each with a severity and a fix. The bar to stop is ${target}.`,
+        '', 'RULES', SAFETY_RULE,
+    ];
+    return critiqueMessages(system, 'The question and the answer to evaluate are between the tags below.', [
+        ['question', question], ['answer', answer],
+    ]);
+}
+
+// A revision of the model's own answer against the flaws it found. `score`: that answer's grade, or null.
+function buildRefineReviseMessages({ question, answer, flaws, score, lang }) {
+    const system = [
+        'You are revising your own previous answer to the user\'s question against the flaws found in it. Fix every flaw that is real; where a flaw is wrong, keep the original. Write the complete revised answer, to stand on its own, not a patch or a list of changes.',
+        '', 'LANGUAGE', lang === 'GR' ? 'Write in Greek (Ελληνικά).' : 'Write in English.',
+        '', 'RULES', SAFETY_RULE,
+    ];
+    const grade = score === null ? 'its grade could not be read' : `you graded it ${score}/10`;
+    const list = flaws.map(f => `- [${f.severity}] ${f.flaw}${f.fix ? ` Fix: ${f.fix}` : ''}`).join('\n');
+    return critiqueMessages(system, `The question, your previous answer (${grade}) and the flaws you found in it are between the tags below.`, [
+        ['question', question], ['answer', answer], ['flaws', list],
+    ]);
+}
+
+// A 0-10 grade from what the model wrote, read leniently as Reasoner does: "85%" or a number from 20
+// to 100 is out of 100; "8/10" is 8. null when there is no number: never a grade the model did not give.
+function refineScore(value) {
+    const match = /(-?\d+(?:[.,]\d+)?)\s*(%)?/.exec(value === null || value === undefined ? '' : String(value));
+    if (!match) return null;
+    let score = Number(match[1].replace(',', '.'));
+    if (!Number.isFinite(score) || score < 0) return null;
+    if (match[2] || (score >= 20 && score <= 100)) score /= 10;
+    return Math.min(score, 10);
+}
+
+// An evaluation reply: { score, flaws: [{ flaw, severity, fix }], rationale }, or CritiqueFormatError
+// when there is no JSON object or no grade. Tolerates text and code fences around the object.
+function parseRefineEval(text) {
+    const raw = String(text || '');
+    const start = raw.indexOf('{');
+    const end = raw.lastIndexOf('}');
+    if (start < 0 || end < start) throw new CritiqueFormatError('no JSON object');
+    let data;
+    try {
+        data = JSON.parse(raw.slice(start, end + 1));
+    } catch (e) {
+        throw new CritiqueFormatError('invalid JSON: ' + e.message);
+    }
+    const score = refineScore(data && data.score);
+    if (score === null) throw new CritiqueFormatError('no score');
+    const flaws = (Array.isArray(data.flaws) ? data.flaws : [])
+        .filter(f => f && typeof f.flaw === 'string' && f.flaw.trim())
+        .slice(0, 5)
+        .map(f => {
+            const severity = String(f.severity || '').trim().toUpperCase();
+            return { flaw: f.flaw.trim(), severity: REFINE_SEVERITIES.includes(severity) ? severity : 'MED', fix: typeof f.fix === 'string' ? f.fix.trim() : '' };
+        });
+    return { score, flaws, rationale: typeof data.rationale === 'string' ? data.rationale.trim() : '' };
+}
+
+// A grade at or above the target beside a HIGH flaw in its own list contradicts itself: it is capped
+// just under the target (Reasoner's effective_score).
+function effectiveScore(score, flaws, target) {
+    return score >= target && flaws.some(f => f.severity === 'HIGH') ? Math.round((target - 0.1) * 10) / 10 : score;
+}
+
+// Why the run ends after these rounds, or '' to run another. `rounds`: [{ score, degraded }];
+// `rules`: CONFIG.REFINE. A degraded round is one whose grade could not be read.
+function refineStop(rounds, rules) {
+    const last = rounds.at(-1);
+    if (!last) return '';
+    if (!last.degraded && last.score >= rules.targetScore) return 'target_reached';
+    let trailing = 0;
+    for (const r of [...rounds].reverse()) {
+        if (!r.degraded) break;
+        trailing++;
+    }
+    if (trailing >= rules.maxDegraded) return 'evaluator_unavailable';
+    if (rounds.length >= rules.maxRounds) return 'max_rounds';
+    const real = rounds.filter(r => !r.degraded).map(r => r.score);
+    if (real.length >= 3 && Math.max(...real.slice(-2)) <= real.at(-3)) return 'no_improvement';
+    return '';
+}
+
+// The round to show: the highest grade (on a tie the later round), or the last when none was read.
+function bestRound(rounds) {
+    const real = rounds.filter(r => !r.degraded);
+    return real.length ? real.reduce((best, r) => (r.score >= best.score ? r : best)) : rounds.at(-1);
+}
+
+// Plain text for Copy: the best answer, its grade and the outcome line.
+// `labels`: { best_answer, grade, outcome }.
+function formatRefineText({ best }, labels) {
+    return [`${labels.best_answer} (${labels.grade})`, best.answer, '', labels.outcome].join('\n');
+}
+
 const SynapseEngine = { modelParams, supportsJsonSchema, withCacheControl, requestBody, localEndpoint, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
     createTurnParser, eraFacts, ERA_GROUPS, eraGroup, planRounds, buildDebateMessages, turnOrder, buildTurnMessages, createTurnCleaner, DIMENSIONS, VERDICT_SCHEMA,
     buildVerdictMessages, VerdictFormatError, parseVerdict, formatVerdictText, fallbackVerdictText,
@@ -1369,5 +1503,7 @@ const SynapseEngine = { modelParams, supportsJsonSchema, withCacheControl, reque
     planBrainstorm, IDEAS_SCHEMA, buildIdeaMessages, IdeasFormatError, parseIdeas, CONVERGE_SCHEMA, buildConvergeMessages,
     IdeaMapFormatError, parseIdeaMap, DEVELOP_SCHEMA, buildDevelopMessages, parseDevelopments, rankIdeas, topIdeas, formatIdeaMapText,
     CritiqueFormatError, planCritique, buildCritiqueAnswerMessages, buildCritiqueRelayMessages, parseCritiqueAnswer, parseCritiqueRelay,
-    critiqueStop, critiqueSurvives, nextRoundFits, critiquePair, keyOwner, formatCost, formatCritiqueText };
+    critiqueStop, critiqueSurvives, nextRoundFits, critiquePair, keyOwner, formatCost, formatCritiqueText,
+    REFINE_SCHEMA, REFINE_FALLBACK_FLAW, buildRefineEvalMessages, buildRefineReviseMessages, refineScore, parseRefineEval, effectiveScore,
+    refineStop, bestRound, formatRefineText };
 if (typeof module !== 'undefined') module.exports = SynapseEngine;

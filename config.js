@@ -91,14 +91,22 @@ const CONFIG = {
         maxRounds: 4, // relay steps after the first answer, so at most 5 model requests (plus retries)
         timeBudgetMs: 300000, // no step starts that, as slow as the slowest so far, would end later
     },
+    // Refine mode (changes/47_self-refine): one model answers, grades its own answer 0-10 and revises it.
+    REFINE: {
+        targetScore: 9, // the grade that ends the run (Reasoner's SR_TARGET_SCORE)
+        maxRounds: 5, // rounds of grading, so at most 10 model requests (plus retries)
+        maxDegraded: 2, // grades in a row that could not be read before the run stops
+        timeBudgetMs: 300000, // no round starts that, as slow as the slowest so far, would end later
+    },
     // Standard and Premium (changes/44_premium-tier), on OpenRouter only: the Critique pair (two labs,
-    // answers first, reviews first), and for Premium the judge model (verdict, Idea Map, idea
+    // answers first, reviews first), the Refine model (changes/47_self-refine), and for Premium the judge model (verdict, Idea Map, idea
     // development, Socratic dialogue) and the model each company's thinkers move to, with its cost tier.
     // Picked from the Artificial Analysis leaderboard on 2026-12-17.
     TIERS: {
-        standard: { critique: ['openai/gpt-6.2-sol', 'google/gemini-4-hydrogen'] },
+        standard: { critique: ['openai/gpt-6.2-sol', 'google/gemini-4-hydrogen'], refine: 'openai/gpt-6.2-sol' },
         premium: {
             critique: ['openai/gpt-6.3-astra', 'google/gemini-4-neon'],
+            refine: 'openai/gpt-6.3-astra',
             judge: 'openai/gpt-6.3-astra',
             thinkers: {
                 anthropic: { model: 'anthropic/claude-opus-5.5', price: 5 },

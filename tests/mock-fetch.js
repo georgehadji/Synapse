@@ -26,6 +26,11 @@
 //   mode 'badrelay'            every relay reply has no markers (the first answer stands)
 //   mode 'badanswer'           every first answer is empty (the run fails)
 //   mode 'cutansweronce'       the 1st answer stops at the token budget (finish_reason length) and empty
+//   Refine (change 47): the first answer is an "Answer the user's question" request as above; "You are a strict,
+//   sceptical evaluator" requests get a JSON grade of 6, then 8, then 9 (the run reaches the target at round 3);
+//   "You are revising" requests get a plain revised answer.
+//   mode 'badgraderound'       the 1st grade and its retry are not JSON (round 1 is degraded), later ones are read
+//   mode 'badgrade'            every grade is not JSON (two degraded rounds stop the run)
 // OpenAI (api.openai.com) and OpenRouter (openrouter.ai) requests are both answered; a system
 // message sent with cache_control (content parts) is read as its text.
 //   per-turn mode ("Write one turn" requests) answers with one plain turn, every other one labelled
@@ -152,6 +157,7 @@
             : system.startsWith('Generate ideas') ? 'ideas' : system.startsWith('Converge the ideas') ? 'converge'
             : system.startsWith('Develop the ideas') ? 'develop'
             : system.startsWith('Answer the user\'s question') ? 'answer' : system.startsWith('Review and improve') ? 'relay'
+            : system.startsWith('You are a strict, sceptical evaluator') ? 'grade' : system.startsWith('You are revising') ? 'revise'
             : 'verdict';
         const call = { kind, body, aborted: false };
         mock.calls.push(call);
@@ -228,6 +234,14 @@
             text = JSON.stringify({ developments: ids.map(id => ({ id, first_step: `Mock first step for ${id}.`, risk: 'Mock risk.', test: 'Mock cheap test.' })) });
         }
         else if (kind === 'answer' || kind === 'relay') text = critiqueText(kind, body.model);
+        else if (kind === 'grade') {
+            const nth = mock.calls.filter(c => c.kind === 'grade').length;
+            const unread = mock.mode === 'badgrade' ? nth : mock.mode === 'badgraderound' ? Math.min(nth, 2) : 0;
+            text = nth <= unread ? 'The answer looks good to me, about a nine.'
+                : JSON.stringify({ flaws: [{ flaw: `Mock flaw ${nth - unread}: it misses an edge case.`, severity: 'MED', fix: 'Cover the edge case.' }],
+                    score: [6, 8, 9][Math.min(nth - unread - 1, 2)], rationale: 'Mock rationale.' });
+        }
+        else if (kind === 'revise') text = `Mock revised answer ${mock.calls.filter(c => c.kind === 'revise').length} from ${body.model}. It covers the edge case.`;
         else if (kind === 'socratic') {
             const answers = body.messages.filter(m => m.role === 'user').length - 1;
             text = JSON.stringify(answers >= 2 && mock.mode !== 'socraticnoclose'

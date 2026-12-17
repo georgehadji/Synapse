@@ -115,9 +115,10 @@ const state = {
     // Current debate run. status: idle | debating | judging | done | error
     run: { id: 0, status: 'idle', controller: null },
     socratic: newSocratic(), // dialogue with Socrates after the verdict
-    mode: 'debate', // 'debate' (Decide) | 'brainstorm' | 'critique', from the question phase's switch
+    mode: 'debate', // 'debate' (Decide) | 'brainstorm' | 'critique' | 'refine', from the question phase's switch
     brainstorm: null, // { ideas, map, lang } of the last brainstorm (startBrainstorm)
     critique: null, // { steps, reason, lang, proposer, critic, sameLab } of the last critique (startCritique); proposer and critic are { model, name, color }
+    refine: null, // { rounds, reason, lang, seat } of the last Refine run (startRefine); rounds: [{ round, answer, score, flaws, degraded }]
 };
 
 // turns: [{ role: 'socrates' | 'person', text, close }] (SynapseEngine.socraticTurn); ended: no
@@ -378,7 +379,7 @@ function initQuestionPhase() {
         const question = elements.questionInput.value.trim();
         if (question) {
             state.question = question; // as typed: every sink escapes it (textContent, escapeHtml, fenceSafe)
-            if (state.mode === 'critique') return triggerCritiqueStart(); // two fixed models, no council
+            if (state.mode === 'critique' || state.mode === 'refine') return RUNS[state.mode](); // fixed models, no council
             showPhase('selection');
             renderThinkers();
         }
@@ -763,6 +764,8 @@ function resetApp() {
         document.querySelectorAll('#brainstorm-phase .is-error').forEach(n => n.remove());
         state.critique = null;
         clearCritiquePhase();
+        state.refine = null;
+        clearRefinePhase();
 
         // 6. Clear auto-start timeout if it exists
         if (state.autoStartTimeout) {
@@ -839,17 +842,17 @@ function applyTier() {
     document.getElementById('premium-note').hidden = button.hidden || !premium;
 }
 
-// What each mode starts: the selection phase starts Decide and Brainstorm, the question phase Critique.
-const RUNS = { debate: triggerDebateStart, brainstorm: triggerBrainstormStart, critique: triggerCritiqueStart };
+// What each mode starts: the selection phase starts Decide and Brainstorm, the question phase Critique and Refine.
+const RUNS = { debate: triggerDebateStart, brainstorm: triggerBrainstormStart, critique: triggerCritiqueStart, refine: triggerRefineStart };
 
-// The mode switch on the question phase: label and placeholder follow it, and Critique, which has no
-// council, names its own start on the submit button.
+// The mode switch on the question phase: label and placeholder follow it, and Critique and Refine,
+// which have no council, name their own start on the submit button.
 function applyMode(mode) {
     state.mode = Object.hasOwn(RUNS, mode) ? mode : 'debate';
     const suffix = state.mode === 'debate' ? '' : '_' + state.mode;
     document.querySelector('label[for="question-input"]').setAttribute('data-i18n', 'questionLabel' + suffix);
     elements.questionInput.setAttribute('data-i18n', 'placeholder' + suffix);
-    elements.questionSubmit.querySelector('.composer-send-label').setAttribute('data-i18n', state.mode === 'critique' ? 'questionSubmit_critique' : 'questionSubmit');
+    elements.questionSubmit.querySelector('.composer-send-label').setAttribute('data-i18n', ['critique', 'refine'].includes(state.mode) ? 'questionSubmit_' + state.mode : 'questionSubmit');
     document.querySelectorAll('input[name="mode"]').forEach(r => { r.checked = r.value === state.mode; });
     setLanguage(currentLang);
 }

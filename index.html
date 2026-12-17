@@ -86,6 +86,7 @@
                             <label class="mode-option"><input type="radio" name="mode" value="debate" checked><span data-i18n="mode_decide"></span></label>
                             <label class="mode-option"><input type="radio" name="mode" value="brainstorm"><span data-i18n="mode_brainstorm"></span></label>
                             <label class="mode-option"><input type="radio" name="mode" value="critique"><span data-i18n="mode_critique"></span></label>
+                            <label class="mode-option"><input type="radio" name="mode" value="refine"><span data-i18n="mode_refine"></span></label>
                         </span>
                     </fieldset>
                     <label for="question-input" class="input-label" data-i18n="questionLabel"></label>
@@ -228,6 +229,23 @@
                     </div>
                 </div>
             </section>
+
+            <!-- Refine: one model answers, grades its own answer and revises it (refine.js startRefine) -->
+            <section id="refine-phase" class="phase">
+                <div class="verdict-container critique-container">
+                    <button id="refine-back" class="btn-back" type="button" data-i18n="change_question"></button>
+                    <h2 class="phase-title" data-i18n="refine_title"></h2>
+                    <p id="refine-question" class="verdict-question"></p>
+                    <div id="refine-seat" class="critique-pair"></div>
+                    <p id="refine-status" class="brainstorm-status" aria-live="polite"></p>
+                    <div id="refine-result" class="critique-result"></div>
+                    <h3 class="dimensions-title" data-i18n="refine_rounds_title"></h3>
+                    <ol id="refine-rounds" class="critique-rounds"></ol>
+                    <div class="verdict-actions" id="refine-actions" hidden>
+                        <button id="refine-new-inquiry" class="btn-secondary" data-i18n="new_inquiry"></button>
+                    </div>
+                </div>
+            </section>
         </main>
 
         <!-- Footer -->
@@ -363,6 +381,7 @@
     <script src="debate.js"></script>
     <script src="brainstorm.js"></script>
     <script src="critique.js"></script>
+    <script src="refine.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

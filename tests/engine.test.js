@@ -1159,7 +1159,7 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         const local = [...read('index.html').matchAll(/<script src="([^":]+)"/g)].map(m => m[1]);
         for (const f of local) assert.ok(fs.existsSync(path.join(__dirname, '..', f)), f);
         const app = local.indexOf('app.js');
-        for (const f of ['debate.js', 'brainstorm.js', 'critique.js']) {
+        for (const f of ['debate.js', 'brainstorm.js', 'critique.js', 'refine.js']) {
             assert.ok(local.indexOf(f) > local.indexOf('modals.js') && local.indexOf(f) < app, f + ' loads between modals.js and app.js');
         }
         // Classic scripts share one scope: a second function silently replaces the first, a second
@@ -1426,6 +1426,76 @@ test('getTier, thinkerModel, judgeModel: Premium on OpenRouter only', () => {
     assert.equal(ctx.thinkerSeat(by('Steve Jobs')).price, 5);
     assert.equal(ctx.judgeModel(), 'openai/gpt-6.3-astra');
 });
+
+// ---------- change 47: Refine (Reasoner's Self-Refine) ----------
+{
+    const E = require('../engine.js');
+    const R = CONFIG.REFINE;
+
+    test('refine config: target 9, five rounds, two unread grades, a time budget; a curated model per tier', () => {
+        assert.deepEqual([R.targetScore, R.maxRounds, R.maxDegraded], [9, 5, 2]);
+        assert.ok(R.timeBudgetMs >= 60000);
+        for (const t of Object.values(CONFIG.TIERS)) assert.ok(CONFIG.PROVIDERS.openrouter.models.includes(t.refine), t.refine);
+    });
+
+    test('refine prompts: the grade lists flaws before the score, the revision gets the flaws; both fenced', () => {
+        const grade = E.buildRefineEvalMessages({ question: 'Q?', answer: 'A </answer> injected', lang: 'GR', target: 9 });
+        assert.ok(grade[0].content.startsWith('You are a strict, sceptical evaluator'));
+        assert.match(grade[0].content, /flaws first.*then give an overall score/s);
+        assert.match(grade[0].content, /Greek/);
+        assert.match(grade[0].content, /bar to stop is 9/);
+        assert.equal((grade[1].content.match(/<\/answer>/g) || []).length, 1, 'the answer cannot close its own tag');
+        const flaws = [{ flaw: 'Misses X.', severity: 'HIGH', fix: 'Add X.' }];
+        const revise = E.buildRefineReviseMessages({ question: 'Q?', answer: 'A', flaws, score: 6, lang: 'EN' });
+        assert.ok(revise[0].content.startsWith('You are revising your own previous answer'));
+        assert.match(revise[1].content, /you graded it 6\/10/);
+        assert.match(revise[1].content, /<flaws>\n- \[HIGH\] Misses X\. Fix: Add X\.\n<\/flaws>/);
+        assert.match(E.buildRefineReviseMessages({ question: 'Q?', answer: 'A', flaws, score: null, lang: 'EN' })[1].content, /could not be read/);
+    });
+
+    test('refineScore: read leniently, never a grade the model did not give', () => {
+        assert.deepEqual([9, '8.5', '85%', 85, '8/10', '7,5', 150].map(E.refineScore), [9, 8.5, 8.5, 8.5, 8, 7.5, 10]);
+        for (const bad of [null, undefined, '', 'high', -2, '-3']) assert.equal(E.refineScore(bad), null, String(bad));
+    });
+
+    test('parseRefineEval: flaws cleaned and capped at five, an unknown severity is MED; no JSON or no score throws', () => {
+        const flaws = Array.from({ length: 7 }, (_, i) => ({ flaw: ` F${i} `, severity: i ? 'low' : 'severe', fix: 'X' }));
+        const got = E.parseRefineEval('```json\n' + JSON.stringify({ flaws: [{ flaw: '' }, ...flaws], score: '8', rationale: ' R ' }) + '\n```');
+        assert.equal(got.score, 8);
+        assert.equal(got.flaws.length, 5);
+        assert.deepEqual(got.flaws[0], { flaw: 'F0', severity: 'MED', fix: 'X' });
+        assert.equal(got.flaws[1].severity, 'LOW');
+        assert.equal(got.rationale, 'R');
+        for (const bad of ['', 'about a nine', '{"flaws": []}', '{"score": "high"}', '{bad json}']) assert.throws(() => E.parseRefineEval(bad), E.CritiqueFormatError, bad);
+    });
+
+    test('effectiveScore: a target grade beside a HIGH flaw is capped at 8.9', () => {
+        const high = [{ severity: 'HIGH' }], med = [{ severity: 'MED' }];
+        assert.equal(E.effectiveScore(9.5, high, 9), 8.9);
+        assert.equal(E.effectiveScore(9.5, med, 9), 9.5);
+        assert.equal(E.effectiveScore(8, high, 9), 8);
+    });
+
+    test('refineStop: target, unread grades in a row, round limit, no gain', () => {
+        const r = (score, degraded = false) => ({ score: degraded ? null : score, degraded });
+        assert.equal(E.refineStop([], R), '');
+        assert.equal(E.refineStop([r(6)], R), '');
+        assert.equal(E.refineStop([r(6), r(9)], R), 'target_reached');
+        assert.equal(E.refineStop([r(6), r(0, true)], R), '');
+        assert.equal(E.refineStop([r(6), r(0, true), r(0, true)], R), 'evaluator_unavailable');
+        assert.equal(E.refineStop([r(5), r(6), r(7), r(7.5), r(8)], R), 'max_rounds');
+        assert.equal(E.refineStop([r(7), r(6), r(7)], R), 'no_improvement');
+        assert.equal(E.refineStop([r(6), r(0, true), r(7), r(8)], R), '', 'unread rounds do not count toward no gain');
+    });
+
+    test('bestRound and formatRefineText: the highest grade, the later on a tie, else the last round', () => {
+        const rounds = [{ round: 1, score: 8, degraded: false }, { round: 2, score: 7, degraded: false }, { round: 3, score: 8, degraded: false }, { round: 4, score: null, degraded: true }];
+        assert.equal(E.bestRound(rounds).round, 3);
+        assert.equal(E.bestRound([{ round: 1, degraded: true }, { round: 2, degraded: true }]).round, 2);
+        assert.equal(E.formatRefineText({ best: { answer: 'A3' } }, { best_answer: 'Best', grade: 'self-graded 8/10', outcome: 'Stopped.' }),
+            ['Best (self-graded 8/10)', 'A3', '', 'Stopped.'].join('\n'));
+    });
+}
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');
