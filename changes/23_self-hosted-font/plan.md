@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [7ca28bf]
 ---
 
 # Self-hosted Commissioner font
