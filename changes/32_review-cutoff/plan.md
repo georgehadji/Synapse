@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [ec92aff]
 ---
 
 # A cut-off review is asked again with more room
