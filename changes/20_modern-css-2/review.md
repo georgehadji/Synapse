@@ -1,6 +1,6 @@
 # Review: Modern CSS, second pass
 
-Review of the uncommitted change 20. Outcome is filled in after the fixes: `fixed`, `skipped` (with the reason) or `no_change_needed`.
+Review of commit 8814732. Outcome is filled in after the fixes: `fixed`, `skipped` (with the reason) or `no_change_needed`.
 
 | # | Severity | Where | Finding | Outcome |
 |---|---|---|---|---|
