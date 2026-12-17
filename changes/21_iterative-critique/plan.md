@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [5d7e2b9]
 ---
 
 # Iterative Critique: two thinkers, two models, one answer
