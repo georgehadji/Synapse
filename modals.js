@@ -78,6 +78,7 @@ function initSettingsModal() {
         const address = CONFIG.PROVIDERS[provider].storage.address;
         if (addressField) addressField.hidden = !address;
         if (addressError) addressError.hidden = true;
+        addressInput?.removeAttribute('aria-invalid');
         if (address && addressInput) {
             addressInput.value = localStorage.getItem(address) || '';
             addressInput.placeholder = CONFIG.PROVIDERS[provider].addresses[0];
@@ -204,9 +205,11 @@ function initSettingsModal() {
                 addressError.textContent = tr('provider_address_invalid').replace('{address}', CONFIG.PROVIDERS[getProvider()].addresses[0]);
                 addressError.hidden = false;
             }
+            addressInput.setAttribute('aria-invalid', 'true');
             return false;
         }
         if (addressError) addressError.hidden = true;
+        addressInput.removeAttribute('aria-invalid');
         try {
             if (endpoint) localStorage.setItem(key, addressInput.value = new URL(endpoint).origin);
             else localStorage.removeItem(key);

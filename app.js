@@ -350,9 +350,11 @@ async function waitForResume(signal) {
 // Phase Management
 // ============================================
 
-// Shows `<name>-phase` and hides every other <section class="phase">.
+// Shows `<name>-phase` and hides every other <section class="phase">. Focus moves to the new screen's heading
+// (the question box on the question screen), so it is not left on a hidden button (change 51).
 function showPhase(phaseName) {
     document.querySelectorAll('.phase').forEach(p => p.classList.toggle('active', p.id === `${phaseName}-phase`));
+    (document.querySelector(`#${phaseName}-phase h2[tabindex="-1"]`) || elements.questionInput)?.focus();
 }
 
 // ============================================

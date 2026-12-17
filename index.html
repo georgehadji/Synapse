@@ -115,7 +115,7 @@
             <!-- Phase 2: Council Selection -->
             <section id="selection-phase" class="phase">
                 <div class="selection-container">
-                    <h2 class="phase-title" data-i18n="selectionTitle"></h2>
+                    <h2 class="phase-title" data-i18n="selectionTitle" tabindex="-1"></h2>
                     <div id="selection-seats" class="seats" aria-hidden="true"></div>
                     <!-- The quote of the thinker just picked: touch screens have no hover or focus ring (app.js toggleThinker) -->
                     <p id="seat-quote" class="seat-quote" aria-hidden="true"></p>
@@ -148,7 +148,7 @@
                         </div>
                     </div>
                     <div id="debate-seats" class="seats seats-strip" aria-hidden="true"></div>
-                    <h2 id="debate-question" class="phase-question"></h2>
+                    <h2 id="debate-question" class="phase-question" tabindex="-1"></h2>
                     <div class="consensus-container">
                         <div class="consensus-bar-wrapper">
                             <div id="status-message" class="status-message">Council is debating...</div>
@@ -164,7 +164,7 @@
             <!-- Phase 4: Final Verdict -->
             <section id="verdict-phase" class="phase">
                 <div class="verdict-container">
-                    <h2 class="phase-title" data-i18n="final_verdict"></h2>
+                    <h2 class="phase-title" data-i18n="final_verdict" tabindex="-1"></h2>
                     <p id="verdict-question" class="verdict-question"></p>
                     <div id="verdict-content" class="verdict-content"></div>
 
@@ -201,7 +201,7 @@
             <section id="brainstorm-phase" class="phase">
                 <div class="verdict-container brainstorm-container">
                     <button id="brainstorm-back" class="btn-back" type="button" data-i18n="change_council"></button>
-                    <h2 class="phase-title" data-i18n="brainstorm_title"></h2>
+                    <h2 class="phase-title" data-i18n="brainstorm_title" tabindex="-1"></h2>
                     <p id="brainstorm-question" class="verdict-question"></p>
                     <p id="brainstorm-status" class="brainstorm-status" aria-live="polite"></p>
                     <div id="idea-map" class="idea-map"></div>
@@ -217,7 +217,7 @@
             <section id="critique-phase" class="phase">
                 <div class="verdict-container critique-container">
                     <button id="critique-back" class="btn-back" type="button" data-i18n="change_question"></button>
-                    <h2 class="phase-title" data-i18n="critique_title"></h2>
+                    <h2 class="phase-title" data-i18n="critique_title" tabindex="-1"></h2>
                     <p id="critique-question" class="verdict-question"></p>
                     <div id="critique-pair" class="critique-pair"></div>
                     <p id="critique-status" class="brainstorm-status" aria-live="polite"></p>
@@ -234,7 +234,7 @@
             <section id="refine-phase" class="phase">
                 <div class="verdict-container critique-container">
                     <button id="refine-back" class="btn-back" type="button" data-i18n="change_question"></button>
-                    <h2 class="phase-title" data-i18n="refine_title"></h2>
+                    <h2 class="phase-title" data-i18n="refine_title" tabindex="-1"></h2>
                     <p id="refine-question" class="verdict-question"></p>
                     <div id="refine-seat" class="critique-pair"></div>
                     <p id="refine-status" class="brainstorm-status" aria-live="polite"></p>
@@ -324,7 +324,7 @@
                         <input type="url" id="address-input" class="settings-input" list="address-options" autocomplete="off" spellcheck="false" aria-describedby="address-error">
                         <datalist id="address-options"></datalist>
                     </div>
-                    <p class="settings-note settings-error" id="address-error" hidden></p><!-- text set by modals.js -->
+                    <p class="settings-note settings-error" id="address-error" role="alert" hidden></p><!-- text set by modals.js -->
                 </div>
                 <div class="settings-label settings-label-row">
                     <label for="api-key-input" data-i18n="apiKeyLabel"></label>

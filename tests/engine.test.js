@@ -1197,6 +1197,17 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.deepEqual([meta('og:image:width'), meta('og:image:height')], ['1200', '630']);
     });
 
+    test('index.html: a screen change moves focus; the address error is announced (change 51)', () => {
+        const html = read('index.html');
+        for (const phase of ['selection', 'debate', 'verdict', 'brainstorm', 'critique', 'refine']) {
+            const section = html.split(`<section id="${phase}-phase"`)[1].split('</section>')[0];
+            assert.match(section, /<h2[^>]*tabindex="-1"/, phase + ': the heading must take focus from script');
+        }
+        assert.match(html, /id="address-error" role="alert"/);
+        assert.match(read('app.js'), /function showPhase[\s\S]*?\.focus\(\);\n\}/);
+        assert.match(read('modals.js'), /setAttribute\('aria-invalid', 'true'\)/);
+    });
+
     test('index.html: names of icon controls follow the language', () => {
         const ctx = { localStorage: { getItem: () => null }, CONFIG };
         require('node:vm').runInNewContext(read('i18n.js') + ';this.T = translations;', ctx);
