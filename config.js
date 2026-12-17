@@ -81,6 +81,13 @@ const CONFIG = {
     // A request is abandoned when no response or stream chunk arrives for this long.
     // shortcut: one value for all models; raise it if slow reasoning models time out.
     REQUEST_IDLE_TIMEOUT_MS: 90000,
+    // Chart.js for the verdict's Insight Map, loaded the first time a verdict is drawn (loadChart() in
+    // debate.js). Pinned by hash: this page holds the user's API key, so a changed CDN file must not
+    // run. The same URL is the only script-src outside 'self' in vercel.json.
+    CHART: {
+        src: 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.js',
+        integrity: 'sha256-Mh46P6mNpKqpV9EL5Xy7UU3gmJ7tj51ya10FkCzQGQQ=',
+    },
     // Critique mode (changes/21_iterative-critique): Reasoner's iterative critique between two thinkers.
     CRITIQUE: {
         maxRounds: 4, // at most 8 model requests, plus up to 4 jev checks

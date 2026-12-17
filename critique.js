@@ -266,6 +266,7 @@ function renderCritiqueResult(c) {
     }
     const open = SynapseEngine.unresolvedFlaws(c.rounds, c.reason);
     if (open.length) box.append(el('h3', 'dimensions-title', labels.disputed), flawList(open, c.lang));
+    box.appendChild(runCostLine(c.lang));
     box.appendChild(el('p', 'ai-disclaimer', tr('disclaimer_ai', c.lang)));
     document.getElementById('critique-actions').hidden = false;
 }

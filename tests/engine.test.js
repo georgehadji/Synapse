@@ -1135,9 +1135,10 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
             for (const a of p.addresses || []) assert.ok(allows(csp['connect-src'], new URL(a)), a + ' is in connect-src');
         }
         const html = read('index.html');
-        for (const [, src] of html.matchAll(/<script src="(https:[^"]+)"/g)) {
-            assert.ok(csp['script-src'].includes(new URL(src).origin), src + ' is in script-src');
-        }
+        // The one script from outside the site, loaded at verdict time, is allowed by its full URL alone.
+        assert.deepEqual(csp['script-src'], ["'self'", CONFIG.CHART.src]);
+        assert.match(CONFIG.CHART.integrity, /^sha(256|384|512)-[A-Za-z0-9+/]+=*$/, 'the CDN file is pinned by hash');
+        assert.ok(!/<script src="https:/.test(html), 'no script tag loads from another site');
         assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(html), 'no inline <script>: the policy blocks it');
         assert.ok(!/\son[a-z]+="/.test(html), 'no on*= handlers: the policy blocks them');
         assert.deepEqual(csp['default-src'], ["'none'"]);
@@ -1147,6 +1148,23 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
             assert.ok(headers[h], h);
         }
         assert.match(read('.vercelignore'), /^changes\/$/m, 'plans and notes are not deployed');
+    });
+
+    test('keyOwner: a key names its provider by prefix; OpenRouter keys are not taken for OpenAI ones', () => {
+        assert.equal(E.keyOwner('sk-or-v1-abc'), 'openrouter');
+        assert.equal(E.keyOwner('sk-proj-abc'), 'openai');
+        assert.equal(E.keyOwner('sk-abc'), 'openai');
+        assert.equal(E.keyOwner('freellmapi-abc'), 'freellmapi');
+        assert.equal(E.keyOwner('abc'), null);
+        for (const owner of ['openrouter', 'openai', 'freellmapi']) assert.ok(CONFIG.PROVIDERS[owner], owner + ' is a provider');
+    });
+
+    test('formatCost: four decimals under a cent, two above, and a floor for tiny sums', () => {
+        assert.equal(E.formatCost(0.0036), '$0.0036');
+        assert.equal(E.formatCost(0.0123), '$0.01');
+        assert.equal(E.formatCost(1.5), '$1.50');
+        assert.equal(E.formatCost(0.00004), '<$0.0001');
+        assert.equal(E.formatCost(0), '$0.0000');
     });
 
     test('scripts: every script exists, the mode files load before app.js, no top-level name is declared twice', () => {

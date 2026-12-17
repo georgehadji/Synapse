@@ -41,7 +41,8 @@
 //   mode 'emptyturn'           the 2nd and 3rd turn requests return no text (one turn stays empty)
 //   mode '429once'             the first request of any kind gets a 429 with Retry-After: 1, later ones succeed
 //   mode 'stall'               the response headers arrive, then the body never sends anything
-//   Successful streams end with a usage chunk, as with stream_options.include_usage.
+//   Successful streams end with a usage chunk, as with stream_options.include_usage; on OpenRouter
+//   it carries a cost of 0.0012 (USD), as OpenRouter's usage does.
 //   mode 'rejecteffort'        a request with reasoning_effort gets a 400 (any gpt-5+/o model)
 //   mode 'cutoff'              debate stream closes with no finish_reason and no [DONE]
 //   mode 'streamerror'         debate stream sends an error object mid-way
@@ -117,13 +118,16 @@
         });
     }
 
+    let onOpenRouter = false; // the last request's host: OpenRouter's usage carries a cost
+
     function sseParts(text, ending) {
         // Small deltas, including one that cuts a word in half.
         const data = (obj) => 'data: ' + JSON.stringify(obj) + '\n\n';
         const parts = (text.match(/[\s\S]{1,23}/g) || []).map(piece => data({ choices: [{ delta: { content: piece } }] }));
         if (ending === 'cutoff') return parts.slice(0, Math.ceil(parts.length / 2));
         if (ending === 'streamerror') return [...parts.slice(0, 3), data({ error: { message: 'The server had an error while processing your request.' } })];
-        const usage = data({ choices: [], usage: { prompt_tokens: 100, completion_tokens: Math.ceil(text.length / 4), total_tokens: 100 + Math.ceil(text.length / 4) } });
+        const usage = data({ choices: [], usage: { prompt_tokens: 100, completion_tokens: Math.ceil(text.length / 4), total_tokens: 100 + Math.ceil(text.length / 4),
+            ...(onOpenRouter ? { cost: 0.0012 } : {}) } });
         return [...parts, data({ choices: [{ delta: {}, finish_reason: ending }] }), usage, 'data: [DONE]\n\n'];
     }
 
@@ -176,6 +180,7 @@
         if (signal && signal.aborted) throw aborted();
         const body = JSON.parse(init.body);
         if (/\/systemone$/.test(String(url))) return jevResponse(body, signal);
+        onOpenRouter = /openrouter\.ai/.test(String(url));
         const first = body.messages[0].content;
         const system = typeof first === 'string' ? first : first.map(part => part.text).join('');
         const kind = system.startsWith('Write a debate') ? 'debate' : system.startsWith('Write one turn') ? 'turn'

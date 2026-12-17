@@ -198,6 +198,21 @@ async function renderDebate(events, signal, plan) {
         updateConsensus(Math.min(95, (state.debateMessages.length / expectedTurns) * 100));
     }
 
+    // Follow the text only while the reader is at the bottom. Read when the reader scrolls (the
+    // property is replaced by the next run), not before every write, which would force a layout per
+    // text event; the scroll to the bottom happens at most once per frame.
+    let follow = true;
+    let scrollQueued = false;
+    arena.onscroll = () => { follow = arena.scrollTop + arena.clientHeight >= arena.scrollHeight - 100; };
+    const followText = () => {
+        if (!follow || scrollQueued) return;
+        scrollQueued = true;
+        requestAnimationFrame(() => {
+            scrollQueued = false;
+            if (follow) arena.scrollTop = arena.scrollHeight;
+        });
+    };
+
     while (true) {
         await waitForResume(signal);
         if (!queue.length) {
@@ -212,9 +227,6 @@ async function renderDebate(events, signal, plan) {
         if (event.type === 'text') {
             while (queue.length && queue[0].type === 'text' && event.text.length < 40) event.text += queue.shift().text;
         }
-        // Follow the text only while the reader is already at the bottom.
-        const follow = arena.scrollTop + arena.clientHeight >= arena.scrollHeight - 100;
-
         if (event.type === 'turn-start') {
             const thinker = event.thinker;
             // Per-turn mode says which round it is; the single call is counted per speaker.
@@ -250,7 +262,7 @@ async function renderDebate(events, signal, plan) {
         } else if (event.type === 'turn-end') {
             endTurn();
         }
-        if (follow) arena.scrollTop = arena.scrollHeight;
+        followText();
 
         // Pace the text only while the screen is behind the network; once it has caught up,
         // text appears at network speed.
@@ -339,9 +351,32 @@ function verdictLabels() {
     };
 }
 
+// Chart.js, fetched once, when the first verdict is drawn (CONFIG.CHART), so a visit that never
+// reaches a verdict downloads nothing from the CDN. Resolves false if it cannot load.
+let chartLoad = null;
+let chartFor = null; // the dimensions the last verdict asked to draw
+function loadChart() {
+    chartLoad ??= new Promise(resolve => {
+        const script = document.createElement('script');
+        script.src = CONFIG.CHART.src;
+        script.integrity = CONFIG.CHART.integrity;
+        script.crossOrigin = 'anonymous';
+        script.onload = () => resolve(true);
+        script.onerror = () => { chartLoad = null; resolve(false); }; // the next verdict tries again
+        document.head.appendChild(script);
+    });
+    return chartLoad;
+}
+
 // Radar chart of the verdict's own dimension scores (0-100 each, judged independently).
 function createInsightChart(dimensions) {
-    if (!elements.insightChart || typeof Chart === 'undefined') {
+    if (!elements.insightChart) return null;
+    if (typeof Chart === 'undefined') {
+        // Drawn when the file arrives, unless another verdict or New Inquiry came first.
+        chartFor = dimensions;
+        loadChart().then(ok => {
+            if (ok && chartFor === dimensions && document.getElementById('verdict-phase').classList.contains('active')) createInsightChart(dimensions);
+        });
         return null;
     }
 
@@ -511,6 +546,7 @@ function renderVerdict({ verdict, text, lang }) {
         body.append(el('p', 'verdict-fallback-note', trVerdict('verdict_fallback_note')), el('p', 'verdict-raw', state.verdict));
     }
     content.appendChild(body);
+    content.appendChild(runCostLine(lang));
     content.appendChild(el('p', 'ai-disclaimer', trVerdict('disclaimer_ai')));
 
     const verdictQuestion = document.getElementById('verdict-question');

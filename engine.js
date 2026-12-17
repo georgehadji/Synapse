@@ -122,6 +122,18 @@ function withoutRejectedParam(body, message) {
 
 // Maps an HTTP failure from the Chat Completions API to an error code that has a
 // translated message (`error_<code>` in app.js). `body` is the parsed JSON or null.
+// The provider a key names by its prefix, or null: "sk-or-" is OpenRouter's, "freellmapi-"
+// FreeLLMAPI's, and any other "sk-" key OpenAI's (OpenRouter's keys also start "sk-").
+function keyOwner(key) {
+    return key.startsWith('sk-or-') ? 'openrouter' : key.startsWith('freellmapi-') ? 'freellmapi' : key.startsWith('sk-') ? 'openai' : null;
+}
+
+// A run's cost in US dollars for the cost line: four decimals under a cent, two above.
+function formatCost(usd) {
+    if (usd > 0 && usd < 0.0001) return '<$0.0001';
+    return '$' + usd.toFixed(usd < 0.01 ? 4 : 2);
+}
+
 function classifyHttpError(status, body) {
     const err = (body && body.error) || {};
     if (status === 401) return 'invalid_key';
@@ -1532,6 +1544,6 @@ const SynapseEngine = { modelParams, supportsJsonSchema, withCacheControl, reque
     IdeaMapFormatError, parseIdeaMap, DEVELOP_SCHEMA, buildDevelopMessages, parseDevelopments, rankIdeas, topIdeas, formatIdeaMapText,
     CRITIQUE_DIMENSIONS, CritiqueFormatError, CRITIQUE_ANSWER_SCHEMA, CRITIQUE_REVISION_SCHEMA, CRITIQUE_REVIEW_SCHEMA, planCritique,
     buildCritiqueAnswerMessages, buildCritiqueRevisionMessages, buildCritiqueReviewMessages, parseCritiqueAnswer, parseCritiqueReview,
-    critiqueAccepts, critiqueSurvives, critiqueNextStep, critiqueConvergence, nextRoundFits, unresolvedFlaws, critiquePair, CRITIQUE_JEV_QUESTIONS, jevToScores,
+    critiqueAccepts, critiqueSurvives, critiqueNextStep, critiqueConvergence, nextRoundFits, unresolvedFlaws, critiquePair, CRITIQUE_JEV_QUESTIONS, jevToScores, keyOwner, formatCost,
     formatCritiqueText };
 if (typeof module !== 'undefined') module.exports = SynapseEngine;

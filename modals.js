@@ -255,9 +255,9 @@ function initSettingsModal() {
                 return;
             }
 
-            // A key that names its provider ("sk-or-", "freellmapi-") saved under another: switch first,
+            // A key that names its provider (SynapseEngine.keyOwner) saved under another: switch first,
             // and say so, so the key is never sent to the wrong service.
-            const owner = keyValue.startsWith('sk-or-') ? 'openrouter' : keyValue.startsWith('freellmapi-') ? 'freellmapi' : null;
+            const owner = SynapseEngine.keyOwner(keyValue);
             if (owner && getProvider() !== owner) {
                 saveModel();
                 saveAddress();

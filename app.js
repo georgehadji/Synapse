@@ -123,8 +123,35 @@ function newSocratic() {
 // Starts a new run, cancelling any run still in flight.
 function beginRun() {
     cancelRun();
-    state.run = { id: state.run.id + 1, status: 'debating', controller: new AbortController() };
+    state.run = { id: state.run.id + 1, status: 'debating', controller: new AbortController(), cost: { usd: 0, priced: 0, unpriced: 0 } };
     return state.run;
+}
+
+// What the current run's requests cost (reportUsage() in api.js), the dialogue after the verdict
+// included. A request from an earlier, cancelled run carries that run's signal and is not counted.
+window.addEventListener('synapse:usage', ({ detail }) => {
+    const run = state.run;
+    if (!run.cost || (detail.signal !== run.controller.signal && detail.signal !== state.socratic.controller?.signal)) return;
+    if (detail.cost === null) run.cost.unpriced++;
+    else { run.cost.usd += detail.cost; run.cost.priced++; }
+    document.querySelectorAll(`.run-cost[data-run="${run.id}"]`).forEach(updateRunCost);
+});
+
+// The line under a result that says what the run cost. Hidden until a request reports a price
+// (OpenRouter does; OpenAI reports tokens only), and "at least" when some request reported none.
+function runCostLine(lang) {
+    const line = el('p', 'ai-disclaimer run-cost');
+    Object.assign(line.dataset, { run: state.run.id, lang, provider: CONFIG.PROVIDERS[getProvider()].name });
+    updateRunCost(line);
+    return line;
+}
+
+function updateRunCost(line) {
+    const cost = state.run.cost;
+    line.hidden = !cost || !cost.priced;
+    if (line.hidden) return;
+    line.textContent = tr(cost.unpriced ? 'run_cost_at_least' : 'run_cost', line.dataset.lang)
+        .replace('{cost}', SynapseEngine.formatCost(cost.usd)).replace('{provider}', line.dataset.provider);
 }
 
 // While a request is open and nothing streams yet (before the first turn, while the verdict is

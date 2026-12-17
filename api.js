@@ -187,7 +187,16 @@ async function* openaiStream({ messages, model: modelOverride, maxTokens, temper
             cached_tokens: usage && usage.prompt_tokens_details ? usage.prompt_tokens_details.cached_tokens : null,
             cost: usage && usage.cost !== undefined ? usage.cost : null, // OpenRouter only, in credits (USD)
         });
+        reportUsage(signal, usage !== null, usage && usage.cost);
     }
+}
+
+// Tells the page what a billed request cost, for the run's cost line (the synapse:usage event,
+// counted in app.js): `cost` in US dollars, or null when the request was billed but no price came
+// with it. A request that reported no usage (it failed, or was cancelled) is not counted.
+function reportUsage(signal, billed, cost) {
+    if (!billed) return;
+    window.dispatchEvent(new CustomEvent('synapse:usage', { detail: { signal, cost: typeof cost === 'number' ? cost : null } }));
 }
 
 async function openaiText(request) {
@@ -241,6 +250,7 @@ async function jevScores(problem, answer, signal) {
         clearTimeout(timer);
         signal?.removeEventListener('abort', onCallerAbort);
         console.info('[synapse] jev', { model: c.jevModel, outcome, ms: Date.now() - started, cost });
+        reportUsage(signal, outcome === 'ok' || outcome === 'malformed', cost);
     }
 }
 
