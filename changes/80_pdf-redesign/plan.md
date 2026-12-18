@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [7ddb4b8]
 ---
 
 # Redesign the PDF export (pdf.js)
