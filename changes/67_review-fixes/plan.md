@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [abb92eb]
 ---
 
 # Change 67: fixes from the review of changes 62 to 66
