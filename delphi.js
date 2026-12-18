@@ -88,7 +88,8 @@ async function delphiRound(n, members, prev, d, signal, status) {
     }));
     signal.throwIfAborted();
     const estimates = settled.filter(Boolean);
-    return { n, estimates, panelSize: members.length, firstError, stats: null, summary: null, converged: false };
+    const missing = members.filter((m, i) => !settled[i]).map(m => m.thinker.name); // named in the round's note, as Decide does
+    return { n, estimates, missing, firstError, stats: null, summary: null, converged: false };
 }
 
 // The round's centre and spread: in code when every estimate has a number, else by the judge model (a
@@ -186,22 +187,21 @@ function renderDelphiRound(round, d) {
         }
         item.appendChild(card);
     }
-    const dropped = round.panelSize - round.estimates.length;
     item.appendChild(el('p', 'critique-note delphi-summary', delphiSummaryLine(round, d.lang)
-        + (dropped ? ' ' + delphiDropped(round, dropped, d.lang) : '')));
+        + (round.missing.length ? ' ' + delphiDropped(round, d.lang) : '')));
     return item;
 }
 
-// "(No estimate from 1.)", with the first API error's text when a request failed ("…: OpenRouter rejected the API key.").
+// "(No estimate from Sun Tzu.)", with the first API error's text when a request failed ("…: OpenRouter rejected the API key.").
 // "Round 2 stopped: fewer than two thinkers gave an estimate.", with the first API error's text when a request failed.
 function delphiStopped(round, lang) {
     const reason = round.firstError instanceof ApiError ? errorMessage(round.firstError, lang) : '';
     return tr(reason ? 'delphi_stopped_reason' : 'delphi_stopped', lang).replace('{n}', round.n).replace('{reason}', reason);
 }
 
-function delphiDropped(round, dropped, lang) {
+function delphiDropped(round, lang) {
     const reason = round.firstError instanceof ApiError ? errorMessage(round.firstError, lang) : '';
-    return tr(reason ? 'delphi_dropped_reason' : 'delphi_dropped', lang).replace('{n}', dropped).replace('{reason}', reason);
+    return tr(reason ? 'delphi_dropped_reason' : 'delphi_dropped', lang).replace('{n}', round.missing.join(', ')).replace('{reason}', reason);
 }
 
 function delphiLabels(d) {

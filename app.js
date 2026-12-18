@@ -478,6 +478,7 @@ function collectSources() {
     error.textContent = tr('sources_err_' + result.error).replace('{n}', limit);
     error.hidden = false;
     document.getElementById('sources-box').open = true;
+    error.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' }); // on a phone the line sits below the fold
     return false;
 }
 
