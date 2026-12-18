@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [86aafec]
 ---
 
 # Change 63: accessibility fixes for the Jury screen
