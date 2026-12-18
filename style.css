@@ -567,6 +567,11 @@ body {
     transition: var(--transition-magic);
 }
 
+/* Off OpenRouter applyTier() hides it; display above would otherwise outrank hidden (change 66) */
+.premium-toggle[hidden] {
+    display: none;
+}
+
 /* Hover takes half the tint, so it never looks like on (changes/46_composer-fixes) */
 .premium-toggle:hover {
     background: color-mix(in oklch, var(--raised) 50%, transparent);

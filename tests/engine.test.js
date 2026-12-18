@@ -1553,5 +1553,11 @@ test('getTier, thinkerModel, judgeModel: Premium on OpenRouter only', () => {
     });
 }
 
+// ---------- change 66: hidden wins over the Premium button's display ----------
+test('the Premium button hides when applyTier() sets hidden', () => {
+    const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'style.css'), 'utf8');
+    assert.match(css, /\.premium-toggle\[hidden\] \{\s+display: none;\s+\}/);
+});
+
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');
