@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [32351a3]
 ---
 
 # Change 68: logical properties in style.css
