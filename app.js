@@ -40,7 +40,6 @@ function setLanguage(lang) {
     });
     document.documentElement.lang = lang === 'GR' ? 'el' : 'en';
 
-    updatePauseButton();
     updateThemeToggle();
     updateSelectionCounter();
     renderEra();
@@ -105,21 +104,20 @@ function initThemeToggle() {
 const state = {
     question: '',
     selectedThinkers: [],
-    debateMessages: [],
     verdict: '',
     verdictData: null, // checked verdict object from parseVerdict, or null
     verdictLang: 'EN', // language the verdict was requested in
-    era: '', // footer era: '' (hidden), the speaking thinker's name, or FUTURE_ERA
-    isPaused: false,
+    era: '', // footer era: '' (hidden) or FUTURE_ERA (after a verdict)
     autoStartTimeout: null, // Track auto-start timeout for cancellation
-    // Current debate run. status: idle | debating | judging | done | error
+    // Current run of any mode. status: idle | debating | judging | done | error
     run: { id: 0, status: 'idle', controller: null },
     socratic: newSocratic(), // dialogue with Socrates after the verdict
-    mode: 'debate', // 'debate' (Decide) | 'brainstorm' | 'critique' | 'refine' | 'delphi', from the question phase's switch
+    mode: 'debate', // 'debate' (Decide, which runs the jury) | 'brainstorm' | 'critique' | 'refine' | 'delphi', from the question phase's switch
     brainstorm: null, // { ideas, map, lang } of the last brainstorm (startBrainstorm)
     critique: null, // { steps, reason, lang, proposer, critic, sameLab } of the last critique (startCritique); proposer and critic are { model, name, color }
     refine: null, // { rounds, reason, lang, seat } of the last Refine run (startRefine); rounds: [{ round, answer, score, flaws, degraded }]
     delphi: null, // { rounds, dissent, result, converged, lang } of the last Delphi run (startDelphi, changes/60_delphi)
+    jury: null, // { proposals, critiques, judge, ranking, lang } of the last Decide run (startDebate, changes/62_jury)
 };
 
 // turns: [{ role: 'socrates' | 'person', text, close }] (SynapseEngine.socraticTurn); ended: no
@@ -194,7 +192,6 @@ const elements = {
     
     // Debate Phase
     arena: document.getElementById('arena'),
-    pauseDebate: document.getElementById('pause-debate'),
     debateBack: document.getElementById('debate-back'),
     currentSpeaker: document.getElementById('current-speaker'),
     
@@ -269,13 +266,7 @@ function setEra(era) {
 function renderEra() {
     if (!elements.eraDisplay) return;
     const era = state.era;
-    elements.eraDisplay.textContent = !era ? ''
-        : era === FUTURE_ERA ? `${tr('era_synapse')}: ${tr('era_convergence')}`
-        : `${tr('era_current')}: ${getThinkerEra(era)}`;
-}
-
-function updateEraDisplay(thinkerName) {
-    if (getThinkerEra(thinkerName)) setEra(thinkerName);
+    elements.eraDisplay.textContent = era === FUTURE_ERA ? `${tr('era_synapse')}: ${tr('era_convergence')}` : '';
 }
 
 function setFutureEra() {
@@ -297,7 +288,7 @@ function updateConsensus(progress) {
         fillElement.style.width = `${clampedProgress}%`;
     }
     
-    // This bar is debate progress, not agreement; the verdict reports agreement separately.
+    // This bar is the jury's progress, not agreement; the verdict reports agreement separately.
     if (elements.statusMessage) {
         elements.statusMessage.textContent = tr(clampedProgress < 100 ? 'status_debating' : 'status_complete');
         elements.statusMessage.classList.toggle('is-done', clampedProgress >= 100);
@@ -325,7 +316,7 @@ function scrollBehavior() {
     return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 }
 
-// Both helpers reject with an AbortError as soon as `signal` aborts, so a cancelled run
+// Rejects with an AbortError as soon as `signal` aborts, so a cancelled run
 // stops at its next await and never writes to the page again.
 function sleep(ms, signal) {
     return new Promise((resolve, reject) => {
@@ -340,11 +331,6 @@ function sleep(ms, signal) {
         }, ms);
         if (signal) signal.addEventListener('abort', onAbort, { once: true });
     });
-}
-
-async function waitForResume(signal) {
-    if (signal) signal.throwIfAborted();
-    while (state.isPaused) await sleep(100, signal);
 }
 
 // ============================================
@@ -557,9 +543,9 @@ function setConvening(on) {
     button.textContent = tr(on ? 'convening' : 'analyze_button');
 }
 
-// The council table: one seat per possible member, filled in selection order; the seat of
-// `speakerId` is lit. Draws every .seats box (selection arc, debate strip). The only code that draws seats.
-function renderSeats(speakerId = null) {
+// The council table: one seat per possible member, filled in selection order. Draws every .seats box
+// (selection arc, the jury's strip). The only code that draws seats.
+function renderSeats() {
     const members = state.selectedThinkers;
     const { min, max } = councilSize();
     for (const box of document.querySelectorAll('.seats')) {
@@ -572,7 +558,6 @@ function renderSeats(speakerId = null) {
             seat.appendChild(disc);
             if (thinker) {
                 seat.classList.add('is-taken');
-                seat.classList.toggle('is-speaking', thinker.id === speakerId);
                 seat.style.setProperty('--thinker-color', thinkerColor(thinker));
                 disc.textContent = thinker.name[0];
                 seat.appendChild(el('span', 'seat-name', thinker.name));
@@ -763,10 +748,9 @@ function resetApp() {
         
         // 5. Reset all state variables
         state.question = '';
-        state.debateMessages = [];
+        state.jury = null;
         state.verdict = '';
         state.verdictData = null;
-        state.isPaused = false;
         state.socratic = newSocratic();
         state.brainstorm = null;
         applyMode('debate');

@@ -19,12 +19,15 @@ function exportToPDF(event) {
         // Get user query
         const userQuery = (state.question || '').replace(/---+/g, '');
         
-        // The debate as rendered (empty turns already dropped), each speaker with their year
-        const debateMessages = state.debateMessages.map(({ speaker, text }) => {
-            const era = getThinkerEra(speaker, state.verdictLang);
+        // The jury's proposals in ranked order, each juror with its year and weighted score (changes/62_jury)
+        const jury = state.jury;
+        const debateMessages = (jury ? jury.ranking : []).map(({ letter, score }) => {
+            const p = jury.proposals.find(x => x.letter === letter);
+            const era = getThinkerEra(p.name, state.verdictLang);
+            const name = era ? `${p.name.toUpperCase()} (${era})` : p.name.toUpperCase();
             return {
-                speaker: era ? `${speaker.toUpperCase()} (${era})` : speaker.toUpperCase(),
-                text: text.replace(/---+/g, '').trim(),
+                speaker: score === null ? name : `${name}: ${juryScoreText(score, state.verdictLang)}/10`,
+                text: p.answer.replace(/---+/g, '').trim(),
             };
         });
         
@@ -49,8 +52,7 @@ function exportToPDF(event) {
         // logo.svg is the only copy of the logo; the print step below waits for it to load.
         const logoUrl = new URL('logo.svg', location.href).href;
         
-        const currentEra = !state.era ? '—'
-            : state.era === FUTURE_ERA ? trVerdict('era_convergence') : getThinkerEra(state.era, state.verdictLang);
+        const currentEra = state.era === FUTURE_ERA ? trVerdict('era_convergence') : '—';
         
         // Generate session ID
         const sessionId = `SYN-${Date.now().toString(36).toUpperCase()}`;
@@ -283,13 +285,13 @@ function exportToPDF(event) {
         ` : ''}
         
         <div class='section'>
-            <span class='label'>${escapeHtml(trVerdict('pdf_debate'))}</span>
+            <span class='label'>${escapeHtml(trVerdict('pdf_jury'))}</span>
             ${debateMessages.length > 0 ? debateMessages.map(msg => `
                 <div class="debate-message-pdf">
                     <div class="debate-speaker-pdf">${escapeHtml(msg.speaker)}</div>
                     <div class="content">${escapeHtml(msg.text)}</div>
                 </div>
-            `).join('') : `<div class="content">${escapeHtml(trVerdict('pdf_no_debate'))}</div>`}
+            `).join('') : `<div class="content">${escapeHtml(trVerdict('pdf_no_jury'))}</div>`}
         </div>
         
         <div class='verdict-box'>

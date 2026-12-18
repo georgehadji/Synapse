@@ -135,12 +135,6 @@ function initSettingsModal() {
         }
     }
 
-    // Each opening shows the current provider's fields
-    function loadSettingsFields() {
-        loadProviderFields();
-        if (deeperInput) deeperInput.checked = getDebateMode() === 'turns';
-    }
-
     // Switches the stored provider and reloads its fields. Returns false if it could not be saved.
     function setProvider(id) {
         try {
@@ -168,20 +162,6 @@ function initSettingsModal() {
             if (typed) {
                 apiKeyInput.value = typed;
                 apiKeyInput.removeAttribute('data-has-key');
-            }
-        });
-    }
-
-    // "Deeper debate": per-turn mode, saved on change.
-    const deeperInput = document.getElementById('deeper-debate-input');
-    if (deeperInput) {
-        deeperInput.addEventListener('change', () => {
-            try {
-                if (deeperInput.checked) localStorage.setItem(CONFIG.STORAGE.debateMode, 'turns');
-                else localStorage.removeItem(CONFIG.STORAGE.debateMode);
-            } catch (err) {
-                deeperInput.checked = getDebateMode() === 'turns';
-                showNotice(tr('notice_setting_save_failed'));
             }
         });
     }
@@ -273,7 +253,7 @@ function initSettingsModal() {
     if (criticInput) criticInput.addEventListener('change', saveModel);
     
     // Every way out (button, frame, Escape) ends in the dialog's close event, so the model is always kept
-    elements.apiKeyBtn?.addEventListener('click', loadSettingsFields);
+    elements.apiKeyBtn?.addEventListener('click', loadProviderFields); // each opening shows the current provider's fields
     wireDialog(elements.settingsModal, elements.apiKeyBtn, elements.settingsClose);
     // A refused address would vanish with the dialog: say so outside it.
     elements.settingsModal?.addEventListener('close', () => {

@@ -2,290 +2,249 @@
    SYNAPSE - Decision mode
    ============================================ */
 
-// The debate, the verdict and the Socratic dialogue that may follow it.
-// Loaded after modals.js and before app.js (index.html): app.js builds RUNS from the start
-// function below when it loads. Top-level code here runs before app.js, so it may use only the
-// scripts loaded earlier; the functions run after init() and may use anything app.js declares.
+// Decide runs Reasoner's Jury (changes/62_jury), then the verdict and the Socratic dialogue that may
+// follow it. The mode's internal key is still `debate` (RUNS.debate, state.mode, the debate-phase ids).
+// Loaded after modals.js and before app.js (index.html): app.js builds RUNS from the start function
+// below when it loads. Top-level code here runs before app.js, so it may use only the scripts loaded
+// earlier; the functions run after init() and may use anything the other scripts declare (refineCall
+// from refine.js, delphiCard from delphi.js).
 
 // ============================================
-// Debate Phase
+// Jury Phase
 // ============================================
 
-function updatePauseButton() {
-    const btn = document.getElementById('pause-debate');
-    if (!btn) return;
-    const label = tr(state.isPaused ? 'resume' : 'pause');
-    btn.setAttribute('aria-pressed', String(state.isPaused));
-    btn.setAttribute('aria-label', label);
-    btn.title = label;
-}
-
+// Every juror proposes an answer through its own model; every juror whose proposal was read scores
+// the others' (by letter, never by name); the judge model labels the key claims and rates each
+// critic; the proposals are ranked in code; the judge model writes the verdict from that record.
+// state.run.status is 'debating' until the verdict request, then 'judging', as in the other modes.
 async function startDebate() {
     const run = beginRun();
     const signal = run.controller.signal;
-    state.isPaused = false;
-    updatePauseButton();
-    state.debateMessages = [];
-    elements.arena.innerHTML = '';
-    elements.currentSpeaker.textContent = tr('status_initializing');
+    const lang = currentLang;
+    const plan = SynapseEngine.planJury();
+    const jurors = state.selectedThinkers.map((thinker, i) => ({
+        thinker, letter: SynapseEngine.DELPHI_LETTERS[i], model: thinkerModel(thinker), color: thinkerColor(thinker),
+    }));
+    const jury = state.jury = { proposals: [], critiques: [], judge: null, ranking: [], lang };
+    let total = 2 * jurors.length + 2; // proposals, critiques, the judge, the verdict
+    let done = 0;
+    const tick = () => { done++; updateConsensus(Math.min(95, (done / total) * 100)); };
+    const say = (key, count, of) => {
+        elements.currentSpeaker.textContent = tr(key, lang).replace('{done}', count).replace('{total}', of);
+    };
+    elements.arena.textContent = '';
+    updateConsensus(0);
     setWaiting(true);
     renderSeats();
-    
-    const selectionContainer = document.querySelector('.selection-container');
-    if (selectionContainer) {
-        selectionContainer.style.display = 'none';
-    }
+    document.querySelector('.selection-container').style.display = 'none';
 
     try {
-        const lang = currentLang;
-        const plan = SynapseEngine.planRounds(state.selectedThinkers.length, lang);
-        // On OpenRouter each thinker speaks through its own model, so the debate goes turn by turn.
-        const strategy = DEBATE_STRATEGIES[getProvider() === 'openrouter' ? 'turns' : getDebateMode()];
-        await renderDebate(strategy({ signal, plan, lang }), signal, plan);
-        await sleep(500, signal); // Wait for any final animations
-        
-        // Clear verdict content before generating new verdict
-        if (elements.verdictContent) {
-            elements.verdictContent.innerHTML = '';
+        let answered = 0;
+        say('status_jury_proposals', 0, jurors.length);
+        const proposed = await juryRound(jurors, member => refineCall({
+            messages: SynapseEngine.buildJuryProposalMessages({ question: state.question, jurySize: jurors.length, lang }),
+            temperature: 0.7, schema: { name: 'jury_proposal', schema: SynapseEngine.JURY_PROPOSAL_SCHEMA }, parse: SynapseEngine.parseJuryProposal,
+        }, { seat: member, lang }, signal), () => { tick(); say('status_jury_proposals', ++answered, jurors.length); }, signal);
+        jury.proposals = proposed.items;
+        if (jury.proposals.length < plan.minProposals) {
+            throw proposed.firstError instanceof ApiError ? proposed.firstError : new Error(tr('error_jury_few', lang));
         }
-        
+        elements.arena.appendChild(renderJuryProposals(jury, proposed));
+
+        const critics = jury.proposals.map(p => p.member);
+        total = jurors.length + critics.length + 2;
+        answered = 0;
+        say('status_jury_critiques', 0, critics.length);
+        const critiqued = await juryRound(critics, member => {
+            const others = jury.proposals.filter(p => p.member !== member); // never its own
+            const letters = others.map(p => p.letter);
+            return refineCall({
+                messages: SynapseEngine.buildJuryCritiqueMessages({ question: state.question, proposals: others, lang }),
+                temperature: 0.3, schema: { name: 'jury_critique', schema: SynapseEngine.JURY_CRITIQUE_SCHEMA },
+                parse: text => SynapseEngine.parseJuryCritique(text, letters),
+            }, { seat: member, lang }, signal);
+        }, () => { tick(); say('status_jury_critiques', ++answered, critics.length); }, signal);
+        jury.critiques = critiqued.items;
+        if (!jury.critiques.length) {
+            throw critiqued.firstError instanceof ApiError ? critiqued.firstError : new Error(tr('error_jury_no_critique', lang));
+        }
+        elements.arena.appendChild(renderJuryCritiques(jury, critiqued));
+
+        elements.currentSpeaker.textContent = tr('status_jury_judge', lang);
+        jury.judge = await juryJudge(jury, signal);
+        tick();
+        jury.ranking = SynapseEngine.juryRanking(jury.proposals.map(p => p.letter), jury.critiques, jury.judge?.reliability);
+        elements.arena.appendChild(renderJuryRanking(jury));
+
+        if (elements.verdictContent) elements.verdictContent.innerHTML = '';
         // The Insight Map stays hidden until renderVerdict() has scores for it
         const analyticalDimensions = document.querySelector('.analytical-dimensions');
         if (analyticalDimensions) analyticalDimensions.style.display = 'none';
-        
-        elements.currentSpeaker.textContent = tr('status_verdict');
-        setWaiting(true);
+        elements.currentSpeaker.textContent = tr('status_verdict', lang);
         run.status = 'judging';
         const result = await requestVerdict(signal, lang);
         signal.throwIfAborted();
+        updateConsensus(100);
 
-        // Show verdict phase
         showPhase('verdict');
-
-        // Display verdict and trigger Insight Map reveal
         renderVerdict(result);
-        
         // Set data attribute for print footer
         if (elements.mainContent) {
             elements.mainContent.setAttribute('data-year', new Date().getFullYear().toString());
             elements.mainContent.setAttribute('data-credit', CONFIG.CREDIT.name);
         }
         run.status = 'done';
-
     } catch (error) {
         // A cancelled run (Back, Change Council, New Inquiry) ends silently.
         if (error.name === 'AbortError' || signal.aborted) return;
         run.status = 'error';
-        elements.arena.appendChild(errorBox(error));
+        elements.currentSpeaker.textContent = '';
+        elements.arena.appendChild(errorBox(error, lang));
     } finally {
         if (state.run === run) setWaiting(false); // a newer run owns the track otherwise
     }
 }
 
-// Strategy: one streamed request, parsed into turn events as the text arrives.
-// Yields { type: 'turn-start', thinker } | { type: 'text', text } | { type: 'turn-end' }.
-async function* singleCallDebate({ signal, plan, lang }) {
-    const parser = SynapseEngine.createTurnParser(state.selectedThinkers);
-    const stream = openaiStream({
-        messages: SynapseEngine.buildDebateMessages({
-            question: state.question, thinkers: state.selectedThinkers, lang,
-        }),
-        temperature: 0.85,
-        maxTokens: plan.maxTokens,
-        signal,
-        onFinish: (reason) => {
-            if (reason === 'length') showNotice(tr('error_truncated'));
-        },
-    });
-    for await (const delta of stream) yield* parser.push(delta);
-    yield* parser.end();
-}
-
-// Strategy: one short streamed request per turn (Settings, "Deeper debate"). Each speaker sees
-// the debate so far, so rebuttals answer real turns; costs 3 * n requests. Same events as
-// singleCallDebate (turn-start also carries the round), so renderDebate does not know which
-// mode is running.
-async function* perTurnDebate({ signal, plan, lang }) {
-    const thinkers = state.selectedThinkers;
-    const transcript = [];
-    let truncatedNoticeShown = false;
-    for (const { thinker, round } of SynapseEngine.turnOrder(thinkers)) {
-        // Pause holds the next paid request, not only the screen.
-        await waitForResume(signal);
-        yield { type: 'turn-start', thinker, round };
-        let text = '';
-        // A turn that comes back empty is tried once more (openaiStream already retries 429/5xx).
-        for (let attempt = 1; attempt <= 2 && !text.trim(); attempt++) {
-            const cleaner = SynapseEngine.createTurnCleaner(thinker);
-            const stream = openaiStream({
-                messages: SynapseEngine.buildTurnMessages({
-                    question: state.question, thinkers, speaker: thinker, transcript, round, lang,
-                }),
-                model: thinkerModel(thinker),
-                temperature: 0.85,
-                maxTokens: plan.turnMaxTokens,
-                signal,
-                onFinish: (reason) => {
-                    if (reason === 'length' && !truncatedNoticeShown) {
-                        truncatedNoticeShown = true;
-                        showNotice(tr('error_truncated'));
-                    }
-                },
-            });
-            for await (const delta of stream) {
-                const clean = cleaner.push(delta);
-                if (clean) { text += clean; yield { type: 'text', text: clean }; }
-            }
-            const rest = cleaner.end();
-            if (rest) { text += rest; yield { type: 'text', text: rest }; }
-        }
-        yield { type: 'turn-end' }; // renderDebate drops a turn that stayed empty
-        if (text.trim()) transcript.push({ speaker: thinker.name, text: text.trim() });
-    }
-}
-
-const DEBATE_STRATEGIES = { single: singleCallDebate, turns: perTurnDebate };
-
-// 'turns' when "Deeper debate" is on in Settings, else 'single'.
-function getDebateMode() {
-    return localStorage.getItem(CONFIG.STORAGE.debateMode) === 'turns' ? 'turns' : 'single';
-}
-
-// The only code that writes debate bubbles. A producer drains `events` into a queue as fast
-// as the network delivers; this consumer renders from the queue, so Pause stops the screen
-// without stalling the connection, and an aborted run stops at its next await.
-async function renderDebate(events, signal, plan) {
-    const arena = elements.arena;
-    const queue = [];
-    let finished = false;
-    let failure = null;
-    let wake = null;
-    const notify = () => {
-        if (wake) { const resolve = wake; wake = null; resolve(); }
-    };
-    signal.addEventListener('abort', notify, { once: true });
-    (async () => {
+// Every juror's request at once (`call(member)` resolves to the parsed reply, or null when it stayed
+// unreadable). A juror whose request fails is left out; the first error is kept for the note.
+async function juryRound(members, call, onSettled, signal) {
+    let firstError = null;
+    const settled = await Promise.all(members.map(async member => {
         try {
-            for await (const event of events) { queue.push(event); notify(); }
+            const reply = await call(member);
+            return reply && { ...reply, member, letter: member.letter, name: member.thinker.name };
         } catch (error) {
-            failure = error;
+            if (error.name === 'AbortError' || signal.aborted) throw error;
+            firstError = firstError || error;
+            return null;
+        } finally {
+            if (!signal.aborted) onSettled();
         }
-        finished = true;
-        notify();
-    })();
-
-    // The prompt asks for plan.turns turns; capped at 95% until the stream actually ends.
-    const expectedTurns = Math.max(1, plan.turns);
-    const roundOf = new Map();
-    let shownRound = 0; // the last round heading written
-    let turn = null; // { thinker, node, text, bubble }
-    state.debateMessages = [];
-    updateConsensus(0);
-
-    // A turn that ended with no text (an empty reply, or a request that failed before any text)
-    // leaves no bubble and no transcript entry.
-    function endTurn() {
-        if (!turn) return;
-        if (turn.text.trim()) state.debateMessages.push({ speaker: turn.thinker.name, text: turn.text.trim() });
-        else {
-            // A round heading left with no turn under it goes too; the next turn writes it again.
-            const heading = turn.bubble.previousElementSibling;
-            turn.bubble.remove();
-            if (heading?.classList.contains('debate-round')) {
-                heading.remove();
-                shownRound = 0;
-            }
-        }
-        turn = null;
-        updateConsensus(Math.min(95, (state.debateMessages.length / expectedTurns) * 100));
-    }
-
-    // Follow the text only while the reader is at the bottom. Read when the reader scrolls (the
-    // property is replaced by the next run), not before every write, which would force a layout per
-    // text event; the scroll to the bottom happens at most once per frame.
-    let follow = true;
-    let scrollQueued = false;
-    arena.onscroll = () => { follow = arena.scrollTop + arena.clientHeight >= arena.scrollHeight - 100; };
-    const followText = () => {
-        if (!follow || scrollQueued) return;
-        scrollQueued = true;
-        requestAnimationFrame(() => {
-            scrollQueued = false;
-            if (follow) arena.scrollTop = arena.scrollHeight;
-        });
-    };
-
-    while (true) {
-        await waitForResume(signal);
-        if (!queue.length) {
-            if (finished) break;
-            await new Promise(resolve => { wake = resolve; });
-            signal.throwIfAborted();
-            continue;
-        }
-        const event = queue.shift();
-        // Merge a backlog of text (up to 40 characters at a time), so a fast stream never leaves
-        // the screen behind (about 2000 chars/s at TYPEWRITER_DELAY 20) and it still looks typed.
-        if (event.type === 'text') {
-            while (queue.length && queue[0].type === 'text' && event.text.length < 40) event.text += queue.shift().text;
-        }
-        if (event.type === 'turn-start') {
-            const thinker = event.thinker;
-            // Per-turn mode says which round it is; the single call is counted per speaker.
-            const round = event.round || (roundOf.get(thinker.id) || 0) + 1;
-            roundOf.set(thinker.id, round);
-
-            if (round !== shownRound) {
-                arena.appendChild(el('h3', 'debate-round', `${tr('round_label')} ${round}`));
-                shownRound = round;
-            }
-            const bubble = document.createElement('div');
-            bubble.className = 'debate-message';
-            bubble.style.setProperty('--thinker-color', thinkerColor(thinker));
-            const label = document.createElement('div');
-            label.className = 'debate-speaker';
-            label.textContent = thinker.name;
-            const body = document.createElement('div');
-            body.className = 'debate-text';
-            const node = document.createTextNode('');
-            body.appendChild(node);
-            bubble.append(label, body);
-            arena.appendChild(bubble);
-            turn = { thinker, node, text: '', bubble };
-
-            elements.currentSpeaker.textContent = `${tr('status_speaking')}: ${thinker.name}`;
-            setWaiting(false);
-            renderSeats(thinker.id);
-            updateEraDisplay(thinker.name);
-            updateConsensus(Math.min(95, (state.debateMessages.length / expectedTurns) * 100));
-        } else if (event.type === 'text' && turn) {
-            turn.text += event.text;
-            turn.node.data = turn.text.trimEnd(); // pre-wrap would show a trailing blank line
-        } else if (event.type === 'turn-end') {
-            endTurn();
-        }
-        followText();
-
-        // Pace the text only while the screen is behind the network; once it has caught up,
-        // text appears at network speed.
-        if (queue.length) await sleep(event.type === 'text' ? CONFIG.TYPEWRITER_DELAY : event.type === 'turn-end' ? 500 : 0, signal);
-    }
-
-    endTurn(); // a stream that failed mid-turn keeps what was already shown
-    if (failure) throw failure;
-    if (state.debateMessages.length === 0) throw new ApiError('format');
-    updateConsensus(100);
-    elements.currentSpeaker.textContent = tr('status_complete');
-    renderSeats();
+    }));
+    signal.throwIfAborted();
+    return { items: settled.filter(Boolean), missing: members.filter((m, i) => !settled[i]).map(m => m.thinker.name), firstError };
 }
 
-// Strict-JSON verdict checked by SynapseEngine.parseVerdict, with one retry. Resolves to
-// { verdict, text, lang }: verdict is the checked object, or null when both attempts failed, in
-// which case text is the raw reply and the UI shows it without scores.
+// The claim labels and the critics' reliability, by the judge model; null when that request fails
+// (the ranking then weighs every critic the same, and the ranking block says so).
+async function juryJudge(jury, signal) {
+    try {
+        return await refineCall({
+            messages: SynapseEngine.buildJuryJudgeMessages({ question: state.question, proposals: jury.proposals, critiques: jury.critiques, lang: jury.lang }),
+            temperature: 0.2, schema: { name: 'jury_judge', schema: SynapseEngine.JURY_JUDGE_SCHEMA },
+            parse: text => SynapseEngine.parseJuryJudge(text, {
+                proposalLetters: jury.proposals.map(p => p.letter), criticLetters: jury.critiques.map(c => c.letter),
+            }),
+        }, { seat: { model: judgeModel() }, lang: jury.lang }, signal);
+    } catch (error) {
+        if (error.name === 'AbortError' || signal.aborted) throw error;
+        return null;
+    }
+}
+
+// A score as the page shows it: one decimal at most, with the language's decimal mark.
+function juryScoreText(n, lang) {
+    return n.toLocaleString(lang === 'GR' ? 'el' : 'en', { maximumFractionDigits: 1 });
+}
+
+// "No proposal from 1.", with the first API error's text when a request failed.
+// "No scores from Marie Curie, Sun Tzu." plus the first API error, when there was one.
+function juryDropped(round, key, lang) {
+    const reason = round.firstError instanceof ApiError ? ' ' + errorMessage(round.firstError) : '';
+    return tr(key, lang).replace('{n}', round.missing.join(', ')) + reason;
+}
+
+function juryBlock(titleKey, lang) {
+    const block = el('section', 'jury-block');
+    block.appendChild(el('h3', 'debate-round', tr(titleKey, lang)));
+    return block;
+}
+
+// Each juror's approach, answer, stated confidence and key claims.
+function renderJuryProposals(jury, round) {
+    const t = (key) => tr(key, jury.lang);
+    const block = juryBlock('jury_proposals', jury.lang);
+    for (const p of jury.proposals) {
+        const card = delphiCard(p.member);
+        if (p.approach) card.appendChild(el('p', 'critique-note', p.approach));
+        card.appendChild(el('p', 'critique-answer', p.answer));
+        if (p.confidence !== null) card.appendChild(el('p', 'critique-note', t('jury_confidence').replace('{n}', Math.round(p.confidence * 100))));
+        if (p.claims.length) {
+            const claims = el('details', 'critique-review');
+            const list = el('ul', 'refine-flaws');
+            p.claims.forEach(c => list.appendChild(el('li', '', c)));
+            claims.append(el('summary', '', t('jury_claims')), list);
+            card.appendChild(claims);
+        }
+        block.appendChild(card);
+    }
+    if (round.missing.length) block.appendChild(el('p', 'critique-note', juryDropped(round, 'jury_no_proposal', jury.lang)));
+    return block;
+}
+
+// Each critic's score for each proposal it read (named for the user), with its steel man.
+function renderJuryCritiques(jury, round) {
+    const block = juryBlock('jury_critiques', jury.lang);
+    const nameOf = (letter) => jury.proposals.find(p => p.letter === letter).name;
+    for (const c of jury.critiques) {
+        const card = delphiCard(c.member);
+        const list = el('ul', 'refine-flaws');
+        for (const s of c.scores) {
+            const item = el('li', '');
+            item.append(el('strong', '', `${nameOf(s.letter)}: ${juryScoreText(SynapseEngine.juryTotal(s), jury.lang)}/10`), s.steelMan ? ' ' + s.steelMan : '');
+            list.appendChild(item);
+        }
+        card.appendChild(list);
+        if (c.note) card.appendChild(el('p', 'critique-note', c.note));
+        block.appendChild(card);
+    }
+    if (round.missing.length) block.appendChild(el('p', 'critique-note', juryDropped(round, 'jury_no_critique', jury.lang)));
+    return block;
+}
+
+// The proposals in ranked order with their weighted score and the judge's claim labels, then each
+// critic's reliability (or a note that the judge request failed).
+function renderJuryRanking(jury) {
+    const t = (key) => tr(key, jury.lang);
+    const block = juryBlock('jury_ranking', jury.lang);
+    const list = el('ol', 'jury-ranking');
+    for (const r of jury.ranking) {
+        const p = jury.proposals.find(x => x.letter === r.letter);
+        const item = el('li', '');
+        item.append(el('strong', '', p.name), ' ', r.score === null ? t('jury_not_scored')
+            : t('jury_score').replace('{score}', juryScoreText(r.score, jury.lang)).replace('{n}', r.critics));
+        const checks = jury.judge ? jury.judge.claims.filter(k => k.letter === r.letter) : [];
+        if (checks.length) {
+            const details = el('details', 'critique-review');
+            const claims = el('ul', 'refine-flaws');
+            for (const k of checks) {
+                const line = el('li', '');
+                line.append(el('strong', '', t('jury_label_' + k.label) + ': '), k.claim + (k.note ? ` (${k.note})` : ''));
+                claims.appendChild(line);
+            }
+            details.append(el('summary', '', t('jury_checks')), claims);
+            item.appendChild(details);
+        }
+        list.appendChild(item);
+    }
+    block.appendChild(list);
+    const rated = jury.judge ? jury.critiques.filter(c => jury.judge.reliability[c.letter]) : [];
+    if (!jury.judge) block.appendChild(el('p', 'critique-note', t('jury_no_judge')));
+    else if (rated.length) {
+        const names = rated.map(c => `${c.name} ${juryScoreText(jury.judge.reliability[c.letter].score, jury.lang)}/10`).join(' · ');
+        block.appendChild(el('p', 'critique-note', t('jury_reliability').replace('{list}', names)));
+    }
+    return block;
+}
+
+// Strict-JSON verdict from the jury's record, checked by SynapseEngine.parseVerdict, with one retry.
+// Resolves to { verdict, text, lang }: verdict is the checked object, or null when both attempts
+// failed, in which case text is the raw reply and the UI shows it without scores.
 async function requestVerdict(signal, lang) {
-    const thinkers = state.selectedThinkers;
-    const messages = SynapseEngine.buildVerdictMessages({
-        question: state.question, thinkers, transcript: state.debateMessages, lang,
+    const jury = state.jury;
+    const thinkers = jury.proposals.map(p => p.member.thinker); // the jurors the record speaks of
+    const messages = SynapseEngine.buildJuryVerdictMessages({
+        question: state.question, thinkers, record: SynapseEngine.juryRecord(jury), lang,
     });
     let maxTokens = lang === 'GR' ? 2500 : 1500;
     let text = '';
@@ -316,17 +275,12 @@ async function requestVerdict(signal, lang) {
 }
 
 function initDebatePhase() {
-    elements.pauseDebate.addEventListener('click', () => {
-        state.isPaused = !state.isPaused;
-        updatePauseButton();
-    });
-    
     // "Change council": a run in flight is paid for, so ask before discarding it.
     elements.debateBack.addEventListener('click', () => {
         const running = state.run.status === 'debating' || state.run.status === 'judging';
         if (running && !confirm(tr(leaveRunText()))) return;
         cancelRun();
-        state.isPaused = false;
+        state.jury = null;
         showPhase('selection');
         restoreSelectionView();
     });

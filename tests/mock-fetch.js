@@ -1,11 +1,18 @@
 // Browser-only test helper. Never referenced by index.html.
-// Inject it into the page (e.g. via evaluate_script) to run a debate without an API key.
+// Inject it into the page (e.g. via evaluate_script) to run any mode without an API key.
 // Control it with window.__mock = { mode, delay, calls }:
-//   mode 'ok'                  streamed debate / verdict; Socratic dialogue ("Socratic dialogue" requests)
-//                              asks two questions, then closes with the user's conclusion
+//   mode 'ok'                  Decide's jury (change 62): "Propose your own answer" requests get a proposal with two
+//                              key claims; "Score the anonymous proposals" requests score the letters they list;
+//                              "Check a jury's work" requests label one claim per proposal and rate every critic;
+//                              every other request is the verdict. The Socratic dialogue ("Socratic dialogue"
+//                              requests) asks two questions, then closes with the user's conclusion
+//   mode 'juryfail'            every proposal by the model of the 2nd proposal request is not JSON (that juror drops out)
+//   mode 'jurycritiquefail'    every critique by the model of the 2nd critique request is not JSON (its scores are missing)
+//   mode 'jury401late'         the 2nd critique request gets HTTP 401 (that critic drops out; the note gives the key error)
+//   mode 'juryjudgefail'       every judge reply is not JSON (the ranking weighs every critic the same)
+//   mode 'juryhighscore'       every critique gives factuality 15 (read as 10)
 //   mode 'socraticnoclose'     Socrates never closes (the answer limit ends the dialogue)
 //   mode 'socraticcutonce'     the first Socratic reply is cut off with finish_reason 'length'
-//   mode 'truncated'           debate ends with finish_reason 'length'
 //   mode 'truncatedverdict'    verdict ends with finish_reason 'length'
 //   mode 'badverdict'          every verdict reply is not JSON (the fallback shows)
 //   mode 'badverdictonce'      first verdict reply is not JSON, the retry is valid
@@ -49,18 +56,11 @@
 //                              the answers so far stand)
 // OpenAI (api.openai.com) and OpenRouter (openrouter.ai) requests are both answered; a system
 // message sent with cache_control (content parts) is read as its text.
-//   per-turn mode ("Write one turn" requests) answers with one plain turn, every other one labelled
-//   mode 'turn429once'         the 2nd turn request gets a 429 rate limit, later ones succeed
-//   mode 'emptyturnonce'       the 2nd turn request returns no text, later ones succeed
-//   mode 'emptyturn'           the 2nd and 3rd turn requests return no text (one turn stays empty)
 //   mode '429once'             the first request of any kind gets a 429 with Retry-After: 1, later ones succeed
 //   mode 'stall'               the response headers arrive, then the body never sends anything
 //   Successful streams end with a usage chunk, as with stream_options.include_usage; on OpenRouter
 //   it carries a cost of 0.0012 (USD), as OpenRouter's usage does.
 //   mode 'rejecteffort'        a request with reasoning_effort gets a 400 (any gpt-5+/o model)
-//   mode 'cutoff'              debate stream closes with no finish_reason and no [DONE]
-//   mode 'streamerror'         debate stream sends an error object mid-way
-//   mode 'badformat'           reply has no "[Name]:" lines
 //   mode 'network'             fetch rejects
 //   mode '401' | '402' | '429quota' | '429rate' | '404' | '400model' | '403model' | '500' | '403'   HTTP errors
 //   mode 'html403'             403 with a non-JSON body
@@ -89,10 +89,10 @@
     function verdictText(systemPrompt, safety) {
         const m = /thinker fields use one of these names exactly: (.+)/.exec(systemPrompt);
         const names = m ? m[1].split('; ') : ['Thinker'];
-        const dim = (score, what) => ({ score, reason: `Mock reason: the debate leaned on ${what}.` });
+        const dim = (score, what) => ({ score, reason: `Mock reason: the jury leaned on ${what}.` });
         return JSON.stringify({
             recommendation: 'Mock recommendation for the test run.',
-            reasoning: 'Mock reasoning that ties the debate together.',
+            reasoning: 'Mock reasoning that ties the jury\'s work together.',
             strongest_for: { thinker: names[0], point: 'Mock argument for.' },
             strongest_against: { thinker: names[names.length - 1], point: 'Mock argument against.' },
             disagreement: 'Mock split between the thinkers.',
@@ -104,14 +104,35 @@
         });
     }
 
-    function debateText(systemPrompt) {
-        const m = /Allowed names, exactly as written: (.+)/.exec(systemPrompt);
-        const names = m ? m[1].split('; ') : ['Thinker'];
-        const lines = [];
-        for (let round = 1; round <= 3; round++) {
-            for (const name of names) lines.push(`[${name}]: Round ${round} point from ${name}. It has a few words to type out.`);
+    // Decide's jury (change 62). A proposal per juror; a critique scores the letters its prompt lists (higher for
+    // earlier letters, so the ranking is stable); the judge labels the first claim of each proposal and rates each critic.
+    function juryText(kind, body, system) {
+        const nth = mock.calls.filter(c => c.kind === kind).length;
+        if (kind === 'juryproposal') {
+            if (nth === 2) mock.juryFailModel = body.model;
+            if (mock.mode === 'juryfail' && body.model === mock.juryFailModel) return 'My answer is to wait and see.';
+            return JSON.stringify({ approach: `Mock approach ${nth}.`, answer: `Mock answer ${nth} from ${body.model}. It says what to do and why.`,
+                confidence: [0.8, 0.6, 0.7, 0.5, 0.9][(nth - 1) % 5], key_claims: [`Mock claim ${nth}a.`, `Mock claim ${nth}b.`] });
         }
-        return lines.join('\n');
+        if (kind === 'jurycritique') {
+            if (nth === 2) mock.juryCritiqueFailModel = body.model;
+            if (mock.mode === 'jurycritiquefail' && body.model === mock.juryCritiqueFailModel) return 'They all look fine to me.';
+            const letters = ((/one entry for each proposal below \(([A-J, ]+)\)/.exec(system) || [])[1] || 'A').split(', ');
+            return JSON.stringify({ scores: letters.map(letter => {
+                const v = 9 - 'ABCDEFGHIJ'.indexOf(letter);
+                return { proposal: letter, factuality: mock.mode === 'juryhighscore' ? 15 : v, reasoning: v, completeness: v - 1, helpfulness: v,
+                    confidence_penalty: letter === 'C' ? 1 : 0, steel_man: `Mock steel man for ${letter}.` };
+            }), note: nth === 1 ? 'Mock note: one proposal ignores the cost.' : '' });
+        }
+        if (mock.mode === 'juryjudgefail') return 'The critics seem fair.';
+        const user = body.messages[1].content;
+        const proposals = [...new Set([...user.matchAll(/^Proposal ([A-J])/gm)].map(m => m[1]))];
+        const critics = [...user.matchAll(/^Critic ([A-J]):/gm)].map(m => m[1]);
+        const labels = ['sound', 'doubtful', 'wrong'];
+        return JSON.stringify({
+            claims: proposals.map((letter, i) => ({ proposal: letter, claim: `Mock checked claim of ${letter}.`, label: labels[i % 3], note: 'Mock check note.' })),
+            reliability: critics.map((letter, i) => ({ critic: letter, score: [8, 6, 4, 7, 5][i % 5], bias: i === 1 ? 'Mock bias: generous.' : '' })),
+        });
     }
 
     // Emits `parts` one per tick; errors with AbortError if the signal aborts first.
@@ -138,8 +159,6 @@
         // Small deltas, including one that cuts a word in half.
         const data = (obj) => 'data: ' + JSON.stringify(obj) + '\n\n';
         const parts = (text.match(/[\s\S]{1,23}/g) || []).map(piece => data({ choices: [{ delta: { content: piece } }] }));
-        if (ending === 'cutoff') return parts.slice(0, Math.ceil(parts.length / 2));
-        if (ending === 'streamerror') return [...parts.slice(0, 3), data({ error: { message: 'The server had an error while processing your request.' } })];
         const usage = data({ choices: [], usage: { prompt_tokens: 100, completion_tokens: Math.ceil(text.length / 4), total_tokens: 100 + Math.ceil(text.length / 4),
             ...(onOpenRouter ? { cost: 0.0012 } : {}) } });
         return [...parts, data({ choices: [{ delta: {}, finish_reason: ending }] }), usage, 'data: [DONE]\n\n'];
@@ -168,7 +187,8 @@
         onOpenRouter = /openrouter\.ai/.test(String(url));
         const first = body.messages[0].content;
         const system = typeof first === 'string' ? first : first.map(part => part.text).join('');
-        const kind = system.startsWith('Write a discussion') ? 'debate' : system.startsWith('Write one turn') ? 'turn'
+        const kind = system.startsWith('Propose your own answer') ? 'juryproposal' : system.startsWith('Score the anonymous proposals') ? 'jurycritique'
+            : system.startsWith('Check a jury\'s work') ? 'juryjudge'
             : system.startsWith('Socratic dialogue') ? 'socratic'
             : system.startsWith('Generate ideas') ? 'ideas' : system.startsWith('Converge the ideas') ? 'converge'
             : system.startsWith('Develop the ideas') ? 'develop'
@@ -198,7 +218,6 @@
         if (mock.mode === 'html403') {
             return new Response(slowBody(['<html>Forbidden</html>'], signal), { status: 403, headers: { 'Content-Type': 'text/html' } });
         }
-        const nthTurn = mock.calls.filter(c => c.kind === 'turn').length;
         const cutSocratic = kind === 'socratic' && mock.mode === 'socraticcutonce'
             && mock.calls.filter(c => c.kind === 'socratic').length === 1;
         if (mock.mode === '429once' && mock.calls.length === 1) {
@@ -209,11 +228,8 @@
             return new Response(new ReadableStream({ start(c) { if (signal) signal.addEventListener('abort', () => c.error(aborted()), { once: true }); } }),
                 { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
         }
-        if (kind === 'turn' && mock.mode === 'turn429once' && nthTurn === 2) {
-            const [status, json] = HTTP['429rate'];
-            return new Response(slowBody([JSON.stringify(json)], signal), { status, headers: { 'Content-Type': 'application/json' } });
-        }
         if ((mock.mode === 'delphisummary401' && kind === 'delphisummary')
+            || (mock.mode === 'jury401late' && kind === 'jurycritique' && mock.calls.filter(c => c.kind === kind).length === 2)
             || (mock.mode === 'delphi401late' && kind === 'delphirevise' && mock.calls.filter(c => c.kind === kind).length === 2)) {
             const [status, json] = HTTP['401'];
             return new Response(slowBody([JSON.stringify(json)], signal), { status, headers: { 'Content-Type': 'application/json' } });
@@ -232,15 +248,7 @@
             return new Response(slowBody([text.slice(0, 10), text.slice(10)], signal), { status, headers: { 'Content-Type': 'application/json' } });
         }
         let text;
-        if (kind === 'debate') text = mock.mode === 'badformat' ? 'No speakers here at all.' : debateText(system);
-        else if (kind === 'turn') {
-            const speaker = (/You are the participant labelled (.+?)\.$/m.exec(system) || [])[1] || 'Thinker';
-            const round = (/^Round (\d) of 3/m.exec(system) || [])[1] || '?';
-            // Every other turn carries the "[Name]: " label the prompt forbids, to exercise the cleaner.
-            const prefix = mock.calls.filter(c => c.kind === 'turn').length % 2 ? `[${speaker}]: ` : '';
-            const empty = (mock.mode === 'emptyturnonce' && nthTurn === 2) || (mock.mode === 'emptyturn' && (nthTurn === 2 || nthTurn === 3));
-            text = empty ? '' : `${prefix}Round ${round} point from ${speaker}. It has a few words to type out.`;
-        }
+        if (kind.startsWith('jury')) text = juryText(kind, body, system);
         else if (kind === 'ideas') {
             const name = body.model || 'Model';
             const nth = mock.calls.filter(c => c.kind === 'ideas').length;
@@ -304,8 +312,7 @@
             const bad = mock.mode === 'badverdict' || (mock.mode === 'badverdictonce' && nth === 1);
             text = bad ? 'FINAL VERDICT: Mock verdict text that is not JSON.' : verdictText(system, mock.mode === 'safetyverdict');
         }
-        const debateEnding = { truncated: 'length', cutoff: 'cutoff', streamerror: 'streamerror' }[mock.mode];
-        let ending = kind === 'debate' && debateEnding ? debateEnding : 'stop';
+        let ending = 'stop';
         if (kind === 'verdict' && mock.mode === 'truncatedverdict') ending = 'length';
         if (cutSocratic) ending = 'length';
         if (kind === 'answer' && mock.mode === 'cutansweronce' && mock.calls.filter(c => c.kind === 'answer').length === 1) {

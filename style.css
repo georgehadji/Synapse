@@ -58,7 +58,7 @@
     --control: light-dark(#949494, #6b6b6b);   /* control edges: 3:1 on white, so every field and button is findable */
     --text: light-dark(#0a0a0a, #ececec);
     --muted: light-dark(#6b6b6b, #9a9a9a);     /* labels and meta: 4.9:1 on --ground, 5.3:1 on white */
-    --now: light-dark(#1d5fbf, #6ea8fe);       /* the one hue: the speaking seat, consensus, the Insight Map */
+    --now: light-dark(#1d5fbf, #6ea8fe);       /* the one hue: progress, agreement, the Insight Map */
     --negative: light-dark(#c4242a, #ff7a73);  /* errors and the safety note */
     --positive: light-dark(#2e7d32, #6cc579);  /* copy done */
     --on-accent: light-dark(#ffffff, #111111); /* label on the near-black primary */
@@ -831,12 +831,6 @@ body {
     border-color: var(--thinker-color);
 }
 
-/* --now: whoever is speaking */
-.seat.is-speaking .seat-disc {
-    outline: 2px solid var(--now);
-    outline-offset: 3px;
-}
-
 /* Names only where five fit side by side (769px up); phones show the initials */
 .seat-name {
     display: none;
@@ -844,10 +838,6 @@ body {
     line-height: 1.2;
     text-align: center;
     color: var(--text-secondary);
-}
-
-.seat.is-speaking .seat-name {
-    color: var(--now);
 }
 
 .seats-strip {
@@ -1073,7 +1063,7 @@ body {
     margin: 0 auto;
 }
 
-/* One toolbar row: Change council, who is speaking, Pause */
+/* One toolbar row: Change council and what the jury is doing */
 .debate-header {
     display: flex;
     justify-content: space-between;
@@ -1114,27 +1104,6 @@ body {
     font-size: var(--fs-base);
     color: var(--text-secondary);
     overflow-wrap: anywhere;
-}
-
-.debate-controls {
-    display: flex;
-    gap: 0.5rem;
-}
-
-.btn-icon {
-    background: var(--bg-glass);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-sm);
-    padding: 0.5rem 1rem;
-    color: var(--text-primary);
-    cursor: pointer;
-    transition: var(--transition-magic);
-    font-size: var(--fs-base);
-}
-
-.btn-icon:hover {
-    border-color: var(--accent);
-    color: var(--accent);
 }
 
 .consensus-container {
@@ -2369,64 +2338,6 @@ body:has(dialog[open]) {
     pointer-events: auto;
 }
 
-.settings-toggle {
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    margin-top: 1.25rem;
-    font-size: var(--fs-sm);
-    color: var(--text-primary);
-    cursor: pointer;
-}
-
-/* The input is a 44px hit area; ::before draws the 18px box in its centre.
-   The negative margin keeps the box where the 18px native one sat. */
-.settings-toggle input {
-    appearance: none;
-    -webkit-appearance: none;
-    position: relative;
-    flex-shrink: 0;
-    width: var(--touch-target);
-    height: var(--touch-target);
-    margin: 0 calc((18px - var(--touch-target)) / 2);
-    cursor: pointer;
-}
-
-.settings-toggle input::before {
-    content: '';
-    position: absolute;
-    inset: calc((var(--touch-target) - 18px) / 2);
-    border: 1px solid var(--text-muted);
-    border-radius: var(--radius-sm);
-}
-
-.settings-toggle input:checked::before {
-    background: var(--accent);
-    border-color: var(--accent);
-}
-
-/* Tick */
-.settings-toggle input:checked::after {
-    content: '';
-    position: absolute;
-    left: 50%;
-    top: 50%;
-    width: 5px;
-    height: 10px;
-    border: solid var(--bg-primary);
-    border-width: 0 2px 2px 0;
-    transform: translate(-50%, -60%) rotate(45deg);
-}
-
-.settings-toggle input:focus-visible {
-    outline: none;
-}
-
-.settings-toggle input:focus-visible::before {
-    outline: var(--focus-outline);
-    outline-offset: var(--focus-offset);
-}
-
 .settings-input-row {
     display: flex;
     gap: 0.5rem;
@@ -2903,8 +2814,7 @@ body:has(dialog[open]) {
 /* Every screen and pointer: every control is at least 44px tall; icon buttons 44px wide.
    Below 769px EN/GR stay 32px wide so the 320px header fits (WCAG 2.5.8 asks 24px). */
 button,
-.settings-input,
-.settings-toggle {
+.settings-input {
     min-height: var(--touch-target);
 }
 
@@ -2987,12 +2897,10 @@ h1, h2, h3, h4 {
     .thinkers-grid,
     .selection-actions,
     .debate-header,
-    .debate-controls,
     .debate-footer,
     .verdict-actions,
     .btn-primary,
     .btn-secondary,
-    .btn-icon,
     .footer {
         display: none !important;
     }
@@ -3107,7 +3015,7 @@ a:focus-visible,
 }
 
 /* Press: every control answers the tap at once, also where there is no hover */
-:where(.btn-primary, .btn-secondary, .btn-copy, .btn-preset, .btn-settings, .btn-back, .btn-icon, .header-link, .thinker-card, .mode-option span):active:not(:disabled) {
+:where(.btn-primary, .btn-secondary, .btn-copy, .btn-preset, .btn-settings, .btn-back, .header-link, .thinker-card, .mode-option span):active:not(:disabled) {
     scale: 0.98;
 }
 
@@ -3151,29 +3059,6 @@ a:focus-visible,
 .status-message.is-done {
     animation: none;
     opacity: 1;
-}
-
-/* Pause/resume icon button: 44px target, icon follows aria-pressed */
-.btn-icon {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: var(--touch-target);
-    min-height: var(--touch-target);
-    padding: 0.5rem;
-}
-
-.btn-icon svg {
-    display: block;
-}
-
-#pause-debate .icon-play,
-#pause-debate[aria-pressed="true"] .icon-pause {
-    display: none;
-}
-
-#pause-debate[aria-pressed="true"] .icon-play {
-    display: block;
 }
 
 /* Critique phase (changes/21_iterative-critique): who plays which role, the result, the rounds */
@@ -3285,6 +3170,16 @@ a:focus-visible,
 /* A Delphi estimate: the line the card is for (changes/60_delphi) */
 .delphi-estimate {
     font-weight: 600;
+}
+
+/* The jury's ranking (changes/62_jury): the proposals in order, the first the jury's choice */
+.jury-ranking {
+    margin: 0;
+    padding-left: var(--space-5);
+}
+
+.jury-ranking > li {
+    margin-bottom: var(--space-3);
 }
 
 .critique-note {

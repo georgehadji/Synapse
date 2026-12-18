@@ -12,12 +12,12 @@ One job: answer "what is X" and "what else changes if I change X" for Synapse. T
 | Model, token budgets, request parameters | `CONFIG`, API client |
 | UI text, language switch | `translations` |
 | Adding or editing a thinker | `THINKERS` (`PERSONAS` holds only Socrates) |
-| Debate prompt, parser, streaming | Debate, Deeper debate |
+| Decide's jury: prompts, parsers, ranking | Decide: the jury, Verdict |
 | Verdict, scores, Insight Map | Verdict, Export |
 | Socratic dialogue | Socratic dialogue, Reset |
 | Brainstorm mode, idea prompts, Idea Map | Phase flow, Brainstorm, Reset |
 | Quality eval of the Socratic prompt | Evals |
-| Anything a debate hides or changes | Reset |
+| Anything Decide hides or changes | Reset |
 
 Every entry names its coupled files (for example the prompt and `tests/mock-fetch.js`). Open those before editing.
 
