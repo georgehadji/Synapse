@@ -113,6 +113,7 @@
     /* Radii */
     --radius-sm: 6px;  /* controls */
     --radius-md: 8px;  /* sheets */
+    --radius-composer: 29px; /* the question box: a full pill at one row (58px), a rounded box as it grows */
     --radius-lg: var(--radius-md);
 
     /* Layout */
@@ -488,31 +489,63 @@ body {
     outline-offset: var(--focus-offset);
 }
 
-/* The composer (changes/45_reasoner-composer, after Reasoner's): one sheet holding the question and,
-   on its floor, how it runs (Premium) and the round send button. Focus in the question outlines the
-   whole sheet; the buttons keep their own rings. */
+/* The composer, shaped like Grok's (changes/54_grok-composer): one 58px pill row (Premium, the question,
+   the round send button) that grows with the text; the buttons sit at the bottom of their cells, so they
+   end on the box's floor. Focus in the question darkens (in dark: lightens) the edge, as on Grok; the
+   buttons keep their own rings. */
 .composer {
-    display: flex;
-    flex-direction: column;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: end;
+    padding: var(--space-3);
     background: var(--surface);
     border: 1px solid var(--control);
-    border-radius: var(--radius-md);
+    border-radius: var(--radius-composer);
     transition: var(--transition-magic);
 }
 
 .composer:has(.question-input:focus) {
-    outline: var(--focus-outline);
-    outline-offset: -1px;
-    border-color: transparent;
+    border-color: var(--text-secondary);
 }
 
-.composer-bar {
-    display: flex;
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    align-items: center;
-    gap: var(--space-2);
-    padding: 0 var(--space-3) var(--space-3);
+.composer > .premium-toggle {
+    grid-column: 1;
+    margin-inline-end: var(--space-2);
+}
+
+.composer > .question-input {
+    grid-column: 2;
+}
+
+.composer > .composer-send {
+    grid-column: 3;
+    margin-inline-start: var(--space-2);
+}
+
+/* Wrapped (app.js initQuestionPhase): the question on top at full width, the buttons on a row below */
+.composer.is-tall > .question-input {
+    grid-column: 1 / -1;
+    grid-row: 1;
+}
+
+.composer.is-tall > .premium-toggle,
+.composer.is-tall > .composer-send {
+    grid-row: 2;
+    margin-block-start: var(--space-2);
+}
+
+/* The composer's buttons are 32px, as on Grok; the hit area reaches the 44px touch target */
+.composer > .premium-toggle,
+.composer > .composer-send {
+    position: relative;
+    min-height: 32px;
+}
+
+.composer > .premium-toggle::after,
+.composer > .composer-send::after {
+    content: '';
+    position: absolute;
+    inset: calc((32px - var(--touch-target)) / 2);
 }
 
 /* Premium (changes/44_premium-tier), OpenRouter only: a pill; on, it takes a tint and a leading dot,
@@ -553,18 +586,17 @@ body {
     background: currentColor;
 }
 
-/* The send button names what it starts, then the arrow (changes/46_composer-fixes) */
+/* The send button is a round arrow, as on Grok; its name (and tooltip) says what it starts (app.js applyMode).
+   Dim while the question is empty, the accent once there is text; it works either way. */
 .composer-send {
     display: inline-flex;
     align-items: center;
-    gap: var(--space-2);
-    min-height: var(--touch-target);
-    padding: 0 var(--space-4) 0 var(--space-5);
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
     border: 0;
     border-radius: 999px;
-    font: inherit;
-    font-size: var(--fs-sm);
-    font-weight: 500;
     background: var(--accent);
     color: var(--on-accent);
     cursor: pointer;
@@ -573,6 +605,11 @@ body {
 
 .composer-send:hover {
     background: var(--accent-secondary);
+}
+
+.composer:has(.question-input:placeholder-shown) .composer-send {
+    background: var(--raised);
+    color: var(--text-muted);
 }
 
 .premium-toggle:focus-visible,
@@ -631,11 +668,24 @@ body {
     color: var(--text-muted);
 }
 
-/* Inside the composer the sheet is the box: the field has no edge or ring of its own */
+/* Inside the composer the sheet is the box: the field has no edge or ring of its own. One row to start
+   (rows="1"), 15px on a 24px line as on Grok, growing with the text up to half the screen. */
 .composer .question-input {
     background: transparent;
     border: 0;
-    padding-bottom: var(--space-2);
+    border-radius: 0;
+    padding: 5px var(--space-2);
+    font-size: 0.9375rem;
+    line-height: 24px;
+    min-height: 0;
+    resize: none;
+}
+
+/* Without field-sizing the field cannot grow: give it room for a few lines */
+@supports not (field-sizing: content) {
+    .composer .question-input {
+        min-height: calc(4 * 24px + 10px);
+    }
 }
 
 /* Where :has() works the whole box is outlined (.composer:has(...)); elsewhere the field keeps its ring */

@@ -1204,12 +1204,26 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
             assert.match(section, /<h2[^>]*tabindex="-1"/, phase + ': the heading must take focus from script');
         }
         assert.match(html, /id="address-error" role="alert"><\/p>/, 'never hidden: an alert must already be rendered (change 52)');
-        assert.match(read('app.js'), /function showPhase[\s\S]*?\(pointer: coarse\)[\s\S]*?\.focus\(\);\n\}/,
-            'on a touch screen the question box is not focused: it would open the keyboard (change 52)');
+        assert.match(read('app.js'), /function showPhase[\s\S]*?:focus-visible[\s\S]*?\(pointer: coarse\)[\s\S]*?question-label[\s\S]*?\.focus\(\);\n\}/,
+            'after a tap on a touch screen the label takes focus, not the box: it would open the keyboard (changes 52, 53)');
+        assert.match(html, /<label for="question-input" id="question-label"[^>]*tabindex="-1"/);
         const modals = read('modals.js');
         assert.match(modals, /setAttribute\('aria-invalid', 'true'\)/);
         assert.ok(!/addressError\.hidden/.test(modals), 'empty text means no error');
+        assert.match(modals, /setTimeout\(\(\) => \{ if \(addressInput\.hasAttribute\('aria-invalid'\)\)/,
+            'a valid address typed within the 100 ms must not bring the error back (change 53)');
         assert.match(modals, /showNotice\(addressInvalidText\(\)\)/, 'the error text is empty during one frame');
+    });
+
+    test('index.html: the composer is shaped like Grok\'s: one growing row, a round icon-only send (change 54)', () => {
+        const html = read('index.html');
+        const composer = html.split('<div class="composer">')[1].split('</div>')[0];
+        assert.match(composer, /<textarea[\s\S]*?rows="1"/, 'one row to start; it grows with the text');
+        const send = composer.split('id="question-submit"')[1].split('</button>')[0];
+        assert.match(send, /data-i18n-aria="questionSubmit"/, 'named, since it shows only an arrow');
+        assert.ok(!/<span/.test(send), 'no visible text');
+        assert.ok(composer.indexOf('premium-toggle') < composer.indexOf('question-input'), 'Premium first: left, and first in Tab order');
+        assert.match(read('app.js'), /questionSubmit\.setAttribute\('data-i18n-aria'/, 'applyMode renames it per mode');
     });
 
     test('index.html: names of icon controls follow the language', () => {

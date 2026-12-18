@@ -350,13 +350,14 @@ async function waitForResume(signal) {
 // Phase Management
 // ============================================
 
-// Shows `<name>-phase` and hides every other <section class="phase">. Focus moves to the new screen's heading
-// (the question box on the question screen), so it is not left on a hidden button (change 51). On a touch screen
-// the question screen focuses <main> instead: focusing the box from a tap opens the keyboard (change 52).
+// Shows `<name>-phase` and hides every other <section class="phase">. Focus moves to the new screen's heading,
+// so it is not left on a hidden button (change 51). The question screen focuses the question box, except after a
+// tap on a touch screen, where that would open the keyboard: then its label (changes 52, 53).
 function showPhase(phaseName) {
+    const byKeyboard = document.activeElement?.matches(':focus-visible');
     document.querySelectorAll('.phase').forEach(p => p.classList.toggle('active', p.id === `${phaseName}-phase`));
     (document.querySelector(`#${phaseName}-phase h2[tabindex="-1"]`)
-        || (matchMedia('(pointer: coarse)').matches ? document.getElementById('main') : elements.questionInput))?.focus();
+        || (byKeyboard || !matchMedia('(pointer: coarse)').matches ? elements.questionInput : document.getElementById('question-label')))?.focus();
 }
 
 // ============================================
@@ -367,6 +368,13 @@ function initQuestionPhase() {
     // Auto-focus textarea on page load
     if (elements.questionInput) {
         elements.questionInput.focus();
+        // As on Grok (changes/54_grok-composer): once the question wraps, it takes the box's whole width and
+        // the buttons drop to a row below. Back to one row only when the question is empty, so a text that
+        // fits the wider line cannot flip the layout to and fro.
+        const composer = elements.questionInput.closest('.composer');
+        new ResizeObserver(() => composer.classList.toggle('is-tall', composer.classList.contains('is-tall')
+            ? elements.questionInput.value !== ''
+            : elements.questionInput.offsetHeight > 40)).observe(elements.questionInput);
     }
     
     document.querySelectorAll('input[name="mode"]').forEach(radio => {
@@ -860,7 +868,7 @@ function applyMode(mode) {
     const suffix = state.mode === 'debate' ? '' : '_' + state.mode;
     document.querySelector('label[for="question-input"]').setAttribute('data-i18n', 'questionLabel' + suffix);
     elements.questionInput.setAttribute('data-i18n', 'placeholder' + suffix);
-    elements.questionSubmit.querySelector('.composer-send-label').setAttribute('data-i18n', PAID_AT_ONCE.includes(state.mode) ? 'questionSubmit_' + state.mode : 'questionSubmit');
+    elements.questionSubmit.setAttribute('data-i18n-aria', PAID_AT_ONCE.includes(state.mode) ? 'questionSubmit_' + state.mode : 'questionSubmit');
     document.querySelector('.composer-hint').setAttribute('data-i18n', PAID_AT_ONCE.includes(state.mode) ? 'composer_hint_button' : 'composer_hint');
     document.querySelectorAll('input[name="mode"]').forEach(r => { r.checked = r.value === state.mode; });
     setLanguage(currentLang);
