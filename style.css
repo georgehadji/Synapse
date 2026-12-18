@@ -191,7 +191,6 @@ body {
 .app-container {
     display: grid;
     grid-template-rows: auto 1fr auto;
-    min-height: 100vh;
     min-height: 100dvh; /* phones: excludes the hidden address bar */
     overflow: visible;
     position: relative;
@@ -749,7 +748,7 @@ body {
     font-weight: 600;
     letter-spacing: -0.01em;
     line-height: 1.25;
-    text-align: left;
+    text-align: start;
     color: var(--text-primary);
 }
 
@@ -773,8 +772,7 @@ body {
 .seats::after {
     content: '';
     position: absolute;
-    left: 10%;
-    right: 10%;
+    inset-inline: 10%;
     bottom: var(--space-3);
     height: var(--space-6);
     border-top: 1px solid var(--border-color);
@@ -932,7 +930,7 @@ body {
     font-size: var(--fs-sm);
     font-weight: 400;
     line-height: 1.5;
-    text-align: left;
+    text-align: start;
     opacity: 0;
     visibility: hidden;
     pointer-events: none;
@@ -1210,7 +1208,7 @@ body {
     gap: var(--space-1) var(--space-4);
     align-items: baseline;
     margin-bottom: var(--space-4);
-    text-align: left;
+    text-align: start;
 }
 
 .debate-speaker {
@@ -1226,7 +1224,7 @@ body {
     display: inline-block;
     width: 0.5rem;
     height: 0.5rem;
-    margin-right: var(--space-2);
+    margin-inline-end: var(--space-2);
     border-radius: 50%;
     background: var(--thinker-color, var(--error));
 }
@@ -1318,8 +1316,7 @@ body {
     width: 100%;
     justify-items: center;
     max-width: 600px;
-    margin-left: auto;
-    margin-right: auto;
+    margin-inline: auto;
 }
 
 .legend-item {
@@ -1404,7 +1401,7 @@ body {
 }
 
 .verdict-text {
-    text-align: left;
+    text-align: start;
     line-height: 1.6;
     color: var(--text-primary);
     overflow-wrap: break-word;
@@ -1445,7 +1442,7 @@ body {
 }
 
 .verdict-safety {
-    border-left: 2px solid var(--error);
+    border-inline-start: 2px solid var(--error);
     background: color-mix(in srgb, var(--error) 8%, transparent);
     padding: 0.75rem 1rem;
     margin-bottom: 1.5rem;
@@ -1507,7 +1504,7 @@ body {
     background: var(--surface);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
-    text-align: left;
+    text-align: start;
 }
 
 .socratic-log {
@@ -1519,11 +1516,11 @@ body {
 
 .socratic-turn {
     padding: var(--space-2) var(--space-4);
-    border-left: 2px solid var(--border-color);
+    border-inline-start: 2px solid var(--border-color);
 }
 
 .socratic-socrates {
-    border-left-color: var(--color-15);
+    border-inline-start-color: var(--color-15);
 }
 
 .socratic-closing {
@@ -1615,7 +1612,7 @@ body {
 .idea-top-item {
     position: relative;
     padding: var(--space-4) 0;
-    text-align: left;
+    text-align: start;
 }
 
 .idea-card + .idea-card,
@@ -1634,7 +1631,7 @@ body {
     display: inline-block;
     width: 0.6rem;
     height: 0.6rem;
-    margin-right: var(--space-2);
+    margin-inline-end: var(--space-2);
     border-radius: 50%;
     background: var(--thinker-color, var(--muted));
 }
@@ -1666,7 +1663,7 @@ body {
 
 .idea-rare {
     float: right;
-    margin-left: var(--space-2);
+    margin-inline-start: var(--space-2);
     padding: 0 var(--space-2);
     border: 1px solid var(--accent);
     border-radius: var(--radius-sm);
@@ -1706,7 +1703,7 @@ body {
 
 .idea-theme {
     margin: var(--space-4) 0;
-    text-align: left;
+    text-align: start;
 }
 
 .idea-theme-name {
@@ -1717,13 +1714,13 @@ body {
 
 .idea-theme-list {
     margin: 0;
-    padding-left: var(--space-5);
+    padding-inline-start: var(--space-5);
     color: var(--text-secondary);
     font-size: var(--fs-sm);
 }
 
 .idea-map > .dimensions-title {
-    text-align: left;
+    text-align: start;
     margin-top: var(--space-6);
 }
 
@@ -2069,7 +2066,7 @@ body:has(dialog[open]) {
     overflow-y: auto;
     overflow-x: hidden;
     -webkit-overflow-scrolling: touch;
-    text-align: left;
+    text-align: start;
     box-shadow: var(--modal-shadow);
     transform: translateY(-8px) scale(0.98);
     transform-origin: top right; /* grows from the header buttons that open it */
@@ -2116,7 +2113,7 @@ body:has(dialog[open]) {
 .about-close-btn {
     position: absolute;
     top: 0.75rem;
-    right: 0.75rem;
+    inset-inline-end: 0.75rem;
     background: var(--bg-glass);
     border: 1px solid var(--border-color);
     color: var(--text-secondary);
@@ -2165,7 +2162,7 @@ body:has(dialog[open]) {
 
 .about-body {
     margin-bottom: 1.5rem;
-    text-align: left;
+    text-align: start;
     font-size: var(--fs-base);
 }
 
@@ -2184,7 +2181,7 @@ body:has(dialog[open]) {
 
 
 .about-process {
-    text-align: left;
+    text-align: start;
 }
 
 .about-process-title {
@@ -2244,7 +2241,7 @@ body:has(dialog[open]) {
    ============================================ */
 
 .about-settings {
-    text-align: left;
+    text-align: start;
 }
 
 .settings-title {
@@ -2310,9 +2307,9 @@ body:has(dialog[open]) {
     position: absolute;
     margin-block-end: 0;
     font-weight: 400;
-    text-align: left;
+    text-align: start;
     top: 100%;
-    left: 0;
+    inset-inline-start: 0;
     margin-top: 0.5rem;
     padding: 0.75rem 1rem;
     background: var(--bg-glass);
@@ -2523,7 +2520,7 @@ body:has(dialog[open]) {
 .settings-close-btn {
     position: absolute;
     top: 1rem;
-    right: 1rem;
+    inset-inline-end: 1rem;
     background: none;
     border: none;
     color: var(--text-secondary);
@@ -2640,7 +2637,7 @@ body:has(dialog[open]) {
     }
 
     .header-actions {
-        margin-right: calc(-1 * var(--space-3)); /* the last link's text ends on the content edge */
+        margin-inline-end: calc(-1 * var(--space-3)); /* the last link's text ends on the content edge */
     }
 
     .link-icon {
@@ -2722,7 +2719,7 @@ body:has(dialog[open]) {
 
     .about-close-btn {
         top: 1rem;
-        right: 1rem;
+        inset-inline-end: 1rem;
         width: 2.5rem;
         height: 2.5rem;
     }
@@ -2837,8 +2834,7 @@ button,
 .about-signature-link::after {
     content: '';
     position: absolute;
-    left: 0;
-    right: 0;
+    inset-inline: 0;
     top: 50%;
     height: var(--touch-target);
     transform: translateY(-50%);
@@ -3012,7 +3008,7 @@ a:focus-visible,
     width: 100%;
     font-size: inherit;
     line-height: inherit;
-    text-align: left;
+    text-align: start;
     transition: var(--transition-magic);
 }
 
@@ -3032,7 +3028,7 @@ a:focus-visible,
     padding: 0.875rem 1.25rem;
     background: var(--bg-elevated);
     border: 1px solid var(--border-color);
-    border-left: 3px solid var(--accent);
+    border-inline-start: 3px solid var(--accent);
     border-radius: var(--radius-md);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     color: var(--text-primary);
@@ -3050,8 +3046,8 @@ a:focus-visible,
 }
 
 .debate-message.is-error {
-    padding-left: var(--space-3);
-    border-left: 2px solid var(--error);
+    padding-inline-start: var(--space-3);
+    border-inline-start: 2px solid var(--error);
 }
 
 .debate-message.is-error .debate-speaker {
@@ -3092,7 +3088,7 @@ a:focus-visible,
     display: inline-block;
     width: 0.5rem;
     height: 0.5rem;
-    margin-right: var(--space-2);
+    margin-inline-end: var(--space-2);
     border-radius: 50%;
     background: var(--thinker-color, var(--muted));
 }
@@ -3106,7 +3102,7 @@ a:focus-visible,
 }
 
 .critique-model {
-    margin-left: var(--space-2);
+    margin-inline-start: var(--space-2);
 }
 
 .critique-pair > .critique-note {
@@ -3125,7 +3121,7 @@ a:focus-visible,
     background: var(--surface);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
-    text-align: left;
+    text-align: start;
 }
 
 .critique-result:empty,
@@ -3151,7 +3147,7 @@ a:focus-visible,
 .critique-turn {
     margin: 0 0 var(--space-3);
     padding: var(--space-2) var(--space-4);
-    border-left: 2px solid var(--thinker-color, var(--border-color));
+    border-inline-start: 2px solid var(--thinker-color, var(--border-color));
 }
 
 .critique-answer,
@@ -3177,7 +3173,7 @@ a:focus-visible,
 /* The jury's ranking (changes/62_jury): the proposals in order, the first the jury's choice */
 .jury-ranking {
     margin: 0;
-    padding-left: var(--space-5);
+    padding-inline-start: var(--space-5);
 }
 
 .jury-ranking > li {

@@ -1583,5 +1583,14 @@ test('the Premium button hides when applyTier() sets hidden', () => {
     });
 }
 
+// ---------- change 68: logical properties in style.css ----------
+test('screen styles place things by writing direction, not by screen side', () => {
+    const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'style.css'), 'utf8');
+    const screen = css.replace(/@layer print \{[\s\S]*?\} \/\* end @layer print \*\//, '');
+    const found = screen.match(/^\s*(?:(?:margin|padding|border)-(?:left|right)[\w-]*|right):|text-align: (?:left|right)|100vh;/gm) || [];
+    assert.deepEqual(found, []);
+    assert.equal((screen.match(/^\s*left:/gm) || []).length, 1, 'only the consensus fill, a quantity read left to right');
+});
+
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');
