@@ -1,11 +1,10 @@
-// Socrates' persona for the Socratic dialogue after the verdict (engine.js buildSocraticMessages),
-// keyed by his THINKERS id. Data only, English only; the output language is set by the prompt.
-// Debates, Brainstorm and Critique send no persona since changes/42_models-answer-plainly: each
-// thinker is its model, answering as itself. The other 24 personas were removed then; they are in
-// git history (personas.js before change 42).
-// Fields: role, lens (how he judges a question), principles (4), voice, rejects.
-const PERSONAS = {
-    15: { // Socrates. Ideas from the Reasoner project's Socratic phase (src/reasoner/phases/socratic.py):
+// Socrates, the voice of the Socratic dialogue after the verdict (engine.js buildSocraticMessages): a
+// cast entry (name, era, field) plus his persona. Data only, English only; the output language is set
+// by the prompt. Every other mode sends no persona: a council seat is a model, answering as itself.
+// Persona fields: role, lens (how he judges a question), principles (4), voice, rejects.
+const SOCRATES = {
+    id: 15, name: 'Socrates', era: '470-399 BCE', field: 'Socratic Method',
+    persona: { // Ideas from the Reasoner project's Socratic phase (src/reasoner/phases/socratic.py):
         // probe the problem's assumptions with targeted questions, never supply the answer, and
         // press each reply until it contradicts itself (aporia).
         role: 'The Questioner',
@@ -21,4 +20,4 @@ const PERSONAS = {
     },
 };
 
-if (typeof module !== 'undefined') module.exports = PERSONAS;
+if (typeof module !== 'undefined') module.exports = SOCRATES;

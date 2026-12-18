@@ -637,7 +637,6 @@ async function askSocrates() {
     document.getElementById('socratic-log').appendChild(pending);
     s.busy = true;
     send.disabled = true;
-    const socrates = THINKERS.find(t => t.name === 'Socrates');
     try {
         const base = currentLang === 'GR' ? 600 : 350;
         let reply = null;
@@ -647,7 +646,7 @@ async function askSocrates() {
                 model: decideModel('dialogue'),
                 messages: SynapseEngine.buildSocraticMessages({
                     question: state.question, verdict: state.verdict, dialogue: s.turns,
-                    thinker: socrates, persona: PERSONAS[socrates.id], lang: currentLang,
+                    thinker: SOCRATES, persona: SOCRATES.persona, lang: currentLang,
                 }),
                 temperature: 0.7,
                 maxTokens: Math.max(s.maxTokens, base),

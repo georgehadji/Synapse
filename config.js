@@ -1,7 +1,7 @@
 /* ============================================
    SYNAPSE config: settings every other script reads.
    A classic script: it shares the global scope with the other scripts (see index.html for the order).
-   Loaded after roster.js, personas.js and engine.js, before the other app scripts.
+   Loaded in the page head, before every other script.
    ============================================ */
 
 const CONFIG = {
@@ -73,8 +73,6 @@ const CONFIG = {
     STORAGE: { provider: 'synapse_provider', tier: 'synapse_tier', lang: 'selectedLang', theme: 'synapse_theme' },
     // Linked from the page footer, the About box and the PDF footer.
     CREDIT: { name: 'Polytonik', url: 'https://polytonik.co/el/?utm_source=tourkikanea&utm_medium=footer&utm_campaign=polytonik&utm_content=site-credit' }, // design and development credit: footer, About, PDF, print
-    MIN_THINKERS: 3,
-    MAX_THINKERS: 5,
     // Source excerpts a user may paste with a Decide question (changes/79_evidence-grounded-answers). Over a limit, the composer refuses.
     SOURCES: { max: 5, excerptChars: 4000, totalChars: 12000, titleChars: 120 },
     AUTO_START_DELAY: 1500, // ms a full council waits before it convenes; a deselect inside it cancels

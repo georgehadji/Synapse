@@ -41,7 +41,7 @@ function setLanguage(lang) {
     renderEra();
 }
 
-// THINKERS (the roster) lives in roster.js. Each id has a --color-<id> in style.css.
+// A council seat's colour: ids 1-3 have a --color-<id> in style.css.
 function thinkerColor(thinker) {
     return `var(--color-${thinker.id})`;
 }

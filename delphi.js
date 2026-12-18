@@ -193,7 +193,7 @@ function renderDelphiRound(round, d) {
 }
 
 // "(No estimate from Sun Tzu.)", with the first API error's text when a request failed ("…: OpenRouter rejected the API key.").
-// "Round 2 stopped: fewer than two thinkers gave an estimate.", with the first API error's text when a request failed.
+// "Round 2 stopped: fewer than two models gave an estimate.", with the first API error's text when a request failed.
 function delphiStopped(round, lang) {
     const reason = round.firstError instanceof ApiError ? errorMessage(round.firstError, lang) : '';
     return tr(reason ? 'delphi_stopped_reason' : 'delphi_stopped', lang).replace('{n}', round.n).replace('{reason}', reason);

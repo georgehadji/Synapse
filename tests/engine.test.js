@@ -138,32 +138,18 @@ test('resolveSpeaker: list markers, role suffixes, joined names and Greek spelli
     assert.equal(r('Marcus Aurelius - I disagree'), undefined);
 });
 
-// ---------- personas and roster ----------
+// ---------- personas and the cast fixture ----------
 
-const ROSTER = require('../roster.js');
-const PERSONAS = require('../personas.js');
+const ROSTER = require('./thinkers.fixture.js');
+const SOCRATES = require('../personas.js');
 const { eraFacts } = require('../engine.js');
 
-test('personas: only Socrates keeps a persona, for the Socratic dialogue (change 42)', () => {
-    assert.ok(ROSTER.length >= 18);
-    assert.deepEqual(Object.keys(PERSONAS).map(Number), [ROSTER.find(t => t.name === 'Socrates').id]);
-    const p = PERSONAS[ROSTER.find(t => t.name === 'Socrates').id];
+test('personas: Socrates is the one persona left, for the Socratic dialogue (changes 42, 84)', () => {
+    assert.equal(SOCRATES.name, 'Socrates');
+    assert.ok(eraFacts(SOCRATES.era).knowledgeLimit, 'a cast entry the dialogue prompt can read');
+    const p = SOCRATES.persona;
     for (const key of ['role', 'lens', 'voice', 'rejects']) assert.ok(typeof p[key] === 'string' && p[key].length > 5, 'Socrates.' + key);
     assert.equal(p.principles.length, 4);
-});
-
-test('roster: Greek card text, sourced quotes, and an era eraFacts() can read', () => {
-    for (const t of ROSTER) {
-        assert.ok(typeof t.fieldGr === 'string' && /[α-ω]/i.test(t.fieldGr), t.name + '.fieldGr');
-        if (t.quote !== null) {
-            assert.ok(typeof t.quote === 'string' && t.quote.length > 5, t.name + '.quote');
-            assert.ok(typeof t.quoteSource === 'string' && t.quoteSource.length > 3, t.name + '.quoteSource');
-            assert.ok(typeof t.quoteGr === 'string' && /[α-ω]/i.test(t.quoteGr), t.name + '.quoteGr');
-        }
-        const f = eraFacts(t.era);
-        assert.ok(f.isLiving || /^\d+( BCE| CE)?$/.test(f.knowledgeLimit), t.name + ' era ' + t.era);
-    }
-    assert.deepEqual(eraFacts('571-471 BCE (traditional)'), { isLiving: false, knowledgeLimit: '471 BCE' });
 });
 
 test('change 42: jury and idea prompts send no persona, only the safety rule', () => {
@@ -185,23 +171,6 @@ test('change 42: jury and idea prompts send no persona, only the safety rule', (
     for (const p of prompts.slice(0, 2)) assert.ok(!council.some(t => p.includes(t.name)), 'a juror is never named');
 });
 
-test('roster: every thinker has its colour token in style.css', () => {
-    const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'style.css'), 'utf8');
-    for (const t of ROSTER) assert.match(css, new RegExp('--color-' + t.id + ':'), 'missing --color-' + t.id + ' for ' + t.name);
-});
-
-test('eraGroup: every thinker sits in exactly one known era group', () => {
-    const { ERA_GROUPS, eraGroup } = require('../engine.js');
-    const byName = name => ROSTER.find(t => t.name === name);
-    for (const t of ROSTER) assert.ok(ERA_GROUPS.includes(eraGroup(t.era)), t.name + ': ' + eraGroup(t.era));
-    assert.equal(eraGroup(byName('Socrates').era), 'antiquity');
-    assert.equal(eraGroup(byName('Hypatia').era), 'antiquity');
-    assert.equal(eraGroup(byName('Isaac Newton').era), 'early_modern');
-    assert.equal(eraGroup(byName('Ada Lovelace').era), 'modern');
-    assert.equal(eraGroup(byName('Nassim Taleb').era), 'living');
-    for (const g of ERA_GROUPS) assert.ok(ROSTER.some(t => eraGroup(t.era) === g), 'empty group ' + g);
-});
-
 test('eraFacts: living and knowledge limit from every era string', () => {
     assert.deepEqual(eraFacts('1960-present'), { isLiving: true, knowledgeLimit: null });
     assert.deepEqual(eraFacts('121-180 CE'), { isLiving: false, knowledgeLimit: '180 CE' });
@@ -211,8 +180,7 @@ test('eraFacts: living and knowledge limit from every era string', () => {
         const f = eraFacts(t.era);
         assert.ok(f.isLiving || /^\d+( B?CE)?$/.test(f.knowledgeLimit), t.name + ': ' + JSON.stringify(f));
     }
-    const living = ROSTER.filter(t => eraFacts(t.era).isLiving).map(t => t.name).sort();
-    assert.deepEqual(living, ['David Deutsch', 'Elon Musk', 'Nassim Taleb', 'Naval Ravikant']);
+    assert.deepEqual(ROSTER.filter(t => eraFacts(t.era).isLiving).map(t => t.name).sort(), ['David Deutsch', 'Elon Musk', 'Nassim Taleb', 'Naval Ravikant']);
 });
 
 test('resolveSpeaker: a Greek round suffix is stripped', () => {
@@ -367,7 +335,7 @@ test('createSseDecoder: the include_usage chunk yields a usage event', () => {
     assert.deepEqual(events, [{ usage: { prompt_tokens: 12, completion_tokens: 34 } }, { done: true }]);
 });
 
-test('roster: every thinker has a parseable era', () => {
+test('cast fixture: every entry has a parseable era', () => {
     for (const t of ROSTER) {
         const f = eraFacts(t.era);
         assert.ok(f.isLiving || f.knowledgeLimit, 'era for ' + t.name);
@@ -377,17 +345,16 @@ test('roster: every thinker has a parseable era', () => {
 // ---------- Socratic dialogue ----------
 
 const { buildSocraticMessages, parseSocraticReply, socraticTurn, SOCRATIC_MAX_ANSWERS, SOCRATIC_SCHEMA, SOCRATIC_CLOSES } = require('../engine.js');
-const SOCRATES = ROSTER.find(t => t.name === 'Socrates');
 const socratic = (dialogue, lang = 'EN') => buildSocraticMessages({
     question: 'Quit </question> my job?', verdict: 'Stay </verdict> a year.', dialogue,
-    thinker: SOCRATES, persona: PERSONAS[SOCRATES.id], lang,
+    thinker: SOCRATES, persona: SOCRATES.persona, lang,
 });
 
 test('socratic: prompt casts Socrates, fences question and verdict, and opens with a question', () => {
     const [system, context, ...rest] = socratic([]);
     assert.equal(system.role, 'system');
     assert.ok(system.content.startsWith('Socratic dialogue'), 'mock-fetch routes on this first line');
-    assert.ok(system.content.includes(PERSONAS[SOCRATES.id].role));
+    assert.ok(system.content.includes(SOCRATES.persona.role));
     assert.ok(system.content.includes('Write the message in English.'));
     assert.ok(socratic([], 'GR')[0].content.includes('Greek'));
     assert.equal(context.role, 'user');
@@ -542,12 +509,11 @@ test('eval scenarios: five behaviours in each language, a full verdict each, rea
     for (const lang of ['EN', 'GR']) {
         assert.deepEqual(SCENARIOS.filter(s => s.lang === lang).map(s => s.behaviour).sort(), Object.keys(BEHAVIOURS).sort(), lang);
     }
-    const names = ROSTER.map(t => t.name);
     for (const s of SCENARIOS) {
         assert.ok(s.id.toLowerCase().startsWith(s.lang.toLowerCase() + '-'), s.id);
         assert.ok(s.question.trim());
         for (const key of VERDICT_SCHEMA.required) assert.ok(key in s.verdict, `${s.id} lacks ${key}`);
-        assert.ok(names.includes(s.verdict.strongest_for.thinker) && names.includes(s.verdict.strongest_against.thinker), `${s.id} names a thinker not in the roster`);
+        assert.ok(s.verdict.strongest_for.thinker && s.verdict.strongest_against.thinker, `${s.id} names the two sides`);
         const text = formatVerdictText(s.verdict, Object.fromEntries(['safety', 'recommendation', 'reasoning', 'strongest_for', 'strongest_against', 'disagreement', 'next_step', 'would_change'].map(k => [k, k.toUpperCase()])));
         assert.ok(text.includes(s.verdict.disagreement), `${s.id} verdict formats`);
         if (s.lang === 'GR') assert.ok(/[Α-ω]/.test(s.question) && /[Α-ω]/.test(s.verdict.recommendation), `${s.id} is Greek`);
@@ -1144,12 +1110,6 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
 
 // ---------- change 40: each thinker speaks through its own model ----------
 
-test('roster: every thinker has its own model, on the curated OpenRouter list', () => {
-    const curated = CONFIG.PROVIDERS.openrouter.models;
-    for (const t of ROSTER) assert.ok(curated.includes(t.model), t.name + ': ' + t.model + ' is not on the OpenRouter list');
-    assert.equal(new Set(ROSTER.map(t => t.model)).size, ROSTER.length, 'no two thinkers share a model');
-    for (const t of ROSTER) assert.ok([1, 2, 3, 4, 5].includes(t.price), t.name + ': price tier must be 1-5');
-});
 
 test('councilSeats: the tier\'s three seats on OpenRouter, three seats on the Settings Model elsewhere (change 84)', () => {
     const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');

@@ -128,34 +128,12 @@
     --ease-spring: linear(0, 0.141, 0.399, 0.639, 0.813, 0.922, 0.981, 1.007, 1.015, 1.014, 1.01, 1.007, 1.004, 1.002, 1.001, 1.0, 1); /* spring, damping 0.8: the press release overshoots 1.5%, once (change 77) */
     --transition-magic: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, opacity var(--dur-fast) ease, outline-color var(--dur-fast) ease, scale var(--dur-base) var(--ease-spring);
     
-    /* Thinker colours: one lightness and chroma so all 25 sit together; identity on the seat dot and tint only; each keeps its hue.
-       The four originally muted ones (marble, silver, lilac, olive) keep a lower chroma. */
-    --color-1: oklch(0.62 0.12 92); /* Marcus Aurelius - Gold */
-    --color-2: oklch(0.62 0.12 200); /* Leonardo da Vinci - Cyan */
-    --color-3: oklch(0.62 0.12 26); /* Artemisia Gentileschi - Red */
-    --color-4: oklch(0.62 0.12 148); /* Isaac Newton - Emerald */
-    --color-5: oklch(0.62 0.12 334); /* Carl Jung - Magenta */
-    --color-6: oklch(0.62 0.12 255); /* Richard Feynman - Blue */
-    --color-7: oklch(0.62 0.12 76); /* Charlie Munger - Amber */
-    --color-8: oklch(0.62 0.12 138); /* Nassim Taleb - Lime */
-    --color-9: oklch(0.62 0.12 0); /* Elon Musk - Pink */
-    --color-10: oklch(0.62 0.12 238); /* Naval Ravikant - Sky Blue */
-    --color-11: oklch(0.62 0.12 52); /* Sun Tzu - Orange */
-    --color-12: oklch(0.62 0.12 300); /* Steve Jobs - Purple */
-    --color-13: oklch(0.62 0.12 112); /* Marie Curie - Yellow */
-    --color-14: oklch(0.62 0.12 170); /* Alan Turing - Mint */
-    --color-15: oklch(0.62 0.05 78); /* Socrates - Marble */
-    --color-16: oklch(0.62 0.12 316); /* Ada Lovelace - Rose */
-    --color-17: oklch(0.62 0.12 185); /* Buckminster Fuller - Aqua */
-    --color-18: oklch(0.62 0.12 64); /* Hypatia - Peach */
-    --color-19: oklch(0.62 0.12 279); /* David Deutsch - Indigo */
-    --color-20: oklch(0.62 0.05 258); /* Aristotle - Silver */
-    --color-21: oklch(0.62 0.12 158); /* Laozi - Jade */
-    --color-22: oklch(0.62 0.05 326); /* Confucius - Lilac */
-    --color-23: oklch(0.62 0.12 40); /* Daniel Kahneman - Coral */
-    --color-24: oklch(0.62 0.05 105); /* Hannah Arendt - Olive */
-    --color-25: oklch(0.62 0.12 125); /* Nelson Mandela - Green-gold */
-    /* Critique's two models (no thinkers since change 44), in the thinker colours' lightness and chroma */
+    /* The council's three seat colours (a seat's id is its number): one lightness and chroma; identity on the seat dot and tint only. */
+    --color-1: oklch(0.62 0.12 92);
+    --color-2: oklch(0.62 0.12 200);
+    --color-3: oklch(0.62 0.12 26);
+    --color-socrates: oklch(0.62 0.05 78); /* the dialogue's voice: marble */
+    /* Critique's two models, in the seat colours' lightness and chroma */
     --critique-first: oklch(0.62 0.12 255);
     --critique-second: oklch(0.62 0.12 40);
 }
@@ -346,7 +324,6 @@ body {
     }
 }
 
-
 /* ============================================
    Main Content
    ============================================ */
@@ -401,12 +378,6 @@ body {
     align-items: center;
     justify-content: safe center;
     padding-block: var(--space-6);
-}
-
-#selection-phase.active {
-    align-items: center;
-    justify-content: flex-start;
-    padding-bottom: 0;
 }
 
 #debate-phase.active {
@@ -827,20 +798,6 @@ body {
     }
 }
 
-/* ============================================
-   Selection Phase
-   ============================================ */
-
-.selection-container {
-    width: 100%;
-    max-width: var(--content-width);
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
-    margin: 0 auto;
-    min-height: 100%;
-}
-
 .phase-title {
     font-size: var(--fs-xl);
     font-weight: 600;
@@ -850,8 +807,7 @@ body {
     color: var(--text-primary);
 }
 
-/* The council table: an arc of seats, filled in selection order (renderSeats). On the
-   selection screen it is the one centred element; in the debate it shrinks to a strip. */
+/* The council table: the three seats (renderSeats). In the debate it shrinks to a strip. */
 .seats {
     /* The council table: a white sheet of its own */
     position: relative;
@@ -894,14 +850,9 @@ body {
     width: var(--seat);
 }
 
-/* The arc: the middle seats sit further back */
-.seat:nth-child(2),
-.seat:nth-child(4) {
+/* The arc: the middle seat sits further back */
+.seat:nth-child(2) {
     translate: 0 -0.75rem;
-}
-
-.seat:nth-child(3) {
-    translate: 0 -1.125rem;
 }
 
 .seat-disc {
@@ -918,17 +869,13 @@ body {
     color: var(--text);
 }
 
-.seat.is-optional:not(.is-taken) .seat-disc {
-    border-style: dashed;
-}
-
 .seat.is-taken .seat-disc {
     /* identity, not decoration: a pale tint of the thinker's hue, the initial in ink */
     background: color-mix(in oklch, var(--thinker-color) 22%, var(--surface));
     border-color: var(--thinker-color);
 }
 
-/* Names only where five fit side by side (769px up); phones show the initials */
+/* Names where three fit side by side (769px up); phones show the initials */
 .seat-name {
     display: none;
     font-size: var(--fs-xs);
@@ -950,199 +897,12 @@ body {
     translate: none;
 }
 
-.selection-counter {
-    text-align: center;
-    font-size: var(--fs-sm);
-    color: var(--text-secondary);
-    font-variant-numeric: tabular-nums;
-}
-
-.preset-buttons {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-4);
-}
-
-.btn-preset {
-    min-height: 2rem;
-    padding: 0 var(--space-3);
-    background: var(--raised);
-    border: 0;
-    border-radius: 999px;
-    color: var(--text-primary);
-    font-family: var(--font-sans);
-    font-size: var(--fs-sm);
-    font-weight: 500;
-    cursor: pointer;
-    transition: var(--transition-magic);
-}
-
-.btn-preset:hover {
-    background: color-mix(in srgb, var(--text) 10%, var(--surface));
-}
-
-.thinkers-grid {
-    /* The roster: one white sheet, one section per era (renderThinkers) */
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-5);
-    width: 100%;
-    padding: var(--space-5);
-    background: var(--surface);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-}
-
-.thinker-card {
-    /* One index row: dot, name, years / field / model (OpenRouter) */
-    display: grid;
-    grid-template-columns: 0.625rem minmax(0, 1fr) auto;
-    grid-template-areas: "dot name era" ". field field" ". model model";
-    position: relative; /* anchors .thinker-quote */
-    column-gap: var(--space-3);
-    align-items: baseline;
-    padding: var(--space-3) var(--space-2);
-    background: none;
-    border: 0;
-    border-bottom: 1px solid var(--rule);
-    border-radius: 0;
-    color: var(--text-primary);
-    cursor: pointer;
-    font-family: var(--font-sans);
-    transition: var(--transition-magic);
-}
-
-/* The sourced quote: a small sheet under the row on hover and keyboard focus (Escape hides it) */
-.thinker-quote {
-    position: absolute;
-    inset: 100% 0 auto auto;
-    z-index: 20;
-    width: min(22rem, 100%);
-    margin-top: var(--space-1);
-    padding: var(--space-3) var(--space-4);
-    background: var(--surface);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    box-shadow: 0 8px 24px color-mix(in srgb, black 10%, transparent); /* it floats */
-    color: var(--text-primary);
-    font-size: var(--fs-sm);
-    font-weight: 400;
-    line-height: 1.5;
-    text-align: start;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition: var(--transition-magic), visibility var(--dur-fast);
-}
-
 @media (hover: hover) {
-    .thinker-card:hover:not(.quote-dismissed) .thinker-quote {
-        opacity: 1;
-        visibility: visible;
-    }
-}
-
-.thinker-card:focus-visible:not(.quote-dismissed) .thinker-quote {
-    opacity: 1;
-    visibility: visible;
-}
-
-/* Under the seats: the quote of the thinker just picked */
-.seat-quote {
-    min-height: 1.5em;
-    margin: 0;
-    font-size: var(--fs-sm);
-    color: var(--text-secondary);
-    text-align: center;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.thinker-card:hover {
-    background: var(--overlay-faint);
-}
-
-/* Selected: the --active fill and a filled seat dot. No scale, so the grid never shifts. */
-.thinker-card.selected {
-    background: var(--raised);
-}
-
-.era-title {
-    margin-bottom: var(--space-1);
-    font-size: var(--fs-sm);
-    font-weight: 600;
-    color: var(--text-primary);
 }
 
 .roster {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-}
-
-.thinker-dot {
-    grid-area: dot;
-    align-self: center;
-    width: 0.625rem;
-    height: 0.625rem;
-    border: 1.5px solid var(--thinker-color);
-    border-radius: 50%;
-}
-
-.thinker-card.selected .thinker-dot {
-    background: var(--thinker-color);
-}
-
-:where(.thinker-name, .thinker-field) {
-    overflow-wrap: anywhere; /* long Greek words in narrow rows */
-    hyphens: auto;
-}
-
-.thinker-name {
-    grid-area: name;
-    font-size: var(--fs-base);
-    font-weight: 500;
-    color: inherit;
-}
-
-.thinker-era {
-    grid-area: era;
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
-    font-variant-numeric: tabular-nums;
-    white-space: nowrap;
-}
-
-.thinker-field {
-    grid-area: field;
-    font-size: var(--fs-sm);
-    color: var(--text-secondary);
-}
-
-.thinker-model {
-    grid-area: model;
-    font-size: var(--fs-xs);
-    color: var(--text-muted);
-    overflow-wrap: anywhere;
-}
-
-.thinker-price {
-    color: var(--text-secondary);
-    letter-spacing: 0.05em;
-}
-
-.selection-actions {
-    position: sticky;
-    bottom: 0;
-    z-index: 5;
-    width: 100%;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: var(--space-2);
-    padding: var(--space-3) 0;
-    background: var(--bg-primary);
-    border-top: 1px solid var(--border-color);
 }
 
 /* ============================================
@@ -1699,7 +1459,7 @@ body {
 }
 
 .socratic-socrates {
-    border-inline-start-color: var(--color-15);
+    border-inline-start-color: var(--color-socrates);
 }
 
 .socratic-closing {
@@ -1941,17 +1701,6 @@ body {
     color: var(--on-accent);
 }
 
-/* ============================================
-   Buttons
-   ============================================ */
-
-.selection-actions .btn-primary,
-.selection-actions .btn-secondary {
-    width: auto;
-    padding: var(--space-3) var(--space-4);
-    font-size: var(--fs-sm);
-}
-
 .btn-primary, .btn-secondary {
     min-height: var(--touch-target);
     padding: 0 var(--space-5);
@@ -1974,11 +1723,6 @@ body {
 .btn-primary:hover:not(:disabled) {
     background: var(--accent-secondary);
     border-color: var(--accent-secondary);
-}
-
-/* A full council waiting to convene: the button stays, its label says what is about to happen */
-.btn-primary.is-convening {
-    cursor: progress;
 }
 
 .btn-primary:disabled {
@@ -2037,7 +1781,6 @@ body {
 .era-display:empty + .footer-separator {
     display: none;
 }
-
 
 .footer-name-link {
     color: var(--text-secondary);
@@ -2191,7 +1934,6 @@ body {
 
 /* Responsive Header */
 
-
 /* About Modal */
 .about-modal,
 .settings-modal {
@@ -2288,7 +2030,6 @@ body:has(dialog[open]) {
     opacity: 1;
 }
 
-
 .about-close-btn {
     position: absolute;
     top: 0.75rem;
@@ -2365,7 +2106,6 @@ body:has(dialog[open]) {
     font-size: var(--fs-base);
     margin-bottom: 0;
 }
-
 
 .about-process {
     text-align: start;
@@ -2740,10 +2480,6 @@ body:has(dialog[open]) {
    About Modal Responsive & Small Screens
    ============================================ */
 
-
-
-
-
 .about-signature {
     color: var(--text-muted);
     font-size: var(--fs-sm);
@@ -2763,15 +2499,11 @@ body:has(dialog[open]) {
     color: var(--text-primary);
 }
 
-
-
 /* ============================================
    Responsive Design
    ============================================ */
 
 /* Mobile-first: the rules above are the phone layout; each query below adds a wider tier. */
-
-
 
 @media (width > 480px) {
     .header-content {
@@ -2867,17 +2599,6 @@ body:has(dialog[open]) {
 
     .seat-name {
         display: block;
-    }
-
-    .selection-actions {
-        gap: var(--space-4);
-        padding: var(--space-4) 0;
-    }
-
-    .selection-actions .btn-primary,
-    .selection-actions .btn-secondary {
-        padding: 0.875rem 2rem;
-        font-size: var(--fs-base);
     }
 
     .verdict-terms {
@@ -3079,12 +2800,9 @@ h1, h2, h3, h4 {
         color: #000000;
     }
     
-    /* Hide UI elements */
     .header,
     .question-container,
     .question-input,
-    .thinkers-grid,
-    .selection-actions,
     .debate-header,
     .debate-footer,
     .verdict-actions,
@@ -3176,7 +2894,6 @@ h1, h2, h3, h4 {
 }
 } /* end @layer print */
 
-
 @layer app { /* second app block: the print layer above does not touch these */
 /* ============================================
    Accessibility: keyboard focus & reduced motion
@@ -3194,17 +2911,8 @@ a:focus-visible,
     outline-color: transparent;
 }
 
-/* Roster rows are <button>s: reset native button text styling */
-.thinker-card {
-    width: 100%;
-    font-size: inherit;
-    line-height: inherit;
-    text-align: start;
-    transition: var(--transition-magic);
-}
-
 /* Press: every control answers the tap at once, also where there is no hover */
-:where(.btn-primary, .btn-secondary, .btn-copy, .btn-preset, .btn-settings, .btn-back, .header-link, .thinker-card, .mode-button):active:not(:disabled) {
+:where(.btn-primary, .btn-secondary, .btn-copy, .btn-settings, .btn-back, .header-link, .mode-button):active:not(:disabled) {
     scale: 0.98;
 }
 
@@ -3557,10 +3265,6 @@ a:focus-visible,
 
 /* High contrast (forced colours) replaces backgrounds: what only a background showed needs a system colour */
 @media (forced-colors: active) {
-    .thinker-card.selected {
-        outline: 2px solid Highlight;
-        outline-offset: -2px;
-    }
 
     .premium-toggle[aria-pressed="true"],
     .mode-option:has(input:checked) {
@@ -3569,9 +3273,8 @@ a:focus-visible,
     }
 
     .premium-toggle[aria-pressed="true"]::before,
-    .thinker-card.selected .thinker-dot,
     .consensus-bar-fill,
-    .consensus-bar.is-waiting::before, /* a pseudo-element: a plain list, since :is() cannot hold one */
+    .consensus-bar.is-waiting::before,
     .verdict-agreement-fill {
         forced-color-adjust: none;
         background: Highlight;

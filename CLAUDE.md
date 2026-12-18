@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Where you are
 
-Synapse is a static single-page web app: the user describes a dilemma, picks a council of historical thinkers, and in Decide mode each thinker's model (OpenAI or OpenRouter) proposes an answer, the thinkers score each other's proposals as a jury, and a final verdict follows, with an optional Socratic dialogue with the user; in Brainstorm mode the council proposes ideas instead and the app builds an Idea Map. UI is bilingual (English/Greek). No build step, package manager, or linter: `index.html`, `style.css` and classic scripts at the repo root.
+Synapse is a static single-page web app: the user describes a dilemma and a fixed council of three AI models (OpenAI or OpenRouter) takes it up; in Decide mode each model proposes an answer, the models score each other's proposals as a jury, and a final verdict follows, with an optional Socratic dialogue with the user; in Brainstorm mode the council proposes ideas instead and the app builds an Idea Map. UI is bilingual (English/Greek). No build step, package manager, or linter: `index.html`, `style.css` and classic scripts at the repo root.
 
 ## Rules that always apply
 

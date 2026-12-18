@@ -5,7 +5,7 @@ One job: measure how well the shipped prompts behave with a real model, before a
 ## Inputs
 - `socratic/scenarios.js` — the dilemmas (English and Greek) with a council verdict each, and the simulated person's behaviours
 - `socratic/rubric.js` — the deterministic checks, the judge's criteria and prompt
-- `../engine.js`, `../roster.js`, `../personas.js` — the real engine and Socrates' persona, loaded with `require`: the eval tests the shipped prompt, not a copy
+- `../engine.js`, `../personas.js` — the real engine and Socrates' persona, loaded with `require`: the eval tests the shipped prompt, not a copy
 - `../config.js` (`CONFIG.PROVIDERS`: URL, default model, OpenRouter title), run in a sandbox, and `../i18n.js` (verdict headings), read as text
 - `OPENAI_API_KEY`, or `OPENROUTER_API_KEY` with `--provider openrouter`, or `FREELLMAPI_API_KEY` with `--provider freellmapi` (free models through a FreeLLMAPI server; also `--address <its address>` and `--model`/`--judge-model` pinned to model ids, since `auto` picks a different model per call), in the environment. Nothing else supplies a key: never `api key.txt`, never `localStorage`.
 

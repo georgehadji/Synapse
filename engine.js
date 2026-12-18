@@ -222,7 +222,7 @@ function aliasesOf(thinker) {
 
 // Name words that are also everyday words. A bare "Jobs:" at a line start is more likely
 // speech than a speaker, so these count only in a marked label ("[Jobs]:", "**Jobs:**").
-// shortcut: hand-picked for the current roster; extend when a thinker with such a name is added.
+// shortcut: hand-picked for the old thinker names (gone since change 84); extend if a seat name is an everyday word.
 const COMMON_WORDS = new Set(['jobs', 'sun', 'naval']);
 
 // A role or round tag after a name ("Marcus Aurelius — Round 2", "… – Devil's Advocate").
@@ -247,7 +247,7 @@ function resolveSpeaker(raw, thinkers) {
 
 // ---------- Eras and shared prompt pieces ----------
 
-// Living or not, and the last date a historical thinker can know about, from the THINKERS
+// Living or not, and the last date a historical thinker can know about, from a cast entry's
 // era string: "1960-present", "121-180 CE", "544-496 BCE", "1452-1519".
 function eraFacts(era) {
     if (/present/i.test(era)) return { isLiving: true, knowledgeLimit: null };
@@ -256,17 +256,6 @@ function eraFacts(era) {
     if (!last) return { isLiving: false, knowledgeLimit: null };
     const suffix = /BCE/i.test(era) ? ' BCE' : /\bCE\b/i.test(era) ? ' CE' : '';
     return { isLiving: false, knowledgeLimit: last + suffix };
-}
-
-// The roster's era groups, in display order. A thinker belongs to the group of the year
-// they died (eraFacts' knowledge limit); the living have their own group.
-const ERA_GROUPS = ['antiquity', 'early_modern', 'modern', 'living'];
-function eraGroup(era) {
-    const facts = eraFacts(era);
-    if (facts.isLiving) return 'living';
-    const year = parseInt(facts.knowledgeLimit, 10);
-    if (/BCE/.test(facts.knowledgeLimit) || year <= 500) return 'antiquity';
-    return year < 1800 ? 'early_modern' : 'modern';
 }
 
 // Socrates' cast entry for the Socratic dialogue, the one prompt that still sends a persona.
@@ -517,7 +506,7 @@ const SOCRATIC_SCHEMA = {
 };
 
 // `dialogue` is [{ role: 'socrates' | 'person', text, close }], oldest first. `thinker` and
-// `persona` are Socrates' THINKERS and PERSONAS entries. `verdict` is the verdict as plain text.
+// `persona` are Socrates' cast entry and his persona (personas.js). `verdict` is the verdict as plain text.
 function buildSocraticMessages({ question, verdict, dialogue, thinker, persona, lang }) {
     const answers = dialogue.filter(t => t.role === 'person').length;
     const language = lang === 'GR' ? 'Write the message in Greek (Ελληνικά).' : 'Write the message in English.';
@@ -1932,7 +1921,7 @@ function markdownToHtml(text) {
 }
 
 const SynapseEngine = { markdownToHtml, modelParams, supportsJsonSchema, withCacheControl, requestBody, localEndpoint, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
-    eraFacts, ERA_GROUPS, eraGroup, DIMENSIONS, VERDICT_SCHEMA,
+    eraFacts, DIMENSIONS, VERDICT_SCHEMA,
     buildJuryVerdictMessages, VerdictFormatError, parseVerdict, formatVerdictText, fallbackVerdictText,
     SOCRATIC_MAX_ANSWERS, SOCRATIC_CLOSES, SOCRATIC_SCHEMA, buildSocraticMessages, parseSocraticReply, socraticTurn, fenceSafe,
     planBrainstorm, IDEAS_SCHEMA, buildIdeaMessages, IdeasFormatError, parseIdeas, CONVERGE_SCHEMA, buildConvergeMessages,

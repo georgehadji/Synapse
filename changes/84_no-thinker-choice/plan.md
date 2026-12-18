@@ -1,5 +1,5 @@
 ---
-status: approved   # planned | approved | done
+status: done   # planned | approved | done
 commits: [d90ff03]
 ---
 
@@ -39,3 +39,15 @@ A different number of seats, a user switch for models, new modes, redrawing `og-
 
 ## Progress
 - Part 1 done: seats (`councilSeats()`), every mode started from the question, the selection phase, presets, council size and the thinker choice removed from the app; tests updated; all five modes ran in the mock (Premium). Part 2 (roster, CSS, copy, meta, evals, thinker tests) is open.
+
+## Changes during the work
+- Part 2: `roster.js` is gone. Socrates' cast entry moved into `personas.js` (`SOCRATES = { id, name, era, field, persona }`), used by `debate.js` and `evals/socratic/run.js`. `SynapseEngine.eraGroup`/`ERA_GROUPS` removed (only the roster screen used them); `eraFacts`, `castBlock`, `integrityRules`, `resolveSpeaker` stay for Socrates and the verdict parser.
+- The tests keep their historical names in `tests/thinkers.fixture.js` (12 trimmed cast entries), not as app data. Tests of the roster cards, colour tokens, era groups, thinker models and prices were deleted; the eval-scenario test no longer checks verdict names against a roster.
+- `MIN_THINKERS`/`MAX_THINKERS` and the `{min}`/`{max}` substitution in `tr()` removed. i18n: 17 dead keys removed (selection, presets, roster, era words, `convening`, `price_tier`, `change_council`); "thinkers" wording in errors, status lines, mode text and the disclaimer now says "models" and drops "choose other thinkers"; step 2 of "The process" says the council is three models. The debate and Brainstorm back buttons use `change_question`.
+- `index.html`: title, description, og and twitter title say "a council of AI models". `og:image:alt` is unchanged because it describes `og-image.png`, which still reads "choose a council of thinkers" (a picture: needs a new image).
+- `style.css`: selection, preset, thinker-card, quote and roster rules removed (also their media, print and forced-colour twins); colour tokens 4-25 removed, `--color-15` became `--color-socrates`; the seat arc is for three seats.
+
+## Check results
+- `node tests/engine.test.js`: all passed. Lint 0 FAIL, 10 WARN (one fewer than before). Inspect 0 FAIL, 2 WARN.
+- Browser, mock, OpenRouter Standard: Decide shows the three seats by model name, finishes, and the Socratic dialogue opens with Socrates' first question; no errors in the page.
+- Not checked: the seat strip at 1440 px (names shown from 769 px; the pane was narrow), a printed PDF after the CSS cleanup, `og-image.png`.

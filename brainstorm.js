@@ -115,7 +115,7 @@ async function askIdeas({ signal, plan, lang, thinker }) {
 
 async function* generateIdeas({ signal, plan, lang, thinkers }) {
     const pending = new Map(thinkers.map(thinker => {
-        // shortcut: all requests start at once (at most CONFIG.MAX_THINKERS); a low rate limit
+        // shortcut: all requests start at once (three seats); a low rate limit
         // gets one 429 retry each from openaiStream, so start them two at a time if 429s show up.
         const request = askIdeas({ signal, plan, lang, thinker })
             .then(ideas => ({ thinker, ideas }))

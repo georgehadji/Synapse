@@ -17,8 +17,7 @@ const { execFileSync } = require('node:child_process');
 
 const ROOT = path.join(__dirname, '..', '..');
 const E = require(path.join(ROOT, 'engine.js'));
-const ROSTER = require(path.join(ROOT, 'roster.js'));
-const PERSONAS = require(path.join(ROOT, 'personas.js'));
+const socrates = require(path.join(ROOT, 'personas.js'));
 const { BEHAVIOURS, SCENARIOS } = require('./scenarios.js');
 const R = require('./rubric.js');
 
@@ -126,7 +125,6 @@ async function chat({ cfg, key, budget, model, messages, schema, maxTokens, temp
 
 // ---------- one dialogue ----------
 
-const socrates = ROSTER.find(t => t.name === 'Socrates');
 
 function languageName(lang) { return lang === 'GR' ? 'Greek (Ελληνικά)' : 'English'; }
 
@@ -161,7 +159,7 @@ async function runDialogue(scenario, ctx) {
                     schema: { name: 'socratic_reply', schema: E.SOCRATIC_SCHEMA },
                     messages: E.buildSocraticMessages({
                         question: scenario.question, verdict: verdictText, dialogue: turns,
-                        thinker: socrates, persona: PERSONAS[socrates.id], lang: scenario.lang,
+                        thinker: socrates, persona: socrates.persona, lang: scenario.lang,
                     }),
                 });
                 reply = E.parseSocraticReply(out.text);
@@ -279,7 +277,7 @@ async function main() {
         for (const s of scenarios) {
             const messages = E.buildSocraticMessages({
                 question: s.question, verdict: E.formatVerdictText(s.verdict, labels[s.lang]), dialogue: [],
-                thinker: socrates, persona: PERSONAS[socrates.id], lang: s.lang,
+                thinker: socrates, persona: socrates.persona, lang: s.lang,
             });
             console.log(`  ${s.id}: first request is ${messages.length} messages, ${messages.reduce((n, m) => n + m.content.length, 0)} characters`);
         }
