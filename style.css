@@ -426,6 +426,7 @@ body {
    ============================================ */
 
 .question-container {
+    position: relative; /* holds the Premium note (change 58) */
     width: 100%;
     max-width: var(--content-width);
     display: flex;
@@ -631,6 +632,13 @@ body {
     margin: 0;
     font-size: var(--fs-xs);
     color: var(--text-muted);
+}
+
+/* Under the block, out of the layout: shown or hidden, it moves nothing on the centred screen (change 58) */
+.premium-note {
+    position: absolute;
+    top: calc(100% + var(--space-4));
+    inset-inline: 0;
 }
 
 /* No keyboard to press Enter on */

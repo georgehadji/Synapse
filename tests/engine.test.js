@@ -1229,6 +1229,8 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
             'only with text: an empty box that counts as tall flips on every resize (change 56)');
         assert.match(read('style.css'), /\.composer \.question-input:placeholder-shown \{\s*white-space: nowrap;/,
             'empty, the box is one row whatever the placeholder (change 56)');
+        assert.match(read('style.css'), /\.premium-note \{\s*position: absolute;/,
+            'the Premium note is out of the layout, so it cannot move the centred block (change 58)');
     });
 
     test('index.html: names of icon controls follow the language', () => {
