@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done  # planned | approved | done
+commits: [b6cc811]
 ---
 
 # Change 62: Decide runs a Jury
