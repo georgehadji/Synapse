@@ -370,11 +370,11 @@ function initQuestionPhase() {
         elements.questionInput.focus();
         // As on Grok (changes/54_grok-composer): once the question wraps, it takes the box's whole width and
         // the buttons drop to a row below. Back to one row only when the question is empty, so a text that
-        // fits the wider line cannot flip the layout to and fro.
+        // fits the wider line cannot flip the layout to and fro. Only with text: an empty box is one row
+        // (style.css), and a tall empty box would flip on every resize (change 56).
         const composer = elements.questionInput.closest('.composer');
-        new ResizeObserver(() => composer.classList.toggle('is-tall', composer.classList.contains('is-tall')
-            ? elements.questionInput.value !== ''
-            : elements.questionInput.offsetHeight > 40)).observe(elements.questionInput);
+        new ResizeObserver(() => composer.classList.toggle('is-tall', elements.questionInput.value !== ''
+            && (composer.classList.contains('is-tall') || elements.questionInput.offsetHeight > 40))).observe(elements.questionInput);
     }
     
     document.querySelectorAll('input[name="mode"]').forEach(radio => {

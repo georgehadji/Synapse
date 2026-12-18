@@ -396,10 +396,11 @@ body {
 }
 
 #question-phase.active {
-    /* A short form: it sits in the middle of the screen, not on top of an empty one */
+    /* A short form: it sits in the middle of the screen, not on top of an empty one; the same room above and
+       below, so it is the true middle (change 55) */
     align-items: center;
     justify-content: safe center;
-    padding-top: var(--space-6);
+    padding-block: var(--space-6);
 }
 
 #selection-phase.active {
@@ -438,6 +439,7 @@ body {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
+    justify-content: center; /* centred over the chat box, as Grok centres its page (change 55) */
     gap: var(--space-3);
     border: 0;
     margin: 0;
@@ -445,8 +447,7 @@ body {
 }
 
 .mode-switch legend {
-    float: left;
-    margin-right: var(--space-1);
+    float: left; /* a flex item beside the buttons; the row's gap spaces it, so no margin (change 55) */
 }
 
 /* Decide / Brainstorm: a segmented control, the track in --raised, the choice a white pill */
@@ -618,6 +619,13 @@ body {
     outline-offset: var(--focus-offset);
 }
 
+/* Centred under the chat box (change 55) */
+.premium-note,
+.composer-hint {
+    align-self: center;
+    text-align: center;
+}
+
 .premium-note,
 .composer-hint {
     margin: 0;
@@ -679,6 +687,22 @@ body {
     line-height: 24px;
     min-height: 0;
     resize: none;
+}
+
+/* Empty, the box is one row whatever the placeholder, as on Grok: a long one ends in "…" (change 56).
+   Otherwise the box would take the placeholder's height, different in every mode and language, and the
+   centred screen would move under the pointer on every mode change. */
+.composer .question-input:placeholder-shown {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* The "…" itself: Chrome draws it only on the placeholder, not on the field */
+.composer .question-input:placeholder-shown::placeholder {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
 }
 
 /* Without field-sizing the field cannot grow: give it room for a few lines */
@@ -2718,7 +2742,7 @@ body:has(dialog[open]) {
     }
 
     #question-phase.active {
-        padding-top: var(--space-8);
+        padding-block: var(--space-8);
     }
 
     .question-container {

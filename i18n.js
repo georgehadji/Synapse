@@ -37,7 +37,7 @@ const translations = {
         mode_decide: "Decide",
         mode_brainstorm: "Brainstorm",
         questionLabel_brainstorm: "Describe your challenge",
-        placeholder_brainstorm: "What do you need ideas for? e.g. How could my bookshop reach more readers?",
+        placeholder_brainstorm: "What do you need ideas for?",
         brainstorm_title: "Council brainstorm",
         status_ideas: "{n} of {total} thinkers have answered...",
         status_converging: "Grouping and scoring the ideas...",
@@ -61,7 +61,7 @@ const translations = {
         // Refine mode (changes/47_self-refine)
         mode_refine: "Refine",
         questionLabel_refine: "What should be answered and refined?",
-        placeholder_refine: "Ask something one model answers, grades and improves until it is satisfied, e.g. How should a small team plan its first product launch?",
+        placeholder_refine: "Ask something for a model to answer and improve",
         questionSubmit_refine: "Start refining",
         refine_title: "Self-refine",
         refine_rounds_title: "The rounds",
@@ -90,7 +90,7 @@ const translations = {
         // Critique mode (changes/21_iterative-critique)
         mode_critique: "Critique",
         questionLabel_critique: "What should be answered and tested?",
-        placeholder_critique: "Ask something one model answers and another reviews and improves, e.g. Should our team move to a four-day week?",
+        placeholder_critique: "Ask something for one model to answer and another to review",
         role_proposer: "Answers first",
         role_critic: "Reviews first",
         critique_title: "Iterative critique",
@@ -267,7 +267,7 @@ const translations = {
         mode_decide: "Απόφαση",
         mode_brainstorm: "Ιδέες",
         questionLabel_brainstorm: "Περιγράψτε την πρόκλησή σας",
-        placeholder_brainstorm: "Για τι χρειάζεστε ιδέες; π.χ. Πώς θα φτάσει το βιβλιοπωλείο μου σε περισσότερους αναγνώστες;",
+        placeholder_brainstorm: "Για τι χρειάζεστε ιδέες;",
         brainstorm_title: "Ιδέες του συμβουλίου",
         status_ideas: "Απάντησαν {n} από {total} στοχαστές...",
         status_converging: "Ομαδοποίηση και βαθμολόγηση των ιδεών...",
@@ -291,7 +291,7 @@ const translations = {
         // Refine mode (changes/47_self-refine)
         mode_refine: "Βελτίωση",
         questionLabel_refine: "Τι πρέπει να απαντηθεί και να βελτιωθεί;",
-        placeholder_refine: "Θέστε κάτι που ένα μοντέλο απαντά, βαθμολογεί και βελτιώνει μέχρι να μείνει ικανοποιημένο, π.χ. Πώς να σχεδιάσει μια μικρή ομάδα την πρώτη κυκλοφορία προϊόντος;",
+        placeholder_refine: "Θέστε κάτι που ένα μοντέλο απαντά και βελτιώνει",
         questionSubmit_refine: "Ξεκινήστε τη βελτίωση",
         refine_title: "Αυτοβελτίωση",
         refine_rounds_title: "Οι γύροι",
@@ -320,7 +320,7 @@ const translations = {
         // Critique mode (changes/21_iterative-critique)
         mode_critique: "Κριτική",
         questionLabel_critique: "Τι πρέπει να απαντηθεί και να ελεγχθεί;",
-        placeholder_critique: "Θέστε κάτι που ένα μοντέλο απαντά και ένα άλλο ελέγχει και βελτιώνει, π.χ. Να περάσει η ομάδα μας σε τετραήμερη εργασία;",
+        placeholder_critique: "Θέστε κάτι που ένα μοντέλο απαντά και ένα άλλο ελέγχει",
         role_proposer: "Απαντά πρώτο",
         role_critic: "Κρίνει πρώτο",
         critique_title: "Επαναληπτική κριτική",

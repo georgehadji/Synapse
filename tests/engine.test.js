@@ -1206,7 +1206,8 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.match(html, /id="address-error" role="alert"><\/p>/, 'never hidden: an alert must already be rendered (change 52)');
         assert.match(read('app.js'), /function showPhase[\s\S]*?:focus-visible[\s\S]*?\(pointer: coarse\)[\s\S]*?question-label[\s\S]*?\.focus\(\);\n\}/,
             'after a tap on a touch screen the label takes focus, not the box: it would open the keyboard (changes 52, 53)');
-        assert.match(html, /<label for="question-input" id="question-label"[^>]*tabindex="-1"/);
+        assert.match(html, /<label for="question-input" id="question-label" class="input-label visually-hidden"[^>]*tabindex="-1"/,
+            'not shown, but still the box\'s name and a focus target (change 57)');
         const modals = read('modals.js');
         assert.match(modals, /setAttribute\('aria-invalid', 'true'\)/);
         assert.ok(!/addressError\.hidden/.test(modals), 'empty text means no error');
@@ -1224,6 +1225,10 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.ok(!/<span/.test(send), 'no visible text');
         assert.ok(composer.indexOf('premium-toggle') < composer.indexOf('question-input'), 'Premium first: left, and first in Tab order');
         assert.match(read('app.js'), /questionSubmit\.setAttribute\('data-i18n-aria'/, 'applyMode renames it per mode');
+        assert.match(read('app.js'), /toggle\('is-tall', elements\.questionInput\.value !== ''\s*&&/,
+            'only with text: an empty box that counts as tall flips on every resize (change 56)');
+        assert.match(read('style.css'), /\.composer \.question-input:placeholder-shown \{\s*white-space: nowrap;/,
+            'empty, the box is one row whatever the placeholder (change 56)');
     });
 
     test('index.html: names of icon controls follow the language', () => {
