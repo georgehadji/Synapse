@@ -11,6 +11,8 @@
 //   mode 'jury401late'         the 2nd critique request gets HTTP 401 (that critic drops out; the note gives the key error)
 //   mode 'juryjudgefail'       every judge reply is not JSON (the ranking weighs every critic the same)
 //   mode 'juryhighscore'       every critique gives factuality 15 (read as 10)
+//   mode 'jurysrcbadid'        with source excerpts, every judged claim cites only the invented id S9 (read as could not assess)
+//                              (in 'ok' with excerpts, sound and wrong claims cite S1 and doubtful ones cite none)
 //   mode 'socraticnoclose'     Socrates never closes (the answer limit ends the dialogue)
 //   mode 'socraticcutonce'     the first Socratic reply is cut off with finish_reason 'length'
 //   mode 'truncatedverdict'    verdict ends with finish_reason 'length'
@@ -129,8 +131,12 @@
         const proposals = [...new Set([...user.matchAll(/^Proposal ([A-J])/gm)].map(m => m[1]))];
         const critics = [...user.matchAll(/^Critic ([A-J]):/gm)].map(m => m[1]);
         const labels = ['sound', 'doubtful', 'wrong'];
+        // With a <sources> block (change 79): sound and wrong cite S1, doubtful cites none; mode 'jurysrcbadid' cites only S9
+        const cited = user.includes('<sources>');
+        const sourcesOf = (label) => (mock.mode === 'jurysrcbadid' ? ['S9'] : label === 'doubtful' ? [] : ['S1']);
         return JSON.stringify({
-            claims: proposals.map((letter, i) => ({ proposal: letter, claim: `Mock checked claim of ${letter}.`, label: labels[i % 3], note: 'Mock check note.' })),
+            claims: proposals.map((letter, i) => ({ proposal: letter, claim: `Mock checked claim of ${letter}.`, label: labels[i % 3], note: 'Mock check note.',
+                ...(cited ? { sources: sourcesOf(labels[i % 3]) } : {}) })),
             reliability: critics.map((letter, i) => ({ critic: letter, score: [8, 6, 4, 7, 5][i % 5], bias: i === 1 ? 'Mock bias: generous.' : '' })),
         });
     }

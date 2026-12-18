@@ -109,6 +109,14 @@
                         </fieldset>
                     </div>
                     <p class="composer-hint" data-i18n="composer_hint"></p>
+                    <!-- Source excerpts, Decide only (changes/79_evidence-grounded-answers): rows are built by app.js initSources -->
+                    <details id="sources-box" class="sources">
+                        <summary data-i18n="sources_summary"></summary>
+                        <p class="sources-note" data-i18n="sources_note"></p>
+                        <div id="sources-list" class="sources-list"></div>
+                        <button id="sources-add" class="btn-secondary" type="button" data-i18n="sources_add"></button>
+                        <p id="sources-error" class="sources-error" role="alert" hidden></p>
+                    </details>
                     <p id="premium-note" class="premium-note" data-i18n="premium_note" hidden></p>
                 </div>
             </section>

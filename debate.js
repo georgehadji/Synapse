@@ -25,7 +25,7 @@ async function startDebate() {
     const jurors = state.selectedThinkers.map((thinker, i) => ({
         thinker, letter: SynapseEngine.DELPHI_LETTERS[i], model: thinkerModel(thinker), color: thinkerColor(thinker),
     }));
-    const jury = state.jury = { proposals: [], critiques: [], judge: null, ranking: [], lang };
+    const jury = state.jury = { proposals: [], critiques: [], judge: null, ranking: [], sources: state.sources.slice(), lang };
     let total = 2 * jurors.length + 2; // proposals, critiques, the judge, the verdict
     let done = 0;
     const tick = () => { done++; updateConsensus(Math.min(95, (done / total) * 100)); };
@@ -132,10 +132,10 @@ async function juryRound(members, call, onSettled, signal) {
 async function juryJudge(jury, signal) {
     try {
         return await refineCall({
-            messages: SynapseEngine.buildJuryJudgeMessages({ question: state.question, proposals: jury.proposals, critiques: jury.critiques, lang: jury.lang }),
-            temperature: 0.2, schema: { name: 'jury_judge', schema: SynapseEngine.JURY_JUDGE_SCHEMA },
+            messages: SynapseEngine.buildJuryJudgeMessages({ question: state.question, proposals: jury.proposals, critiques: jury.critiques, lang: jury.lang, sources: jury.sources }),
+            temperature: 0.2, schema: { name: 'jury_judge', schema: jury.sources.length ? SynapseEngine.JURY_JUDGE_SOURCES_SCHEMA : SynapseEngine.JURY_JUDGE_SCHEMA },
             parse: text => SynapseEngine.parseJuryJudge(text, {
-                proposalLetters: jury.proposals.map(p => p.letter), criticLetters: jury.critiques.map(c => c.letter),
+                proposalLetters: jury.proposals.map(p => p.letter), criticLetters: jury.critiques.map(c => c.letter), sourceIds: jury.sources.map(s => s.id),
             }),
         }, { seat: { model: decideModel('judge') }, lang: jury.lang }, signal);
     } catch (error) {
@@ -228,6 +228,8 @@ function renderJuryRanking(jury) {
             for (const k of checks) {
                 const line = el('li', '');
                 line.append(el('strong', '', t('jury_label_' + k.label) + ': '), k.claim + (k.note ? ` (${k.note})` : ''));
+                const status = SynapseEngine.claimStatus(k, jury.sources.length > 0); // what the excerpts say (change 79)
+                if (status) line.append(' ', el('span', 'claim-source', '· ' + t('jury_src_' + status).replace('{ids}', k.sources.join(', '))));
                 claims.appendChild(line);
             }
             details.append(namedSummary(t('jury_checks'), p.name), claims);
@@ -243,6 +245,42 @@ function renderJuryRanking(jury) {
         block.appendChild(el('p', 'critique-note', t('jury_reliability').replace('{list}', names)));
     }
     return block;
+}
+
+// The verdict's evidence (change 79): `head` is a note for each key claim of the winning proposal that the excerpts
+// contradict, shown before the recommendation; `foot` is the rest (no sources, claims not confirmed, the sources
+// as links, the limit of the check), shown after the terms.
+function renderEvidence(jury, lang) {
+    const t = (key) => tr(key, lang);
+    const a = SynapseEngine.answerability(jury);
+    const head = el('div', 'verdict-evidence-head');
+    const foot = el('div', 'verdict-evidence');
+    if (!a.hasSources) {
+        foot.appendChild(el('p', 'critique-note', t('jury_src_none')));
+        return { head, foot };
+    }
+    for (const k of a.contradicted) {
+        const note = el('div', 'verdict-evidence-alert');
+        note.setAttribute('role', 'note');
+        note.appendChild(el('p', '', t('jury_src_headline').replace('{claim}', k.claim)));
+        head.appendChild(note);
+    }
+    if (!a.judged) foot.appendChild(el('p', 'critique-note', t('jury_src_unjudged')));
+    if (a.gaps.length) foot.appendChild(el('p', 'critique-note', t('jury_src_gaps').replace('{list}', a.gaps.map(k => k.claim).join('; '))));
+    const list = el('ul', 'verdict-sources');
+    for (const s of jury.sources) {
+        const item = el('li', '', `${s.id} ${s.title}`);
+        if (s.url) { // validated https by normalizeSources; the title and the model's text are never markup
+            const link = el('a', '', s.url);
+            link.href = s.url;
+            link.target = '_blank';
+            link.rel = 'noopener noreferrer';
+            item.append(' ', link);
+        }
+        list.appendChild(item);
+    }
+    foot.append(el('h3', 'verdict-sources-title', t('jury_src_list')), list, el('p', 'critique-note', t('jury_src_note')));
+    return { head, foot };
 }
 
 // Strict-JSON verdict from the jury's record, checked by SynapseEngine.parseVerdict, with one retry.
@@ -482,10 +520,13 @@ function renderVerdict({ verdict, text, lang }) {
     state.verdict = verdict
         ? SynapseEngine.formatVerdictText(verdict, labels)
         : SynapseEngine.fallbackVerdictText(text, labels);
+    // The evidence (change 79) is kept apart from state.verdict, which the dialogue sends to the model: Copy and the PDF add it.
+    const evidence = state.jury ? renderEvidence(state.jury, state.verdictLang) : null;
+    state.evidenceText = state.jury ? SynapseEngine.evidenceLines(state.jury, key => tr(key, state.verdictLang)).join('\n') : '';
     content.textContent = '';
 
     const actionsBar = el('div', 'verdict-header-actions');
-    const verdictCopy = copyButton(() => state.verdict, state.verdictLang);
+    const verdictCopy = copyButton(() => state.verdict + (state.evidenceText ? '\n\n' + state.evidenceText : ''), state.verdictLang);
     verdictCopy.id = 'copy-verdict';
     actionsBar.appendChild(verdictCopy);
     content.appendChild(actionsBar);
@@ -498,6 +539,7 @@ function renderVerdict({ verdict, text, lang }) {
             callout.append(el('strong', null, labels.safety), el('p', null, verdict.safety_note));
             body.appendChild(callout);
         }
+        if (evidence) body.appendChild(evidence.head);
         const sections = [
             ['recommendation', verdict.recommendation],
             ['reasoning', verdict.reasoning],
@@ -512,6 +554,7 @@ function renderVerdict({ verdict, text, lang }) {
             terms.append(el('dt', 'verdict-term', labels[key]), el('dd', key === 'recommendation' ? 'verdict-lead' : null, value));
         }
         body.appendChild(terms);
+        if (evidence) body.appendChild(evidence.foot);
         const meter = el('div', 'verdict-agreement');
         const bar = el('div', 'verdict-agreement-bar');
         const fill = el('div', 'verdict-agreement-fill');
@@ -522,6 +565,7 @@ function renderVerdict({ verdict, text, lang }) {
         body.appendChild(meter);
     } else {
         body.append(el('p', 'verdict-fallback-note', trVerdict('verdict_fallback_note')), el('p', 'verdict-raw', state.verdict));
+        if (evidence) body.append(evidence.head, evidence.foot);
     }
     content.appendChild(body);
     content.appendChild(runCostLine(lang));

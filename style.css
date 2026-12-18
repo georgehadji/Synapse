@@ -1554,6 +1554,87 @@ body {
     margin-bottom: 0.25rem;
 }
 
+/* Source excerpts (changes/79_evidence-grounded-answers): optional, under the composer, Decide only */
+.sources {
+    align-self: center;
+    width: min(100%, 36rem);
+    margin-top: var(--space-3);
+    font-size: var(--fs-sm);
+    color: var(--text-secondary);
+}
+
+.sources > summary {
+    cursor: pointer;
+    text-align: center;
+}
+
+.sources [hidden] {
+    display: none;
+}
+
+.sources-note {
+    margin: var(--space-3) 0;
+    font-size: var(--fs-sm);
+    color: var(--text-muted);
+}
+
+.sources-row {
+    display: grid;
+    gap: var(--space-2);
+    margin-bottom: var(--space-4);
+}
+
+.sources-field {
+    display: grid;
+    gap: var(--space-1);
+}
+
+.sources-field input,
+.sources-field textarea {
+    width: 100%;
+    padding: var(--space-2) var(--space-3);
+    background: var(--surface);
+    color: var(--text-primary);
+    border: 1px solid var(--control);
+    border-radius: var(--radius-md);
+    font: inherit;
+}
+
+.sources-remove {
+    justify-self: start;
+}
+
+.sources-error {
+    margin: var(--space-3) 0 0;
+    color: var(--error);
+}
+
+/* What the supplied excerpts say about the winning proposal's claims (changes/79) */
+.verdict-evidence-alert {
+    border-inline-start: 2px solid var(--text-secondary);
+    background: var(--raised);
+    padding: 0.75rem 1rem;
+    margin-bottom: 1.5rem;
+    color: var(--text-primary);
+}
+
+.verdict-evidence-alert p {
+    margin: 0;
+}
+
+.verdict-evidence {
+    margin-top: 1.5rem;
+}
+
+.verdict-sources {
+    margin: 0 0 var(--space-2);
+    padding-inline-start: 1.25rem;
+}
+
+.claim-source {
+    color: var(--text-secondary);
+}
+
 .verdict-agreement {
     display: flex;
     align-items: center;

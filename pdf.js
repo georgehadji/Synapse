@@ -33,7 +33,7 @@ function exportToPDF(event) {
         
         // Get final verdict - explicit content capture
         // renderVerdict() always sets state.verdict before the Export button is shown
-        const finalVerdict = state.verdict.replace(/---+/g, '').trim() || trVerdict('pdf_no_verdict');
+        const finalVerdict = (state.verdict.replace(/---+/g, '').trim() || trVerdict('pdf_no_verdict')) + (state.evidenceText ? '\n\n' + state.evidenceText : '');
         
         // ============================================
         // CREATE PRINT WINDOW

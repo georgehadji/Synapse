@@ -107,6 +107,7 @@ const state = {
     verdict: '',
     verdictData: null, // checked verdict object from parseVerdict, or null
     verdictLang: 'EN', // language the verdict was requested in
+    evidenceText: '', // the verdict's evidence note as plain lines, for Copy and the PDF (renderVerdict, change 79)
     era: '', // footer era: '' (hidden) or FUTURE_ERA (after a verdict)
     autoStartTimeout: null, // Track auto-start timeout for cancellation
     // Current run of any mode. status: idle | debating | judging | done | error
@@ -117,7 +118,8 @@ const state = {
     critique: null, // { steps, reason, lang, proposer, critic, sameLab } of the last critique (startCritique); proposer and critic are { model, name, color }
     refine: null, // { rounds, reason, lang, seat } of the last Refine run (startRefine); rounds: [{ round, answer, score, flaws, degraded }]
     delphi: null, // { rounds, dissent, result, converged, lang } of the last Delphi run (startDelphi, changes/60_delphi)
-    jury: null, // { proposals, critiques, judge, ranking, lang } of the last Decide run (startDebate, changes/62_jury)
+    jury: null, // { proposals, critiques, judge, ranking, sources, lang } of the last Decide run (startDebate, changes/62_jury)
+    sources: [], // [{ id, title, url, excerpt }] the Decide question carries (initSources, changes/79_evidence-grounded-answers); never stored
 };
 
 // turns: [{ role: 'socrates' | 'person', text, close }] (SynapseEngine.socraticTurn); ended: no
@@ -393,10 +395,11 @@ function initQuestionPhase() {
         applyTier();
     });
     applyTier();
+    initSources();
 
     elements.questionSubmit.addEventListener('click', () => {
         const question = elements.questionInput.value.trim();
-        if (question) {
+        if (question && collectSources()) {
             state.question = question; // as typed: every sink escapes it (textContent, escapeHtml, fenceSafe)
             if (PAID_AT_ONCE.includes(state.mode)) return RUNS[state.mode](); // fixed models, no council
             showPhase('selection');
@@ -412,6 +415,79 @@ function initQuestionPhase() {
             elements.questionSubmit.click();
         }
     });
+}
+
+// ============================================
+// Source excerpts (Decide; changes/79_evidence-grounded-answers)
+// ============================================
+
+// Rows of title, https link and pasted excerpt, built here and held in the page only (never stored); the
+// Decide question carries what collectSources() accepted as state.sources.
+function initSources() {
+    const list = document.getElementById('sources-list');
+    const add = document.getElementById('sources-add');
+    const field = (key, input, max) => {
+        const label = document.createElement('label');
+        label.className = 'sources-field';
+        const text = document.createElement('span');
+        text.setAttribute('data-i18n', key);
+        text.textContent = tr(key);
+        input.maxLength = max;
+        label.append(text, input);
+        return label;
+    };
+    const addRow = () => {
+        if (list.children.length >= CONFIG.SOURCES.max) return;
+        const row = document.createElement('div');
+        row.className = 'sources-row';
+        const title = Object.assign(document.createElement('input'), { type: 'text', className: 'sources-title' });
+        const url = Object.assign(document.createElement('input'), { type: 'url', className: 'sources-url', inputMode: 'url' });
+        const excerpt = Object.assign(document.createElement('textarea'), { className: 'sources-excerpt', rows: 4 });
+        const remove = document.createElement('button');
+        remove.type = 'button';
+        remove.className = 'btn-secondary sources-remove';
+        remove.setAttribute('data-i18n', 'sources_remove');
+        remove.textContent = tr('sources_remove');
+        remove.addEventListener('click', () => { row.remove(); add.hidden = false; (list.lastElementChild ? list.lastElementChild.querySelector('input') : add).focus(); });
+        row.append(field('sources_title', title, CONFIG.SOURCES.titleChars), field('sources_url', url, 2048),
+            field('sources_excerpt', excerpt, CONFIG.SOURCES.excerptChars), remove);
+        list.appendChild(row);
+        add.hidden = list.children.length >= CONFIG.SOURCES.max;
+        title.focus();
+    };
+    add.addEventListener('click', addRow);
+    document.getElementById('sources-box').addEventListener('toggle', (e) => { if (e.target.open && !list.children.length) addRow(); });
+}
+
+// The rows of the page as [{ title, url, excerpt }].
+function sourceRows() {
+    return [...document.querySelectorAll('#sources-list .sources-row')].map(row => ({
+        title: row.querySelector('.sources-title').value, url: row.querySelector('.sources-url').value, excerpt: row.querySelector('.sources-excerpt').value,
+    }));
+}
+
+// Takes the rows into state.sources (none outside Decide). A broken limit shows its message, opens the box and
+// returns false, so the question does not go on.
+function collectSources() {
+    const error = document.getElementById('sources-error');
+    error.hidden = true;
+    if (state.mode !== 'debate') { state.sources = []; return true; }
+    const result = SynapseEngine.normalizeSources(sourceRows(), CONFIG.SOURCES);
+    if (!result.error) { state.sources = result.sources; return true; }
+    const limit = { too_many: CONFIG.SOURCES.max, title_long: CONFIG.SOURCES.titleChars, excerpt_long: CONFIG.SOURCES.excerptChars, total_long: CONFIG.SOURCES.totalChars }[result.error];
+    error.textContent = tr('sources_err_' + result.error).replace('{n}', limit);
+    error.hidden = false;
+    document.getElementById('sources-box').open = true;
+    return false;
+}
+
+// New Inquiry: no excerpt carries over to the next question.
+function clearSources() {
+    state.sources = [];
+    document.getElementById('sources-list').textContent = '';
+    document.getElementById('sources-add').hidden = false;
+    document.getElementById('sources-error').hidden = true;
+    document.getElementById('sources-box').open = false;
 }
 
 // ============================================
@@ -769,8 +845,10 @@ function resetApp() {
         // 5. Reset all state variables
         state.question = '';
         state.jury = null;
+        clearSources();
         state.verdict = '';
         state.verdictData = null;
+        state.evidenceText = '';
         state.socratic = newSocratic();
         state.brainstorm = null;
         applyMode(shownModes()[0]); // Decide, unless the key reaches one LLM (change 65)
@@ -899,6 +977,7 @@ function applyMode(mode) {
     elements.questionSubmit.setAttribute('data-i18n-aria', PAID_AT_ONCE.includes(state.mode) ? 'questionSubmit_' + state.mode : 'questionSubmit');
     document.querySelector('.composer-hint').setAttribute('data-i18n', PAID_AT_ONCE.includes(state.mode) ? 'composer_hint_button' : 'composer_hint');
     document.querySelectorAll('input[name="mode"]').forEach(r => { r.checked = r.value === state.mode; });
+    document.getElementById('sources-box').hidden = state.mode !== 'debate'; // excerpts are kept, not used, in other modes (change 79)
     document.getElementById('mode-button-text').setAttribute('data-i18n', state.mode === 'debate' ? 'mode_decide' : 'mode_' + state.mode);
     setLanguage(currentLang);
 }

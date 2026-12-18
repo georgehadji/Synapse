@@ -75,6 +75,8 @@ const CONFIG = {
     CREDIT: { name: 'Polytonik', url: 'https://polytonik.co/el/?utm_source=tourkikanea&utm_medium=footer&utm_campaign=polytonik&utm_content=site-credit' }, // design and development credit: footer, About, PDF, print
     MIN_THINKERS: 3,
     MAX_THINKERS: 5,
+    // Source excerpts a user may paste with a Decide question (changes/79_evidence-grounded-answers). Over a limit, the composer refuses.
+    SOURCES: { max: 5, excerptChars: 4000, totalChars: 12000, titleChars: 120 },
     AUTO_START_DELAY: 1500, // ms a full council waits before it convenes; a deselect inside it cancels
     // A request is abandoned when no response or stream chunk arrives for this long.
     // shortcut: one value for all models; raise it if slow reasoning models time out.
