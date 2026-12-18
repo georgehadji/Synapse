@@ -85,19 +85,41 @@ function newBrainstorm(lang) {
 // Strategy for idea generation: one request per thinker, all in flight at once. Yields
 // { thinker, ideas } or { thinker, error } as each request settles, first settled first, so a
 // failed thinker costs only its own ideas. A cancel rejects with AbortError.
+// One thinker's ideas. A reply that cannot be read or was cut off at the token limit (a reasoning model spends part of the
+// budget thinking, more in Greek) is asked for once more with twice the room; any other error ends this thinker's turn.
+async function askIdeas({ signal, plan, lang, thinker }) {
+    let maxTokens = plan.generateMaxTokens;
+    let last = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        let truncated = false;
+        try {
+            const text = await openaiText({
+                messages: SynapseEngine.buildIdeaMessages({ question: state.question, thinker, lang }),
+                model: thinkerModel(thinker),
+                // Reasoning models (the default) take no temperature: diversity then rests on the prompt.
+                temperature: 0.9,
+                maxTokens,
+                schema: { name: 'ideas', schema: SynapseEngine.IDEAS_SCHEMA },
+                signal,
+                onFinish: (reason) => { truncated = reason === 'length'; },
+            });
+            return SynapseEngine.parseIdeas(text, thinker, plan.ideasPerThinker);
+        } catch (error) {
+            if (error.name === 'AbortError' || signal.aborted) throw error;
+            if (!(error instanceof SynapseEngine.IdeasFormatError)) throw error;
+            last = error;
+            if (truncated) maxTokens *= 2;
+        }
+    }
+    throw last;
+}
+
 async function* generateIdeas({ signal, plan, lang, thinkers }) {
     const pending = new Map(thinkers.map(thinker => {
         // shortcut: all requests start at once (at most CONFIG.MAX_THINKERS); a low rate limit
         // gets one 429 retry each from openaiStream, so start them two at a time if 429s show up.
-        const request = openaiText({
-            messages: SynapseEngine.buildIdeaMessages({ question: state.question, thinker, lang }),
-            model: thinkerModel(thinker),
-            // Reasoning models (the default) take no temperature: diversity then rests on the prompt.
-            temperature: 0.9,
-            maxTokens: plan.generateMaxTokens,
-            schema: { name: 'ideas', schema: SynapseEngine.IDEAS_SCHEMA },
-            signal,
-        }).then(text => ({ thinker, ideas: SynapseEngine.parseIdeas(text, thinker, plan.ideasPerThinker) }))
+        const request = askIdeas({ signal, plan, lang, thinker })
+            .then(ideas => ({ thinker, ideas }))
             .catch(error => ({ thinker, error })); // an unusable reply fails this thinker only
         return [thinker.id, request.then(event => ({ key: thinker.id, event }))];
     }));

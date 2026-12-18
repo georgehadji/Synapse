@@ -24,7 +24,8 @@
 //   Brainstorm: "Generate ideas" requests get four ideas for the thinker (the last one rare), and
 //   "Converge the ideas" requests get a map over the listed ids, "Develop the ideas" requests a
 //   first step, risk and test for each listed id.
-//   mode 'ideasfail'           the 2nd idea request returns text that is not JSON (that thinker fails)
+//   mode 'ideasfail'           the 2nd idea request, and that model's retry, return text that is not JSON (that thinker fails)
+//   mode 'ideasretry'          every model's first idea reply is not JSON, its retry is read 
 //   mode 'badmap'              every converge reply is not JSON (the ideas are listed without a map)
 //   /v1/models (Settings, FreeLLMAPI and OpenRouter) lists auto and two named models from two labs.
 //   Critique (change 42): "Answer the user's question" requests get a plain answer; "Review and improve"
@@ -258,7 +259,9 @@
         else if (kind === 'ideas') {
             const name = body.model || 'Model';
             const nth = mock.calls.filter(c => c.kind === 'ideas').length;
-            text = mock.mode === 'ideasfail' && nth === 2 ? 'Here are some ideas, in prose.'
+            if (mock.mode === 'ideasfail' && nth === 2) mock.ideasFailModel = body.model; // that thinker's retry fails too
+            const first = !(mock.ideasSeen = nth === 1 || !mock.ideasSeen ? new Set() : mock.ideasSeen).has(body.model) && mock.ideasSeen.add(body.model);
+            text = (mock.mode === 'ideasfail' && body.model === mock.ideasFailModel) || (mock.mode === 'ideasretry' && first) ? 'Here are some ideas, in prose.'
                 : JSON.stringify({ ideas: [0.6, 0.4, 0.3, 0.05].map((probability, i) => ({
                     title: `${name} idea ${i + 1}`, description: `Mock idea ${i + 1} from ${name}, in two sentences. It could work.`, probability })) });
         }
