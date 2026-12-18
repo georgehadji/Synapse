@@ -40,6 +40,11 @@
 //   mode 'delphiwords'         estimates and revisions have no number (each round is summarised by a model)
 //   mode 'delphifail'          every estimate or revision by the model of the 2nd estimate request is not JSON
 //                              (that thinker drops out; the panel can no longer converge)
+//   mode 'delphimixed'         every 2nd estimate and revision has no number (each round is summarised by a model)
+//   mode 'delphisummary401'    as 'delphiwords', and every "Summarise a Delphi panel" request gets HTTP 401
+//                              (the rounds stay unsummarised; the result is still written)
+//   mode 'delphi401late'       the 2nd "Revise or keep your estimate" request gets HTTP 401 (that thinker drops
+//                              out, and the round's note gives the key error)
 //   mode 'revise401'           the 2nd revision (Refine) or 2nd relay step (Critique) gets HTTP 401 (the run ends,
 //                              the answers so far stand)
 // OpenAI (api.openai.com) and OpenRouter (openrouter.ai) requests are both answered; a system
@@ -208,6 +213,11 @@
             const [status, json] = HTTP['429rate'];
             return new Response(slowBody([JSON.stringify(json)], signal), { status, headers: { 'Content-Type': 'application/json' } });
         }
+        if ((mock.mode === 'delphisummary401' && kind === 'delphisummary')
+            || (mock.mode === 'delphi401late' && kind === 'delphirevise' && mock.calls.filter(c => c.kind === kind).length === 2)) {
+            const [status, json] = HTTP['401'];
+            return new Response(slowBody([JSON.stringify(json)], signal), { status, headers: { 'Content-Type': 'application/json' } });
+        }
         if (mock.mode === 'revise401' && (kind === 'revise' || kind === 'relay') && mock.calls.filter(c => c.kind === kind).length === 2) {
             const [status, json] = HTTP['401'];
             return new Response(slowBody([JSON.stringify(json)], signal), { status, headers: { 'Content-Type': 'application/json' } });
@@ -262,7 +272,7 @@
         else if (kind === 'delphiestimate' || kind === 'delphirevise') {
             const nth = mock.calls.filter(c => c.kind === kind).length;
             if (kind === 'delphiestimate' && nth === 2) mock.delphiFailModel = body.model;
-            const words = mock.mode === 'delphiwords';
+            const words = mock.mode === 'delphiwords' || mock.mode === 'delphisummary401' || (mock.mode === 'delphimixed' && nth % 2 === 0);
             const value = kind === 'delphiestimate' ? [100, 120, 160, 90, 200][(nth - 1) % 5]
                 : mock.mode === 'delphiopen' ? [80, 150, 200, 100, 120][(nth - 1) % 5] : [110, 112, 115, 108, 111][(nth - 1) % 5];
             const label = words ? `Mock view ${nth}: a modest rise.` : `About ${value} units`;

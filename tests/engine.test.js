@@ -1614,6 +1614,20 @@ test('getTier, thinkerModel, judgeModel: Premium on OpenRouter only', () => {
         assert.ok(result[1].content.includes('did not converge') && result[1].content.includes('<minority_report>'));
     });
 
+    test('delphiNumber: thousands separators, decimal commas, and an unclear single separator (change 61)', () => {
+        const cases = [[42, 42], ['42', 42], ['1,234,567', 1234567], ['1.234.567', 1234567], ['1,234.5', 1234.5], ['1.234,5', 1234.5],
+            ['1,5', 1.5], ['2.75', 2.75], ['-3,5', -3.5], ['1,500', null], ['1.500', null], ['about 100', null], ['', null], [null, null]];
+        for (const [input, want] of cases) assert.equal(E.delphiNumber(input), want, JSON.stringify(input));
+        assert.equal(E.parseDelphiEstimate('{"estimate_value": "1,500", "estimate_label": "About 1,500 users"}').value, null);
+    });
+
+    test('delphiRoundStats: code statistics only when every estimate has a number (change 61)', () => {
+        assert.equal(E.delphiRoundStats([{ value: 105 }, { value: null }, { value: 110 }]), null, 'a mixed round goes to the judge');
+        assert.equal(E.delphiRoundStats([{ value: 105 }, { value: 110 }]).median, 107.5);
+        assert.equal(E.delphiRoundStats([{ value: 105 }]), null);
+        assert.ok(!('resultMaxTokens' in E.planDelphi()), 'every Delphi request uses planCritique().maxTokens');
+    });
+
     test('Delphi mode is wired: button, phase, script after refine.js, RUNS, reset, Back and New Inquiry, both languages', () => {
         const html = readFile('index.html');
         assert.match(html, /value="delphi"><span data-i18n="mode_delphi">/);
@@ -1630,7 +1644,7 @@ test('getTier, thinkerModel, judgeModel: Premium on OpenRouter only', () => {
             .concat(['mode_delphi', 'questionLabel_delphi', 'placeholder_delphi', 'delphi_title', 'delphi_rounds_title', 'confirm_leave_delphi',
                 'delphi_confidence_high', 'delphi_confidence_medium', 'delphi_confidence_low', 'delphi_revised', 'delphi_maintained',
                 'delphi_converged', 'delphi_not_converged', 'delphi_outcome_converged', 'delphi_outcome_open', 'delphi_result_title',
-                'delphi_reasoning', 'delphi_agreement', 'delphi_would_change', 'delphi_minority', 'delphi_safety', 'delphi_assumptions', 'delphi_dropped']);
+                'delphi_reasoning', 'delphi_agreement', 'delphi_would_change', 'delphi_minority', 'delphi_safety', 'delphi_assumptions', 'delphi_dropped', 'delphi_dropped_reason']);
         const i18n = readFile('i18n.js');
         const gr = i18n.indexOf('GR: {') > 0 ? i18n.indexOf('GR: {') : i18n.indexOf('GR:');
         for (const key of new Set(keys)) {

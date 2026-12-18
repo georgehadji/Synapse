@@ -15,7 +15,7 @@ async function startDelphi() {
     const run = beginRun();
     const signal = run.controller.signal;
     const lang = currentLang;
-    const plan = SynapseEngine.planDelphi(lang);
+    const plan = SynapseEngine.planDelphi();
     const panel = state.selectedThinkers.map((thinker, i) => ({
         thinker, letter: SynapseEngine.DELPHI_LETTERS[i], model: thinkerModel(thinker), color: thinkerColor(thinker),
     }));
@@ -89,19 +89,24 @@ async function delphiRound(n, members, prev, d, signal, status) {
     return { n, estimates, panelSize: members.length, firstError, stats: null, summary: null, converged: false };
 }
 
-// The round's centre and spread: in code from two or more numbers, else by the judge model (a failed
-// summary leaves the round unsummarised and not converged). Round 1 is independent by design and never
+// The round's centre and spread: in code when every estimate has a number, else by the judge model (a
+// failed summary, an unreadable reply or an API error, leaves the round unsummarised and not converged). Round 1 is independent by design and never
 // counts as converged; a round with fewer estimates than round 1 never does either (Reasoner's quorum).
 async function summariseRound(round, first, signal, status, lang) {
-    round.stats = SynapseEngine.delphiStats(round.estimates.map(e => e.value));
+    round.stats = SynapseEngine.delphiRoundStats(round.estimates);
     if (round.stats) {
         round.outlier = SynapseEngine.delphiOutlier(round.estimates, round.stats.median);
     } else {
         status.textContent = tr('status_delphi_summary', lang);
-        round.summary = await refineCall({
-            messages: SynapseEngine.buildDelphiSummaryMessages({ question: state.question, estimates: round.estimates, lang }),
-            temperature: 0.2, schema: { name: 'delphi_summary', schema: SynapseEngine.DELPHI_SUMMARY_SCHEMA }, parse: SynapseEngine.parseDelphiSummary,
-        }, { seat: { model: judgeModel() }, lang }, signal);
+        try {
+            round.summary = await refineCall({
+                messages: SynapseEngine.buildDelphiSummaryMessages({ question: state.question, estimates: round.estimates, lang }),
+                temperature: 0.2, schema: { name: 'delphi_summary', schema: SynapseEngine.DELPHI_SUMMARY_SCHEMA }, parse: SynapseEngine.parseDelphiSummary,
+            }, { seat: { model: judgeModel() }, lang }, signal);
+        } catch (error) {
+            if (error.name === 'AbortError' || signal.aborted) throw error;
+            round.summary = null;
+        }
         round.outlier = round.summary && round.estimates.find(e => e.letter === round.summary.outlier) || null;
     }
     const quorum = round.estimates.length === (first || round).estimates.length;
@@ -181,8 +186,14 @@ function renderDelphiRound(round, d) {
     }
     const dropped = round.panelSize - round.estimates.length;
     item.appendChild(el('p', 'critique-note delphi-summary', delphiSummaryLine(round, d.lang)
-        + (dropped ? ' ' + t('delphi_dropped').replace('{n}', dropped) : '')));
+        + (dropped ? ' ' + delphiDropped(round, dropped, d.lang) : '')));
     return item;
+}
+
+// "(No estimate from 1.)", with the first API error's text when a request failed ("…: OpenRouter rejected the API key.").
+function delphiDropped(round, dropped, lang) {
+    const reason = round.firstError instanceof ApiError ? errorMessage(round.firstError) : '';
+    return tr(reason ? 'delphi_dropped_reason' : 'delphi_dropped', lang).replace('{n}', dropped).replace('{reason}', reason);
 }
 
 function delphiLabels(d) {

@@ -1507,8 +1507,8 @@ function formatRefineText({ best }, labels) {
 // writes the result. Numbers are summarised here, in code; estimates in words by a model.
 // ============================================
 
-function planDelphi(lang) {
-    return { maxRounds: 3, convergeRatio: 0.2, minPanel: 2, resultMaxTokens: lang === 'GR' ? 2400 : 1500 };
+function planDelphi() {
+    return { maxRounds: 3, convergeRatio: 0.2, minPanel: 2 };
 }
 
 // A CritiqueFormatError, so refineCall (Delphi's requests) tries an unreadable reply once more.
@@ -1653,12 +1653,32 @@ function buildDelphiResultMessages({ question, rounds, converged, dissent, lang 
         blocks);
 }
 
-// A number from a model: a number, or a string that is one ("42", "3,5"); otherwise null.
+// A number from a model: a number, or a string that is one; otherwise null. In a string with both
+// separators the last is the decimal point ("1,234.5", "1.234,5"); one used twice or more separates
+// thousands ("1,234,567"); one used once before exactly three digits is unclear ("1,500" or "1.500":
+// a thousand and a half, or one and a half?), so no number; else it is the decimal point ("3,5").
 function delphiNumber(value) {
     if (typeof value === 'number') return Number.isFinite(value) ? value : null;
-    if (typeof value !== 'string' || !value.trim()) return null;
-    const n = Number(value.trim().replace(',', '.'));
+    if (typeof value !== 'string' || !/^-?\d[\d.,]*$/.test(value.trim())) return null;
+    let s = value.trim();
+    const seps = s.match(/[.,]/g) || [];
+    if (seps.includes(',') && seps.includes('.')) {
+        const dec = s.lastIndexOf(',') > s.lastIndexOf('.') ? ',' : '.';
+        s = s.split(dec === ',' ? '.' : ',').join('').replace(',', '.');
+    } else if (seps.length > 1) {
+        s = s.split(seps[0]).join('');
+    } else if (seps.length === 1) {
+        if (/[.,]\d{3}$/.test(s)) return null;
+        s = s.replace(',', '.');
+    }
+    const n = Number(s);
     return Number.isFinite(n) ? n : null;
+}
+
+// The code's statistics for a round only when every estimate has a number; otherwise null (the
+// judge model summarises the round, so answers given only in words count too).
+function delphiRoundStats(estimates) {
+    return estimates.every(e => typeof e.value === 'number') ? delphiStats(estimates.map(e => e.value)) : null;
 }
 
 function delphiObject(text) {
@@ -1777,6 +1797,6 @@ const SynapseEngine = { modelParams, supportsJsonSchema, withCacheControl, reque
     refineStop, bestRound, formatRefineText,
     planDelphi, DelphiFormatError, DELPHI_LETTERS, DELPHI_ESTIMATE_SCHEMA, DELPHI_REVISION_SCHEMA, DELPHI_SUMMARY_SCHEMA, DELPHI_DISSENT_SCHEMA,
     DELPHI_RESULT_SCHEMA, buildDelphiEstimateMessages, buildDelphiRevisionMessages, buildDelphiSummaryMessages, buildDelphiDissentMessages,
-    buildDelphiResultMessages, delphiCentre, parseDelphiEstimate, parseDelphiSummary, parseDelphiDissent, parseDelphiResult, delphiStats,
+    buildDelphiResultMessages, delphiCentre, delphiNumber, delphiRoundStats, parseDelphiEstimate, parseDelphiSummary, parseDelphiDissent, parseDelphiResult, delphiStats,
     delphiConverged, delphiOutlier, formatDelphiText };
 if (typeof module !== 'undefined') module.exports = SynapseEngine;
