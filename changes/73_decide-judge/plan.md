@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [75da076]
 ---
 
 # Decide: a model for each stage, per tier
