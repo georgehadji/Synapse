@@ -1434,8 +1434,9 @@ function parseDelphiSummary(text) {
     const d = delphiObject(text);
     const centre = nonEmpty(d.central_view);
     if (!centre) throw new DelphiFormatError('no central view');
-    const letters = String(d.outlier || '').toUpperCase().match(/\b[A-J]\b/g); // "B", "Expert B"
-    const outlier = letters ? letters.at(-1) : null;
+    // "B", "Expert B", "Estimate B:", "B (a high outlier)": only the start counts, a later "a" or "I" is a word (change 70)
+    const found = /^\s*(?:expert|estimate)?\s*([A-J])\b/i.exec(String(d.outlier || ''));
+    const outlier = found ? found[1].toUpperCase() : null;
     return { centre, spread: nonEmpty(d.spread) || '', outlier, converged: delphiYes(d.converged) };
 }
 

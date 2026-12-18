@@ -1593,6 +1593,13 @@ test('screen styles place things by writing direction, not by screen side', () =
 });
 
 // ---------- change 69: no second retry after a rate limit or a 5xx ----------
+// ---------- change 70: the Pythia outlier letter is read at the start ----------
+test('parseDelphiSummary: the outlier letter is read at the start; a later "a" or "I" is a word', () => {
+    const outlier = (text) => require('../engine.js').parseDelphiSummary(JSON.stringify({ central_view: 'x', outlier: text, converged: false })).outlier;
+    for (const text of ['B', 'b', 'Expert B', 'Estimate B:', 'B (a high outlier)', 'Expert B, I think']) assert.equal(outlier(text), 'B', text);
+    for (const text of ['none', 'the outlier is B', '']) assert.equal(outlier(text), null, text);
+});
+
 // test() does not await, so this async check reports itself and fails the run through process.exitCode.
 const testAsync = (name, fn) => fn().then(() => console.log('ok   ' + name), e => { console.log('FAIL ' + name + '\n     ' + e.message); process.exitCode = 1; });
 testAsync('refineCall: a rate limit or a 5xx is not retried again (openaiStream already did); a timeout is', async () => {
