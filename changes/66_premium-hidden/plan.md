@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [52e2b24]
 ---
 
 # Change 66: the Premium button stays hidden off OpenRouter
