@@ -1,6 +1,6 @@
 # Review: Change 71, fixes from the audit of the five methods
 
-Review of the audit of the five methods (Decide, Brainstorm, Critique, Refine, Pythia), one subagent per method, each finding checked in the code. Outcome is filled in after the fixes: `fixed`, `skipped` (with the reason) or `no_change_needed`.
+Review of commit c32f58e: the audit of the five methods (Decide, Brainstorm, Critique, Refine, Pythia), one subagent per method, each finding checked in the code. Outcome is filled in after the fixes: `fixed`, `skipped` (with the reason) or `no_change_needed`.
 
 | # | Severity | Where | Finding | Outcome |
 |---|---|---|---|---|
