@@ -1,6 +1,6 @@
 ---
 status: done   # planned | approved | done
-commits: []
+commits: [6a9463b]
 ---
 
 # Remove the AI-written disclaimer
