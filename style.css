@@ -575,6 +575,7 @@ body {
     background: var(--surface);
     border: 1px solid var(--control);
     border-radius: var(--radius-composer);
+    box-shadow: 0 8px 24px color-mix(in srgb, black 10%, transparent); /* it floats (change 75); taste-skill-ignore: the owner asked for it */
     transition: var(--transition-magic);
 }
 
