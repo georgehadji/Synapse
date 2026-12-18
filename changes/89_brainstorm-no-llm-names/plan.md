@@ -1,6 +1,6 @@
 ---
 status: done   # planned | approved | done
-commits: []
+commits: [b39dd7c]
 ---
 
 # Brainstorm: no model names on the ideas
