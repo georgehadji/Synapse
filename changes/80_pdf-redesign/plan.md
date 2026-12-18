@@ -46,3 +46,17 @@ The exported PDF reads as one clean report: no near-empty pages, a clear order (
 - DOCX or Typst export; a real PDF/UA tagged file (the browser's print-to-PDF tags what the HTML says, which this plan makes correct, but it is not verified with a checker).
 - Embedding a web font; a cover page with its own page; a table of contents.
 - Mode results other than Decide (only Decide has an export button today).
+
+## Changes during the work
+- `buildReportHtml(d, escape)` is pure and takes every string in `d`; `exportToPDF()` only collects. It coerces every value to a string before escaping (scores and the year are numbers: the page's `escapeHtml` fails on a number).
+- The recommendation's rule hangs in a 15pt left padding of `body`: a negative margin into the page margin was not drawn by Chrome's print.
+- Proposals may break across pages (a tall one pushed a heading and left half a page empty); only the evidence block, a dimension, a verdict term and the recommendation keep together.
+- Unused i18n keys `pdf_challenge` and `pdf_verdict` removed (EN and GR); no new keys were needed (headings reuse `jury_src_list`, `dimensions_title`, `pdf_jury`).
+- The verdict section headings are `h2`, the proposals `h3`, the question the one `h1`.
+
+## Check results
+- `node tests/engine.test.js`: all passed (new test: escaping of every string, `lang`, links, bar widths, a non-number agreement, the fallback path).
+- Headless Chrome `--print-to-pdf` of three fixtures (Greek verdict; one with a contradicted claim and two sources; the fallback verdict), every page looked at: 4, 4 and 3 pages, no near-empty page except the last, the rule and bars print, the source link is live.
+- In the page (mock, OpenRouter): Export in EN with a source whose title holds `<b>` and in GR with none: `window.open` captured, `lang` el/en, 5 bars, 3 proposals, the source escaped and linked, the "no sources" line in the second.
+- Lint 0 FAIL, 11 WARN (baseline).
+- Not checked: the real print dialog, Firefox and Safari, a screen reader on the PDF.

@@ -1,8 +1,127 @@
 /* ============================================
-   SYNAPSE pdf: exportToPDF() builds a standalone, print-ready HTML document of the verdict.
-   A classic script: it shares the global scope with the other scripts (see index.html for the order).
+   SYNAPSE pdf: exportToPDF() builds a standalone, print-ready HTML document of the verdict
+   (changes/80_pdf-redesign). A classic script: it shares the global scope with the other scripts
+   (see index.html for the order). buildReportHtml() is pure, so the tests can `require` it.
    Inline styles only: visual changes to the verdict may need mirroring here.
    ============================================ */
+
+// The report as one HTML string. `d`: { lang, title, question, date, sessionId, era, logoUrl, year, labels, verdict,
+// fallbackText, dimensions: [{ name, score, reason }], agreement, jury: [{ speaker, text }], notes, sources, evidence,
+// credit: { text, name, url }, disclaimer } (see exportToPDF). `escape` escapes text for HTML; every value goes through it.
+function buildReportHtml(d, escape) {
+    const esc = (x) => escape(String(x ?? '')); // scores and the year are numbers
+    const L = d.labels;
+    const para = (text) => `<p>${esc(text)}</p>`;
+    const term = (label, text, cls = '') => `<section class="term ${cls}"><h2>${esc(label)}</h2>${para(text)}</section>`;
+    const v = d.verdict;
+    const percent = (n) => Math.min(100, Math.max(0, Number(n) || 0));
+    const bar = (label, value, text, shown) => `<div class="dim"><div class="dim-row"><span class="dim-name">${esc(label)}</span><span class="dim-score">${esc(shown)}</span>`
+        + `<span class="dim-bar"><span class="dim-fill" style="width:${percent(value)}%"></span></span></div>${text ? `<p class="dim-reason">${esc(text)}</p>` : ''}</div>`;
+
+    const answer = v
+        ? [v.safety_note ? `<p class="safety"><strong>${esc(L.safety)}.</strong> ${esc(v.safety_note)}</p>` : '',
+            `<section class="recommendation"><h2>${esc(L.recommendation)}</h2>${para(v.recommendation)}</section>`,
+            d.notes.map(n => `<p class="evidence-alert">${esc(n)}</p>`).join(''),
+            term(L.reasoning, v.reasoning),
+            term(L.strongest_for, `${v.strongest_for.thinker}: ${v.strongest_for.point}`),
+            term(L.strongest_against, `${v.strongest_against.thinker}: ${v.strongest_against.point}`),
+            term(L.disagreement, v.disagreement),
+            term(L.next_step, v.next_step),
+            term(L.would_change, v.would_change)].join('')
+        : `<p class="muted">${esc(L.fallback)}</p><p class="raw">${esc(d.fallbackText)}</p>${d.notes.map(n => `<p class="evidence-alert">${esc(n)}</p>`).join('')}`;
+
+    const dimensions = v
+        ? `<section class="block"><h2 class="block-title">${esc(L.dimensions)}</h2>`
+            + d.dimensions.map(x => bar(x.name, x.score, x.reason, x.score)).join('')
+            + bar(L.agreement, v.agreement, '', `${v.agreement}%`) + '</section>'
+        : '';
+
+    const jury = `<section class="block"><h2 class="block-title">${esc(L.jury)}</h2>`
+        + (d.jury.length ? d.jury.map(m => `<article class="proposal"><h3>${esc(m.speaker)}</h3><p>${esc(m.text)}</p></article>`).join('') : `<p class="muted">${esc(L.noJury)}</p>`)
+        + '</section>';
+
+    const evidence = d.evidence
+        ? `<section class="block evidence"><h2 class="block-title">${esc(d.evidence.title)}</h2>`
+            + d.evidence.lines.map(para).join('')
+            + (d.sources.length ? `<ul class="sources">${d.sources.map(s => `<li>${esc(s.id)} ${esc(s.title)}${s.url ? ` <a href="${esc(s.url)}">${esc(s.url)}</a>` : ''}</li>`).join('')}</ul>` : '')
+            + '</section>'
+        : '';
+
+    return `<!DOCTYPE html>
+<html lang="${d.lang === 'GR' ? 'el' : 'en'}">
+<head>
+<meta charset="utf-8">
+<title>${esc(d.title)}</title>
+<style>
+    @page { size: A4; margin: 25mm 25mm 28mm; }
+    * { box-sizing: border-box; }
+    html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body {
+        margin: 0;
+        font: 10.5pt/1.5 system-ui, 'Segoe UI', 'Helvetica Neue', Arial, sans-serif;
+        color: #111;
+        hyphens: auto;
+        orphans: 3;
+        widows: 3;
+        text-align: left;
+        padding-left: 15pt; /* room for the recommendation's rule to hang in */
+    }
+    p { margin: 0 0 8pt; white-space: pre-wrap; }
+    h1, h2, h3 { margin: 0; font-weight: 600; break-after: avoid; }
+    .masthead { display: flex; align-items: center; gap: 10pt; margin-bottom: 22pt; color: #555; font-size: 8.4pt; }
+    .masthead img { height: 22pt; width: auto; }
+    .masthead strong { color: #111; font-size: 10.5pt; }
+    .masthead .meta { margin-left: auto; text-align: right; line-height: 1.4; }
+    h1 { font-size: 20.5pt; line-height: 1.25; margin-bottom: 20pt; }
+    h2 { font-size: 8.4pt; color: #555; margin: 14pt 0 3pt; }
+    .recommendation { margin: 0 0 6pt -15pt; padding-left: 12pt; border-left: 3pt solid #111; break-inside: avoid; }
+    .recommendation h2 { margin-top: 0; }
+    .recommendation p { font-size: 13pt; line-height: 1.4; font-weight: 600; margin-bottom: 0; }
+    .safety { font-weight: 400; margin-bottom: 14pt; }
+    .evidence-alert { margin: 8pt 0 0; font-weight: 600; break-inside: avoid; }
+    .term { break-inside: avoid; }
+    .block { margin-top: 26pt; }
+    .evidence { break-inside: avoid; }
+    .block-title { font-size: 13pt; color: #111; margin: 0 0 8pt; }
+    .dim { margin-bottom: 8pt; break-inside: avoid; }
+    .dim-row { display: grid; grid-template-columns: 11.5em 2.6em 1fr; align-items: center; gap: 6pt; }
+    .dim-name { font-weight: 600; }
+    .dim-score { color: #555; font-variant-numeric: tabular-nums; }
+    .dim-bar { display: block; height: 4pt; background: #ddd; }
+    .dim-fill { display: block; height: 100%; background: #111; }
+    .dim-reason { margin: 2pt 0 0 calc(11.5em + 2.6em + 12pt); color: #555; font-size: 9pt; }
+    .proposal { margin-bottom: 12pt; }
+    .proposal h3 { font-size: 10.5pt; margin-bottom: 2pt; }
+    .sources { margin: 0 0 8pt; padding-left: 14pt; }
+    .sources li { margin-bottom: 3pt; overflow-wrap: anywhere; }
+    a { color: #111; }
+    .muted, .raw { color: #555; }
+    .raw { color: #111; }
+    .fine { margin-top: 28pt; color: #555; font-size: 8.4pt; }
+    .fine p { margin-bottom: 3pt; }
+    .fine a { color: #555; text-decoration: none; }
+</style>
+</head>
+<body>
+    <header class="masthead">
+        <img src="${esc(d.logoUrl)}" alt="">
+        <strong>SYNAPSE</strong>
+        <div class="meta"><div>${esc(d.date)}</div><div>${esc(d.sessionId)}${d.era ? ` · ${esc(L.era)}: ${esc(d.era)}` : ''}</div></div>
+    </header>
+    <h1>${esc(d.question)}</h1>
+    <main>
+        ${answer}
+        ${dimensions}
+        ${jury}
+        ${evidence}
+    </main>
+    <footer class="fine">
+        <p>${esc(d.disclaimer)}</p>
+        <p>© ${esc(d.year)} ${esc(d.credit.text)} <a href="${esc(d.credit.url)}">${esc(d.credit.name)}</a></p>
+    </footer>
+</body>
+</html>`;
+}
 
 function exportToPDF(event) {
     // Ensure verdict is rendered before printing
@@ -10,325 +129,79 @@ function exportToPDF(event) {
         showNotice(tr('notice_wait_verdict'));
         return;
     }
-    
+
     try {
-        // ============================================
-        // CAPTURE CONTENT
-        // ============================================
-        
-        // Get user query
-        const userQuery = (state.question || '').replace(/---+/g, '');
-        
-        // The jury's proposals in ranked order, each juror with its year and weighted score (changes/62_jury)
+        const lang = state.verdictLang;
+        const t = (key) => trVerdict(key);
         const jury = state.jury;
-        const debateMessages = (jury ? jury.ranking : []).map(({ letter, score }) => {
+
+        // The jury's proposals in ranked order, each juror with its year and weighted score (changes/62_jury)
+        const juryRows = (jury ? jury.ranking : []).map(({ letter, score }) => {
             const p = jury.proposals.find(x => x.letter === letter);
-            const era = getThinkerEra(p.name, state.verdictLang);
-            const name = era ? `${p.name.toUpperCase()} (${era})` : p.name.toUpperCase();
-            return {
-                speaker: score === null ? name : `${name}: ${juryScoreText(score, state.verdictLang)}/10`,
-                text: p.answer.replace(/---+/g, '').trim(),
-            };
+            const era = getThinkerEra(p.name, lang);
+            const name = era ? `${p.name} (${era})` : p.name;
+            return { speaker: score === null ? name : `${name}: ${juryScoreText(score, lang)}/10`, text: p.answer.trim() };
         });
-        
-        // Get final verdict - explicit content capture
-        // renderVerdict() always sets state.verdict before the Export button is shown
-        const finalVerdict = (state.verdict.replace(/---+/g, '').trim() || trVerdict('pdf_no_verdict')) + (state.evidenceText ? '\n\n' + state.evidenceText : '');
-        
-        // ============================================
-        // CREATE PRINT WINDOW
-        // ============================================
-        
-        // Get chart image if available - will be converted to grayscale via CSS filter in PDF
-        let chartImage = '';
-        if (window.insightChartInstance && window.insightChartInstance.canvas) {
-            try {
-                chartImage = window.insightChartInstance.canvas.toDataURL('image/png');
-            } catch (e) {
-                // Chart export failed - continue without image
-            }
+
+        // What the excerpts say (change 79), from the jury as the verdict screen reads it (renderEvidence)
+        const a = jury ? SynapseEngine.answerability(jury) : { hasSources: false, judged: false, contradicted: [], gaps: [] };
+        const notes = a.contradicted.map(k => t('jury_src_headline').replace('{claim}', () => k.claim));
+        const lines = [];
+        if (!a.hasSources) lines.push(t('jury_src_none'));
+        else {
+            if (!a.judged) lines.push(t('jury_src_unjudged'));
+            if (a.gaps.length) lines.push(t('jury_src_gaps').replace('{list}', () => a.gaps.map(k => k.claim).join('; ')));
+            lines.push(t('jury_src_note'));
         }
-        
-        // logo.svg is the only copy of the logo; the print step below waits for it to load.
-        const logoUrl = new URL('logo.svg', location.href).href;
-        
-        const currentEra = state.era === FUTURE_ERA ? trVerdict('era_convergence') : '—';
-        
-        // Generate session ID
-        const sessionId = `SYN-${Date.now().toString(36).toUpperCase()}`;
-        const currentDate = new Date().toLocaleDateString(state.verdictLang === 'GR' ? 'el-GR' : 'en-US', { 
-            year: 'numeric', 
-            month: 'long', 
-            day: 'numeric',
-            hour: '2-digit',
-            minute: '2-digit'
-        });
-        
+
+        const verdict = state.verdictData;
+        const html = buildReportHtml({
+            lang,
+            title: `${(state.question || 'Synapse').slice(0, 70)} – Synapse`,
+            question: state.question || '',
+            date: new Date().toLocaleDateString(lang === 'GR' ? 'el-GR' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+            sessionId: `SYN-${Date.now().toString(36).toUpperCase()}`,
+            era: state.era === FUTURE_ERA ? t('era_convergence') : '',
+            logoUrl: new URL('logo.svg', location.href).href, // logo.svg is the only copy of the logo; the print step waits for it
+            year: new Date().getFullYear(),
+            labels: { ...verdictLabels(), era: t('era_label'), dimensions: t('dimensions_title'), agreement: t('consensusLabel'), jury: t('pdf_jury').replace(/:$/, ''), noJury: t('pdf_no_jury'),
+                fallback: t('verdict_fallback_note') },
+            verdict,
+            fallbackText: state.verdict.trim() || t('pdf_no_verdict'),
+            dimensions: verdict ? SynapseEngine.DIMENSIONS.map(k => ({ name: t('dim_' + k), score: verdict.dimensions[k].score, reason: verdict.dimensions[k].reason })) : [],
+            jury: juryRows,
+            notes,
+            sources: a.hasSources ? jury.sources : [],
+            evidence: { title: t('jury_src_list'), lines },
+            credit: { text: tr('footer_credit'), name: CONFIG.CREDIT.name, url: CONFIG.CREDIT.url },
+            disclaimer: t('disclaimer_ai'),
+        }, escapeHtml);
+
         const printWindow = window.open('', '_blank');
-        
         if (!printWindow) {
             showNotice(tr('notice_allow_popups'));
             return;
         }
-        
-        printWindow.document.write(`
-<!DOCTYPE html>
-<html>
-<head>
-    <title>SYNAPSE Analysis Report</title>
-    <style>
-        @page {
-            size: auto;
-            margin: 20mm;
-        }
-        html, body {
-            height: auto !important;
-            overflow: visible !important;
-            margin: 0 !important;
-            padding: 0 !important;
-        }
-        * {
-            page-break-inside: avoid;
-        }
-        html {
-            display: block;
-        }
-        body { 
-            font-family: 'Arial', sans-serif; 
-            padding: 0; 
-            margin: 0;
-            color: #000; 
-            line-height: 1.6;
-            background: #ffffff;
-            height: auto;
-            overflow: visible;
-            display: block;
-        }
-        .header-container,
-        .content-wrapper,
-        .section,
-        .chart-section,
-        .verdict-box,
-        @media print {
-            body { 
-                margin: 0 !important; 
-                padding: 0 !important; 
-                height: auto !important;
-                overflow: visible !important;
-            }
-            /* Hide browser-generated headers/footers via @page margins only */
-            .section { 
-                page-break-inside: avoid; 
-                margin-bottom: 20px; 
-            }
-            h1, h2, h3 { 
-                page-break-after: avoid; 
-            }
-            .debate-message-pdf {
-                page-break-inside: avoid;
-                break-inside: avoid;
-            }
-            .verdict-box {
-                page-break-inside: avoid;
-            }
-        }
-        .header-container {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            border-bottom: 2px solid #000;
-            padding-bottom: 15px;
-            margin-bottom: 30px;
-        }
-        .header-left {
-            flex: 1;
-            display: flex;
-            align-items: center;
-            gap: 15px;
-        }
-        .pdf-logo {
-            max-height: 50px;
-            height: auto;
-            width: auto;
-            margin: 0;
-        }
-        .header-right {
-            text-align: right;
-            font-size: 10pt;
-            color: #666;
-        }
-        h1 { 
-            color: #000; 
-            margin: 0;
-            font-size: 24pt;
-            font-weight: bold;
-        }
-        .session-info {
-            margin-top: 5px;
-            font-size: 9pt;
-        }
-        .section { 
-            margin-top: 25px;
-            page-break-inside: avoid;
-            break-inside: avoid;
-        }
-        .label { 
-            font-weight: bold; 
-            text-transform: uppercase; 
-            font-size: 11pt; 
-            color: #000;
-            display: block;
-            margin-bottom: 8px;
-        }
-        .content { 
-            margin-top: 5px; 
-            white-space: pre-wrap;
-            color: #000;
-            font-size: 10pt;
-            line-height: 1.7;
-        }
-        .debate-message-pdf {
-            margin-bottom: 20px;
-            padding: 12px;
-            border-left: 3px solid #000;
-            background: #fafafa;
-            page-break-inside: avoid;
-            break-inside: avoid;
-            -webkit-region-break-inside: avoid;
-        }
-        .debate-speaker-pdf {
-            font-weight: bold;
-            margin-bottom: 5px;
-            font-size: 10pt;
-        }
-        .verdict-box { 
-            background: #f4f4f4; 
-            padding: 25px; 
-            border: 2px solid #000; 
-            margin-top: 30px;
-            page-break-inside: avoid;
-        }
-        .verdict-text-pdf {
-            font-family: 'Georgia', 'Times New Roman', serif;
-            font-size: 11pt;
-            line-height: 1.8;
-            color: #000;
-            white-space: pre-wrap;
-        }
-        .chart-section {
-            margin: 30px 0;
-            page-break-inside: avoid;
-            text-align: center;
-        }
-        .chart-image {
-            max-width: 100%;
-            height: auto;
-            margin: 15px 0;
-            filter: grayscale(100%);
-            -webkit-filter: grayscale(100%);
-        }
-        .dimension-legend-pdf {
-            margin-top: 15px;
-            font-size: 9pt;
-            color: #666;
-            text-align: left;
-        }
-        .legend-item-pdf {
-            margin: 5px 0;
-        }
-        footer { 
-            position: relative;
-            margin-top: 50px; 
-            font-size: 9pt; 
-            text-align: center; 
-            border-top: 1px solid #eee; 
-            padding: 20px 0;
-            color: #666;
-            background: #ffffff;
-            page-break-inside: avoid;
-        }
-        .content-wrapper {
-            margin-bottom: 40px;
-            padding-bottom: 20px;
-        }
-    </style>
-</head>
-<body>
-    <div class="header-container">
-        <div class="header-left">
-            <img src="${logoUrl}" alt="SYNAPSE Logo" class="pdf-logo">
-            <h1>SYNAPSE REPORT</h1>
-        </div>
-        <div class="header-right">
-            <div>${currentDate}</div>
-            <div class="session-info">Session: ${sessionId}</div>
-            <div class="session-info" style="margin-top: 5px; font-family: 'Courier New', monospace;">${escapeHtml(trVerdict('era_label'))}: ${currentEra}</div>
-        </div>
-    </div>
-    
-    <div class="content-wrapper">
-        <div class='section'>
-            <span class='label'>${escapeHtml(trVerdict('pdf_challenge'))}</span>
-            <div class='content'>${escapeHtml(userQuery)}</div>
-        </div>
-        
-        ${chartImage ? `
-        <div class="chart-section">
-            <span class="label">${escapeHtml(trVerdict('dimensions_title'))}</span>
-            <img src="${chartImage}" alt="Insight Chart" class="chart-image" style="max-width: 100%; height: auto; display: block; margin: 15px auto;" />
-            ${state.verdictData ? `
-            <div class="dimension-legend-pdf">
-                ${SynapseEngine.DIMENSIONS.map(d => `<div class="legend-item-pdf"><strong>${escapeHtml(trVerdict('dim_' + d))} ${state.verdictData.dimensions[d].score}:</strong> ${escapeHtml(state.verdictData.dimensions[d].reason)}</div>`).join('')}
-                <div class="legend-item-pdf"><strong>${escapeHtml(trVerdict('consensusLabel'))}:</strong> ${state.verdictData.agreement}%</div>
-            </div>` : ''}
-        </div>
-        ` : ''}
-        
-        <div class='section'>
-            <span class='label'>${escapeHtml(trVerdict('pdf_jury'))}</span>
-            ${debateMessages.length > 0 ? debateMessages.map(msg => `
-                <div class="debate-message-pdf">
-                    <div class="debate-speaker-pdf">${escapeHtml(msg.speaker)}</div>
-                    <div class="content">${escapeHtml(msg.text)}</div>
-                </div>
-            `).join('') : `<div class="content">${escapeHtml(trVerdict('pdf_no_jury'))}</div>`}
-        </div>
-        
-        <div class='verdict-box'>
-            <span class='label'>${escapeHtml(trVerdict('pdf_verdict'))}</span>
-            <div class='verdict-text-pdf'>${escapeHtml(finalVerdict)}</div>
-        </div>
-        <p style="font-size: 9pt; color: #666; text-align: center; margin-top: 20px;">${escapeHtml(trVerdict('disclaimer_ai'))}</p>
-    </div>
-    
-    <footer>
-        <div style="margin-bottom: 10px; font-family: 'Courier New', monospace; font-size: 9pt; color: #666;">
-            ${escapeHtml(trVerdict('era_label'))}: ${currentEra}
-        </div>
-        <div>© ${new Date().getFullYear()} ${escapeHtml(tr('footer_credit'))} <a href="${escapeHtml(CONFIG.CREDIT.url)}" target="_blank" rel="noopener noreferrer" style="color: #666; text-decoration: none;">${escapeHtml(CONFIG.CREDIT.name)}</a> | SYNAPSE COUNCIL</div>
-    </footer>
-</body>
-</html>
-        `);
-        
+        printWindow.document.write(html);
         printWindow.document.close();
-        
+
         // Print once the document has rendered and the logo has loaded (or failed to).
         const print = () => setTimeout(() => printWindow.print(), 500);
         const waitForLogoAndPrint = () => {
-            const logoImg = printWindow.document.querySelector('.pdf-logo');
+            const logoImg = printWindow.document.querySelector('.masthead img');
             if (!logoImg || logoImg.complete) print();
             else logoImg.onload = logoImg.onerror = print;
         };
-        
+
         // Exactly one of the two, or the dialog can open twice.
         if (printWindow.document.readyState === 'loading') {
             printWindow.document.addEventListener('DOMContentLoaded', waitForLogoAndPrint, { once: true });
         } else {
             waitForLogoAndPrint();
         }
-        
     } catch (error) {
         showNotice(tr('notice_print_failed'));
     }
 }
+
+if (typeof module !== 'undefined') module.exports = { buildReportHtml };

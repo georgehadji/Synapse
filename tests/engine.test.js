@@ -1828,5 +1828,44 @@ testAsync('errorMessage (G): in the run language passed, not the page language',
     assert.equal(get('errorMessage')(e), get('errorMessage')(e, 'EN'), 'the page language is the default');
 });
 
+test('planCritiqueRelay: room for the whole answer to be rewritten, within the floor and the ceiling', () => {
+    const { planCritique, planCritiqueRelay } = require('../engine.js');
+    assert.equal(planCritiqueRelay('short', 'EN'), planCritique('EN').maxTokens, 'never below the plan');
+    assert.equal(planCritiqueRelay('x'.repeat(9000), 'EN'), 4000);
+    assert.equal(planCritiqueRelay('x'.repeat(9000), 'GR'), 5500, 'Greek takes more tokens a character');
+    assert.equal(planCritiqueRelay('x'.repeat(100000), 'GR'), 16000, 'and never above what a model can send');
+    assert.equal(planCritiqueRelay(undefined, 'EN'), planCritique('EN').maxTokens);
+});
+
+// ---------- pdf.js: the report (change 80) ----------
+
+test('buildReportHtml: every model or user string is escaped; verdict, dimensions and sources are laid out', () => {
+    const vm = require('node:vm');
+    const fs = require('node:fs');
+    const escapeHtml = vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8').match(/function escapeHtml[\s\S]*?\n}\n/)[0] + '; escapeHtml');
+    const { buildReportHtml } = require('../pdf.js');
+    const x = '<script>alert(1)</script> $& "q"';
+    const verdict = { recommendation: x, reasoning: 'r', strongest_for: { thinker: 'A', point: 'p' }, strongest_against: { thinker: 'B', point: 'q' },
+        disagreement: 'd', next_step: 'n', would_change: 'w', agreement: 85, safety_note: '' };
+    const base = { lang: 'GR', title: x, question: x, date: 'today', sessionId: 'SYN-1', era: '', logoUrl: 'logo.svg', year: 2026,
+        labels: { safety: 's', recommendation: 'Rec', reasoning: 'Why', strongest_for: 'For', strongest_against: 'Against', disagreement: 'Split', next_step: 'Next',
+            would_change: 'Change', era: 'Era', dimensions: 'Dims', agreement: 'Agree', jury: 'Jury', noJury: 'none', fallback: 'fb' },
+        verdict, fallbackText: x, dimensions: [{ name: 'Logic', score: 70, reason: x }], agreement: 85, jury: [{ speaker: x, text: x }], notes: [x],
+        sources: [{ id: 'S1', title: x, url: 'https://a.example/?q=1&b=2' }], evidence: { title: 'Sources', lines: [x] },
+        credit: { text: 'c', name: 'n', url: 'https://c.example' }, disclaimer: x };
+    const html = buildReportHtml(base, escapeHtml);
+    assert.ok(!html.includes('<script>'), 'no markup from a string');
+    assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt; $&amp; &quot;q&quot;'));
+    assert.match(html, /<html lang="el">/);
+    assert.match(html, /<a href="https:\/\/a\.example\/\?q=1&amp;b=2">/);
+    assert.match(html, /class="dim-fill" style="width:70%"/);
+    assert.match(html, /class="dim-fill" style="width:85%"/);
+    assert.equal((html.match(/<h1>/g) || []).length, 1);
+    const odd = buildReportHtml({ ...base, verdict: { ...verdict, agreement: 'x' } }, escapeHtml);
+    assert.match(odd, /style="width:0%"/, 'a non-number never reaches the style');
+    const fb = buildReportHtml({ ...base, verdict: null, dimensions: [] }, escapeHtml);
+    assert.ok(!fb.includes('class="recommendation"') && fb.includes('class="raw"') && !fb.includes('Dims'));
+});
+
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');
