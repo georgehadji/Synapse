@@ -330,11 +330,11 @@ function initDebatePhase() {
         showPhase('selection');
         restoreSelectionView();
     });
-    // The brainstorm and Delphi phases' "Change council" do the same.
-    for (const id of ['brainstorm-back', 'delphi-back']) document.getElementById(id).addEventListener('click', () => elements.debateBack.click());
+    // The brainstorm phase's "Change council" does the same.
+    for (const id of ['brainstorm-back']) document.getElementById(id).addEventListener('click', () => elements.debateBack.click());
     // Critique and Refine have no council (changes/44_premium-tier, 47_self-refine): their back button
     // returns to the question.
-    for (const id of ['critique-back', 'refine-back']) document.getElementById(id).addEventListener('click', () => {
+    for (const id of ['critique-back', 'refine-back', 'delphi-back']) document.getElementById(id).addEventListener('click', () => {
         if (state.run.status === 'debating' && !confirm(tr(leaveRunText()))) return;
         cancelRun();
         showPhase('question');

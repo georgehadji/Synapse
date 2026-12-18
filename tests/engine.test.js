@@ -1860,6 +1860,18 @@ test('markdownToHtml: formats common markdown and escapes everything else (chang
     assert.ok(md('- a\n  - nested\n- b').includes('<li>a<ul><li>nested</li></ul></li><li>b</li>'));
 });
 
+test('config: Pythia panel and judge per tier (change 82): three labs, ids in the OpenRouter list', () => {
+    const ids = CONFIG.PROVIDERS.openrouter.models;
+    for (const tier of ['standard', 'premium']) {
+        const { panel, judge } = CONFIG.TIERS[tier].pythia;
+        assert.equal(panel.length, 3);
+        assert.equal(new Set(panel.map(s => s.model.split('/')[0])).size, 3, tier + ': one lab a seat');
+        for (const id of [...panel.map(s => s.model), judge]) assert.ok(ids.includes(id), id);
+        assert.ok(panel.every(s => s.name));
+    }
+    assert.notEqual(CONFIG.TIERS.standard.pythia.judge, CONFIG.TIERS.premium.pythia.judge);
+});
+
 // ---------- pdf.js: the report (change 80) ----------
 
 test('buildReportHtml: every model or user string is escaped; verdict, dimensions and sources are laid out', () => {

@@ -16,9 +16,8 @@ async function startDelphi() {
     const signal = run.controller.signal;
     const lang = currentLang;
     const plan = SynapseEngine.planDelphi();
-    const panel = state.selectedThinkers.map((thinker, i) => ({
-        thinker, letter: SynapseEngine.DELPHI_LETTERS[i], model: thinkerModel(thinker), color: thinkerColor(thinker),
-    }));
+    const colors = ['var(--critique-first)', 'var(--critique-second)', 'var(--accent)'];
+    const panel = pythiaPanel().map((seat, i) => ({ ...seat, letter: SynapseEngine.DELPHI_LETTERS[i], color: colors[i] }));
     const d = state.delphi = { rounds: [], dissent: null, result: null, converged: false, lang };
     const status = document.getElementById('delphi-status');
     clearDelphiPhase();
@@ -88,7 +87,7 @@ async function delphiRound(n, members, prev, d, signal, status) {
     }));
     signal.throwIfAborted();
     const estimates = settled.filter(Boolean);
-    const missing = members.filter((m, i) => !settled[i]).map(m => m.thinker.name); // named in the round's note, as Decide does
+    const missing = members.filter((m, i) => !settled[i]).map(m => m.name); // named in the round's note, as Decide does
     return { n, estimates, missing, firstError, stats: null, summary: null, converged: false };
 }
 
@@ -105,7 +104,7 @@ async function summariseRound(round, first, signal, status, lang) {
             round.summary = await refineCall({
                 messages: SynapseEngine.buildDelphiSummaryMessages({ question: state.question, estimates: round.estimates, lang }),
                 temperature: 0.2, schema: { name: 'delphi_summary', schema: SynapseEngine.DELPHI_SUMMARY_SCHEMA }, parse: SynapseEngine.parseDelphiSummary,
-            }, { seat: { model: judgeModel() }, lang }, signal);
+            }, { seat: { model: pythiaJudge() }, lang }, signal);
         } catch (error) {
             if (error.name === 'AbortError' || signal.aborted) throw error;
             round.summary = null;
@@ -121,7 +120,7 @@ async function summariseRound(round, first, signal, status, lang) {
 async function delphiDissent(d, signal, status) {
     const last = d.rounds.at(-1);
     if (!last.outlier) return null;
-    status.textContent = tr('status_delphi_dissent', d.lang).replace('{name}', last.outlier.member.thinker.name);
+    status.textContent = tr('status_delphi_dissent', d.lang).replace('{name}', last.outlier.member.name);
     try {
         const dissent = await refineCall({
             messages: SynapseEngine.buildDelphiDissentMessages({ question: state.question, own: last.outlier, centre: SynapseEngine.delphiCentre(last).centre, lang: d.lang }),
@@ -139,7 +138,7 @@ async function delphiResult(d, signal) {
     const result = await refineCall({
         messages: SynapseEngine.buildDelphiResultMessages({ question: state.question, rounds: d.rounds, converged: d.converged, dissent: d.dissent, lang: d.lang }),
         temperature: 0.3, schema: { name: 'delphi_result', schema: SynapseEngine.DELPHI_RESULT_SCHEMA }, parse: SynapseEngine.parseDelphiResult,
-    }, { seat: { model: judgeModel() }, lang: d.lang }, signal);
+    }, { seat: { model: pythiaJudge() }, lang: d.lang }, signal);
     if (!result) throw new Error(tr('error_delphi_result', d.lang));
     return result;
 }
@@ -152,7 +151,7 @@ function clearDelphiPhase() {
 
 // A card headed by the thinker and the model it spoke through.
 function delphiCard(member, className = '', tag = 'div') {
-    return critiqueTurn({ name: `${member.thinker.name} · ${member.model.split('/').pop()}`, color: member.color }, className, tag);
+    return critiqueTurn({ name: member.label, color: member.color }, className, tag);
 }
 
 // "Median 42 · middle half 30 to 55", or the model's centre and spread in words.
@@ -252,7 +251,6 @@ function renderDelphiResult(d) {
 
 // Starts a run from the selection phase, like Brainstorm.
 function triggerDelphiStart() {
-    setConvening(false);
     document.getElementById('delphi-question').textContent = state.question;
     showPhase('delphi');
     setTimeout(() => window.scrollTo({ top: 0, behavior: scrollBehavior() }), 100);

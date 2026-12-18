@@ -951,9 +951,9 @@ function applyTier() {
 }
 
 // The modes the question phase starts directly, with paid requests and no council to pick first.
-const PAID_AT_ONCE = ['critique', 'refine'];
+const PAID_AT_ONCE = ['critique', 'refine', 'delphi'];
 
-// What each mode starts: the selection phase starts Decide, Brainstorm and Delphi, the question phase Critique and Refine.
+// What each mode starts: the selection phase starts Decide and Brainstorm, the question phase Critique, Refine and Pythia.
 const RUNS = { debate: triggerDebateStart, brainstorm: triggerBrainstormStart, critique: triggerCritiqueStart, refine: triggerRefineStart, delphi: triggerDelphiStart };
 
 // Modes that need more than one LLM (changes/65_modes-by-llms); the others run on one.

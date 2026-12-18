@@ -42,6 +42,19 @@ function judgeModel(provider = getProvider()) {
     return getTier(provider) === 'premium' ? CONFIG.TIERS.premium.judge : getModel(provider);
 }
 
+// Pythia's fixed panel (changes/82_pythia-fixed-panel): three seats { model, name, label }. On OpenRouter the tier's
+// models, one lab a seat; elsewhere three seats on the Model from Settings.
+function pythiaPanel(provider = getProvider()) {
+    if (provider === 'openrouter') return CONFIG.TIERS[getTier(provider)].pythia.panel.map(s => ({ ...s, label: s.name }));
+    const model = getModel(provider);
+    return ['A', 'B', 'C'].map(letter => ({ model, name: `Panelist ${letter}`, label: `Panelist ${letter} · ${model}` }));
+}
+
+// The model that summarises a round and writes Pythia's result: the tier's on OpenRouter, else judgeModel().
+function pythiaJudge(provider = getProvider()) {
+    return provider === 'openrouter' ? CONFIG.TIERS[getTier(provider)].pythia.judge : judgeModel(provider);
+}
+
 // A Decide stage's model ('judge', 'verdict' or 'dialogue'): on OpenRouter the tier's own, else
 // judgeModel() (changes/73_decide-judge).
 function decideModel(stage, provider = getProvider()) {
