@@ -2033,7 +2033,7 @@ body {
 }
 
 /* logo.svg is an <img>, so it cannot read --accent: in dark, invert its near-black ink to near-white */
-:root[data-theme="dark"] :is(.logo-img, .about-logo-img) {
+:root[data-theme="dark"] :is(.logo-img, .about-logo-img, .question-logo) {
     filter: invert(1);
 }
 
@@ -2050,7 +2050,7 @@ body {
         display: none;
     }
 
-    :root:not([data-theme="light"]) :is(.logo-img, .about-logo-img) {
+    :root:not([data-theme="light"]) :is(.logo-img, .about-logo-img, .question-logo) {
         filter: invert(1);
     }
 }
@@ -2241,6 +2241,14 @@ body:has(dialog[open]) {
 .about-logo-img {
     height: 2rem;
     width: auto;
+}
+
+/* The logo over the question's composer (change 76); dark mode inverts it with the others */
+.question-logo {
+    display: block;
+    height: 2.5rem;
+    width: auto;
+    margin: 0 auto var(--space-5);
 }
 
 .about-title {
@@ -2969,7 +2977,7 @@ h1, h2, h3, h4 {
         color-scheme: light;
     }
 
-    :is(.logo-img, .about-logo-img) {
+    :is(.logo-img, .about-logo-img, .question-logo) {
         filter: none;
     }
 
