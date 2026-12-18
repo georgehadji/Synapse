@@ -61,6 +61,13 @@ const translations = {
         // Refine mode (changes/47_self-refine)
         mode_refine: "Refine",
         mode_delphi: "Pythia",
+        // The mode menu (changes/72_mode-menu): the button's hidden lead-in and one line per mode
+        mode_menu_label: "Mode:",
+        mode_desc_debate: "Each thinker proposes an answer, they score each other, a verdict follows.",
+        mode_desc_brainstorm: "The council proposes ideas, grouped and scored into a map.",
+        mode_desc_critique: "One model answers, another reviews and improves it, in turns.",
+        mode_desc_refine: "One model answers, grades its own answer and revises it.",
+        mode_desc_delphi: "The council estimates a number over rounds until it agrees.",
         questionLabel_delphi: "What should the panel estimate?",
         placeholder_delphi: "What should the panel estimate or forecast?",
         delphi_title: "Pythia",
@@ -341,6 +348,13 @@ const translations = {
         // Refine mode (changes/47_self-refine)
         mode_refine: "Βελτίωση",
         mode_delphi: "Πυθία",
+        // The mode menu (changes/72_mode-menu): the button's hidden lead-in and one line per mode
+        mode_menu_label: "Λειτουργία:",
+        mode_desc_debate: "Κάθε στοχαστής προτείνει, βαθμολογούν ο ένας τον άλλον, ακολουθεί ετυμηγορία.",
+        mode_desc_brainstorm: "Το συμβούλιο προτείνει ιδέες, ομαδοποιημένες και βαθμολογημένες σε χάρτη.",
+        mode_desc_critique: "Ένα μοντέλο απαντά, ένα άλλο το ελέγχει και το βελτιώνει, εναλλάξ.",
+        mode_desc_refine: "Ένα μοντέλο απαντά, βαθμολογεί την απάντησή του και τη διορθώνει.",
+        mode_desc_delphi: "Το συμβούλιο εκτιμά έναν αριθμό σε γύρους, μέχρι να συμφωνήσει.",
         questionLabel_delphi: "Τι να εκτιμήσει η ομάδα;",
         placeholder_delphi: "Τι να εκτιμήσει ή να προβλέψει η ομάδα;",
         delphi_title: "Πυθία",

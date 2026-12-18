@@ -371,6 +371,23 @@ function initQuestionPhase() {
         radio.addEventListener('change', () => applyMode(radio.value));
     });
 
+    // The mode menu (changes/72_mode-menu): open, focus is on the chosen mode, so the arrow keys move between
+    // modes (each one applied as it is reached); a click or tap, Enter or Space chooses and closes it, and
+    // the question takes the focus. Arrow keys also fire a click on the radio, so only a pointer's click closes.
+    const modeMenu = document.getElementById('mode-menu');
+    let byPointer = false;
+    modeMenu.addEventListener('pointerdown', () => { byPointer = true; });
+    modeMenu.addEventListener('toggle', (e) => {
+        byPointer = false;
+        if (e.newState === 'open') modeMenu.querySelector('input[name="mode"]:checked')?.focus();
+    });
+    const chooseMode = () => { modeMenu.hidePopover(); elements.questionInput.focus(); };
+    modeMenu.addEventListener('click', (e) => { if (byPointer && e.target.matches('input[name="mode"]')) chooseMode(); });
+    modeMenu.addEventListener('keydown', (e) => {
+        byPointer = false;
+        if ((e.key === 'Enter' || e.key === ' ') && e.target.matches('input[name="mode"]')) { e.preventDefault(); e.target.checked = true; applyMode(e.target.value); chooseMode(); }
+    });
+
     document.getElementById('premium-toggle').addEventListener('click', () => {
         localStorage.setItem(CONFIG.STORAGE.tier, getTier() === 'premium' ? 'standard' : 'premium');
         applyTier();
@@ -862,7 +879,7 @@ function shownModes() {
     return Object.keys(RUNS).filter(mode => (MODE_MIN_LLMS[mode] || 1) <= llms);
 }
 
-// Hides the mode buttons the key cannot run. A hidden chosen mode gives way to the first shown one, but only
+// Hides the modes the key cannot run in the mode menu. A hidden chosen mode gives way to the first shown one, but only
 // on the question screen: the council screen or a run keeps the mode the user chose (change 67).
 // Called by updateApiKeyStatus() (modals.js: at start, on a provider switch, a saved or cleared key) and by
 // showPhase('question').
@@ -872,7 +889,7 @@ function applyModes() {
     if (!shown.includes(state.mode) && elements.questionPhase.classList.contains('active')) applyMode(shown[0]);
 }
 
-// The mode switch on the question phase: label and placeholder follow it, and Critique and Refine,
+// The mode menu on the question phase: the mode button, label and placeholder follow it, and Critique and Refine,
 // which have no council, name their own start on the submit button.
 function applyMode(mode) {
     state.mode = Object.hasOwn(RUNS, mode) ? mode : 'debate';
@@ -882,6 +899,7 @@ function applyMode(mode) {
     elements.questionSubmit.setAttribute('data-i18n-aria', PAID_AT_ONCE.includes(state.mode) ? 'questionSubmit_' + state.mode : 'questionSubmit');
     document.querySelector('.composer-hint').setAttribute('data-i18n', PAID_AT_ONCE.includes(state.mode) ? 'composer_hint_button' : 'composer_hint');
     document.querySelectorAll('input[name="mode"]').forEach(r => { r.checked = r.value === state.mode; });
+    document.getElementById('mode-button-text').setAttribute('data-i18n', state.mode === 'debate' ? 'mode_decide' : 'mode_' + state.mode);
     setLanguage(currentLang);
 }
 

@@ -1365,7 +1365,7 @@ test('getTier, thinkerModel, judgeModel: Premium on OpenRouter only', () => {
 
     test('Delphi mode is wired: button, phase, script after refine.js, RUNS, reset, Back and New Inquiry, both languages', () => {
         const html = readFile('index.html');
-        assert.match(html, /value="delphi"><span data-i18n="mode_delphi">/);
+        assert.match(html, /value="delphi"><span class="mode-option-name" data-i18n="mode_delphi">/);
         assert.match(html, /<section id="delphi-phase" class="phase">/);
         assert.ok(html.indexOf('src="refine.js"') < html.indexOf('src="delphi.js"') && html.indexOf('src="delphi.js"') < html.indexOf('src="app.js"'));
         const app = readFile('app.js');
@@ -1374,7 +1374,6 @@ test('getTier, thinkerModel, judgeModel: Premium on OpenRouter only', () => {
         const debate = readFile('debate.js');
         assert.match(debate, /'delphi-back'/);
         assert.match(debate, /#delphi-new-inquiry/);
-        assert.match(readFile('style.css'), /\.mode-options \{[^}]*flex-wrap: wrap;/, 'five modes wrap on a phone');
         const keys = [...readFile('delphi.js').matchAll(/tr\('([a-z_]+)'/g)].map(m => m[1])
             .concat(['mode_delphi', 'questionLabel_delphi', 'placeholder_delphi', 'delphi_title', 'delphi_rounds_title', 'confirm_leave_delphi',
                 'delphi_confidence_high', 'delphi_confidence_medium', 'delphi_confidence_low', 'delphi_revised', 'delphi_maintained',
@@ -1501,7 +1500,7 @@ test('getTier, thinkerModel, judgeModel: Premium on OpenRouter only', () => {
         }
         const html = readFile('index.html');
         for (const gone of ['pause-debate', 'deeper-debate-input', 'debate it to a verdict']) assert.ok(!html.includes(gone), gone);
-        assert.match(html, /value="debate" checked><span data-i18n="mode_decide">/);
+        assert.match(html, /value="debate" checked><span class="mode-option-name" data-i18n="mode_decide">/);
         const keys = [...debate.matchAll(/\b(?:tr|t)\('([a-z_]+)'/g)].map(m => m[1]).filter(k => !k.endsWith('_')) // 'jury_label_' + label: below
             .concat(['status_debating', 'status_complete', 'pdf_jury', 'pdf_no_jury', 'confirm_leave_debate',
                 ...E.JURY_LABELS.map(l => 'jury_label_' + l)]);
@@ -1653,6 +1652,30 @@ test('resetApp (M): clears the pending chart so a late Chart.js load draws nothi
     const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
     const reset = src.slice(src.indexOf('function resetApp'), src.indexOf('\n}\n', src.indexOf('function resetApp')));
     assert.match(reset, /chartFor = null/);
+});
+
+// ---------- change 72: the modes are chosen from a menu in the composer ----------
+test('the mode menu: a button in the composer opens a popover holding the five modes, each with its line', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const html = read('index.html');
+    const composer = html.slice(html.indexOf('<div class="composer">'), html.indexOf('</div>', html.indexOf('<div class="composer">')));
+    assert.match(composer, /<button id="mode-button" class="mode-button" type="button" popovertarget="mode-menu">/);
+    const menu = html.slice(html.indexOf('<div id="mode-menu" class="mode-menu" popover>'), html.indexOf('</fieldset>'));
+    assert.match(menu, /<fieldset class="mode-switch" data-i18n-aria="mode_label">/);
+    for (const mode of ['debate', 'brainstorm', 'critique', 'refine', 'delphi']) {
+        assert.match(menu, new RegExp(`value="${mode}"[^>]*>.*data-i18n="mode_desc_${mode}"`), mode);
+    }
+    const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
+    for (const lang of ['EN', 'GR']) {
+        for (const key of ['mode_menu_label', ...['debate', 'brainstorm', 'critique', 'refine', 'delphi'].map(m => 'mode_desc_' + m)]) {
+            assert.ok(translations[lang][key], lang + ' ' + key);
+        }
+    }
+    const css = read('style.css');
+    assert.ok(!/\.mode-options\b/.test(css) && !/mode-options/.test(html), 'the tab row is gone');
+    assert.match(css, /@media \(width <= 480px\) \{\s*\.composer > \.question-input \{\s*grid-column: 1 \/ -1;/, 'on a phone the question has its own row');
+    assert.match(css, /\.mode-option\[hidden\] \{\s*display: none;/, 'applyModes() can hide a mode');
+    assert.match(read('app.js'), /getElementById\('mode-button-text'\)\.setAttribute\('data-i18n'/);
 });
 
 // test() does not await, so this async check reports itself and fails the run through process.exitCode.

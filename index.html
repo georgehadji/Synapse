@@ -79,21 +79,12 @@
             <!-- Phase 1: Question Input -->
             <section id="question-phase" class="phase active">
                 <div class="question-container">
-                    <!-- Mode switch: what the council does with the question (app.js applyMode, RUNS) -->
-                    <fieldset class="mode-switch" data-i18n-aria="mode_label">
-                        <span class="mode-options">
-                            <label class="mode-option"><input type="radio" name="mode" value="debate" checked><span data-i18n="mode_decide"></span></label>
-                            <label class="mode-option"><input type="radio" name="mode" value="brainstorm"><span data-i18n="mode_brainstorm"></span></label>
-                            <label class="mode-option"><input type="radio" name="mode" value="critique"><span data-i18n="mode_critique"></span></label>
-                            <label class="mode-option"><input type="radio" name="mode" value="refine"><span data-i18n="mode_refine"></span></label>
-                            <label class="mode-option"><input type="radio" name="mode" value="delphi"><span data-i18n="mode_delphi"></span></label>
-                        </span>
-                    </fieldset>
                     <label for="question-input" id="question-label" class="input-label visually-hidden" data-i18n="questionLabel" tabindex="-1"></label><!-- the box's name and a focus target, not shown (changes/57_hide-question-label) -->
                     <!-- The composer, shaped like Grok's (changes/54_grok-composer): one row that grows with the
-                         question; on the left how it runs (Premium, OpenRouter only: app.js applyTier), on the right
-                         the round send button, named by app.js applyMode -->
+                         question (two on a phone, change 72); on the left the mode and how it runs (Premium, OpenRouter
+                         only: app.js applyTier), on the right the round send button, named by app.js applyMode -->
                     <div class="composer">
+                        <button id="mode-button" class="mode-button" type="button" popovertarget="mode-menu"><span class="visually-hidden" data-i18n="mode_menu_label"></span><span id="mode-button-text" data-i18n="mode_decide"></span><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                         <button id="premium-toggle" class="premium-toggle" type="button" aria-pressed="false" aria-describedby="premium-note" data-i18n="premium_label" hidden></button>
                         <textarea 
                             id="question-input" 
@@ -104,6 +95,17 @@
                         <button id="question-submit" class="composer-send" type="button" data-i18n-aria="questionSubmit">
                             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         </button>
+                    </div>
+                    <!-- The mode menu (changes/72_mode-menu): what the council does with the question, opened by the mode
+                         button in the composer (app.js applyMode, RUNS); applyModes() hides the modes the key cannot run -->
+                    <div id="mode-menu" class="mode-menu" popover>
+                        <fieldset class="mode-switch" data-i18n-aria="mode_label">
+                            <label class="mode-option"><input type="radio" name="mode" value="debate" checked><span class="mode-option-name" data-i18n="mode_decide"></span><span class="mode-option-desc" data-i18n="mode_desc_debate"></span></label>
+                            <label class="mode-option"><input type="radio" name="mode" value="brainstorm"><span class="mode-option-name" data-i18n="mode_brainstorm"></span><span class="mode-option-desc" data-i18n="mode_desc_brainstorm"></span></label>
+                            <label class="mode-option"><input type="radio" name="mode" value="critique"><span class="mode-option-name" data-i18n="mode_critique"></span><span class="mode-option-desc" data-i18n="mode_desc_critique"></span></label>
+                            <label class="mode-option"><input type="radio" name="mode" value="refine"><span class="mode-option-name" data-i18n="mode_refine"></span><span class="mode-option-desc" data-i18n="mode_desc_refine"></span></label>
+                            <label class="mode-option"><input type="radio" name="mode" value="delphi"><span class="mode-option-name" data-i18n="mode_delphi"></span><span class="mode-option-desc" data-i18n="mode_desc_delphi"></span></label>
+                        </fieldset>
                     </div>
                     <p class="composer-hint" data-i18n="composer_hint"></p>
                     <p id="premium-note" class="premium-note" data-i18n="premium_note" hidden></p>
