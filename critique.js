@@ -20,6 +20,7 @@ async function startCritique(pair) {
     const status = document.getElementById('critique-status');
     clearCritiquePhase();
     renderCritiquePair(c);
+    pendingFinal('critique-result', c.lang);
 
     const started = Date.now();
     const durations = [];
@@ -48,6 +49,7 @@ async function startCritique(pair) {
         if (error.name === 'AbortError' || signal.aborted) return;
         run.status = 'error';
         status.textContent = '';
+        endRun('critique-result', 'critique-rounds', c.lang);
         document.getElementById('critique-result').before(errorBox(error, c.lang));
         // An answer already written stands (change 48): the error above, the last answer below.
         if (!c.steps.some(s => s.answer)) document.getElementById('critique-actions').hidden = false;
@@ -67,7 +69,7 @@ async function critiqueStep(c, signal, status) {
     const n = steps.length;
     const seat = n % 2 === 0 ? proposer : critic;
     const previous = steps.filter(s => s.answer).at(-1);
-    status.textContent = tr(n ? 'status_reviewing' : 'status_answering', lang).replace('{name}', seat.name).replace('{n}', n + 1);
+    setRunStatus(status, tr(n ? 'status_reviewing' : 'status_answering', lang).replace('{name}', seat.name).replace('{n}', n + 1), lang);
     const messages = n
         ? SynapseEngine.buildCritiqueRelayMessages({ question: state.question, answer: previous.answer, lang })
         : SynapseEngine.buildCritiqueAnswerMessages({ question: state.question, lang });
@@ -114,6 +116,7 @@ function critiqueTurn(seat, className = '', tag = 'div') {
 function renderCritiqueStep(step, c) {
     const item = el('li', 'critique-round');
     item.appendChild(el('h4', 'critique-round-title', `${tr('step_label', c.lang)} ${c.steps.length}`));
+    item.lastChild.append(' ', draftTag(c.lang));
     const turn = critiqueTurn(step.seat);
     if (step.done) {
         turn.appendChild(el('p', 'critique-note', tr('no_changes_note', c.lang)));
@@ -152,6 +155,7 @@ function critiqueLabels(c) {
 
 // The last answer, who wrote it, and why the relay stopped.
 function renderCritiqueResult(c) {
+    endRun('critique-result', 'critique-rounds', c.lang);
     const labels = critiqueLabels(c);
     const box = document.getElementById('critique-result');
     const bar = el('div', 'verdict-header-actions');

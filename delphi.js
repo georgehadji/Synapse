@@ -20,6 +20,7 @@ async function startDelphi() {
     const d = state.delphi = { rounds: [], dissent: null, result: null, converged: false, lang };
     const status = document.getElementById('delphi-status');
     clearDelphiPhase();
+    pendingFinal('delphi-result', lang);
 
     try {
         for (let n = 1; n <= plan.maxRounds; n++) {
@@ -40,7 +41,7 @@ async function startDelphi() {
         d.converged = d.rounds.at(-1).converged;
         if (!d.converged) d.dissent = await delphiDissent(d, signal, status);
         run.status = 'judging';
-        status.textContent = tr('status_delphi_result', lang);
+        setRunStatus(status, tr('status_delphi_result', lang), lang);
         d.result = await delphiResult(d, signal);
         status.textContent = '';
         renderDelphiResult(d);
@@ -49,6 +50,7 @@ async function startDelphi() {
         if (error.name === 'AbortError' || signal.aborted) return;
         run.status = 'error';
         status.textContent = '';
+        endRun('delphi-result', 'delphi-rounds', lang);
         document.getElementById('delphi-result').before(errorBox(error, lang));
         document.getElementById('delphi-actions').hidden = false;
     }
@@ -59,7 +61,7 @@ async function startDelphi() {
 async function delphiRound(n, members, prev, d, signal, status) {
     const { lang } = d;
     let answered = 0;
-    const say = () => { status.textContent = tr('status_delphi_round', lang).replace('{n}', n).replace('{done}', answered).replace('{total}', members.length); };
+    const say = () => { setRunStatus(status, tr('status_delphi_round', lang).replace('{n}', n).replace('{done}', answered).replace('{total}', members.length), lang); };
     say();
     let firstError = null;
     const settled = await Promise.all(members.map(async member => {
@@ -97,7 +99,7 @@ async function summariseRound(round, first, signal, status, lang) {
     if (round.stats) {
         round.outlier = SynapseEngine.delphiOutlier(round.estimates, round.stats.median);
     } else {
-        status.textContent = tr('status_delphi_summary', lang);
+        setRunStatus(status, tr('status_delphi_summary', lang), lang);
         try {
             round.summary = await refineCall({
                 messages: SynapseEngine.buildDelphiSummaryMessages({ question: state.question, estimates: round.estimates, lang }),
@@ -118,7 +120,7 @@ async function summariseRound(round, first, signal, status, lang) {
 async function delphiDissent(d, signal, status) {
     const last = d.rounds.at(-1);
     if (!last.outlier) return null;
-    status.textContent = tr('status_delphi_dissent', d.lang).replace('{name}', last.outlier.member.name);
+    setRunStatus(status, tr('status_delphi_dissent', d.lang).replace('{name}', last.outlier.member.name), d.lang);
     try {
         const dissent = await refineCall({
             messages: SynapseEngine.buildDelphiDissentMessages({ question: state.question, own: last.outlier, centre: SynapseEngine.delphiCentre(last).centre, lang: d.lang }),
@@ -166,6 +168,7 @@ function renderDelphiRound(round, d) {
     const item = el('li', 'critique-round');
     const outcome = round.n === 1 ? '' : ` · ${t(round.converged ? 'delphi_converged' : 'delphi_not_converged')}`;
     item.appendChild(el('h4', 'critique-round-title', `${t('round_label')} ${round.n}${outcome}`));
+    item.lastChild.append(' ', draftTag(d.lang));
     for (const e of round.estimates) {
         const card = delphiCard(e.member);
         card.appendChild(el('p', 'critique-answer delphi-estimate', e.label));
@@ -217,6 +220,7 @@ function delphiLabels(d) {
 
 // The panel's answer, why the run stopped, and the minority report when there is one.
 function renderDelphiResult(d) {
+    endRun('delphi-result', 'delphi-rounds', d.lang);
     const { result, dissent } = d;
     const labels = delphiLabels(d);
     const box = document.getElementById('delphi-result');

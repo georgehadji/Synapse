@@ -527,6 +527,19 @@ function copyButton(getText, lang) {
     return button;
 }
 
+// The progress banner of a multi-round run (Critique, Refine, Pythia; change 85): the status line, then the plain
+// statement that this is a draft; empty text clears it. Draft tags mark each step until the run ends (endRun), and
+// the final answer's place says it is not ready.
+function setRunStatus(node, text, lang = currentLang) {
+    node.textContent = text ? `${text} ${tr('progress_note', lang)}` : '';
+}
+function draftTag(lang) { return el('span', 'draft-tag', tr('draft_label', lang)); }
+function pendingFinal(boxId, lang) { document.getElementById(boxId).appendChild(el('p', 'final-pending', tr('final_pending', lang))); }
+function endRun(boxId, listId, lang) {
+    document.querySelectorAll(`#${boxId} .final-pending`).forEach(n => n.remove());
+    document.querySelectorAll(`#${listId} .draft-tag`).forEach(n => { n.textContent = tr('draft_done', lang); n.classList.add('is-done'); });
+}
+
 // A model's answer as formatted text (SynapseEngine.markdownToHtml escapes it all; change 81).
 function markdownBlock(text, className = '') {
     const node = document.createElement('div');

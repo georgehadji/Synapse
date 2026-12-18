@@ -1787,7 +1787,7 @@ testAsync('refineCall (B): a cut-off reply is tried once more with twice the bud
     }
 });
 testAsync('critiqueStep (B, C): a 429 is not retried again; a cut-off answer is tried once more', async () => {
-    const { ctx, get } = loadScripts(['i18n.js', 'api.js', 'critique.js'], { state: { question: 'q' } });
+    const { ctx, get } = loadScripts(['i18n.js', 'api.js', 'critique.js'], { state: { question: 'q' }, setRunStatus: (node, text) => { node.textContent = text; } });
     const status = {};
     const seat = { name: 'A', model: 'm' };
     let calls = 0;

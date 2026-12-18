@@ -25,6 +25,7 @@ async function startRefine() {
     const status = document.getElementById('refine-status');
     clearRefinePhase();
     renderRefineSeat(r);
+    pendingFinal('refine-result', r.lang);
 
     const started = Date.now();
     const durations = [];
@@ -51,6 +52,7 @@ async function startRefine() {
         if (error.name === 'AbortError' || signal.aborted) return;
         run.status = 'error';
         status.textContent = '';
+        endRun('refine-result', 'refine-rounds', r.lang);
         document.getElementById('refine-result').before(errorBox(error, r.lang));
         // Graded rounds stand (change 48): the error above, the best answer so far below.
         if (!r.rounds.length) document.getElementById('refine-actions').hidden = false;
@@ -67,7 +69,7 @@ async function startRefine() {
 async function refineRound(r, signal, status) {
     const { rounds, seat, lang } = r;
     const n = rounds.length + 1;
-    const say = (key) => { status.textContent = tr(key, lang).replace('{name}', seat.name).replace('{n}', n); };
+    const say = (key) => { setRunStatus(status, tr(key, lang).replace('{name}', seat.name).replace('{n}', n), lang); };
     const last = rounds.at(-1);
     say(last ? 'status_revising' : 'status_answering');
     const messages = last
@@ -152,6 +154,7 @@ function refineFlawList(flaws, lang) {
 function renderRefineRound(round, r) {
     const item = el('li', 'critique-round');
     item.appendChild(el('h4', 'critique-round-title', `${tr('round_label', r.lang)} ${round.round} · ${refineGrade(round, r.lang)}`));
+    item.lastChild.append(' ', draftTag(r.lang));
     const turn = critiqueTurn(r.seat);
     turn.appendChild(markdownBlock(round.answer));
     if (round.flaws.length) {
@@ -183,6 +186,7 @@ function refineLabels(r, best) {
 
 // The best round's answer and grade, why the run stopped, and, short of the target, its open flaws.
 function renderRefineResult(r) {
+    endRun('refine-result', 'refine-rounds', r.lang);
     const best = SynapseEngine.bestRound(r.rounds);
     const labels = refineLabels(r, best);
     const box = document.getElementById('refine-result');
