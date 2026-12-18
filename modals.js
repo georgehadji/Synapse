@@ -29,6 +29,14 @@ function initSettingsModal() {
     const providerInput = document.getElementById('provider-input');
     // Key and model are kept per provider (CONFIG.PROVIDERS[id].storage).
     const storage = () => CONFIG.PROVIDERS[getProvider()].storage;
+    const runInProgress = () => state.run.status === 'debating' || state.run.status === 'judging';
+
+    function refuseProviderChange() {
+        if (!runInProgress()) return false;
+        if (providerInput) providerInput.value = getProvider();
+        showNotice(tr('notice_provider_during_run'));
+        return true;
+    }
     
     // Update API key status indicator
     function updateApiKeyStatus() {
@@ -138,6 +146,7 @@ function initSettingsModal() {
 
     // Switches the stored provider and reloads its fields. Returns false if it could not be saved.
     function setProvider(id) {
+        if (id !== getProvider() && refuseProviderChange()) return false;
         try {
             if (id === 'openai') localStorage.removeItem(CONFIG.STORAGE.provider);
             else localStorage.setItem(CONFIG.STORAGE.provider, id);
@@ -156,6 +165,7 @@ function initSettingsModal() {
     // typed but not yet saved stays in the field, to be saved for the new provider.
     if (providerInput) {
         providerInput.addEventListener('change', () => {
+            if (refuseProviderChange()) return;
             saveModel();
             saveAddress();
             const typed = apiKeyInput && apiKeyInput.getAttribute('data-has-key') !== 'true' ? apiKeyInput.value : '';
