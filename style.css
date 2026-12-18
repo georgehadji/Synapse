@@ -1559,22 +1559,6 @@ body {
     border-top: 1px solid var(--rule);
 }
 
-.idea-thinker {
-    font-size: var(--fs-sm);
-    font-weight: 600;
-    color: var(--text-secondary);
-}
-
-.idea-thinker::before {
-    content: '';
-    display: inline-block;
-    width: 0.6rem;
-    height: 0.6rem;
-    margin-inline-end: var(--space-2);
-    border-radius: 50%;
-    background: var(--thinker-color, var(--muted));
-}
-
 .idea-title {
     margin: var(--space-1) 0 var(--space-2);
     font-size: var(--fs-lg);

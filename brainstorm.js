@@ -191,7 +191,7 @@ function renderIdeas(grid, ideas, plan, lang) {
     for (const idea of ideas) {
         const card = el('article', 'idea-card');
         card.style.setProperty('--thinker-color', thinkerColor({ id: idea.thinkerId }));
-        card.append(el('div', 'idea-thinker', idea.thinker), el('h3', 'idea-title', idea.title), el('p', 'idea-text', idea.description));
+        card.append(el('h3', 'idea-title', idea.title), el('p', 'idea-text', idea.description));
         if (idea.probability < plan.rareBelow) card.prepend(el('span', 'idea-rare', tr('rare_idea', lang)));
         grid.appendChild(card);
     }
@@ -224,7 +224,7 @@ function renderIdeaMap(lang) {
         for (const r of SynapseEngine.topIdeas(SynapseEngine.rankIdeas(ideas, map.scores))) {
             const item = el('li', 'idea-top-item');
             item.style.setProperty('--thinker-color', thinkerColor({ id: r.idea.thinkerId }));
-            item.append(el('div', 'idea-thinker', r.idea.thinker), el('h4', 'idea-title', r.idea.title), el('p', 'idea-text', r.idea.description),
+            item.append(el('h4', 'idea-title', r.idea.title), el('p', 'idea-text', r.idea.description),
                 el('p', 'idea-scores', ['feasibility', 'novelty', 'impact'].map(k => `${tr('score_' + k, lang)} ${r[k]}`).join(' · ')));
             const d = map.developments[r.idea.id];
             if (d) {
@@ -243,7 +243,7 @@ function renderIdeaMap(lang) {
             const group = el('section', 'idea-theme');
             group.appendChild(el('h4', 'idea-theme-name', theme.name || labels.other));
             const items = el('ul', 'idea-theme-list');
-            for (const id of theme.ids) items.appendChild(el('li', '', `${byId[id].title} (${byId[id].thinker})`));
+            for (const id of theme.ids) items.appendChild(el('li', '', byId[id].title));
             group.appendChild(items);
             box.appendChild(group);
         }

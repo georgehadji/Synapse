@@ -717,7 +717,8 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         const map = { themes: [{ name: 'T1', ids: [a1, b1] }, { name: null, ids: [a2, c1] }],
             scores: { [a1]: s(9, 9, 9), [b1]: s(5, 5, 5) }, developments: { [a1]: { first_step: 's1', risk: 'r1', test: 't1' } }, synthesis: 'Join.' };
         const text = E.formatIdeaMapText({ ideas: pool, map }, labels);
-        assert.match(text, /^TOP\n1\. A1 \(/);
+        assert.match(text, /^TOP\n1\. A1: /);
+        assert.ok(!pool.some(i => text.includes('(' + i.thinker + ')')), 'no idea names its model');
         assert.match(text, /Step: s1/);
         assert.match(text, /\nOther\n/);
         assert.match(E.formatIdeaMapText({ ideas: pool, map: null }, labels), /^IDEAS\n- A1/);

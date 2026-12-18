@@ -916,15 +916,15 @@ function topIdeas(ranked, n = 3) {
 }
 
 // Plain text for Copy. `labels`: { top, themes, other, first_step, risk, test, synthesis, ideas }.
-// With no map (the converge request failed), lists the ideas by thinker.
+// With no map (the converge request failed), lists the ideas as proposed. No idea names its model (change 89).
 function formatIdeaMapText({ ideas, map }, labels) {
-    const line = (i) => `- ${i.title} (${i.thinker}): ${i.description}`;
+    const line = (i) => `- ${i.title}: ${i.description}`;
     if (!map) return [labels.ideas, ...ideas.map(line)].join('\n');
     const byId = Object.fromEntries(ideas.map(i => [i.id, i]));
     const top = topIdeas(rankIdeas(ideas, map.scores));
     const out = [labels.top];
     top.forEach((r, k) => {
-        out.push(`${k + 1}. ${r.idea.title} (${r.idea.thinker}): ${r.idea.description}`);
+        out.push(`${k + 1}. ${r.idea.title}: ${r.idea.description}`);
         const d = map.developments[r.idea.id];
         if (d) out.push(`   ${labels.first_step}: ${d.first_step}`, `   ${labels.risk}: ${d.risk}`, `   ${labels.test}: ${d.test}`);
     });
