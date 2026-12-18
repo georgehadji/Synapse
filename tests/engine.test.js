@@ -1592,5 +1592,20 @@ test('screen styles place things by writing direction, not by screen side', () =
     assert.equal((screen.match(/^\s*left:/gm) || []).length, 1, 'only the consensus fill, a quantity read left to right');
 });
 
+// ---------- change 69: no second retry after a rate limit or a 5xx ----------
+// test() does not await, so this async check reports itself and fails the run through process.exitCode.
+const testAsync = (name, fn) => fn().then(() => console.log('ok   ' + name), e => { console.log('FAIL ' + name + '\n     ' + e.message); process.exitCode = 1; });
+testAsync('refineCall: a rate limit or a 5xx is not retried again (openaiStream already did); a timeout is', async () => {
+    const run = async (code) => {
+        let calls = 0;
+        const ctx = { SynapseEngine: require('../engine.js'), openaiText: async () => { calls++; throw Object.assign(new Error(code), { code }); } };
+        require('node:vm').runInNewContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'refine.js'), 'utf8'), ctx);
+        const reply = await ctx.refineCall({ messages: [], parse: t => t }, { seat: { model: 'm' }, lang: 'EN' });
+        return { reply, calls };
+    };
+    for (const code of ['rate_limit', 'server']) assert.deepEqual(await run(code), { reply: null, calls: 1 }, code);
+    for (const code of ['timeout', 'network']) assert.deepEqual(await run(code), { reply: null, calls: 2 }, code);
+});
+
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');

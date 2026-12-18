@@ -106,6 +106,9 @@ async function refineCall({ messages, temperature, schema, parse }, { seat, lang
             return parse(text);
         } catch (error) {
             if (!SynapseEngine.critiqueSurvives(error)) throw error;
+            // openaiStream() has already waited and retried these once; a third and fourth try at once
+            // only meets the rate limit again (change 69)
+            if (error.code === 'rate_limit' || error.code === 'server') return null;
             if (truncated) maxTokens *= 2; // cut off: once more with room to finish
         }
     }
