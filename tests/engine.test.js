@@ -1559,5 +1559,29 @@ test('the Premium button hides when applyTier() sets hidden', () => {
     assert.match(css, /\.premium-toggle\[hidden\] \{\s+display: none;\s+\}/);
 });
 
+// ---------- change 67: fixes from the review of changes 62 to 66 ----------
+{
+    const E = require('../engine.js');
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const entry = (proposal) => ({ proposal, factuality: 5, reasoning: 5, completeness: 5, helpfulness: 5, confidence_penalty: 0, steel_man: '' });
+    test('jury letters are read at the start only: a later "a" is a word, not proposal A', () => {
+        const letters = (proposal) => E.parseJuryCritique(JSON.stringify({ scores: [entry(proposal), entry('C')], note: '' }), ['A', 'B', 'C']).scores.map(x => x.letter);
+        assert.deepEqual(letters('B (a clear plan)'), ['B', 'C']);
+        assert.deepEqual(letters('Proposal B'), ['B', 'C']);
+        assert.deepEqual(letters('b'), ['B', 'C']);
+        assert.deepEqual(letters('the best is A'), ['C'], 'no letter at the start: skipped');
+        const judge = E.parseJuryJudge(JSON.stringify({ claims: [], reliability: [{ critic: 'Critic C:', score: 6, bias: '' }] }), { proposalLetters: ['A', 'C'], criticLetters: ['A', 'C'] });
+        assert.deepEqual(Object.keys(judge.reliability), ['C']);
+    });
+    test('the mode is re-picked on the question screen only; buttons alone get a tooltip; ?api_key reapplies the modes', () => {
+        const app = read('app.js');
+        assert.match(app, /if \(!shown\.includes\(state\.mode\) && elements\.questionPhase\.classList\.contains\('active'\)\) applyMode\(shown\[0\]\);/);
+        assert.match(app, /if \(phaseName === 'question'\) applyModes\(\);/);
+        assert.match(app, /if \(el\.tagName === 'BUTTON'\) el\.title = text;/);
+        assert.match(app, /localStorage\.setItem\(slot, key\);[\s\S]{0,200}applyModes\(\);/);
+        assert.ok(!read('debate.js').includes('"No proposal from 1."'));
+    });
+}
+
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');

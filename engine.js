@@ -1615,10 +1615,11 @@ function juryScore(value, max = 10) {
     return typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(0, n)) : null;
 }
 
-// The letter a model gave ("B", "Proposal B"), if it is one of `letters`; otherwise null.
+// The letter a model gave at the start ("B", "Proposal B", "Critic C:", "B (a clear plan)"), if it is one of
+// `letters`; otherwise null. Only the start counts: a later "a" is a word, not proposal A (change 67).
 function juryLetter(value, letters) {
-    const found = String(value || '').toUpperCase().match(/\b[A-J]\b/g);
-    const letter = found ? found.at(-1) : null;
+    const found = /^\s*(?:proposal|critic)?\s*([A-J])\b/i.exec(String(value || ''));
+    const letter = found ? found[1].toUpperCase() : null;
     return letter && letters.includes(letter) ? letter : null;
 }
 

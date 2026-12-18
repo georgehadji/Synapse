@@ -148,7 +148,6 @@ function juryScoreText(n, lang) {
     return n.toLocaleString(lang === 'GR' ? 'el' : 'en', { maximumFractionDigits: 1 });
 }
 
-// "No proposal from 1.", with the first API error's text when a request failed.
 // "No scores from Marie Curie, Sun Tzu." plus the first API error, when there was one.
 function juryDropped(round, key, lang) {
     const reason = round.firstError instanceof ApiError ? ' ' + errorMessage(round.firstError) : '';

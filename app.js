@@ -36,7 +36,7 @@ function setLanguage(lang) {
     document.querySelectorAll('[data-i18n-aria]').forEach(el => {
         const text = tr(el.getAttribute('data-i18n-aria'), lang);
         el.setAttribute('aria-label', text);
-        el.title = text;
+        if (el.tagName === 'BUTTON') el.title = text; // not the mode fieldset: its name is not shown (change 67)
     });
     document.documentElement.lang = lang === 'GR' ? 'el' : 'en';
 
@@ -178,6 +178,7 @@ function cancelRun() {
 
 const elements = {
     // Phases
+    questionPhase: document.getElementById('question-phase'),
     selectionPhase: document.getElementById('selection-phase'),
     
     // Question Phase
@@ -344,6 +345,7 @@ function sleep(ms, signal) {
 function showPhase(phaseName) {
     const byKeyboard = document.activeElement?.matches(':focus-visible');
     document.querySelectorAll('.phase').forEach(p => p.classList.toggle('active', p.id === `${phaseName}-phase`));
+    if (phaseName === 'question') applyModes(); // a mode hidden while away is re-picked here (change 67)
     (document.querySelector(`#${phaseName}-phase h2[tabindex="-1"]`)
         || (byKeyboard || !matchMedia('(pointer: coarse)').matches ? elements.questionInput : document.getElementById('question-label')))?.focus();
 }
@@ -859,12 +861,14 @@ function shownModes() {
     return Object.keys(RUNS).filter(mode => (MODE_MIN_LLMS[mode] || 1) <= llms);
 }
 
-// Hides the mode buttons the key cannot run; a hidden chosen mode gives way to the first shown one.
-// Called by updateApiKeyStatus() (modals.js): at start, on a provider switch, a saved or cleared key.
+// Hides the mode buttons the key cannot run. A hidden chosen mode gives way to the first shown one, but only
+// on the question screen: the council screen or a run keeps the mode the user chose (change 67).
+// Called by updateApiKeyStatus() (modals.js: at start, on a provider switch, a saved or cleared key) and by
+// showPhase('question').
 function applyModes() {
     const shown = shownModes();
     document.querySelectorAll('input[name="mode"]').forEach(r => { r.closest('label').hidden = !shown.includes(r.value); });
-    if (!shown.includes(state.mode)) applyMode(shown[0]);
+    if (!shown.includes(state.mode) && elements.questionPhase.classList.contains('active')) applyMode(shown[0]);
 }
 
 // The mode switch on the question phase: label and placeholder follow it, and Critique and Refine,
@@ -959,6 +963,7 @@ function init() {
         if (isLocal && !localStorage.getItem(slot)) {
             localStorage.setItem(slot, key);
             if (provider === 'openrouter' && !localStorage.getItem(CONFIG.STORAGE.provider)) localStorage.setItem(CONFIG.STORAGE.provider, provider);
+            applyModes(); // the modes were filtered before this key existed (change 67)
         }
         urlParams.delete('api_key');
         const rest = urlParams.toString();
