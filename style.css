@@ -2456,6 +2456,11 @@ body:has(dialog[open]) {
     color: var(--negative);
 }
 
+/* The address error stays rendered for screen readers (change 52); empty, it takes no space */
+.settings-error:empty {
+    margin-top: 0;
+}
+
 /* The address field's wrapper keeps the spacing the other Settings fields get from .settings-content */
 #address-field:not([hidden]) {
     display: flex;

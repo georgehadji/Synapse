@@ -77,7 +77,7 @@ function initSettingsModal() {
         // The server address, only for a provider on this computer; empty means none (calls fail with no_address).
         const address = CONFIG.PROVIDERS[provider].storage.address;
         if (addressField) addressField.hidden = !address;
-        if (addressError) addressError.hidden = true;
+        if (addressError) addressError.textContent = '';
         addressInput?.removeAttribute('aria-invalid');
         if (address && addressInput) {
             addressInput.value = localStorage.getItem(address) || '';
@@ -195,20 +195,24 @@ function initSettingsModal() {
     const addressField = document.getElementById('address-field');
     const addressInput = document.getElementById('address-input');
     const addressError = document.getElementById('address-error');
+    const addressInvalidText = () => tr('provider_address_invalid').replace('{address}', CONFIG.PROVIDERS[getProvider()].addresses[0]);
     function saveAddress() {
         const key = storage().address;
         if (!key || !addressInput) return;
         const value = addressInput.value.trim();
         const endpoint = value ? SynapseEngine.localEndpoint(value) : '';
         if (endpoint === null) {
+            // The alert region stays rendered; emptied first and filled a moment later, so the text always
+            // changes and a screen reader reads it again, even when it is the same message. Not if a valid
+            // address came in between (change 52).
             if (addressError) {
-                addressError.textContent = tr('provider_address_invalid').replace('{address}', CONFIG.PROVIDERS[getProvider()].addresses[0]);
-                addressError.hidden = false;
+                addressError.textContent = '';
+                setTimeout(() => { if (addressInput.hasAttribute('aria-invalid')) addressError.textContent = addressInvalidText(); }, 100);
             }
             addressInput.setAttribute('aria-invalid', 'true');
             return false;
         }
-        if (addressError) addressError.hidden = true;
+        if (addressError) addressError.textContent = '';
         addressInput.removeAttribute('aria-invalid');
         try {
             if (endpoint) localStorage.setItem(key, addressInput.value = new URL(endpoint).origin);
@@ -274,7 +278,7 @@ function initSettingsModal() {
     // A refused address would vanish with the dialog: say so outside it.
     elements.settingsModal?.addEventListener('close', () => {
         saveModel();
-        if (saveAddress() === false && addressError) showNotice(addressError.textContent);
+        if (saveAddress() === false) showNotice(addressInvalidText());
     });
 
     // The privacy note: a disclosure. Click or Enter toggles it, hover shows it; Escape closes it

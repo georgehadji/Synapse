@@ -351,10 +351,12 @@ async function waitForResume(signal) {
 // ============================================
 
 // Shows `<name>-phase` and hides every other <section class="phase">. Focus moves to the new screen's heading
-// (the question box on the question screen), so it is not left on a hidden button (change 51).
+// (the question box on the question screen), so it is not left on a hidden button (change 51). On a touch screen
+// the question screen focuses <main> instead: focusing the box from a tap opens the keyboard (change 52).
 function showPhase(phaseName) {
     document.querySelectorAll('.phase').forEach(p => p.classList.toggle('active', p.id === `${phaseName}-phase`));
-    (document.querySelector(`#${phaseName}-phase h2[tabindex="-1"]`) || elements.questionInput)?.focus();
+    (document.querySelector(`#${phaseName}-phase h2[tabindex="-1"]`)
+        || (matchMedia('(pointer: coarse)').matches ? document.getElementById('main') : elements.questionInput))?.focus();
 }
 
 // ============================================

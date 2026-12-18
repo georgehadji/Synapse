@@ -1203,9 +1203,13 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
             const section = html.split(`<section id="${phase}-phase"`)[1].split('</section>')[0];
             assert.match(section, /<h2[^>]*tabindex="-1"/, phase + ': the heading must take focus from script');
         }
-        assert.match(html, /id="address-error" role="alert"/);
-        assert.match(read('app.js'), /function showPhase[\s\S]*?\.focus\(\);\n\}/);
-        assert.match(read('modals.js'), /setAttribute\('aria-invalid', 'true'\)/);
+        assert.match(html, /id="address-error" role="alert"><\/p>/, 'never hidden: an alert must already be rendered (change 52)');
+        assert.match(read('app.js'), /function showPhase[\s\S]*?\(pointer: coarse\)[\s\S]*?\.focus\(\);\n\}/,
+            'on a touch screen the question box is not focused: it would open the keyboard (change 52)');
+        const modals = read('modals.js');
+        assert.match(modals, /setAttribute\('aria-invalid', 'true'\)/);
+        assert.ok(!/addressError\.hidden/.test(modals), 'empty text means no error');
+        assert.match(modals, /showNotice\(addressInvalidText\(\)\)/, 'the error text is empty during one frame');
     });
 
     test('index.html: names of icon controls follow the language', () => {
