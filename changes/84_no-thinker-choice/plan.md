@@ -1,6 +1,6 @@
 ---
 status: approved   # planned | approved | done
-commits: []
+commits: [d90ff03]
 ---
 
 # No thinker choice anywhere: every mode starts at once on a fixed council of model seats
