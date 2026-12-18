@@ -1872,6 +1872,15 @@ test('config: Pythia panel and judge per tier (change 82): three labs, ids in th
     assert.notEqual(CONFIG.TIERS.standard.pythia.judge, CONFIG.TIERS.premium.pythia.judge);
 });
 
+test('config: Brainstorm converge and develop models per tier (change 83)', () => {
+    const ids = CONFIG.PROVIDERS.openrouter.models;
+    for (const tier of ['standard', 'premium']) {
+        for (const stage of ['converge', 'develop']) assert.ok(ids.includes(CONFIG.TIERS[tier].brainstorm[stage]), tier + ' ' + stage);
+    }
+    assert.notEqual(CONFIG.TIERS.standard.brainstorm.converge, CONFIG.TIERS.premium.brainstorm.converge);
+    assert.notEqual(CONFIG.TIERS.standard.brainstorm.develop, CONFIG.TIERS.premium.brainstorm.develop);
+});
+
 // ---------- pdf.js: the report (change 80) ----------
 
 test('buildReportHtml: every model or user string is escaped; verdict, dimensions and sources are laid out', () => {

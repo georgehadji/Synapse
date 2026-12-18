@@ -143,7 +143,7 @@ async function converge(signal, lang) {
         let text;
         try {
             text = await openaiText({
-                model: judgeModel(),
+                model: brainstormModel('converge'),
                 messages,
                 temperature: 0.3,
                 maxTokens,
@@ -173,7 +173,7 @@ async function developShortlist(signal, lang, plan) {
     const top = SynapseEngine.topIdeas(SynapseEngine.rankIdeas(ideas, map.scores)).map(r => r.idea);
     try {
         const text = await openaiText({
-            model: judgeModel(),
+            model: brainstormModel('develop'),
             messages: SynapseEngine.buildDevelopMessages({ question: state.question, ideas: top, lang }),
             temperature: 0.3,
             maxTokens: plan.developMaxTokens,

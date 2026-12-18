@@ -109,12 +109,14 @@ const CONFIG = {
         // `pythia` (changes/82_pythia-fixed-panel): the fixed panel (one lab a seat) and the judge, from the
         // Artificial Analysis index of 2026-12-19, without Fable 5.2 and GPT-6.3 Astra: Premium the best, Standard the second best.
         standard: { critique: ['openai/gpt-6.2-sol', 'google/gemini-4-hydrogen'], refine: 'openai/gpt-6.2-sol',
+            brainstorm: { converge: 'google/gemini-4-carbon', develop: 'anthropic/claude-sonnet-5.5' }, // changes/83_brainstorm-models
             pythia: { panel: [{ model: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5' }, { model: 'google/gemini-4-carbon', name: 'Gemini 4 Carbon' }, { model: 'openai/gpt-6.2-sol', name: 'GPT-6.2 Sol' }], judge: 'google/gemini-4-carbon' },
             decide: { judge: 'google/gemini-4-hydrogen', verdict: 'anthropic/claude-sonnet-5.5', dialogue: 'anthropic/claude-sonnet-5.5' } },
         premium: {
             critique: ['openai/gpt-6.3-astra', 'google/gemini-4-neon'],
             refine: 'openai/gpt-6.3-astra',
             judge: 'openai/gpt-6.3-astra',
+            brainstorm: { converge: 'google/gemini-4-neon', develop: 'anthropic/claude-opus-5.5' },
             pythia: { panel: [{ model: 'anthropic/claude-opus-5.5', name: 'Claude Opus 5.5' }, { model: 'google/gemini-4-neon', name: 'Gemini 4 Neon' }, { model: 'openai/gpt-6.2-sol', name: 'GPT-6.2 Sol' }], judge: 'google/gemini-4-neon' },
             decide: { judge: 'google/gemini-4-neon', verdict: 'anthropic/claude-opus-5.5', dialogue: 'anthropic/claude-opus-5.5' },
             thinkers: {

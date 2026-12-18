@@ -42,6 +42,12 @@ function judgeModel(provider = getProvider()) {
     return getTier(provider) === 'premium' ? CONFIG.TIERS.premium.judge : getModel(provider);
 }
 
+// A Brainstorm stage's model ('converge': the Idea Map, 'develop': the shortlist worked out): on OpenRouter the
+// tier's own, else judgeModel() (changes/83_brainstorm-models).
+function brainstormModel(stage, provider = getProvider()) {
+    return provider === 'openrouter' ? CONFIG.TIERS[getTier(provider)].brainstorm[stage] : judgeModel(provider);
+}
+
 // Pythia's fixed panel (changes/82_pythia-fixed-panel): three seats { model, name, label }. On OpenRouter the tier's
 // models, one lab a seat; elsewhere three seats on the Model from Settings.
 function pythiaPanel(provider = getProvider()) {
