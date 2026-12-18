@@ -125,7 +125,8 @@
     --dur-base: 200ms;
     --dur-screen: 240ms;
     --ease-out: cubic-bezier(0.16, 1, 0.3, 1); /* things arriving */
-    --transition-magic: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, opacity var(--dur-fast) ease, outline-color var(--dur-fast) ease, scale var(--dur-fast) ease;
+    --ease-spring: linear(0, 0.141, 0.399, 0.639, 0.813, 0.922, 0.981, 1.007, 1.015, 1.014, 1.01, 1.007, 1.004, 1.002, 1.001, 1.0, 1); /* spring, damping 0.8: the press release overshoots 1.5%, once (change 77) */
+    --transition-magic: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, opacity var(--dur-fast) ease, outline-color var(--dur-fast) ease, scale var(--dur-base) var(--ease-spring);
     
     /* Thinker colours: one lightness and chroma so all 25 sit together; identity on the seat dot and tint only; each keeps its hue.
        The four originally muted ones (marble, silver, lilac, olive) keep a lower chroma. */
@@ -440,6 +441,7 @@ body {
    takes a shadow. Where anchor positioning works it opens under the button (above when there is no room);
    elsewhere it keeps the popover's own place, centred on the screen. */
 .mode-menu {
+    transform-origin: top left; /* opens from the mode button (change 77) */
     width: min(22rem, calc(100vw - 2 * var(--space-4) - var(--space-3))); /* starts at the button, ends by the composer's edge */
     margin: auto;
     padding: var(--space-2);
@@ -2952,6 +2954,10 @@ button,
 }
 
 /* Line breaking: headings balance their lines; long text avoids a one-word last line */
+h1 {
+    letter-spacing: -0.02em; /* large type is tighter (change 77) */
+}
+
 h1, h2, h3, h4 {
     text-wrap: balance;
 }
