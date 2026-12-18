@@ -249,7 +249,6 @@ function renderIdeaMap(lang) {
         }
     }
     box.appendChild(runCostLine(lang));
-    box.appendChild(el('p', 'ai-disclaimer', tr('disclaimer_ai', lang)));
     document.getElementById('brainstorm-all-ideas').hidden = false;
     document.getElementById('brainstorm-actions').hidden = false;
 }

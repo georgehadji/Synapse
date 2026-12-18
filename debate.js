@@ -566,7 +566,6 @@ function renderVerdict({ verdict, text, lang }) {
     }
     content.appendChild(body);
     content.appendChild(runCostLine(lang));
-    content.appendChild(el('p', 'ai-disclaimer', trVerdict('disclaimer_ai')));
 
     const verdictQuestion = document.getElementById('verdict-question');
     if (verdictQuestion) verdictQuestion.textContent = state.question;

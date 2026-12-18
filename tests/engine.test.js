@@ -1846,7 +1846,7 @@ test('buildReportHtml: every model or user string is escaped; verdict, dimension
             would_change: 'Change', era: 'Era', dimensions: 'Dims', agreement: 'Agree', jury: 'Jury', noJury: 'none', fallback: 'fb' },
         verdict, fallbackText: x, dimensions: [{ name: 'Logic', score: 70, reason: x }], agreement: 85, jury: [{ speaker: x, text: x }], notes: [x],
         sources: [{ id: 'S1', title: x, url: 'https://a.example/?q=1&b=2' }], evidence: { title: 'Sources', lines: [x] },
-        credit: { text: 'c', name: 'n', url: 'https://c.example' }, disclaimer: x };
+        credit: { text: 'c', name: 'n', url: 'https://c.example' } };
     const html = buildReportHtml(base, escapeHtml);
     assert.ok(!html.includes('<script>'), 'no markup from a string');
     assert.ok(html.includes('&lt;script&gt;alert(1)&lt;/script&gt; $&amp; &quot;q&quot;'));

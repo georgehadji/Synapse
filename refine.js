@@ -200,7 +200,6 @@ function renderRefineResult(r) {
     }
     box.append(el('h3', 'dimensions-title', labels.best_answer), final);
     box.appendChild(runCostLine(r.lang));
-    box.appendChild(el('p', 'ai-disclaimer', tr('disclaimer_ai', r.lang)));
     document.getElementById('refine-actions').hidden = false;
 }
 

@@ -166,7 +166,6 @@ function renderCritiqueResult(c) {
     final.appendChild(markdownBlock(last.answer));
     box.append(el('h3', 'dimensions-title', labels.final_answer), final);
     box.appendChild(runCostLine(c.lang));
-    box.appendChild(el('p', 'ai-disclaimer', tr('disclaimer_ai', c.lang)));
     document.getElementById('critique-actions').hidden = false;
 }
 

@@ -7,7 +7,7 @@
 
 // The report as one HTML string. `d`: { lang, title, question, date, sessionId, era, logoUrl, year, labels, verdict,
 // fallbackText, dimensions: [{ name, score, reason }], agreement, jury: [{ speaker, text }], notes, sources, evidence,
-// credit: { text, name, url }, disclaimer } (see exportToPDF). `escape` escapes text for HTML; every value goes through it.
+// credit: { text, name, url } } (see exportToPDF). `escape` escapes text for HTML; every value goes through it.
 function buildReportHtml(d, escape) {
     const esc = (x) => escape(String(x ?? '')); // scores and the year are numbers
     const L = d.labels;
@@ -116,7 +116,6 @@ function buildReportHtml(d, escape) {
         ${evidence}
     </main>
     <footer class="fine">
-        <p>${esc(d.disclaimer)}</p>
         <p>© ${esc(d.year)} ${esc(d.credit.text)} <a href="${esc(d.credit.url)}">${esc(d.credit.name)}</a></p>
     </footer>
 </body>
@@ -173,7 +172,6 @@ function exportToPDF(event) {
             sources: a.hasSources ? jury.sources : [],
             evidence: { title: t('jury_src_list'), lines },
             credit: { text: tr('footer_credit'), name: CONFIG.CREDIT.name, url: CONFIG.CREDIT.url },
-            disclaimer: t('disclaimer_ai'),
         }, escapeHtml);
 
         const printWindow = window.open('', '_blank');

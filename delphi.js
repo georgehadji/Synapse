@@ -247,7 +247,6 @@ function renderDelphiResult(d) {
         box.append(el('h3', 'dimensions-title', labels.minority), card);
     }
     box.appendChild(runCostLine(d.lang));
-    box.appendChild(el('p', 'ai-disclaimer', tr('disclaimer_ai', d.lang)));
     document.getElementById('delphi-actions').hidden = false;
 }
 
