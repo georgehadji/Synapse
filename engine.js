@@ -969,6 +969,15 @@ function planCritique(lang) {
     return { maxTokens: lang === 'GR' ? 2400 : 1600 };
 }
 
+// The token budget of a relay step: it writes a short review and then the complete improved answer, so it needs room for
+// the answer it was given (about 2 characters a token in Greek, 3 in English, as a safe low) and for the review, never
+// less than planCritique's, never more than a model can send. A long first answer (tables, a numerical example) once
+// left the fixed budget too small, so every review was cut off before its improved answer and the run stopped at step 1.
+function planCritiqueRelay(answer, lang) {
+    const need = Math.ceil(String(answer || '').length / (lang === 'GR' ? 2 : 3)) + 1000;
+    return Math.min(16000, Math.max(planCritique(lang).maxTokens, need));
+}
+
 function critiqueLanguage(lang) {
     return lang === 'GR'
         ? `Write in Greek (Ελληνικά). The markers ${RELAY_REVIEW}, ${RELAY_ANSWER} and ${RELAY_DONE} stay in English.`
@@ -1825,7 +1834,7 @@ const SynapseEngine = { modelParams, supportsJsonSchema, withCacheControl, reque
     SOCRATIC_MAX_ANSWERS, SOCRATIC_CLOSES, SOCRATIC_SCHEMA, buildSocraticMessages, parseSocraticReply, socraticTurn, fenceSafe,
     planBrainstorm, IDEAS_SCHEMA, buildIdeaMessages, IdeasFormatError, parseIdeas, CONVERGE_SCHEMA, buildConvergeMessages,
     IdeaMapFormatError, parseIdeaMap, DEVELOP_SCHEMA, buildDevelopMessages, parseDevelopments, rankIdeas, topIdeas, formatIdeaMapText,
-    CritiqueFormatError, planCritique, buildCritiqueAnswerMessages, buildCritiqueRelayMessages, parseCritiqueAnswer, parseCritiqueRelay,
+    CritiqueFormatError, planCritique, planCritiqueRelay, buildCritiqueAnswerMessages, buildCritiqueRelayMessages, parseCritiqueAnswer, parseCritiqueRelay,
     critiqueStop, critiqueSurvives, nextRoundFits, critiquePair, keyOwner, formatCost, formatCritiqueText,
     REFINE_SCHEMA, REFINE_FALLBACK_FLAW, buildRefineEvalMessages, buildRefineReviseMessages, refineScore, parseRefineEval, effectiveScore,
     refineStop, bestRound, formatRefineText,

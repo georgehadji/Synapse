@@ -71,7 +71,7 @@ async function critiqueStep(c, signal, status) {
     const messages = n
         ? SynapseEngine.buildCritiqueRelayMessages({ question: state.question, answer: previous.answer, lang })
         : SynapseEngine.buildCritiqueAnswerMessages({ question: state.question, lang });
-    let maxTokens = SynapseEngine.planCritique(lang).maxTokens;
+    let maxTokens = n ? SynapseEngine.planCritiqueRelay(previous.answer, lang) : SynapseEngine.planCritique(lang).maxTokens;
     let cutOff = null; // a reply that parsed but ended at the token limit: tried once more, kept if the retry fails (change 71)
     for (let attempt = 0; attempt < 2; attempt++) {
         let truncated = false;

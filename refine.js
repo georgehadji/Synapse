@@ -76,7 +76,8 @@ async function refineRound(r, signal, status) {
             flaws: last.degraded ? [SynapseEngine.REFINE_FALLBACK_FLAW] : last.flaws,
         })
         : SynapseEngine.buildCritiqueAnswerMessages({ question: state.question, lang });
-    const draft = await refineCall({ messages, temperature: 0.7, parse: SynapseEngine.parseCritiqueAnswer, rethrow: !last }, r, signal);
+    const draft = await refineCall({ messages, temperature: 0.7, parse: SynapseEngine.parseCritiqueAnswer, rethrow: !last,
+        budget: last ? SynapseEngine.planCritiqueRelay(last.answer, lang) : undefined }, r, signal);
     if (!draft) {
         if (last) return null;
         throw new Error(tr('error_refine_no_answer', lang));
@@ -95,8 +96,8 @@ async function refineRound(r, signal, status) {
 // cut off, or the request fails in passing (SynapseEngine.critiqueSurvives); twice the budget after a cut-off.
 // Returns the parsed reply (a second cut-off reply is kept), or null after a second such failure; with `rethrow`,
 // a last failure that is an API error is thrown instead, so the caller can say why (change 71). Any other error is thrown.
-async function refineCall({ messages, temperature, schema, parse, rethrow = false }, { seat, lang }, signal) {
-    let maxTokens = SynapseEngine.planCritique(lang).maxTokens;
+async function refineCall({ messages, temperature, schema, parse, rethrow = false, budget }, { seat, lang }, signal) {
+    let maxTokens = budget || SynapseEngine.planCritique(lang).maxTokens; // `budget`: a step that rewrites a long answer
     let cutOff = null; // a reply that parsed but ended at the token limit
     let lastError = null;
     for (let attempt = 0; attempt < 2; attempt++) {
