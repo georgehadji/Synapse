@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [b10616c]
 ---
 
 # Show model answers as formatted text, not raw markdown
