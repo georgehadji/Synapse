@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done  # planned | approved | done
+commits: [d30291d]
 ---
 
 # Change 58: the Premium note no longer moves the chat box
