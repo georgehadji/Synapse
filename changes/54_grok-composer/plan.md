@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done  # planned | approved | done
+commits: [126d1fd]
 ---
 
 # Change 54: a chat box shaped like Grok's
