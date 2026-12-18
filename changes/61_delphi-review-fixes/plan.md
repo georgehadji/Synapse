@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done  # planned | approved | done
+commits: [02cbcb4]
 ---
 
 # Change 61: fixes from the review of change 60 (Delphi)
