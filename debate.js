@@ -85,6 +85,7 @@ async function startDebate() {
         const result = await requestVerdict(signal, lang);
         signal.throwIfAborted();
         updateConsensus(100);
+        elements.currentSpeaker.textContent = ''; // the progress row says the jury has finished
 
         showPhase('verdict');
         renderVerdict(result);
@@ -154,6 +155,13 @@ function juryDropped(round, key, lang) {
     return tr(key, lang).replace('{n}', round.missing.join(', ')) + reason;
 }
 
+// One per juror, so the spoken name says whose ("Key claims: Marcus Aurelius"); it starts with the visible text (WCAG 2.5.3).
+function namedSummary(text, name) {
+    const summary = el('summary', '', text);
+    summary.setAttribute('aria-label', `${text}: ${name}`);
+    return summary;
+}
+
 function juryBlock(titleKey, lang) {
     const block = el('section', 'jury-block');
     block.appendChild(el('h3', 'debate-round', tr(titleKey, lang)));
@@ -165,7 +173,7 @@ function renderJuryProposals(jury, round) {
     const t = (key) => tr(key, jury.lang);
     const block = juryBlock('jury_proposals', jury.lang);
     for (const p of jury.proposals) {
-        const card = delphiCard(p.member);
+        const card = delphiCard(p.member, '', 'h4');
         if (p.approach) card.appendChild(el('p', 'critique-note', p.approach));
         card.appendChild(el('p', 'critique-answer', p.answer));
         if (p.confidence !== null) card.appendChild(el('p', 'critique-note', t('jury_confidence').replace('{n}', Math.round(p.confidence * 100))));
@@ -173,7 +181,7 @@ function renderJuryProposals(jury, round) {
             const claims = el('details', 'critique-review');
             const list = el('ul', 'refine-flaws');
             p.claims.forEach(c => list.appendChild(el('li', '', c)));
-            claims.append(el('summary', '', t('jury_claims')), list);
+            claims.append(namedSummary(t('jury_claims'), p.name), list);
             card.appendChild(claims);
         }
         block.appendChild(card);
@@ -187,7 +195,7 @@ function renderJuryCritiques(jury, round) {
     const block = juryBlock('jury_critiques', jury.lang);
     const nameOf = (letter) => jury.proposals.find(p => p.letter === letter).name;
     for (const c of jury.critiques) {
-        const card = delphiCard(c.member);
+        const card = delphiCard(c.member, '', 'h4');
         const list = el('ul', 'refine-flaws');
         for (const s of c.scores) {
             const item = el('li', '');
@@ -222,7 +230,7 @@ function renderJuryRanking(jury) {
                 line.append(el('strong', '', t('jury_label_' + k.label) + ': '), k.claim + (k.note ? ` (${k.note})` : ''));
                 claims.appendChild(line);
             }
-            details.append(el('summary', '', t('jury_checks')), claims);
+            details.append(namedSummary(t('jury_checks'), p.name), claims);
             item.appendChild(details);
         }
         list.appendChild(item);

@@ -1511,6 +1511,12 @@ test('getTier, thinkerModel, judgeModel: Premium on OpenRouter only', () => {
             const at = [...i18n.matchAll(new RegExp(`\\n\\s+${key}: "`, 'g'))].map(m => m.index);
             assert.ok(at.some(i => i < gr) && at.some(i => i > gr), key + ' in EN and GR');
         }
+        // change 63: the progress bar exposes its value; jurors are headings; each disclosure says whose
+        assert.match(html, /id="consensus-bar"[^>]*role="progressbar"[^>]*aria-labelledby="status-message"/);
+        assert.match(readFile('app.js'), /consensusBar\.setAttribute\('aria-valuenow'/);
+        assert.equal((debate.match(/delphiCard\([a-z]\.member, '', 'h4'\)/g) || []).length, 2);
+        assert.equal((debate.match(/namedSummary\(t\('jury_(claims|checks)'\), p\.name\)/g) || []).length, 2);
+        assert.match(debate, /updateConsensus\(100\);\n\s+elements\.currentSpeaker\.textContent = '';/);
         for (const gone of ['deeper_label', 'status_speaking', 'pause', 'resume', 'era_current', 'pdf_debate']) {
             assert.ok(!new RegExp(`\\n\\s+${gone}: "`).test(i18n), gone + ' left in i18n.js');
         }

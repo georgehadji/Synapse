@@ -148,8 +148,8 @@ function clearDelphiPhase() {
 }
 
 // A card headed by the thinker and the model it spoke through.
-function delphiCard(member, className = '') {
-    return critiqueTurn({ name: `${member.thinker.name} · ${member.model.split('/').pop()}`, color: member.color }, className);
+function delphiCard(member, className = '', tag = 'div') {
+    return critiqueTurn({ name: `${member.thinker.name} · ${member.model.split('/').pop()}`, color: member.color }, className, tag);
 }
 
 // "Median 42 · middle half 30 to 55", or the model's centre and spread in words.

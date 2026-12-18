@@ -99,10 +99,10 @@ function clearCritiquePhase() {
 }
 
 // A turn card headed by the model that wrote it.
-function critiqueTurn(seat, className = '') {
+function critiqueTurn(seat, className = '', tag = 'div') {
     const turn = el('article', ('critique-turn ' + className).trim());
     turn.style.setProperty('--thinker-color', seat.color);
-    turn.appendChild(el('div', 'debate-speaker', seat.name));
+    turn.appendChild(el(tag, 'debate-speaker', seat.name)); // 'h4' where the card sits under an h3 (the Jury)
     return turn;
 }
 

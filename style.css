@@ -1213,6 +1213,7 @@ body {
 }
 
 .debate-speaker {
+    margin: 0; /* an h4 in the Jury's cards */
     font-size: var(--fs-sm);
     font-weight: 600;
     color: var(--text-primary);

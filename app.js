@@ -286,6 +286,7 @@ function updateConsensus(progress) {
             elements.consensusBar.appendChild(fillElement);
         }
         fillElement.style.width = `${clampedProgress}%`;
+        elements.consensusBar.setAttribute('aria-valuenow', Math.round(clampedProgress));
     }
     
     // This bar is the jury's progress, not agreement; the verdict reports agreement separately.
