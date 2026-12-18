@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done  # planned | approved | done
+commits: [0456dcf]
 ---
 
 # Change 52: fix the three review findings on change 51
