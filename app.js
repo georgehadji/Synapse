@@ -383,7 +383,13 @@ function initQuestionPhase() {
         }
     });
     
-    // Every mode starts paid requests at once, so Enter is a new line and only the button starts the run (changes 48, 84).
+    // Enter starts the run in every mode; Shift+Enter is a new line, and so is Enter while an IME is composing.
+    elements.questionInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
+            e.preventDefault();
+            elements.questionSubmit.click();
+        }
+    });
 }
 
 // ============================================
@@ -736,7 +742,6 @@ function applyMode(mode) {
     document.querySelector('label[for="question-input"]').setAttribute('data-i18n', 'questionLabel' + suffix);
     elements.questionInput.setAttribute('data-i18n', 'placeholder' + suffix);
     elements.questionSubmit.setAttribute('data-i18n-aria', 'questionSubmit' + suffix);
-    document.querySelector('.composer-hint').setAttribute('data-i18n', 'composer_hint_button');
     document.querySelectorAll('input[name="mode"]').forEach(r => { r.checked = r.value === state.mode; });
     document.getElementById('sources-box').hidden = state.mode !== 'debate'; // excerpts are kept, not used, in other modes (change 79)
     document.getElementById('mode-button-text').setAttribute('data-i18n', state.mode === 'debate' ? 'mode_decide' : 'mode_' + state.mode);

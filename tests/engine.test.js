@@ -1818,6 +1818,8 @@ test('config: the council and Pythia\'s judge per tier (changes 82, 84): three l
         assert.equal(new Set(council.map(s => s.model.split('/')[0])).size, 3, tier + ': one lab a seat');
         for (const id of [...council.map(s => s.model), pythia.judge]) assert.ok(ids.includes(id), id);
         assert.ok(council.every(s => s.name));
+        const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'style.css'), 'utf8');
+        council.forEach((s, i) => assert.match(css, new RegExp('--color-' + (i + 1) + ':'), tier + ': seat ' + (i + 1) + ' needs its --color token'));
     }
     assert.notEqual(CONFIG.TIERS.standard.pythia.judge, CONFIG.TIERS.premium.pythia.judge);
 });

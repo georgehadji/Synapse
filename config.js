@@ -4,6 +4,17 @@
    Loaded in the page head, before every other script.
    ============================================ */
 
+// The tier models, named once: the ids repeat across stages in CONFIG.TIERS, and `name` is what a council seat shows.
+const TIER_MODELS = {
+    sonnet: { model: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5' },
+    opus: { model: 'anthropic/claude-opus-5.5', name: 'Claude Opus 5.5' },
+    hydrogen: { model: 'google/gemini-4-hydrogen', name: 'Gemini 4 Hydrogen' },
+    carbon: { model: 'google/gemini-4-carbon', name: 'Gemini 4 Carbon' },
+    neon: { model: 'google/gemini-4-neon', name: 'Gemini 4 Neon' },
+    sol: { model: 'openai/gpt-6.2-sol', name: 'GPT-6.2 Sol' },
+    astra: { model: 'openai/gpt-6.3-astra', name: 'GPT-6.3 Astra' },
+};
+
 const CONFIG = {
     // API Key: Set this manually, or pass via URL parameter (?api_key=YOUR_KEY)
     // For production, consider using a backend proxy to keep keys secure
@@ -104,22 +115,19 @@ const CONFIG = {
     // Picked from the Artificial Analysis leaderboard on 2026-12-17; `decide` (a model per Decide stage) and
     // Premium's OpenAI thinkers on 2026-12-18, without Fable 5.2 or GPT-6.3 Astra (changes/73_decide-judge/plan.md).
     TIERS: {
-        // `council` (changes/82, 84): the three seats of the Decide jury, the Brainstorm council and the Pythia panel (one lab a seat), and
-        // `pythia.judge`, from the
-        // Artificial Analysis index of 2026-12-19, without Fable 5.2 and GPT-6.3 Astra: Premium the best, Standard the second best.
-        standard: { critique: ['openai/gpt-6.2-sol', 'google/gemini-4-hydrogen'], refine: 'openai/gpt-6.2-sol',
-            brainstorm: { converge: 'google/gemini-4-carbon', develop: 'anthropic/claude-sonnet-5.5' }, // changes/83_brainstorm-models
-            council: [{ model: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5' }, { model: 'google/gemini-4-carbon', name: 'Gemini 4 Carbon' }, { model: 'openai/gpt-6.2-sol', name: 'GPT-6.2 Sol' }],
-            pythia: { judge: 'google/gemini-4-carbon' },
-            decide: { judge: 'google/gemini-4-hydrogen', verdict: 'anthropic/claude-sonnet-5.5', dialogue: 'anthropic/claude-sonnet-5.5' } },
+        standard: { critique: [TIER_MODELS.sol.model, TIER_MODELS.hydrogen.model], refine: TIER_MODELS.sol.model,
+            brainstorm: { converge: TIER_MODELS.carbon.model, develop: TIER_MODELS.sonnet.model }, // changes/83_brainstorm-models
+            council: [TIER_MODELS.sonnet, TIER_MODELS.carbon, TIER_MODELS.sol],
+            pythia: { judge: TIER_MODELS.carbon.model },
+            decide: { judge: TIER_MODELS.hydrogen.model, verdict: TIER_MODELS.sonnet.model, dialogue: TIER_MODELS.sonnet.model } },
         premium: {
-            critique: ['openai/gpt-6.3-astra', 'google/gemini-4-neon'],
-            refine: 'openai/gpt-6.3-astra',
-            judge: 'openai/gpt-6.3-astra',
-            brainstorm: { converge: 'google/gemini-4-neon', develop: 'anthropic/claude-opus-5.5' },
-            council: [{ model: 'anthropic/claude-opus-5.5', name: 'Claude Opus 5.5' }, { model: 'google/gemini-4-neon', name: 'Gemini 4 Neon' }, { model: 'openai/gpt-6.2-sol', name: 'GPT-6.2 Sol' }],
-            pythia: { judge: 'google/gemini-4-neon' },
-            decide: { judge: 'google/gemini-4-neon', verdict: 'anthropic/claude-opus-5.5', dialogue: 'anthropic/claude-opus-5.5' },
+            critique: [TIER_MODELS.astra.model, TIER_MODELS.neon.model],
+            refine: TIER_MODELS.astra.model,
+            judge: TIER_MODELS.astra.model,
+            brainstorm: { converge: TIER_MODELS.neon.model, develop: TIER_MODELS.opus.model },
+            council: [TIER_MODELS.opus, TIER_MODELS.neon, TIER_MODELS.sol],
+            pythia: { judge: TIER_MODELS.neon.model },
+            decide: { judge: TIER_MODELS.neon.model, verdict: TIER_MODELS.opus.model, dialogue: TIER_MODELS.opus.model },
         },
     },
 };
