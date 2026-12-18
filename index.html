@@ -87,6 +87,7 @@
                             <label class="mode-option"><input type="radio" name="mode" value="brainstorm"><span data-i18n="mode_brainstorm"></span></label>
                             <label class="mode-option"><input type="radio" name="mode" value="critique"><span data-i18n="mode_critique"></span></label>
                             <label class="mode-option"><input type="radio" name="mode" value="refine"><span data-i18n="mode_refine"></span></label>
+                            <label class="mode-option"><input type="radio" name="mode" value="delphi"><span data-i18n="mode_delphi"></span></label>
                         </span>
                     </fieldset>
                     <label for="question-input" id="question-label" class="input-label visually-hidden" data-i18n="questionLabel" tabindex="-1"></label><!-- the box's name and a focus target, not shown (changes/57_hide-question-label) -->
@@ -229,6 +230,21 @@
             </section>
 
             <!-- Refine: one model answers, grades its own answer and revises it (refine.js startRefine) -->
+            <section id="delphi-phase" class="phase">
+                <div class="verdict-container critique-container">
+                    <button id="delphi-back" class="btn-back" type="button" data-i18n="change_council"></button>
+                    <h2 class="phase-title" data-i18n="delphi_title" tabindex="-1"></h2>
+                    <p id="delphi-question" class="verdict-question"></p>
+                    <p id="delphi-status" class="brainstorm-status" aria-live="polite"></p>
+                    <div id="delphi-result" class="critique-result"></div>
+                    <h3 class="dimensions-title" data-i18n="delphi_rounds_title"></h3>
+                    <ol id="delphi-rounds" class="critique-rounds"></ol>
+                    <div class="verdict-actions" id="delphi-actions" hidden>
+                        <button id="delphi-new-inquiry" class="btn-secondary" data-i18n="new_inquiry"></button>
+                    </div>
+                </div>
+            </section>
+
             <section id="refine-phase" class="phase">
                 <div class="verdict-container critique-container">
                     <button id="refine-back" class="btn-back" type="button" data-i18n="change_question"></button>
@@ -380,6 +396,7 @@
     <script src="brainstorm.js"></script>
     <script src="critique.js"></script>
     <script src="refine.js"></script>
+    <script src="delphi.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

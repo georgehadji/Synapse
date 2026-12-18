@@ -115,10 +115,11 @@ const state = {
     // Current debate run. status: idle | debating | judging | done | error
     run: { id: 0, status: 'idle', controller: null },
     socratic: newSocratic(), // dialogue with Socrates after the verdict
-    mode: 'debate', // 'debate' (Decide) | 'brainstorm' | 'critique' | 'refine', from the question phase's switch
+    mode: 'debate', // 'debate' (Decide) | 'brainstorm' | 'critique' | 'refine' | 'delphi', from the question phase's switch
     brainstorm: null, // { ideas, map, lang } of the last brainstorm (startBrainstorm)
     critique: null, // { steps, reason, lang, proposer, critic, sameLab } of the last critique (startCritique); proposer and critic are { model, name, color }
     refine: null, // { rounds, reason, lang, seat } of the last Refine run (startRefine); rounds: [{ round, answer, score, flaws, degraded }]
+    delphi: null, // { rounds, dissent, result, converged, lang } of the last Delphi run (startDelphi, changes/60_delphi)
 };
 
 // turns: [{ role: 'socrates' | 'person', text, close }] (SynapseEngine.socraticTurn); ended: no
@@ -779,6 +780,8 @@ function resetApp() {
         clearCritiquePhase();
         state.refine = null;
         clearRefinePhase();
+        state.delphi = null;
+        clearDelphiPhase();
 
         // 6. Clear auto-start timeout if it exists
         if (state.autoStartTimeout) {
@@ -858,8 +861,8 @@ function applyTier() {
 // The modes the question phase starts directly, with paid requests and no council to pick first.
 const PAID_AT_ONCE = ['critique', 'refine'];
 
-// What each mode starts: the selection phase starts Decide and Brainstorm, the question phase Critique and Refine.
-const RUNS = { debate: triggerDebateStart, brainstorm: triggerBrainstormStart, critique: triggerCritiqueStart, refine: triggerRefineStart };
+// What each mode starts: the selection phase starts Decide, Brainstorm and Delphi, the question phase Critique and Refine.
+const RUNS = { debate: triggerDebateStart, brainstorm: triggerBrainstormStart, critique: triggerCritiqueStart, refine: triggerRefineStart, delphi: triggerDelphiStart };
 
 // The mode switch on the question phase: label and placeholder follow it, and Critique and Refine,
 // which have no council, name their own start on the submit button.

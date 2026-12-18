@@ -1500,6 +1500,271 @@ function formatRefineText({ best }, labels) {
     return [`${labels.best_answer} (${labels.grade})`, best.answer, '', labels.outcome].join('\n');
 }
 
+// ============================================
+// Delphi (changes/60_delphi): Reasoner's Delphi method. The council is the panel; each member
+// estimates alone, then revises after seeing the others' estimates without their names, for up to
+// three rounds; the outlier of a panel that did not converge writes a minority report; one request
+// writes the result. Numbers are summarised here, in code; estimates in words by a model.
+// ============================================
+
+function planDelphi(lang) {
+    return { maxRounds: 3, convergeRatio: 0.2, minPanel: 2, resultMaxTokens: lang === 'GR' ? 2400 : 1500 };
+}
+
+// A CritiqueFormatError, so refineCall (Delphi's requests) tries an unreadable reply once more.
+class DelphiFormatError extends CritiqueFormatError {
+    constructor(message) {
+        super(message);
+        this.name = 'DelphiFormatError';
+    }
+}
+
+const DELPHI_CONFIDENCES = ['high', 'medium', 'low'];
+const DELPHI_POSITIONS = ['revised', 'maintained'];
+const DELPHI_LETTERS = 'ABCDEFGHIJ';
+
+const stringList = { type: 'array', items: { type: 'string' } };
+const strictObject = (properties) => ({ type: 'object', properties, required: Object.keys(properties), additionalProperties: false });
+
+const DELPHI_ESTIMATE_SCHEMA = strictObject({
+    estimate_value: { type: ['number', 'null'] }, estimate_label: { type: 'string' },
+    confidence: { type: 'string', enum: DELPHI_CONFIDENCES }, key_assumptions: stringList, reasoning: { type: 'string' },
+});
+const DELPHI_REVISION_SCHEMA = strictObject({
+    revised_estimate: { type: ['number', 'null'] }, revised_label: { type: 'string' },
+    position: { type: 'string', enum: DELPHI_POSITIONS }, rationale: { type: 'string' }, remaining_uncertainty: { type: 'string' },
+});
+const DELPHI_SUMMARY_SCHEMA = strictObject({
+    central_view: { type: 'string' }, spread: { type: 'string' }, outlier: { type: 'string' }, converged: { type: 'boolean' },
+});
+const DELPHI_DISSENT_SCHEMA = strictObject({
+    what_consensus_misses: stringList, evidence: stringList, would_change: { type: 'string' }, minority_report: { type: 'string' },
+});
+const DELPHI_RESULT_SCHEMA = strictObject({
+    estimate: { type: 'string' }, confidence: { type: 'string', enum: DELPHI_CONFIDENCES }, reasoning: { type: 'string' },
+    agreement: { type: 'string' }, would_change: { type: 'string' }, safety_note: { type: ['string', 'null'] },
+});
+
+function delphiLanguage(lang) {
+    return lang === 'GR'
+        ? 'Write every string value in Greek (Ελληνικά). JSON keys and the values high, medium, low, revised and maintained stay in English.'
+        : 'Write every string value in English.';
+}
+
+// System lines, then the fenced content as the user message (as Critique and Refine do).
+function delphiMessages(lead, lang, task, shape, blocks) {
+    const system = [lead, '', 'LANGUAGE', delphiLanguage(lang), '', 'TASK', ...task, '', 'SHAPE (exactly these keys)', JSON.stringify(shape),
+        '', 'RULES', SAFETY_RULE, '- Return only the JSON object: no markdown, no code fences, no text before or after it.'];
+    return critiqueMessages(system, 'The material is between the tags below.', blocks);
+}
+
+// An estimate or a revision as the panel sees it: no name, no letter.
+function delphiView(e) {
+    return `${e.label}${e.reasoning ? ' (reasoning: ' + e.reasoning + ')' : ''}`;
+}
+
+// A round's centre and spread in words, from the numbers or the model's summary; 'unknown' when neither.
+function delphiCentre(round) {
+    if (round.stats) return { centre: `median ${round.stats.median}`, spread: `middle half from ${round.stats.q1} to ${round.stats.q3} (IQR ${round.stats.iqr})` };
+    if (round.summary) return { centre: round.summary.centre, spread: round.summary.spread };
+    return { centre: 'unknown', spread: 'unknown' };
+}
+
+// Round 1: one panel member's own estimate. The system message starts "Give your own estimate" (the mock reads it).
+function buildDelphiEstimateMessages({ question, panelSize, lang }) {
+    return delphiMessages(
+        `Give your own estimate for the user's question as one of ${panelSize} independent forecasters on a Delphi panel, and return one JSON object. You do not know what the others think; do not aim for a consensus.`,
+        lang, [
+            '- estimate_value: one number when the answer can be counted or measured (a quantity, a year, a probability in percent); otherwise null.',
+            '- estimate_label: your estimate in words, in one sentence, with its unit.',
+            '- confidence: high, medium or low.',
+            '- key_assumptions: two to four assumptions your estimate rests on.',
+            '- reasoning: why you believe this, in three to five sentences.',
+        ],
+        { estimate_value: 42, estimate_label: '...', confidence: 'medium', key_assumptions: ['...'], reasoning: '...' },
+        [['question', question]]);
+}
+
+// Rounds 2 and 3: revise or keep `own` after the previous round's centre and spread and the others' estimates, unnamed.
+function buildDelphiRevisionMessages({ question, own, others, centre, spread, lang }) {
+    const panel = [`Centre: ${centre}`, `Spread: ${spread}`, '', 'The other forecasters\' estimates:', ...others.map(e => '- ' + delphiView(e))].join('\n');
+    return delphiMessages(
+        'Revise or keep your estimate after seeing the anonymous results of your Delphi panel, and return one JSON object. You see the panel\'s centre and spread and the other forecasters\' estimates and reasoning, without their names.',
+        lang, [
+            '- Weigh their reasoning, not only the centre. Move only if it convinces you; keeping your estimate with good reason is as valid as revising it.',
+            '- revised_estimate: one number when the answer can be counted or measured; otherwise null.',
+            '- revised_label: your estimate now, in words, in one sentence, with its unit.',
+            '- position: revised if your estimate changed, maintained if not.',
+            '- rationale: why you revised or kept it, in two to four sentences.',
+            '- remaining_uncertainty: what would change your estimate.',
+        ],
+        { revised_estimate: 42, revised_label: '...', position: 'revised', rationale: '...', remaining_uncertainty: '...' },
+        [['question', question], ['your_estimate', delphiView(own)], ['panel', panel]]);
+}
+
+// A round's estimates in words: its centre, spread and outlier, and whether they agree. Letters, never names.
+function buildDelphiSummaryMessages({ question, estimates, lang }) {
+    return delphiMessages(
+        'Summarise a Delphi panel\'s estimates for the user\'s question, and return one JSON object. Be objective.',
+        lang, [
+            '- central_view: the panel\'s central estimate in words, in one sentence.',
+            '- spread: where and how much the estimates differ, in one or two sentences.',
+            '- outlier: the letter of the estimate furthest from the others.',
+            '- converged: true only if the estimates are close enough to support a single recommendation; a JSON boolean.',
+        ],
+        { central_view: '...', spread: '...', outlier: 'A', converged: false },
+        [['question', question], ['estimates', estimates.map(e => `${e.letter}: ${delphiView(e)}`).join('\n')]]);
+}
+
+// The minority report of the last round's outlier, when the panel did not converge.
+function buildDelphiDissentMessages({ question, own, centre, lang }) {
+    return delphiMessages(
+        'Write the minority report of a Delphi panel, and return one JSON object. Your estimate is the furthest from the panel\'s; state professionally what the consensus misses.',
+        lang, [
+            '- what_consensus_misses: one to three factors the panel\'s view leaves out.',
+            '- evidence: one to three points that support your estimate.',
+            '- would_change: what would change your mind.',
+            '- minority_report: your dissent in one or two sentences.',
+        ],
+        { what_consensus_misses: ['...'], evidence: ['...'], would_change: '...', minority_report: '...' },
+        [['question', question], ['panel_view', centre], ['your_estimate', delphiView(own)]]);
+}
+
+// The result for the user, from every round, the outcome and any minority report. Letters, never names.
+function buildDelphiResultMessages({ question, rounds, converged, dissent, lang }) {
+    const record = rounds.map(r => {
+        const { centre, spread } = delphiCentre(r);
+        return [`Round ${r.n}${r.n > 1 ? (r.converged ? ' (converged)' : ' (not converged)') : ''}: centre ${centre}; spread ${spread}`,
+            ...r.estimates.map(e => `- ${e.letter}: ${delphiView(e)} [confidence: ${e.confidence || 'n/a'}${e.position ? '; ' + e.position : ''}]`)].join('\n');
+    }).join('\n\n');
+    const blocks = [['question', question], ['rounds', record + `\n\nOutcome: ${converged ? 'the panel converged' : 'the panel did not converge'}.`]];
+    if (dissent) blocks.push(['minority_report', `${dissent.report} Misses: ${dissent.misses.join('; ')}`]);
+    return delphiMessages(
+        'Write the result of a Delphi panel for the user, and return one JSON object. Speak of "the panel", never of a forecaster by letter.',
+        lang, [
+            '- estimate: the panel\'s answer in one or two sentences, with the number and unit when there is one.',
+            '- confidence: high, medium or low, from how far the panel agreed and how sure it was.',
+            '- reasoning: why, in three to five sentences, from the panel\'s own reasoning.',
+            '- agreement: how far the panel agreed, and on what it still differs.',
+            '- would_change: what would change this answer.',
+            '- safety_note: only if the question concerns a medical, legal, financial or personal-crisis decision, one sentence advising a qualified professional; otherwise null.',
+        ],
+        { estimate: '...', confidence: 'medium', reasoning: '...', agreement: '...', would_change: '...', safety_note: null },
+        blocks);
+}
+
+// A number from a model: a number, or a string that is one ("42", "3,5"); otherwise null.
+function delphiNumber(value) {
+    if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+    if (typeof value !== 'string' || !value.trim()) return null;
+    const n = Number(value.trim().replace(',', '.'));
+    return Number.isFinite(n) ? n : null;
+}
+
+function delphiObject(text) {
+    const data = jsonObjectIn(text);
+    if (!data) throw new DelphiFormatError('no JSON object');
+    return data;
+}
+
+const delphiList = (value) => (Array.isArray(value) ? value.map(nonEmpty).filter(Boolean) : []);
+
+// An estimate of any round: { value, label, confidence, reasoning, assumptions, position, uncertainty }.
+// A revision in round 1's shape still counts (Reasoner reads both); neither a number nor words is no estimate.
+function parseDelphiEstimate(text) {
+    const d = delphiObject(text);
+    const value = delphiNumber(d.revised_estimate ?? d.estimate_value);
+    const label = nonEmpty(d.revised_label) || nonEmpty(d.estimate_label) || (value === null ? null : String(value));
+    if (!label) throw new DelphiFormatError('no estimate');
+    const confidence = String(d.confidence || '').trim().toLowerCase();
+    const position = String(d.position || '').trim().toLowerCase();
+    return {
+        value, label,
+        confidence: DELPHI_CONFIDENCES.includes(confidence) ? confidence : null,
+        reasoning: nonEmpty(d.rationale) || nonEmpty(d.reasoning) || '',
+        assumptions: delphiList(d.key_assumptions),
+        position: DELPHI_POSITIONS.includes(position) ? position : null,
+        uncertainty: nonEmpty(d.remaining_uncertainty) || '',
+    };
+}
+
+// Only an explicit yes converges: a model's "false" as a string is not a yes (Reasoner's _as_bool).
+function delphiYes(value) {
+    return value === true || (typeof value === 'string' && ['true', 'yes'].includes(value.trim().toLowerCase()));
+}
+
+function parseDelphiSummary(text) {
+    const d = delphiObject(text);
+    const centre = nonEmpty(d.central_view);
+    if (!centre) throw new DelphiFormatError('no central view');
+    const letters = String(d.outlier || '').toUpperCase().match(/\b[A-J]\b/g); // "B", "Expert B"
+    const outlier = letters ? letters.at(-1) : null;
+    return { centre, spread: nonEmpty(d.spread) || '', outlier, converged: delphiYes(d.converged) };
+}
+
+function parseDelphiDissent(text) {
+    const d = delphiObject(text);
+    const report = nonEmpty(d.minority_report);
+    if (!report) throw new DelphiFormatError('no minority report');
+    return { report, misses: delphiList(d.what_consensus_misses), evidence: delphiList(d.evidence), wouldChange: nonEmpty(d.would_change) || '' };
+}
+
+function parseDelphiResult(text) {
+    const d = delphiObject(text);
+    const estimate = nonEmpty(d.estimate);
+    const reasoning = nonEmpty(d.reasoning);
+    if (!estimate || !reasoning) throw new DelphiFormatError('no estimate or reasoning');
+    const confidence = String(d.confidence || '').trim().toLowerCase();
+    return {
+        estimate, reasoning,
+        confidence: DELPHI_CONFIDENCES.includes(confidence) ? confidence : null,
+        agreement: nonEmpty(d.agreement) || '', wouldChange: nonEmpty(d.would_change) || '', safetyNote: nonEmpty(d.safety_note),
+    };
+}
+
+// Median and quartiles of two or more numbers (inclusive method, as Python's statistics.quantiles;
+// with two numbers the full range, as Reasoner), or null with fewer.
+function delphiStats(values) {
+    const v = values.filter(x => typeof x === 'number' && Number.isFinite(x)).sort((a, b) => a - b);
+    if (v.length < 2) return null;
+    const at = (p) => {
+        const i = (v.length - 1) * p;
+        const lo = Math.floor(i);
+        return v[lo] + (v[Math.min(lo + 1, v.length - 1)] - v[lo]) * (i - lo);
+    };
+    const round = (x) => Math.round(x * 1e6) / 1e6;
+    const [q1, median, q3] = v.length === 2 ? [v[0], at(0.5), v[1]] : [at(0.25), at(0.5), at(0.75)];
+    return { median: round(median), q1: round(q1), q3: round(q3), iqr: round(q3 - q1), n: v.length };
+}
+
+// Close enough for one recommendation: the middle half spans less than `ratio` of the median (Reasoner: 20%).
+function delphiConverged(stats, ratio = planDelphi().convergeRatio) {
+    return stats.median !== 0 ? stats.iqr / Math.abs(stats.median) < ratio : stats.iqr === 0;
+}
+
+// The estimate furthest from the median among those with a number (the first on a tie), or null.
+function delphiOutlier(estimates, median) {
+    let best = null;
+    for (const e of estimates) {
+        if (e.value === null || e.value === undefined) continue;
+        if (!best || Math.abs(e.value - median) > Math.abs(best.value - median)) best = e;
+    }
+    return best;
+}
+
+// Plain text for Copy. `labels`: { title, confidence_value, reasoning, agreement, would_change, minority, outcome, safety }.
+function formatDelphiText({ result, dissent }, labels) {
+    const parts = [labels.title, result.estimate];
+    if (result.confidence) parts.push(labels.confidence_value);
+    if (result.safetyNote) parts.push('', `${labels.safety}: ${result.safetyNote}`);
+    parts.push('', `${labels.reasoning}: ${result.reasoning}`);
+    if (result.agreement) parts.push('', `${labels.agreement}: ${result.agreement}`);
+    if (dissent) parts.push('', `${labels.minority}: ${dissent.report}`);
+    if (result.wouldChange) parts.push('', `${labels.would_change}: ${result.wouldChange}`);
+    parts.push('', labels.outcome);
+    return parts.join('\n');
+}
+
 const SynapseEngine = { modelParams, supportsJsonSchema, withCacheControl, requestBody, localEndpoint, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
     createTurnParser, eraFacts, ERA_GROUPS, eraGroup, planRounds, buildDebateMessages, turnOrder, buildTurnMessages, createTurnCleaner, DIMENSIONS, VERDICT_SCHEMA,
     buildVerdictMessages, VerdictFormatError, parseVerdict, formatVerdictText, fallbackVerdictText,
@@ -1509,5 +1774,9 @@ const SynapseEngine = { modelParams, supportsJsonSchema, withCacheControl, reque
     CritiqueFormatError, planCritique, buildCritiqueAnswerMessages, buildCritiqueRelayMessages, parseCritiqueAnswer, parseCritiqueRelay,
     critiqueStop, critiqueSurvives, nextRoundFits, critiquePair, keyOwner, formatCost, formatCritiqueText,
     REFINE_SCHEMA, REFINE_FALLBACK_FLAW, buildRefineEvalMessages, buildRefineReviseMessages, refineScore, parseRefineEval, effectiveScore,
-    refineStop, bestRound, formatRefineText };
+    refineStop, bestRound, formatRefineText,
+    planDelphi, DelphiFormatError, DELPHI_LETTERS, DELPHI_ESTIMATE_SCHEMA, DELPHI_REVISION_SCHEMA, DELPHI_SUMMARY_SCHEMA, DELPHI_DISSENT_SCHEMA,
+    DELPHI_RESULT_SCHEMA, buildDelphiEstimateMessages, buildDelphiRevisionMessages, buildDelphiSummaryMessages, buildDelphiDissentMessages,
+    buildDelphiResultMessages, delphiCentre, parseDelphiEstimate, parseDelphiSummary, parseDelphiDissent, parseDelphiResult, delphiStats,
+    delphiConverged, delphiOutlier, formatDelphiText };
 if (typeof module !== 'undefined') module.exports = SynapseEngine;

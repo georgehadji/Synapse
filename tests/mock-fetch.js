@@ -32,6 +32,14 @@
 //   mode 'badgraderound'       the 1st grade and its retry are not JSON (round 1 is degraded), later ones are read
 //   mode 'badgrade'            every grade is not JSON (two degraded rounds stop the run)
 //   The 9/10 grade lists a LOW flaw (a MED one would cap it at 8.9, change 48).
+//   Delphi (change 60): "Give your own estimate" requests get a numeric estimate (100, 120, 160, 90, 200 in call
+//   order); "Revise or keep your estimate" requests get revisions close together (110 to 115: round 2 converges);
+//   "Summarise a Delphi panel" a central view (converged from its 2nd call); "Write the minority report" a report;
+//   "Write the result of a Delphi panel" the result.
+//   mode 'delphiopen'          revisions stay far apart (80 to 200): round 3 runs, then the minority report
+//   mode 'delphiwords'         estimates and revisions have no number (each round is summarised by a model)
+//   mode 'delphifail'          every estimate or revision by the model of the 2nd estimate request is not JSON
+//                              (that thinker drops out; the panel can no longer converge)
 //   mode 'revise401'           the 2nd revision (Refine) or 2nd relay step (Critique) gets HTTP 401 (the run ends,
 //                              the answers so far stand)
 // OpenAI (api.openai.com) and OpenRouter (openrouter.ai) requests are both answered; a system
@@ -161,6 +169,9 @@
             : system.startsWith('Develop the ideas') ? 'develop'
             : system.startsWith('Answer the user\'s question') ? 'answer' : system.startsWith('Review and improve') ? 'relay'
             : system.startsWith('You are a strict, sceptical evaluator') ? 'grade' : system.startsWith('You are revising') ? 'revise'
+            : system.startsWith('Give your own estimate') ? 'delphiestimate' : system.startsWith('Revise or keep your estimate') ? 'delphirevise'
+            : system.startsWith('Summarise a Delphi panel') ? 'delphisummary' : system.startsWith('Write the minority report') ? 'delphidissent'
+            : system.startsWith('Write the result of a Delphi panel') ? 'delphiresult'
             : 'verdict';
         const call = { kind, body, aborted: false };
         mock.calls.push(call);
@@ -247,6 +258,28 @@
             text = nth <= unread ? 'The answer looks good to me, about a nine.'
                 : JSON.stringify({ flaws: [{ flaw: `Mock flaw ${nth - unread}: it misses an edge case.`, severity: nth - unread >= 3 ? 'LOW' : 'MED', fix: 'Cover the edge case.' }],
                     score: [6, 8, 9][Math.min(nth - unread - 1, 2)], rationale: 'Mock rationale.' });
+        }
+        else if (kind === 'delphiestimate' || kind === 'delphirevise') {
+            const nth = mock.calls.filter(c => c.kind === kind).length;
+            if (kind === 'delphiestimate' && nth === 2) mock.delphiFailModel = body.model;
+            const words = mock.mode === 'delphiwords';
+            const value = kind === 'delphiestimate' ? [100, 120, 160, 90, 200][(nth - 1) % 5]
+                : mock.mode === 'delphiopen' ? [80, 150, 200, 100, 120][(nth - 1) % 5] : [110, 112, 115, 108, 111][(nth - 1) % 5];
+            const label = words ? `Mock view ${nth}: a modest rise.` : `About ${value} units`;
+            text = mock.mode === 'delphifail' && body.model === mock.delphiFailModel ? 'I estimate roughly a hundred.'
+                : JSON.stringify(kind === 'delphiestimate'
+                    ? { estimate_value: words ? null : value, estimate_label: label, confidence: 'medium', key_assumptions: ['Mock assumption.'], reasoning: `Mock reasoning ${nth}.` }
+                    : { revised_estimate: words ? null : value, revised_label: label, position: nth % 2 ? 'revised' : 'maintained', rationale: `Mock rationale ${nth}.`, remaining_uncertainty: 'Mock uncertainty.' });
+        }
+        else if (kind === 'delphisummary') {
+            const nth = mock.calls.filter(c => c.kind === 'delphisummary').length;
+            text = JSON.stringify({ central_view: 'Mock central view: a modest rise.', spread: 'Mock spread.', outlier: 'B', converged: nth >= 2 });
+        }
+        else if (kind === 'delphidissent') {
+            text = JSON.stringify({ what_consensus_misses: ['Mock missed factor.'], evidence: ['Mock evidence.'], would_change: 'Mock condition.', minority_report: 'Mock minority report.' });
+        }
+        else if (kind === 'delphiresult') {
+            text = JSON.stringify({ estimate: 'Mock panel estimate: about 112 units.', confidence: 'medium', reasoning: 'Mock panel reasoning.', agreement: 'Mock agreement.', would_change: 'Mock change.', safety_note: null });
         }
         else if (kind === 'revise') text = `Mock revised answer ${mock.calls.filter(c => c.kind === 'revise').length} from ${body.model}. It covers the edge case.`;
         else if (kind === 'socratic') {

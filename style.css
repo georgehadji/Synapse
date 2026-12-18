@@ -454,6 +454,8 @@ body {
 /* Decide / Brainstorm: a segmented control, the track in --raised, the choice a white pill */
 .mode-options {
     display: inline-flex;
+    flex-wrap: wrap; /* five modes do not fit a phone's row (change 60) */
+    justify-content: center;
     gap: 2px;
     padding: 2px;
     border-radius: var(--radius-md);
@@ -3278,6 +3280,11 @@ a:focus-visible,
 .critique-rationale {
     font-size: var(--fs-sm);
     color: var(--text-secondary);
+}
+
+/* A Delphi estimate: the line the card is for (changes/60_delphi) */
+.delphi-estimate {
+    font-weight: 600;
 }
 
 .critique-note {
