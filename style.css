@@ -447,10 +447,6 @@ body {
     padding: 0;
 }
 
-.mode-switch legend {
-    float: left; /* a flex item beside the buttons; the row's gap spaces it, so no margin (change 55) */
-}
-
 /* Decide / Brainstorm: a segmented control, the track in --raised, the choice a white pill */
 .mode-options {
     display: inline-flex;

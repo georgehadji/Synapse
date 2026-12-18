@@ -1523,5 +1523,18 @@ test('getTier, thinkerModel, judgeModel: Premium on OpenRouter only', () => {
     });
 }
 
+// ---------- change 64: no mode question on screen; Delphi is shown as Pythia ----------
+{
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    test('the mode switch has no visible question but keeps it as its name; no visible string says Delphi', () => {
+        const html = read('index.html');
+        assert.match(html, /<fieldset class="mode-switch" data-i18n-aria="mode_label">/);
+        assert.ok(!/<legend[^>]*data-i18n="mode_label"/.test(html), 'the legend is gone');
+        const strings = [...read('i18n.js').matchAll(/\n\s+[a-zA-Z_]+: "([^"]*)"/g)].map(m => m[1]);
+        assert.ok(strings.includes('Pythia') && strings.includes('Πυθία'));
+        assert.deepEqual(strings.filter(v => /Delphi|Δελφ/.test(v)), []);
+    });
+}
+
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');
