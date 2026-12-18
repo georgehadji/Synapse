@@ -693,7 +693,7 @@ function el(tag, className, text) {
 function errorBox(error, lang = currentLang) {
     const box = el('div', 'debate-message is-error');
     box.setAttribute('role', 'alert');
-    box.append(el('div', 'debate-speaker', tr('error_label', lang)), el('div', 'debate-text', errorMessage(error)));
+    box.append(el('div', 'debate-speaker', tr('error_label', lang)), el('div', 'debate-text', errorMessage(error, lang)));
     return box;
 }
 
@@ -814,6 +814,7 @@ function resetApp() {
             window.insightChartInstance.destroy();
             window.insightChartInstance = null;
         }
+        chartFor = null; // a Chart.js file still on its way draws nothing for the old verdict (change 71)
         
         // 15. Reset current speaker display
         if (elements.currentSpeaker) {

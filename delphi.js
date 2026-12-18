@@ -29,10 +29,12 @@ async function startDelphi() {
             const prev = d.rounds.at(-1);
             const members = prev ? prev.estimates.map(e => e.member) : panel; // a member that failed stays out
             const round = await delphiRound(n, members, prev, d, signal, status);
-            if (n === 1 && round.estimates.length < plan.minPanel) {
-                throw round.firstError instanceof ApiError ? round.firstError : new Error(tr('error_delphi_few', lang));
+            if (round.estimates.length < plan.minPanel) {
+                if (n === 1) throw round.firstError instanceof ApiError ? round.firstError : new Error(tr('error_delphi_few', lang));
+                // Too few left for a panel (change 71): the rounds so far stand, with a note on why this one stopped
+                document.getElementById('delphi-rounds').appendChild(el('p', 'critique-note', delphiStopped(round, lang)));
+                break;
             }
-            if (!round.estimates.length) break; // nobody revised: nothing to summarise or revise again
             await summariseRound(round, d.rounds[0], signal, status, lang);
             d.rounds.push(round);
             document.getElementById('delphi-rounds').appendChild(renderDelphiRound(round, d));
@@ -73,7 +75,7 @@ async function delphiRound(n, members, prev, d, signal, status) {
             : SynapseEngine.buildDelphiEstimateMessages({ question: state.question, panelSize: members.length, lang });
         try {
             const schema = own ? { name: 'delphi_revision', schema: SynapseEngine.DELPHI_REVISION_SCHEMA } : { name: 'delphi_estimate', schema: SynapseEngine.DELPHI_ESTIMATE_SCHEMA };
-            const estimate = await refineCall({ messages, temperature: 0.7, schema, parse: SynapseEngine.parseDelphiEstimate }, { seat: member, lang }, signal);
+            const estimate = await refineCall({ messages, temperature: 0.7, schema, parse: SynapseEngine.parseDelphiEstimate, rethrow: true }, { seat: member, lang }, signal);
             return estimate && { ...estimate, member, letter: member.letter };
         } catch (error) {
             if (error.name === 'AbortError' || signal.aborted) throw error;
@@ -191,8 +193,14 @@ function renderDelphiRound(round, d) {
 }
 
 // "(No estimate from 1.)", with the first API error's text when a request failed ("…: OpenRouter rejected the API key.").
+// "Round 2 stopped: fewer than two thinkers gave an estimate.", with the first API error's text when a request failed.
+function delphiStopped(round, lang) {
+    const reason = round.firstError instanceof ApiError ? errorMessage(round.firstError, lang) : '';
+    return tr(reason ? 'delphi_stopped_reason' : 'delphi_stopped', lang).replace('{n}', round.n).replace('{reason}', reason);
+}
+
 function delphiDropped(round, dropped, lang) {
-    const reason = round.firstError instanceof ApiError ? errorMessage(round.firstError) : '';
+    const reason = round.firstError instanceof ApiError ? errorMessage(round.firstError, lang) : '';
     return tr(reason ? 'delphi_dropped_reason' : 'delphi_dropped', lang).replace('{n}', dropped).replace('{reason}', reason);
 }
 

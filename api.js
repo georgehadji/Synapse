@@ -230,15 +230,16 @@ async function openaiText(request) {
     return text;
 }
 
-function errorMessage(error) {
+// In `lang`, the run's language, so a run's error box matches the run after a language switch (change 71).
+function errorMessage(error, lang = currentLang) {
     if (error instanceof ApiError) {
         // Error texts name the provider ("{provider}") and, for a server on this computer, its address.
         const provider = getProvider();
         const url = getUrl(provider);
-        const base = tr('error_' + error.code)
+        const base = tr('error_' + error.code, lang)
             .replace('{provider}', CONFIG.PROVIDERS[provider].name)
             .replace('{address}', url ? new URL(url).origin : '');
         return error.code === 'unknown' && error.detail ? `${base} ${error.detail}` : base;
     }
-    return error.message || tr('error_unknown');
+    return error.message || tr('error_unknown', lang);
 }

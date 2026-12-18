@@ -76,7 +76,7 @@ async function refineRound(r, signal, status) {
             flaws: last.degraded ? [SynapseEngine.REFINE_FALLBACK_FLAW] : last.flaws,
         })
         : SynapseEngine.buildCritiqueAnswerMessages({ question: state.question, lang });
-    const draft = await refineCall({ messages, temperature: 0.7, parse: SynapseEngine.parseCritiqueAnswer }, r, signal);
+    const draft = await refineCall({ messages, temperature: 0.7, parse: SynapseEngine.parseCritiqueAnswer, rethrow: !last }, r, signal);
     if (!draft) {
         if (last) return null;
         throw new Error(tr('error_refine_no_answer', lang));
@@ -91,11 +91,14 @@ async function refineRound(r, signal, status) {
     return { round: n, answer: draft.answer, score: SynapseEngine.effectiveScore(grade.score, grade.flaws, target), flaws: grade.flaws, degraded: false };
 }
 
-// One request by the run's model (`r`: state.refine of this run), tried once more when the reply cannot be read or the request fails in passing
-// (SynapseEngine.critiqueSurvives), with twice the budget when it was cut off. Returns the parsed
-// reply, or null after a second such failure; any other error is thrown.
-async function refineCall({ messages, temperature, schema, parse }, { seat, lang }, signal) {
+// One request by the run's model (`r`: state.refine of this run), tried once more when the reply cannot be read, was
+// cut off, or the request fails in passing (SynapseEngine.critiqueSurvives); twice the budget after a cut-off.
+// Returns the parsed reply (a second cut-off reply is kept), or null after a second such failure; with `rethrow`,
+// a last failure that is an API error is thrown instead, so the caller can say why (change 71). Any other error is thrown.
+async function refineCall({ messages, temperature, schema, parse, rethrow = false }, { seat, lang }, signal) {
     let maxTokens = SynapseEngine.planCritique(lang).maxTokens;
+    let cutOff = null; // a reply that parsed but ended at the token limit
+    let lastError = null;
     for (let attempt = 0; attempt < 2; attempt++) {
         let truncated = false;
         try {
@@ -103,15 +106,21 @@ async function refineCall({ messages, temperature, schema, parse }, { seat, lang
                 messages, model: seat.model, temperature, maxTokens, schema, signal,
                 onFinish: (reason) => { truncated = reason === 'length'; },
             });
-            return parse(text);
+            const reply = parse(text);
+            if (truncated && attempt === 0) { cutOff = reply; maxTokens *= 2; continue; }
+            return reply;
         } catch (error) {
+            if (cutOff && error.name !== 'AbortError' && !signal?.aborted) return cutOff; // the retry failed: the cut-off reply stands
             if (!SynapseEngine.critiqueSurvives(error)) throw error;
+            lastError = error;
             // openaiStream() has already waited and retried these once; a third and fourth try at once
             // only meets the rate limit again (change 69)
-            if (error.code === 'rate_limit' || error.code === 'server') return null;
+            if (error.code === 'rate_limit' || error.code === 'server') break;
             if (truncated) maxTokens *= 2; // cut off: once more with room to finish
         }
     }
+    if (cutOff) return cutOff;
+    if (rethrow && lastError instanceof ApiError) throw lastError;
     return null;
 }
 

@@ -715,8 +715,9 @@ function parseIdeas(text, thinker, limit = 6) {
         if (!item || typeof item !== 'object') continue;
         const title = nonEmpty(item.title);
         const description = nonEmpty(item.description);
-        const p = typeof item.probability === 'number' ? item.probability
-            : typeof item.probability === 'string' && item.probability.trim() ? Number(item.probability) : NaN;
+        const raw = typeof item.probability === 'string' ? item.probability.trim() : '';
+        const p = typeof item.probability === 'number' ? item.probability // "5%" is a percent, "0,4" a decimal (change 71)
+            : raw ? Number(raw.replace(/%$/, '').replace(',', '.')) / (raw.endsWith('%') ? 100 : 1) : NaN;
         if (!title || !description || !Number.isFinite(p)) continue;
         const share = p > 1 && p <= 100 ? p / 100 : p; // "5" meant 5%, as some models write it
         ideas.push({
@@ -1023,11 +1024,13 @@ function parseCritiqueRelay(text) {
     const t = String(text || '').trim();
     const found = relayMarker('IMPROVED ANSWER').exec(t);
     if (!found) {
-        if (/^[\s#*_>]*NO CHANGES NEEDED\b/i.test(t)) return { done: true, review: '', answer: '' };
+        // At the start, or after a review on a line of its own: "NO CHANGES NEEDED to X, but Y" there is not done (change 71)
+        if (/^[\s#*_>]*NO CHANGES NEEDED\b/i.test(t) || /\n[\s#*_>]*NO CHANGES NEEDED[\s.*_!]*($|\n)/i.test(t)) return { done: true, review: '', answer: '' };
         throw new CritiqueFormatError('no improved answer');
     }
     const answer = t.slice(found.index + found[0].length).trim();
     if (!answer) throw new CritiqueFormatError('empty improved answer');
+    if (/^[\s#*_>]*NO CHANGES NEEDED[\s.*_]*$/i.test(answer)) return { done: true, review: '', answer: '' }; // the marker is not an answer
     const review = t.slice(0, found.index).replace(relayMarker('REVIEW'), '').trim();
     return { done: false, review, answer };
 }
@@ -1081,7 +1084,7 @@ function formatCritiqueText({ steps }, labels) {
 // is the model's own, not a check. An unreadable reply is a CritiqueFormatError, as in Critique.
 const REFINE_SEVERITIES = ['HIGH', 'MED', 'LOW'];
 // Labels models send outside the schema, read as the nearest severity (change 48).
-const REFINE_SEVERITY_ALIASES = { CRITICAL: 'HIGH', SEVERE: 'HIGH', MAJOR: 'HIGH', MEDIUM: 'MED' };
+const REFINE_SEVERITY_ALIASES = { CRITICAL: 'HIGH', SEVERE: 'HIGH', MAJOR: 'HIGH', MEDIUM: 'MED', MINOR: 'LOW', TRIVIAL: 'LOW', NIT: 'LOW' };
 const REFINE_SCHEMA = {
     type: 'object',
     properties: {
@@ -1140,14 +1143,17 @@ function buildRefineReviseMessages({ question, answer, flaws, score, lang }) {
 }
 
 // A 0-10 grade from what the model wrote, read leniently as Reasoner does: "85%" or a number from 20
-// to 100 is out of 100; "8/10" is 8. Rounded to one decimal. null when there is no number: never a
-// grade the model did not give.
+// to 100 is out of 100; "8/10" is 8, "15/20" is 7.5. Rounded to one decimal. null when there is no
+// number or it is out of nothing said (11 to 19): never a grade the model did not give.
 function refineScore(value) {
-    const match = /(-?\d+(?:[.,]\d+)?)\s*(%)?/.exec(value === null || value === undefined ? '' : String(value));
+    const match = /(-?\d+(?:[.,]\d+)?)\s*(%|\/\s*(\d+(?:[.,]\d+)?))?/.exec(value === null || value === undefined ? '' : String(value));
     if (!match) return null;
     let score = Number(match[1].replace(',', '.'));
     if (!Number.isFinite(score) || score < 0) return null;
-    if (match[2] || (score >= 20 && score <= 100)) score /= 10;
+    const outOf = match[3] ? Number(match[3].replace(',', '.')) : 0;
+    if (outOf > 0) score = score / outOf * 10; // "15/20" (change 71)
+    else if (!match[2] && score > 10 && score < 20) return null; // neither out of 10 nor out of 100 (change 71)
+    else if (match[2] || (score >= 20 && score <= 100)) score /= 10;
     return Math.round(Math.min(score, 10) * 10) / 10;
 }
 
@@ -1434,9 +1440,7 @@ function parseDelphiSummary(text) {
     const d = delphiObject(text);
     const centre = nonEmpty(d.central_view);
     if (!centre) throw new DelphiFormatError('no central view');
-    // "B", "Expert B", "Estimate B:", "B (a high outlier)": only the start counts, a later "a" or "I" is a word (change 70)
-    const found = /^\s*(?:expert|estimate)?\s*([A-J])\b/i.exec(String(d.outlier || ''));
-    const outlier = found ? found[1].toUpperCase() : null;
+    const outlier = leadingLetter(d.outlier, ['expert', 'estimate', 'ειδικος', 'εκτιμηση']); // as leadingLetter reads it
     return { centre, spread: nonEmpty(d.spread) || '', outlier, converged: delphiYes(d.converged) };
 }
 
@@ -1487,7 +1491,7 @@ function delphiOutlier(estimates, median) {
         if (e.value === null || e.value === undefined) continue;
         if (!best || Math.abs(e.value - median) > Math.abs(best.value - median)) best = e;
     }
-    return best;
+    return best && best.value !== median ? best : null; // every estimate on the median: nobody stands apart (change 71)
 }
 
 // Plain text for Copy. `labels`: { title, confidence_value, reasoning, agreement, would_change, minority, outcome, safety }.
@@ -1616,11 +1620,22 @@ function juryScore(value, max = 10) {
     return typeof n === 'number' && Number.isFinite(n) ? Math.min(max, Math.max(0, n)) : null;
 }
 
-// The letter a model gave at the start ("B", "Proposal B", "Critic C:", "B (a clear plan)"), if it is one of
-// `letters`; otherwise null. Only the start counts: a later "a" is a word, not proposal A (change 67).
+// The letter at the start of what a model wrote, after an optional bracket and one of `words` (accents
+// dropped), itself after an optional Greek article: "B", "Proposal B", "Proposal: B", "(B)", "Πρόταση B",
+// "Η πρόταση Β" (the article is not read as the letter H), or a Greek capital that looks like the
+// Latin one ("Β"). Only the start counts: a later "a" or "I" is a word (changes 67, 70, 71). null otherwise.
+const GREEK_LOOKALIKES = { 'Α': 'A', 'Β': 'B', 'Ε': 'E', 'Η': 'H', 'Ι': 'I' };
+function leadingLetter(value, words) {
+    const text = String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+    const found = new RegExp(`^\\s*[(\\[]?\\s*(?:(?:(?:η|ο|το)\\s+)?(?:${words.join('|')})\\s*[:#.]?\\s*)?[(\\[]?\\s*([A-JΑΒΕΗΙ])(?![\\p{L}\\p{N}])`, 'iu').exec(text);
+    if (!found) return null;
+    const letter = found[1].toUpperCase();
+    return GREEK_LOOKALIKES[letter] || letter;
+}
+
+// The proposal or critic letter a model gave, if it is one of `letters`; otherwise null.
 function juryLetter(value, letters) {
-    const found = /^\s*(?:proposal|critic)?\s*([A-J])\b/i.exec(String(value || ''));
-    const letter = found ? found[1].toUpperCase() : null;
+    const letter = leadingLetter(value, ['proposal', 'critic', 'προταση', 'κριτης']);
     return letter && letters.includes(letter) ? letter : null;
 }
 

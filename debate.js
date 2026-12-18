@@ -44,6 +44,7 @@ async function startDebate() {
         const proposed = await juryRound(jurors, member => refineCall({
             messages: SynapseEngine.buildJuryProposalMessages({ question: state.question, jurySize: jurors.length, lang }),
             temperature: 0.7, schema: { name: 'jury_proposal', schema: SynapseEngine.JURY_PROPOSAL_SCHEMA }, parse: SynapseEngine.parseJuryProposal,
+            rethrow: true, // juryRound keeps the first API error for the note
         }, { seat: member, lang }, signal), () => { tick(); say('status_jury_proposals', ++answered, jurors.length); }, signal);
         jury.proposals = proposed.items;
         if (jury.proposals.length < plan.minProposals) {
@@ -61,7 +62,7 @@ async function startDebate() {
             return refineCall({
                 messages: SynapseEngine.buildJuryCritiqueMessages({ question: state.question, proposals: others, lang }),
                 temperature: 0.3, schema: { name: 'jury_critique', schema: SynapseEngine.JURY_CRITIQUE_SCHEMA },
-                parse: text => SynapseEngine.parseJuryCritique(text, letters),
+                parse: text => SynapseEngine.parseJuryCritique(text, letters), rethrow: true,
             }, { seat: member, lang }, signal);
         }, () => { tick(); say('status_jury_critiques', ++answered, critics.length); }, signal);
         jury.critiques = critiqued.items;
@@ -150,7 +151,7 @@ function juryScoreText(n, lang) {
 
 // "No scores from Marie Curie, Sun Tzu." plus the first API error, when there was one.
 function juryDropped(round, key, lang) {
-    const reason = round.firstError instanceof ApiError ? ' ' + errorMessage(round.firstError) : '';
+    const reason = round.firstError instanceof ApiError ? ' ' + errorMessage(round.firstError, lang) : '';
     return tr(key, lang).replace('{n}', round.missing.join(', ')) + reason;
 }
 

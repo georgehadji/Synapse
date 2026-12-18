@@ -1600,6 +1600,61 @@ test('parseDelphiSummary: the outlier letter is read at the start; a later "a" o
     for (const text of ['none', 'the outlier is B', '']) assert.equal(outlier(text), null, text);
 });
 
+// ---------- change 71: fixes from the audit of the five methods ----------
+test('juryLetter (F): "Proposal: B", "(B)", "Πρόταση B" and a Greek capital Β all read as B; a later letter does not', () => {
+    const E = require('../engine.js');
+    const entry = (proposal) => ({ proposal, factuality: 5, reasoning: 5, completeness: 5, helpfulness: 5, confidence_penalty: 0, steel_man: '' });
+    const letter = (p) => E.parseJuryCritique(JSON.stringify({ scores: [entry(p)], note: '' }), ['A', 'B', 'C']).scores.map(s => s.letter);
+    for (const p of ['B', 'Proposal B', 'Proposal: B', '(B)', 'Πρόταση B', 'ΠΡΟΤΑΣΗ Β', 'Β', 'B (a clear plan)', 'Η πρόταση Β', 'η πρόταση B']) assert.deepEqual(letter(p), ['B'], p);
+    assert.throws(() => letter('the best is A'));
+    const outlier = (text) => E.parseDelphiSummary(JSON.stringify({ central_view: 'x', outlier: text, converged: false })).outlier;
+    assert.equal(outlier('Ειδικός Β'), 'B');
+    assert.equal(outlier('Expert: C'), 'C');
+});
+test('delphiOutlier (H): no outlier when every estimate is on the median', () => {
+    const E = require('../engine.js');
+    const est = (letter, value) => ({ letter, value });
+    assert.equal(E.delphiOutlier([est('A', 10), est('B', 10), est('C', 10)], 10), null);
+    assert.equal(E.delphiOutlier([est('A', 10), est('B', 10), est('C', 30)], 10).letter, 'C');
+});
+test('parseCritiqueRelay (I): NO CHANGES NEEDED after a review, or as the improved answer, is done', () => {
+    const E = require('../engine.js');
+    assert.equal(E.parseCritiqueRelay('REVIEW: The answer is sound.\n\nNO CHANGES NEEDED').done, true);
+    assert.equal(E.parseCritiqueRelay('REVIEW: fine\nIMPROVED ANSWER: NO CHANGES NEEDED.').done, true);
+    assert.throws(() => E.parseCritiqueRelay('REVIEW: Mostly right.\nNO CHANGES NEEDED to the structure, but step 2 has the wrong date.'), /no improved answer/);
+    const relay = E.parseCritiqueRelay('REVIEW: one gap\nIMPROVED ANSWER: A better answer.');
+    assert.equal(relay.done, false);
+    assert.equal(relay.answer, 'A better answer.');
+});
+test('Refine grade (J): "minor" is LOW; a number between 10 and 20 is unreadable, not 10', () => {
+    const E = require('../engine.js');
+    assert.equal(E.refineScore('15'), null);
+    assert.equal(E.refineScore('15/20'), 7.5);
+    assert.equal(E.refineScore('8 / 10'), 8);
+    assert.equal(E.refineScore('10'), 10);
+    assert.equal(E.refineScore('85'), 8.5);
+    for (const severity of ['minor', 'Trivial', 'nit']) {
+        assert.equal(E.parseRefineEval(JSON.stringify({ flaws: [{ flaw: 'f', severity }], score: 9.5, rationale: '' })).flaws[0].severity, 'LOW', severity);
+    }
+});
+test('parseIdeas (L): a probability written "5%" or "0,4" keeps the idea', () => {
+    const ideas = require('../engine.js').parseIdeas(JSON.stringify({ ideas: [
+        { title: 't', description: 'd', probability: '5%' }, { title: 'u', description: 'd', probability: '0,4' },
+    ] }), { id: 1, name: 'X' });
+    assert.deepEqual(ideas.map(i => i.probability), [0.05, 0.4]);
+});
+test('Pythia outcome (K): "by round {n}" in both languages, never "after {n} rounds"', () => {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'i18n.js'), 'utf8');
+    const lines = src.split('\n').filter(l => /delphi_outcome_open:/.test(l));
+    assert.equal(lines.length, 2);
+    for (const l of lines) assert.match(l, /\{n\}\.",$/, l);
+});
+test('resetApp (M): clears the pending chart so a late Chart.js load draws nothing for an old verdict', () => {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
+    const reset = src.slice(src.indexOf('function resetApp'), src.indexOf('\n}\n', src.indexOf('function resetApp')));
+    assert.match(reset, /chartFor = null/);
+});
+
 // test() does not await, so this async check reports itself and fails the run through process.exitCode.
 const testAsync = (name, fn) => fn().then(() => console.log('ok   ' + name), e => { console.log('FAIL ' + name + '\n     ' + e.message); process.exitCode = 1; });
 testAsync('refineCall: a rate limit or a 5xx is not retried again (openaiStream already did); a timeout is', async () => {
@@ -1612,6 +1667,70 @@ testAsync('refineCall: a rate limit or a 5xx is not retried again (openaiStream 
     };
     for (const code of ['rate_limit', 'server']) assert.deepEqual(await run(code), { reply: null, calls: 1 }, code);
     for (const code of ['timeout', 'network']) assert.deepEqual(await run(code), { reply: null, calls: 2 }, code);
+});
+
+
+// change 71: refine.js, critique.js, api.js and brainstorm.js run in one vm with stubs, as in change 69's test
+function loadScripts(files, globals) {
+    const vm = require('node:vm');
+    const ctx = vm.createContext({ SynapseEngine: require('../engine.js'), CONFIG: { STORAGE: { lang: 'lang' }, PROVIDERS: { openai: { name: 'OpenAI', url: 'https://api.openai.com', storage: {} } } }, localStorage: { getItem: () => null }, URL, ...globals });
+    for (const f of files) vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), ctx);
+    return { ctx, get: (name) => vm.runInContext(name, ctx) };
+}
+const apiError = (get, code) => new (get('ApiError'))(code, code);
+testAsync('refineCall (A): with rethrow, a last API error is thrown so the caller can name it; without, null', async () => {
+    const { ctx, get } = loadScripts(['i18n.js', 'api.js', 'refine.js'], {});
+    let calls = 0;
+    ctx.openaiText = async () => { calls++; throw apiError(get, 'rate_limit'); };
+    await assert.rejects(ctx.refineCall({ messages: [], parse: t => t, rethrow: true }, { seat: { model: 'm' }, lang: 'EN' }), e => e.code === 'rate_limit');
+    assert.equal(calls, 1);
+    ctx.openaiText = async () => { throw apiError(get, 'timeout'); };
+    assert.equal(await ctx.refineCall({ messages: [], parse: t => t }, { seat: { model: 'm' }, lang: 'EN' }), null);
+    ctx.openaiText = async () => 'not json';
+    assert.equal(await ctx.refineCall({ messages: [], parse: () => { throw new (require('../engine.js').CritiqueFormatError)('x'); }, rethrow: true }, { seat: { model: 'm' }, lang: 'EN' }), null, 'an unreadable reply is still null');
+});
+testAsync('refineCall (B): a cut-off reply is tried once more with twice the budget; kept if the retry fails', async () => {
+    const { ctx, get } = loadScripts(['i18n.js', 'api.js', 'refine.js'], {});
+    const budgets = [];
+    ctx.openaiText = async ({ maxTokens, onFinish }) => { budgets.push(maxTokens); onFinish(budgets.length === 1 ? 'length' : 'stop'); return 'reply ' + budgets.length; };
+    assert.equal(await ctx.refineCall({ messages: [], parse: t => t }, { seat: { model: 'm' }, lang: 'EN' }), 'reply 2');
+    assert.equal(budgets[1], budgets[0] * 2);
+    for (const code of ['timeout', 'no_credit']) { // a hard error on the retry keeps the cut-off reply too
+        let n = 0;
+        ctx.openaiText = async ({ onFinish }) => { if (++n === 2) throw apiError(get, code); onFinish('length'); return 'cut'; };
+        assert.equal(await ctx.refineCall({ messages: [], parse: t => t }, { seat: { model: 'm' }, lang: 'EN' }), 'cut', code);
+    }
+});
+testAsync('critiqueStep (B, C): a 429 is not retried again; a cut-off answer is tried once more', async () => {
+    const { ctx, get } = loadScripts(['i18n.js', 'api.js', 'critique.js'], { state: { question: 'q' } });
+    const status = {};
+    const seat = { name: 'A', model: 'm' };
+    let calls = 0;
+    ctx.openaiText = async () => { calls++; throw apiError(get, 'rate_limit'); };
+    const relay = { steps: [{ answer: 'first' }], proposer: seat, critic: seat, lang: 'EN' };
+    assert.equal(await ctx.critiqueStep(relay, undefined, status), null);
+    assert.equal(calls, 1);
+    await assert.rejects(ctx.critiqueStep({ ...relay, steps: [] }, undefined, status), e => e.code === 'rate_limit');
+    const budgets = [];
+    ctx.openaiText = async ({ maxTokens, onFinish }) => { budgets.push(maxTokens); onFinish(budgets.length === 1 ? 'length' : 'stop'); return 'Answer ' + budgets.length; };
+    const step = await ctx.critiqueStep({ ...relay, steps: [] }, undefined, status);
+    assert.equal(step.answer, 'Answer 2');
+    let n = 0;
+    ctx.openaiText = async ({ onFinish }) => { if (++n === 2) throw apiError(get, 'no_credit'); onFinish('length'); return 'Cut answer'; };
+    assert.equal((await ctx.critiqueStep({ ...relay, steps: [] }, undefined, status)).answer, 'Cut answer', 'a 402 on the retry keeps the cut-off answer');
+    assert.equal(budgets[1], budgets[0] * 2);
+});
+testAsync('converge (E): an API error gives no map and keeps the error, so the ideas are listed', async () => {
+    const { ctx, get } = loadScripts(['i18n.js', 'api.js', 'brainstorm.js'], { judgeModel: () => 'm', state: { question: 'q', brainstorm: { ideas: [{ id: '1-1', title: 't', description: 'd' }] } } });
+    ctx.openaiText = async () => { throw apiError(get, 'timeout'); };
+    assert.equal(await ctx.converge(undefined, 'EN'), null);
+    assert.equal(ctx.state.brainstorm.mapError.code, 'timeout');
+});
+testAsync('errorMessage (G): in the run language passed, not the page language', async () => {
+    const { get } = loadScripts(['i18n.js', 'api.js'], {});
+    const e = apiError(get, 'rate_limit');
+    assert.notEqual(get('errorMessage')(e, 'GR'), get('errorMessage')(e, 'EN'));
+    assert.equal(get('errorMessage')(e), get('errorMessage')(e, 'EN'), 'the page language is the default');
 });
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }

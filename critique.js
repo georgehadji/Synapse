@@ -72,6 +72,7 @@ async function critiqueStep(c, signal, status) {
         ? SynapseEngine.buildCritiqueRelayMessages({ question: state.question, answer: previous.answer, lang })
         : SynapseEngine.buildCritiqueAnswerMessages({ question: state.question, lang });
     let maxTokens = SynapseEngine.planCritique(lang).maxTokens;
+    let cutOff = null; // a reply that parsed but ended at the token limit: tried once more, kept if the retry fails (change 71)
     for (let attempt = 0; attempt < 2; attempt++) {
         let truncated = false;
         try {
@@ -80,11 +81,14 @@ async function critiqueStep(c, signal, status) {
                 onFinish: (reason) => { truncated = reason === 'length'; },
             });
             const reply = n ? SynapseEngine.parseCritiqueRelay(text) : { done: false, review: '', ...SynapseEngine.parseCritiqueAnswer(text) };
+            if (truncated && attempt === 0) { cutOff = { seat, ...reply }; maxTokens *= 2; continue; }
             return { seat, ...reply };
         } catch (error) {
+            if (cutOff && error.name !== 'AbortError' && !signal?.aborted) return cutOff; // the retry failed: the cut-off reply stands
             if (!SynapseEngine.critiqueSurvives(error)) throw error;
             if (truncated) maxTokens *= 2; // cut off: once more with room to finish
-            if (attempt === 1) {
+            // openaiStream() has already waited and retried a rate limit or a 5xx once (changes 69, 71)
+            if (attempt === 1 || error.code === 'rate_limit' || error.code === 'server') {
                 if (n) return null;
                 throw error instanceof SynapseEngine.CritiqueFormatError ? new Error(tr('error_critique_no_answer', lang)) : error;
             }

@@ -110,23 +110,30 @@ async function* generateIdeas({ signal, plan, lang, thinkers }) {
 }
 
 // The Idea Map request, checked by SynapseEngine.parseIdeaMap with one retry (a larger budget
-// if the reply was cut off). Resolves to the map, or null when both attempts failed: the UI
-// then lists the ideas as proposed.
+// if the reply was cut off). Resolves to the map, or null when both attempts failed or the request failed
+// on the API (kept in state.brainstorm.mapError, change 71): the UI then lists the ideas as proposed.
 async function converge(signal, lang) {
     const ideas = state.brainstorm.ideas;
     const messages = SynapseEngine.buildConvergeMessages({ question: state.question, ideas, lang });
     let maxTokens = SynapseEngine.planBrainstorm(0, lang).convergeMaxTokens;
     for (let attempt = 0; attempt < 2; attempt++) {
         let truncated = false;
-        const text = await openaiText({
-            model: judgeModel(),
-            messages,
-            temperature: 0.3,
-            maxTokens,
-            schema: { name: 'idea_map', schema: SynapseEngine.CONVERGE_SCHEMA },
-            signal,
-            onFinish: (reason) => { truncated = reason === 'length'; },
-        });
+        let text;
+        try {
+            text = await openaiText({
+                model: judgeModel(),
+                messages,
+                temperature: 0.3,
+                maxTokens,
+                schema: { name: 'idea_map', schema: SynapseEngine.CONVERGE_SCHEMA },
+                signal,
+                onFinish: (reason) => { truncated = reason === 'length'; },
+            });
+        } catch (error) {
+            if (!(error instanceof ApiError)) throw error; // a cancel ends the run
+            state.brainstorm.mapError = error;
+            return null;
+        }
         try {
             return SynapseEngine.parseIdeaMap(text, ideas);
         } catch (error) {
@@ -187,7 +194,8 @@ function renderIdeaMap(lang) {
     box.appendChild(bar);
 
     if (!map) {
-        box.appendChild(el('p', 'verdict-fallback-note', tr('map_fallback_note', lang)));
+        const why = state.brainstorm.mapError ? ' ' + errorMessage(state.brainstorm.mapError, lang) : '';
+        box.appendChild(el('p', 'verdict-fallback-note', tr('map_fallback_note', lang) + why));
     } else {
         const byId = Object.fromEntries(ideas.map(i => [i.id, i]));
         box.appendChild(el('h3', 'dimensions-title', labels.top));
