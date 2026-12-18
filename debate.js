@@ -22,8 +22,8 @@ async function startDebate() {
     const signal = run.controller.signal;
     const lang = currentLang;
     const plan = SynapseEngine.planJury();
-    const jurors = state.selectedThinkers.map((thinker, i) => ({
-        thinker, letter: SynapseEngine.DELPHI_LETTERS[i], model: thinkerModel(thinker), color: thinkerColor(thinker),
+    const jurors = councilSeats().map((thinker, i) => ({
+        thinker, letter: SynapseEngine.DELPHI_LETTERS[i], model: thinker.model, color: thinkerColor(thinker),
     }));
     const jury = state.jury = { proposals: [], critiques: [], judge: null, ranking: [], sources: state.sources.slice(), lang };
     let total = 2 * jurors.length + 2; // proposals, critiques, the judge, the verdict
@@ -35,8 +35,7 @@ async function startDebate() {
     elements.arena.textContent = '';
     updateConsensus(0);
     setWaiting(true);
-    renderSeats();
-    document.querySelector('.selection-container').style.display = 'none';
+    renderSeats(jurors.map(j => j.thinker));
 
     try {
         let answered = 0;
@@ -321,16 +320,14 @@ async function requestVerdict(signal, lang) {
 }
 
 function initDebatePhase() {
-    // "Change council": a run in flight is paid for, so ask before discarding it.
+    // The back button of every run: a run in flight is paid for, so ask before discarding it (change 84).
     elements.debateBack.addEventListener('click', () => {
         const running = state.run.status === 'debating' || state.run.status === 'judging';
         if (running && !confirm(tr(leaveRunText()))) return;
         cancelRun();
         state.jury = null;
-        showPhase('selection');
-        restoreSelectionView();
+        showPhase('question');
     });
-    // The brainstorm phase's "Change council" does the same.
     for (const id of ['brainstorm-back']) document.getElementById(id).addEventListener('click', () => elements.debateBack.click());
     // Critique and Refine have no council (changes/44_premium-tier, 47_self-refine): their back button
     // returns to the question.

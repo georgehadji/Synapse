@@ -138,8 +138,7 @@ function exportToPDF(event) {
         // The jury's proposals in ranked order, each juror with its year and weighted score (changes/62_jury)
         const juryRows = (jury ? jury.ranking : []).map(({ letter, score }) => {
             const p = jury.proposals.find(x => x.letter === letter);
-            const era = getThinkerEra(p.name, lang);
-            const name = era ? `${p.name} (${era})` : p.name;
+            const name = p.name;
             return { speaker: score === null ? name : `${name}: ${juryScoreText(score, lang)}/10`, text: p.answer.trim() };
         });
 

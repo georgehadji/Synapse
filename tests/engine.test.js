@@ -929,7 +929,7 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
 
     test('index.html: a screen change moves focus; the address error is announced (change 51)', () => {
         const html = read('index.html');
-        for (const phase of ['selection', 'debate', 'verdict', 'brainstorm', 'critique', 'refine']) {
+        for (const phase of ['debate', 'verdict', 'brainstorm', 'critique', 'refine']) {
             const section = html.split(`<section id="${phase}-phase"`)[1].split('</section>')[0];
             assert.match(section, /<h2[^>]*tabindex="-1"/, phase + ': the heading must take focus from script');
         }
@@ -1151,16 +1151,17 @@ test('roster: every thinker has its own model, on the curated OpenRouter list', 
     for (const t of ROSTER) assert.ok([1, 2, 3, 4, 5].includes(t.price), t.name + ': price tier must be 1-5');
 });
 
-test('thinkerModel: the thinker\'s own model on OpenRouter, the Settings Model elsewhere', () => {
+test('councilSeats: the tier\'s three seats on OpenRouter, three seats on the Settings Model elsewhere (change 84)', () => {
     const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
     const store = {};
     const ctx = { CONFIG, localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'api.js'), 'utf8'), ctx);
-    const socrates = ROSTER.find(t => t.name === 'Socrates');
-    assert.equal(ctx.thinkerModel(socrates), CONFIG.PROVIDERS.openai.model, 'OpenAI: one model for all');
+    const rows = (f) => JSON.stringify(ctx.councilSeats().map(f));
+    assert.equal(rows(s => [s.id, s.name, s.model]), JSON.stringify(['A', 'B', 'C'].map((l, i) => [i + 1, 'Panelist ' + l, CONFIG.PROVIDERS.openai.model])), 'OpenAI: one model, three seats');
     store[CONFIG.STORAGE.provider] = 'openrouter';
-    assert.equal(ctx.thinkerModel(socrates), 'anthropic/claude-opus-5.5');
-    assert.equal(ctx.thinkerModel({ id: 99, name: 'No model' }), CONFIG.PROVIDERS.openrouter.model, 'no model: the Settings Model');
+    assert.equal(rows(s => s.model), JSON.stringify(CONFIG.TIERS.standard.council.map(s => s.model)));
+    store[CONFIG.STORAGE.tier] = 'premium';
+    assert.equal(rows(s => [s.id, s.label, s.model]), JSON.stringify(CONFIG.TIERS.premium.council.map((s, i) => [i + 1, s.name, s.model])));
 });
 
 // ---------- change 44: Standard and Premium ----------
@@ -1178,34 +1179,23 @@ test('tiers: Critique pairs from two labs, every model on the curated list, prem
         assert.deepEqual(Object.keys(t.decide).sort(), ['dialogue', 'judge', 'verdict'], 'change 73: a model per Decide stage');
         for (const m of Object.values(t.decide)) assert.ok(curated.includes(m) && !/fable|gpt-6\.3-astra/.test(m), m);
     }
-    for (const [vendor, seat] of Object.entries(premium.thinkers)) {
-        assert.equal(seat.model.split('/')[0], vendor);
-        assert.ok(curated.includes(seat.model) && [1, 2, 3, 4, 5].includes(seat.price), seat.model);
-    }
 });
 
-test('getTier, thinkerModel, judgeModel: Premium on OpenRouter only', () => {
+test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
     const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
     const store = {};
     const ctx = { CONFIG, localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } } };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'api.js'), 'utf8'), ctx);
-    const by = n => ROSTER.find(t => t.name === n);
     store[CONFIG.STORAGE.tier] = 'premium';
     assert.equal(ctx.getTier(), 'standard', 'OpenAI direct: always standard');
     assert.equal(ctx.judgeModel(), CONFIG.PROVIDERS.openai.model);
     assert.equal(ctx.decideModel('verdict'), CONFIG.PROVIDERS.openai.model, 'change 73: off OpenRouter, Decide keeps the Settings model');
     store[CONFIG.STORAGE.provider] = 'openrouter';
     store[CONFIG.STORAGE.tier] = 'standard';
-    assert.equal(ctx.thinkerModel(by('David Deutsch')), 'openai/gpt-6.2-sol');
     assert.equal(ctx.judgeModel(), CONFIG.PROVIDERS.openrouter.model);
     assert.deepEqual(['judge', 'verdict', 'dialogue'].map(s => ctx.decideModel(s)), ['google/gemini-4-hydrogen', 'anthropic/claude-sonnet-5.5', 'anthropic/claude-sonnet-5.5'], 'change 73: Standard');
     store[CONFIG.STORAGE.tier] = 'premium';
     assert.equal(ctx.getTier(), 'premium');
-    assert.equal(ctx.thinkerModel(by('Steve Jobs')), 'openai/gpt-6.2-sol', 'change 73: no Astra');
-    assert.equal(ctx.thinkerModel(by('Marcus Aurelius')), 'anthropic/claude-opus-5.5');
-    assert.equal(ctx.thinkerModel(by('Aristotle')), 'google/gemini-4-neon');
-    assert.equal(ctx.thinkerModel(by('Isaac Newton')), 'deepseek/deepseek-v4-pro', 'other labs keep their own');
-    assert.equal(ctx.thinkerSeat(by('Steve Jobs')).price, 4);
     assert.equal(ctx.judgeModel(), 'openai/gpt-6.3-astra', 'Brainstorm and Pythia keep Premium\'s judge');
     assert.deepEqual(['judge', 'verdict', 'dialogue'].map(s => ctx.decideModel(s)), ['google/gemini-4-neon', 'anthropic/claude-opus-5.5', 'anthropic/claude-opus-5.5'], 'change 73: Premium');
 });
@@ -1860,14 +1850,14 @@ test('markdownToHtml: formats common markdown and escapes everything else (chang
     assert.ok(md('- a\n  - nested\n- b').includes('<li>a<ul><li>nested</li></ul></li><li>b</li>'));
 });
 
-test('config: Pythia panel and judge per tier (change 82): three labs, ids in the OpenRouter list', () => {
+test('config: the council and Pythia\'s judge per tier (changes 82, 84): three labs, ids in the OpenRouter list', () => {
     const ids = CONFIG.PROVIDERS.openrouter.models;
     for (const tier of ['standard', 'premium']) {
-        const { panel, judge } = CONFIG.TIERS[tier].pythia;
-        assert.equal(panel.length, 3);
-        assert.equal(new Set(panel.map(s => s.model.split('/')[0])).size, 3, tier + ': one lab a seat');
-        for (const id of [...panel.map(s => s.model), judge]) assert.ok(ids.includes(id), id);
-        assert.ok(panel.every(s => s.name));
+        const { council, pythia } = CONFIG.TIERS[tier];
+        assert.equal(council.length, 3);
+        assert.equal(new Set(council.map(s => s.model.split('/')[0])).size, 3, tier + ': one lab a seat');
+        for (const id of [...council.map(s => s.model), pythia.judge]) assert.ok(ids.includes(id), id);
+        assert.ok(council.every(s => s.name));
     }
     assert.notEqual(CONFIG.TIERS.standard.pythia.judge, CONFIG.TIERS.premium.pythia.judge);
 });

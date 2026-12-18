@@ -12,9 +12,6 @@ function setLanguage(lang) {
     currentLang = lang;
     localStorage.setItem(CONFIG.STORAGE.lang, lang);
     
-    // Card text (field, quote) follows the language: redraw the grid if it is on screen.
-    if (elements.thinkersGrid.children.length) renderThinkers();
-
     // Update UI elements
     document.querySelectorAll('[data-i18n]').forEach(el => {
         const key = el.getAttribute('data-i18n');
@@ -41,7 +38,6 @@ function setLanguage(lang) {
     document.documentElement.lang = lang === 'GR' ? 'el' : 'en';
 
     updateThemeToggle();
-    updateSelectionCounter();
     renderEra();
 }
 
@@ -103,7 +99,6 @@ function initThemeToggle() {
 
 const state = {
     question: '',
-    selectedThinkers: [],
     verdict: '',
     verdictData: null, // checked verdict object from parseVerdict, or null
     verdictLang: 'EN', // language the verdict was requested in
@@ -181,17 +176,12 @@ function cancelRun() {
 const elements = {
     // Phases
     questionPhase: document.getElementById('question-phase'),
-    selectionPhase: document.getElementById('selection-phase'),
     
     // Question Phase
     questionInput: document.getElementById('question-input'),
     questionSubmit: document.getElementById('question-submit'),
     
     // Selection Phase
-    thinkersGrid: document.getElementById('thinkers-grid'),
-    selectedCount: document.getElementById('selected-count'),
-    selectionBack: document.getElementById('selection-back'),
-    selectionProceed: document.getElementById('selection-proceed'),
     
     // Debate Phase
     arena: document.getElementById('arena'),
@@ -246,18 +236,6 @@ function escapeHtml(text) {
 // ============================================
 // Era Mapping & Time-Traveler Footer
 // ============================================
-
-// The thinker's year with a translated AD/BC suffix, e.g. '180 AD' or '399 π.Χ.'. The year rule
-// is SynapseEngine.eraFacts(), the one the prompt uses; the living get the current year.
-function getThinkerEra(thinkerName, lang = currentLang) {
-    const thinker = THINKERS.find(t => t.name === thinkerName);
-    if (!thinker) return null;
-    const { isLiving, knowledgeLimit } = SynapseEngine.eraFacts(thinker.era);
-    if (isLiving) return `${new Date().getFullYear()} ${tr('era_ad', lang)}`;
-    if (!knowledgeLimit) return null;
-    const [year, suffix] = knowledgeLimit.split(' ');
-    return `${year} ${tr(suffix === 'BCE' ? 'era_bc' : 'era_ad', lang)}`;
-}
 
 const FUTURE_ERA = 'future';
 
@@ -401,20 +379,11 @@ function initQuestionPhase() {
         const question = elements.questionInput.value.trim();
         if (question && collectSources()) {
             state.question = question; // as typed: every sink escapes it (textContent, escapeHtml, fenceSafe)
-            if (PAID_AT_ONCE.includes(state.mode)) return RUNS[state.mode](); // fixed models, no council
-            showPhase('selection');
-            renderThinkers();
+            RUNS[state.mode](); // fixed models, no council to pick (change 84)
         }
     });
     
-    // Enter sends (Shift+Enter: a new line), except in Critique and Refine, which start paid requests at
-    // once: there Enter is a new line and only the button starts the run (change 48).
-    elements.questionInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey && !PAID_AT_ONCE.includes(state.mode)) {
-            e.preventDefault();
-            elements.questionSubmit.click();
-        }
-    });
+    // Every mode starts paid requests at once, so Enter is a new line and only the button starts the run (changes 48, 84).
 }
 
 // ============================================
@@ -492,187 +461,25 @@ function clearSources() {
 }
 
 // ============================================
-// Selection Phase
+// Council seats
 // ============================================
 
-// The roster's era string in the page language: "470-399 BCE" → "470-399 π.Χ." in Greek.
-function cardEra(era, lang = currentLang) {
-    if (lang !== 'GR') return era;
-    return era.replace(/\bBCE\b/, tr('era_bc', lang)).replace(/\bCE\b/, tr('era_ad', lang))
-        .replace(/present/i, tr('era_present', lang)).replace(/\(traditional\)/i, tr('era_traditional', lang));
-}
-
-// A quote in the page's quotation marks, unless it already opens with its own (a Greek original).
-function quoted(text, lang = currentLang) {
-    if (text.startsWith('«')) return text;
-    return lang === 'GR' ? `«${text}»` : `“${text}”`;
-}
-
-// The roster: an index grouped by era, THINKERS order within each group.
-function renderThinkers() {
-    elements.thinkersGrid.textContent = '';
-    const groups = {};
-    for (const group of SynapseEngine.ERA_GROUPS) {
-        const section = el('section', 'era-group');
-        groups[group] = el('div', 'roster');
-        section.append(el('h3', 'era-title', tr('roster_' + group)), groups[group]);
-        elements.thinkersGrid.appendChild(section);
+// The council table of the debate phase: one seat per member of the council (councilSeats()).
+function renderSeats(members) {
+    const box = document.getElementById('debate-seats');
+    box.textContent = '';
+    box.classList.add('is-full');
+    for (const member of members) {
+        const seat = el('span', 'seat is-taken');
+        seat.style.setProperty('--thinker-color', thinkerColor(member));
+        const disc = el('span', 'seat-disc', member.name[0]);
+        seat.append(disc, el('span', 'seat-name', member.name));
+        box.appendChild(seat);
     }
-
-    THINKERS.forEach(thinker => {
-        const card = document.createElement('button');
-        card.type = 'button';
-        card.className = 'thinker-card';
-        card.style.setProperty('--thinker-color', thinkerColor(thinker));
-
-        const isSelected = state.selectedThinkers.some(t => t.id === thinker.id);
-        card.setAttribute('aria-pressed', String(isSelected));
-        if (isSelected) {
-            card.classList.add('selected');
-        }
-        
-        const gr = currentLang === 'GR';
-        card.innerHTML = `
-            <span class="thinker-dot" aria-hidden="true"></span>
-            <span class="thinker-name">${escapeHtml(thinker.name)}</span>
-            <span class="thinker-era">${escapeHtml(cardEra(thinker.era))}</span>
-            <span class="thinker-field">${escapeHtml(gr ? thinker.fieldGr : thinker.field)}</span>
-        `;
-        // The model this thinker speaks through on the current tier, where it has its own (OpenRouter),
-        // and its cost tier as $ to $$$$$ (roster.js says how the tier is set).
-        const seat = thinkerSeat(thinker);
-        if (seat.price) {
-            const price = el('span', 'thinker-price', '$'.repeat(seat.price));
-            price.setAttribute('role', 'img');
-            price.setAttribute('aria-label', tr('price_tier').replace('{n}', seat.price));
-            const model = el('span', 'thinker-model', seat.model.split('/').pop() + ' ');
-            model.appendChild(price);
-            card.append(model);
-        }
-        // Tooltip: the sourced quote, shown on hover and keyboard focus, read as the card's description
-        // (not its name: aria-hidden).
-        const quote = gr ? thinker.quoteGr : thinker.quote;
-        const tip = [quote && quoted(quote)].filter(Boolean);
-        if (tip.length) {
-            const note = el('span', 'thinker-quote', tip.join(' '));
-            note.id = `quote-${thinker.id}`;
-            note.setAttribute('aria-hidden', 'true');
-            card.append(note);
-            card.setAttribute('aria-describedby', note.id);
-            card.dataset.quote = quote ? quoted(quote) : '';
-        }
-        // Escape hides the tooltip until focus moves on
-        card.addEventListener('keydown', (e) => { if (e.key === 'Escape') card.classList.add('quote-dismissed'); });
-        card.addEventListener('blur', () => card.classList.remove('quote-dismissed'));
-        
-        card.addEventListener('click', () => toggleThinker(thinker, card));
-        groups[SynapseEngine.eraGroup(thinker.era)].appendChild(card);
-    });
-    
-    updateSelectionCounter();
-}
-
-function toggleThinker(thinker, cardElement) {
-    const index = state.selectedThinkers.findIndex(t => t.id === thinker.id);
-    
-    if (index > -1) {
-        // Deselect
-        state.selectedThinkers.splice(index, 1);
-        cardElement.classList.remove('selected');
-        document.getElementById('seat-quote').textContent = '';
-        cardElement.setAttribute('aria-pressed', 'false');
-        
-    } else {
-        // Select (if under limit)
-        const { max } = councilSize();
-        if (state.selectedThinkers.length < max) {
-            state.selectedThinkers.push(thinker);
-            cardElement.classList.add('selected');
-            document.getElementById('seat-quote').textContent = cardElement.dataset.quote || '';
-            cardElement.setAttribute('aria-pressed', 'true');
-            
-            // A full council convenes by itself (the seats close the arc: .seats.is-full);
-            // the button says so, and a deselect inside the delay cancels it.
-            if (state.selectedThinkers.length === max) {
-                setConvening(true);
-                state.autoStartTimeout = setTimeout(() => {
-                    state.autoStartTimeout = null;
-                    if (state.selectedThinkers.length === councilSize().max && elements.selectionPhase.classList.contains('active')) {
-                        RUNS[state.mode]();
-                    }
-                }, CONFIG.AUTO_START_DELAY);
-            }
-        }
-    }
-    
-    updateSelectionCounter();
-}
-
-// How many thinkers a council takes (Critique has none: changes/44_premium-tier).
-function councilSize() {
-    return { min: CONFIG.MIN_THINKERS, max: CONFIG.MAX_THINKERS };
-}
-
-function updateSelectionCounter() {
-    const selectedCount = state.selectedThinkers.length;
-    const { min, max } = councilSize();
-    if (elements.selectedCount) {
-        elements.selectedCount.textContent = tr('selected_count').replace('{n}', selectedCount);
-    }
-    
-    // Enable/disable proceed button (but keep it visible as fallback)
-    elements.selectionProceed.disabled = selectedCount < min || selectedCount > max;
-
-    if (selectedCount < max) setConvening(false);
-    renderSeats();
-}
-
-// The Convene button while a full council waits to start: label "Convening...", .is-convening.
-// Off cancels the pending start. The label goes through data-i18n, so a language switch keeps it.
-function setConvening(on) {
-    const button = elements.selectionProceed;
-    if (!on && state.autoStartTimeout) {
-        clearTimeout(state.autoStartTimeout);
-        state.autoStartTimeout = null;
-    }
-    button.classList.toggle('is-convening', on);
-    button.setAttribute('data-i18n', on ? 'convening' : 'analyze_button');
-    button.textContent = tr(on ? 'convening' : 'analyze_button');
-}
-
-// The council table: one seat per possible member, filled in selection order. Draws every .seats box
-// (selection arc, the jury's strip). The only code that draws seats.
-function renderSeats() {
-    const members = state.selectedThinkers;
-    const { min, max } = councilSize();
-    for (const box of document.querySelectorAll('.seats')) {
-        box.textContent = '';
-        box.classList.toggle('is-full', members.length === max);
-        for (let i = 0; i < max; i++) {
-            const thinker = members[i];
-            const seat = el('span', i < min ? 'seat' : 'seat is-optional');
-            const disc = el('span', 'seat-disc');
-            seat.appendChild(disc);
-            if (thinker) {
-                seat.classList.add('is-taken');
-                seat.style.setProperty('--thinker-color', thinkerColor(thinker));
-                disc.textContent = thinker.name[0];
-                seat.appendChild(el('span', 'seat-name', thinker.name));
-            }
-            box.appendChild(seat);
-        }
-    }
-}
-
-// Undoes the hide from startDebate().
-function restoreSelectionView() {
-    const selectionContainer = document.querySelector('.selection-container');
-    if (selectionContainer) selectionContainer.style.display = 'flex';
 }
 
 // Consolidated function to trigger debate start (used by both Magic Start and manual button)
 function triggerDebateStart() {
-    setConvening(false);
     const debateQuestion = document.getElementById('debate-question');
     if (debateQuestion) debateQuestion.textContent = state.question;
 
@@ -680,62 +487,6 @@ function triggerDebateStart() {
     setTimeout(() => window.scrollTo({ top: 0, behavior: scrollBehavior() }), 100);
 
     startDebate();
-}
-
-function selectPresetThinkers(thinkerIds) {
-    // Clear current selection
-    state.selectedThinkers = [];
-    
-    // Select preset thinkers (Critique takes the first two)
-    thinkerIds.slice(0, councilSize().max).forEach(id => {
-        const thinker = THINKERS.find(t => t.id === id);
-        if (thinker) {
-            state.selectedThinkers.push(thinker);
-        }
-    });
-    
-    // Re-render grid to show selections
-    renderThinkers();
-    updateSelectionCounter();
-}
-
-function initSelectionPhase() {
-    elements.selectionBack.addEventListener('click', () => {
-        showPhase('question');
-    });
-    
-    // Preset buttons
-    const presetDisruptor = document.getElementById('preset-disruptor');
-    const presetWisdom = document.getElementById('preset-wisdom');
-    const presetLogic = document.getElementById('preset-logic');
-    
-    if (presetDisruptor) {
-        presetDisruptor.addEventListener('click', () => {
-            // Disruptor Mode: Elon Musk, Nassim Taleb, Steve Jobs, plus Marcus Aurelius to dissent
-            selectPresetThinkers([9, 8, 12, 1]);
-        });
-    }
-    
-    if (presetWisdom) {
-        presetWisdom.addEventListener('click', () => {
-            // Wisdom Mode: Marcus Aurelius, Carl Jung, Naval Ravikant, plus Nassim Taleb to dissent
-            selectPresetThinkers([1, 5, 10, 8]);
-        });
-    }
-    
-    if (presetLogic) {
-        presetLogic.addEventListener('click', () => {
-            // Logic Mode: Richard Feynman, Isaac Newton, David Deutsch, plus Artemisia Gentileschi to dissent
-            selectPresetThinkers([6, 4, 19, 3]);
-        });
-    }
-    
-    elements.selectionProceed.addEventListener('click', () => {
-        const { min, max } = councilSize();
-        if (state.selectedThinkers.length >= min && state.selectedThinkers.length <= max) {
-            RUNS[state.mode]();
-        }
-    });
 }
 
 // ============================================
@@ -838,9 +589,6 @@ function resetApp() {
             elements.questionInput.value = '';
         }
         
-        // 2. Reset selectedThinkers array to empty
-        state.selectedThinkers = [];
-        
         // 3. Clear finalVerdict container's HTML
         if (elements.verdictContent) {
             elements.verdictContent.innerHTML = '';
@@ -901,12 +649,6 @@ function resetApp() {
             analyticalDimensions.style.display = 'none';
         }
         
-        restoreSelectionView();
-
-        // 10. Redraw the cards (clears selection) and reset the Analyze button
-        renderThinkers();
-        updateSelectionCounter();
-
         // 12. Reset era display
         setEra('');
         
@@ -950,10 +692,7 @@ function applyTier() {
     document.getElementById('premium-note').hidden = button.hidden || !premium;
 }
 
-// The modes the question phase starts directly, with paid requests and no council to pick first.
-const PAID_AT_ONCE = ['critique', 'refine', 'delphi'];
-
-// What each mode starts: the selection phase starts Decide and Brainstorm, the question phase Critique, Refine and Pythia.
+// What each mode starts: the question phase starts them all, on the tier's models (change 84).
 const RUNS = { debate: triggerDebateStart, brainstorm: triggerBrainstormStart, critique: triggerCritiqueStart, refine: triggerRefineStart, delphi: triggerDelphiStart };
 
 // Modes that need more than one LLM (changes/65_modes-by-llms); the others run on one.
@@ -983,8 +722,8 @@ function applyMode(mode) {
     const suffix = state.mode === 'debate' ? '' : '_' + state.mode;
     document.querySelector('label[for="question-input"]').setAttribute('data-i18n', 'questionLabel' + suffix);
     elements.questionInput.setAttribute('data-i18n', 'placeholder' + suffix);
-    elements.questionSubmit.setAttribute('data-i18n-aria', PAID_AT_ONCE.includes(state.mode) ? 'questionSubmit_' + state.mode : 'questionSubmit');
-    document.querySelector('.composer-hint').setAttribute('data-i18n', PAID_AT_ONCE.includes(state.mode) ? 'composer_hint_button' : 'composer_hint');
+    elements.questionSubmit.setAttribute('data-i18n-aria', 'questionSubmit' + suffix);
+    document.querySelector('.composer-hint').setAttribute('data-i18n', 'composer_hint_button');
     document.querySelectorAll('input[name="mode"]').forEach(r => { r.checked = r.value === state.mode; });
     document.getElementById('sources-box').hidden = state.mode !== 'debate'; // excerpts are kept, not used, in other modes (change 79)
     document.getElementById('mode-button-text').setAttribute('data-i18n', state.mode === 'debate' ? 'mode_decide' : 'mode_' + state.mode);
@@ -1002,7 +741,6 @@ function init() {
     
     // Initialize phases
     initQuestionPhase();
-    initSelectionPhase();
     initDebatePhase();
     initVerdictPhase();
     

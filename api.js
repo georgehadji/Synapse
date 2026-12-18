@@ -23,19 +23,6 @@ function getTier(provider = getProvider()) {
     return provider === 'openrouter' && localStorage.getItem(CONFIG.STORAGE.tier) === 'premium' ? 'premium' : 'standard';
 }
 
-// The model and cost tier a thinker speaks through: on OpenRouter its own (changes/40_thinker-models),
-// or on Premium its company's premium model when CONFIG.TIERS names one; elsewhere the one Model
-// from Settings (price null).
-function thinkerSeat(thinker, provider = getProvider()) {
-    if (provider !== 'openrouter' || !thinker.model) return { model: getModel(provider), price: null };
-    const premium = getTier(provider) === 'premium' && CONFIG.TIERS.premium.thinkers[thinker.model.split('/')[0]];
-    return premium || { model: thinker.model, price: thinker.price };
-}
-
-function thinkerModel(thinker, provider = getProvider()) {
-    return thinkerSeat(thinker, provider).model;
-}
-
 // The model that judges and synthesises (verdict, Idea Map, idea development, Socratic dialogue):
 // Premium's judge, else the Model from Settings.
 function judgeModel(provider = getProvider()) {
@@ -48,12 +35,12 @@ function brainstormModel(stage, provider = getProvider()) {
     return provider === 'openrouter' ? CONFIG.TIERS[getTier(provider)].brainstorm[stage] : judgeModel(provider);
 }
 
-// Pythia's fixed panel (changes/82_pythia-fixed-panel): three seats { model, name, label }. On OpenRouter the tier's
-// models, one lab a seat; elsewhere three seats on the Model from Settings.
-function pythiaPanel(provider = getProvider()) {
-    if (provider === 'openrouter') return CONFIG.TIERS[getTier(provider)].pythia.panel.map(s => ({ ...s, label: s.name }));
+// The council every mode runs (Decide's jury, Brainstorm, Pythia; changes/82, 84): three seats { id, name, model, label }.
+// On OpenRouter the tier's models, one lab a seat, named by model; elsewhere three seats on the Model from Settings.
+function councilSeats(provider = getProvider()) {
+    if (provider === 'openrouter') return CONFIG.TIERS[getTier(provider)].council.map((s, i) => ({ ...s, id: i + 1, label: s.name }));
     const model = getModel(provider);
-    return ['A', 'B', 'C'].map(letter => ({ model, name: `Panelist ${letter}`, label: `Panelist ${letter} · ${model}` }));
+    return ['A', 'B', 'C'].map((letter, i) => ({ id: i + 1, model, name: `Panelist ${letter}`, label: `Panelist ${letter} · ${model}` }));
 }
 
 // The model that summarises a round and writes Pythia's result: the tier's on OpenRouter, else judgeModel().

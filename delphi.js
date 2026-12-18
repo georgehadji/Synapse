@@ -16,12 +16,10 @@ async function startDelphi() {
     const signal = run.controller.signal;
     const lang = currentLang;
     const plan = SynapseEngine.planDelphi();
-    const colors = ['var(--critique-first)', 'var(--critique-second)', 'var(--accent)'];
-    const panel = pythiaPanel().map((seat, i) => ({ ...seat, letter: SynapseEngine.DELPHI_LETTERS[i], color: colors[i] }));
+    const panel = councilSeats().map((seat, i) => ({ ...seat, letter: SynapseEngine.DELPHI_LETTERS[i], color: thinkerColor(seat) }));
     const d = state.delphi = { rounds: [], dissent: null, result: null, converged: false, lang };
     const status = document.getElementById('delphi-status');
     clearDelphiPhase();
-    document.querySelector('.selection-container').style.display = 'none';
 
     try {
         for (let n = 1; n <= plan.maxRounds; n++) {

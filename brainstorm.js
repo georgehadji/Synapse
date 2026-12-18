@@ -18,7 +18,7 @@ async function startBrainstorm() {
     const run = beginRun();
     const signal = run.controller.signal;
     const lang = currentLang;
-    const thinkers = state.selectedThinkers;
+    const thinkers = councilSeats();
     const plan = SynapseEngine.planBrainstorm(thinkers.length, lang);
     state.brainstorm = newBrainstorm(lang);
     const grid = document.getElementById('idea-grid');
@@ -28,7 +28,6 @@ async function startBrainstorm() {
     document.getElementById('brainstorm-actions').hidden = true;
     document.getElementById('brainstorm-all-ideas').hidden = true;
     document.querySelectorAll('#brainstorm-phase .is-error').forEach(n => n.remove()); // from an earlier run
-    document.querySelector('.selection-container').style.display = 'none';
 
     let answered = 0;
     let firstError = null;
@@ -95,7 +94,7 @@ async function askIdeas({ signal, plan, lang, thinker }) {
         try {
             const text = await openaiText({
                 messages: SynapseEngine.buildIdeaMessages({ question: state.question, thinker, lang }),
-                model: thinkerModel(thinker),
+                model: thinker.model,
                 // Reasoning models (the default) take no temperature: diversity then rests on the prompt.
                 temperature: 0.9,
                 maxTokens,
@@ -256,7 +255,6 @@ function renderIdeaMap(lang) {
 }
 
 function triggerBrainstormStart() {
-    setConvening(false);
     document.getElementById('brainstorm-question').textContent = state.question;
     showPhase('brainstorm');
     setTimeout(() => window.scrollTo({ top: 0, behavior: scrollBehavior() }), 100);
