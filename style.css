@@ -3356,6 +3356,88 @@ a:focus-visible,
     color: var(--text-secondary);
 }
 
+/* A model's answer as formatted text (change 81); pre-wrap is for the plain .critique-answer of other modes */
+.md-answer {
+    white-space: normal;
+    max-width: var(--measure);
+}
+
+.md-answer > :first-child { margin-top: 0; }
+.md-answer > :last-child { margin-bottom: 0; }
+
+.md-answer p,
+.md-answer ul,
+.md-answer ol,
+.md-answer blockquote,
+.md-answer pre,
+.md-answer .md-table {
+    margin: 0 0 var(--space-3);
+}
+
+.md-answer h4,
+.md-answer h5 {
+    margin: var(--space-4) 0 var(--space-2);
+    font-size: var(--fs-base);
+    line-height: 1.3;
+    color: var(--text-primary);
+}
+
+.md-answer h5 { font-size: var(--fs-sm); }
+
+.md-answer ul,
+.md-answer ol { padding-inline-start: 1.4em; }
+
+.md-answer li + li { margin-top: var(--space-1); }
+
+.md-answer a { color: inherit; text-decoration: underline; }
+
+.md-answer code {
+    padding: 0.1em 0.35em;
+    border-radius: var(--radius-sm);
+    background: var(--bg-secondary);
+    font-size: 0.9em;
+}
+
+.md-answer pre {
+    padding: var(--space-3);
+    overflow-x: auto;
+    border-radius: var(--radius-md);
+    background: var(--bg-secondary);
+}
+
+.md-answer pre code { padding: 0; background: none; }
+
+.md-answer blockquote {
+    padding-inline-start: var(--space-3);
+    border-inline-start: 2px solid var(--border-color);
+    color: var(--text-secondary);
+}
+
+.md-answer hr {
+    margin: var(--space-4) 0;
+    border: 0;
+    border-top: 1px solid var(--border-color);
+}
+
+.md-answer .md-table { overflow-x: auto; }
+
+.md-answer table {
+    border-collapse: collapse;
+    font-size: var(--fs-sm);
+}
+
+.md-answer th,
+.md-answer td {
+    padding: var(--space-1) var(--space-3);
+    border-bottom: 1px solid var(--border-color);
+    text-align: start;
+    vertical-align: top;
+}
+
+.md-answer th { font-weight: 600; white-space: nowrap; }
+.md-answer .md-c { text-align: center; }
+.md-answer .md-r { text-align: end; }
+
 /* A Delphi estimate: the line the card is for (changes/60_delphi) */
 .delphi-estimate {
     font-weight: 600;

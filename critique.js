@@ -120,10 +120,10 @@ function renderCritiqueStep(step, c) {
     } else {
         if (step.review) {
             const review = el('details', 'critique-review');
-            review.append(el('summary', '', tr('review_label', c.lang)), el('p', 'critique-answer', step.review));
+            review.append(el('summary', '', tr('review_label', c.lang)), markdownBlock(step.review));
             turn.appendChild(review);
         }
-        turn.appendChild(el('p', 'critique-answer', step.answer));
+        turn.appendChild(markdownBlock(step.answer));
     }
     item.appendChild(turn);
     return item;
@@ -159,7 +159,7 @@ function renderCritiqueResult(c) {
     box.append(bar, el('p', 'critique-outcome' + (c.reason === 'converged' ? ' is-accepted' : ''), labels.outcome));
     const last = c.steps.filter(s => s.answer).at(-1);
     const final = critiqueTurn(last.seat, 'is-final');
-    final.appendChild(el('p', 'critique-answer', last.answer));
+    final.appendChild(markdownBlock(last.answer));
     box.append(el('h3', 'dimensions-title', labels.final_answer), final);
     box.appendChild(runCostLine(c.lang));
     box.appendChild(el('p', 'ai-disclaimer', tr('disclaimer_ai', c.lang)));

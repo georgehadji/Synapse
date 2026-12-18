@@ -1828,7 +1828,110 @@ function juryRecord({ proposals, critiques, judge, ranking, sources }) {
     return lines.join('\n');
 }
 
-const SynapseEngine = { modelParams, supportsJsonSchema, withCacheControl, requestBody, localEndpoint, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
+// ---------- Markdown for model answers (change 81) ----------
+// A small, safe renderer: every character of text is escaped, and the only tags in the result are the ones
+// written here. A link keeps only an https URL; raw HTML, images and other schemes stay as text.
+const mdEscape = (x) => String(x).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+
+function mdEmphasis(raw) {
+    return mdEscape(raw)
+        .replace(/\*\*(?=\S)(.+?)(?<=\S)\*\*/g, '<strong>$1</strong>')
+        .replace(/(^|[^*\w])\*(?=[^\s*])(.+?)(?<=[^\s*])\*(?!\*)/g, '$1<em>$2</em>')
+        .replace(/(^|[^\w])_(?=[^\s_])(.+?)(?<=[^\s_])_(?!\w)/g, '$1<em>$2</em>');
+}
+
+function mdInline(raw) {
+    let out = '';
+    raw.split(/(`[^`\n]+`)/).forEach((part, i) => {
+        if (i % 2) { out += `<code>${mdEscape(part.slice(1, -1))}</code>`; return; }
+        let last = 0;
+        for (const m of part.matchAll(/\[([^\]\n]+)\]\((\S+?)\)/g)) {
+            if (!isHttpsUrl(m[2])) continue; // not a link: stays as text
+            out += mdEmphasis(part.slice(last, m.index)) + `<a href="${mdEscape(m[2])}" target="_blank" rel="noopener noreferrer">${mdEmphasis(m[1])}</a>`;
+            last = m.index + m[0].length;
+        }
+        out += mdEmphasis(part.slice(last));
+    });
+    return out;
+}
+
+const MD_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
+const MD_RULE = /^\s*([-*_])(\s*\1){2,}\s*$/;
+const MD_TABLE_SEP = /^\s*\|?\s*:?-{3,}:?\s*(\|\s*:?-{3,}:?\s*)*\|?\s*$/;
+const mdCells = (line) => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map(c => c.trim());
+
+function markdownToHtml(text) {
+    const lines = String(text ?? '').replace(/\r\n?/g, '\n').split('\n');
+    const html = [];
+    let i = 0;
+    const blockStart = (k) => /^\s*(#{1,4}\s|```|>)/.test(lines[k]) || MD_RULE.test(lines[k]) || MD_ITEM.test(lines[k])
+        || (lines[k].includes('|') && k + 1 < lines.length && MD_TABLE_SEP.test(lines[k + 1]));
+
+    function list() {
+        const first = MD_ITEM.exec(lines[i]);
+        const indent = first[1].length;
+        const tag = /\d/.test(first[2]) ? 'ol' : 'ul';
+        const items = [];
+        while (i < lines.length) {
+            const m = MD_ITEM.exec(lines[i]);
+            if (!m || m[1].length !== indent) break;
+            let body = mdInline(m[3]);
+            i++;
+            for (;;) {
+                const next = MD_ITEM.exec(lines[i] ?? '');
+                if (next && next[1].length > indent) { body += list(); continue; }
+                if (i < lines.length && lines[i].trim() && !next && !blockStart(i)) { body += '<br>' + mdInline(lines[i].trim()); i++; continue; }
+                break;
+            }
+            items.push(`<li>${body}</li>`);
+            let k = i; // a blank line between items of the same list does not end it
+            while (k < lines.length && !lines[k].trim()) k++;
+            const after = MD_ITEM.exec(lines[k] ?? '');
+            if (after && after[1].length === indent && k > i) i = k;
+        }
+        return `<${tag}>${items.join('')}</${tag}>`;
+    }
+
+    while (i < lines.length) {
+        const line = lines[i];
+        if (!line.trim()) { i++; continue; }
+        if (/^\s*```/.test(line)) {
+            const code = [];
+            for (i++; i < lines.length && !/^\s*```/.test(lines[i]); i++) code.push(lines[i]);
+            i++;
+            html.push(`<pre><code>${mdEscape(code.join('\n'))}</code></pre>`);
+            continue;
+        }
+        const heading = /^(#{1,4})\s+(.*?)\s*#*\s*$/.exec(line);
+        if (heading) { const tag = heading[1].length <= 2 ? 'h4' : 'h5'; html.push(`<${tag}>${mdInline(heading[2])}</${tag}>`); i++; continue; }
+        if (MD_RULE.test(line)) { html.push('<hr>'); i++; continue; }
+        if (line.includes('|') && i + 1 < lines.length && MD_TABLE_SEP.test(lines[i + 1])) {
+            const head = mdCells(line);
+            const align = mdCells(lines[i + 1]).map(c => (c.startsWith(':') && c.endsWith(':') ? 'md-c' : c.endsWith(':') ? 'md-r' : ''));
+            const cell = (tag, c, k) => `<${tag}${align[k] ? ` class="${align[k]}"` : ''}>${mdInline(c)}</${tag}>`;
+            const rows = [];
+            for (i += 2; i < lines.length && lines[i].trim() && lines[i].includes('|'); i++) {
+                const cells = mdCells(lines[i]);
+                rows.push(`<tr>${head.map((_, k) => cell('td', cells[k] ?? '', k)).join('')}</tr>`);
+            }
+            html.push(`<div class="md-table"><table><thead><tr>${head.map((c, k) => cell('th', c, k)).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`);
+            continue;
+        }
+        if (/^\s*>/.test(line)) {
+            const quote = [];
+            for (; i < lines.length && /^\s*>/.test(lines[i]); i++) quote.push(lines[i].replace(/^\s*>\s?/, ''));
+            html.push(`<blockquote><p>${quote.map(mdInline).join('<br>')}</p></blockquote>`);
+            continue;
+        }
+        if (MD_ITEM.test(line)) { html.push(list()); continue; }
+        const para = [];
+        for (; i < lines.length && lines[i].trim() && (!para.length || !blockStart(i)); i++) para.push(mdInline(lines[i].trim()));
+        html.push(`<p>${para.join('<br>')}</p>`);
+    }
+    return html.join('');
+}
+
+const SynapseEngine = { markdownToHtml, modelParams, supportsJsonSchema, withCacheControl, requestBody, localEndpoint, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
     eraFacts, ERA_GROUPS, eraGroup, DIMENSIONS, VERDICT_SCHEMA,
     buildJuryVerdictMessages, VerdictFormatError, parseVerdict, formatVerdictText, fallbackVerdictText,
     SOCRATIC_MAX_ANSWERS, SOCRATIC_CLOSES, SOCRATIC_SCHEMA, buildSocraticMessages, parseSocraticReply, socraticTurn, fenceSafe,

@@ -776,6 +776,14 @@ function copyButton(getText, lang) {
     return button;
 }
 
+// A model's answer as formatted text (SynapseEngine.markdownToHtml escapes it all; change 81).
+function markdownBlock(text, className = '') {
+    const node = document.createElement('div');
+    node.className = ('md-answer critique-answer ' + className).trim();
+    node.innerHTML = SynapseEngine.markdownToHtml(text);
+    return node;
+}
+
 function el(tag, className, text) {
     const node = document.createElement(tag);
     if (className) node.className = className;

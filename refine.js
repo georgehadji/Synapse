@@ -153,7 +153,7 @@ function renderRefineRound(round, r) {
     const item = el('li', 'critique-round');
     item.appendChild(el('h4', 'critique-round-title', `${tr('round_label', r.lang)} ${round.round} · ${refineGrade(round, r.lang)}`));
     const turn = critiqueTurn(r.seat);
-    turn.appendChild(el('p', 'critique-answer', round.answer));
+    turn.appendChild(markdownBlock(round.answer));
     if (round.flaws.length) {
         const flaws = el('details', 'critique-review');
         flaws.append(el('summary', '', `${tr('flaws_label', r.lang)} (${round.flaws.length})`), refineFlawList(round.flaws, r.lang));
@@ -190,7 +190,7 @@ function renderRefineResult(r) {
     bar.appendChild(copyButton(() => SynapseEngine.formatRefineText({ best }, labels), r.lang));
     box.append(bar, el('p', 'critique-outcome' + (r.reason === 'target_reached' ? ' is-accepted' : ''), labels.outcome));
     const final = critiqueTurn(r.seat, 'is-final');
-    final.append(el('p', 'critique-note', labels.grade), el('p', 'critique-answer', best.answer));
+    final.append(el('p', 'critique-note', labels.grade), markdownBlock(best.answer));
     if (r.reason !== 'target_reached' && best.flaws.length) {
         final.append(el('h4', 'critique-round-title', tr('open_flaws_title', r.lang)), refineFlawList(best.flaws, r.lang));
     }

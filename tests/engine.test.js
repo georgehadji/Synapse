@@ -1837,6 +1837,29 @@ test('planCritiqueRelay: room for the whole answer to be rewritten, within the f
     assert.equal(planCritiqueRelay(undefined, 'EN'), planCritique('EN').maxTokens);
 });
 
+test('markdownToHtml: formats common markdown and escapes everything else (change 81)', () => {
+    const { markdownToHtml: md } = require('../engine.js');
+    const sample = [
+        '**Bold** and *it* and `a<b`', '', '### 💰 Title', '', '- **1ος:** 100 € + 10 €', '- second', '',
+        '| Χρόνια | Απλός | Ανατοκισμός |', '|---|---:|:---:|', '| 1 | 110 € | 110 € |', '| 5 | 150 € |', '',
+        '1. one', '2. two', '', '> quote', '', '---', 'last',
+    ].join('\n');
+    const out = md(sample);
+    assert.ok(out.includes('<strong>Bold</strong>') && out.includes('<em>it</em>') && out.includes('<code>a&lt;b</code>'));
+    assert.ok(out.includes('<h5>💰 Title</h5>') && out.includes('<ul><li><strong>1ος:</strong> 100 € + 10 €</li><li>second</li></ul>'));
+    assert.ok(out.includes('<th class="md-r">Απλός</th>') && out.includes('<td class="md-c">110 €</td>'));
+    assert.ok(out.includes('<td class="md-c"></td></tr>'), 'a short table row is padded');
+    assert.ok(out.includes('<ol><li>one</li><li>two</li></ol>') && out.includes('<blockquote>') && out.includes('<hr>'));
+    assert.ok(!out.includes('**') && !out.includes('|---'), 'no markup characters are left');
+    const evil = md('<script>alert(1)</script> <img src=x onerror=alert(1)> [x](javascript:alert(1)) [ok](https://e.com/?a=1&b=2) **open $& `$&`');
+    assert.ok(!/<script|<img/.test(evil), evil);
+    assert.ok(evil.includes('[x](javascript:alert(1))') && evil.includes('href="https://e.com/?a=1&amp;b=2"') && evil.includes('**open $&'));
+    assert.equal(md(''), '');
+    assert.equal(md(null), '');
+    assert.equal(md('a\nb'), '<p>a<br>b</p>');
+    assert.ok(md('- a\n  - nested\n- b').includes('<li>a<ul><li>nested</li></ul></li><li>b</li>'));
+});
+
 // ---------- pdf.js: the report (change 80) ----------
 
 test('buildReportHtml: every model or user string is escaped; verdict, dimensions and sources are laid out', () => {
