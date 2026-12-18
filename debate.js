@@ -137,7 +137,7 @@ async function juryJudge(jury, signal) {
             parse: text => SynapseEngine.parseJuryJudge(text, {
                 proposalLetters: jury.proposals.map(p => p.letter), criticLetters: jury.critiques.map(c => c.letter),
             }),
-        }, { seat: { model: judgeModel() }, lang: jury.lang }, signal);
+        }, { seat: { model: decideModel('judge') }, lang: jury.lang }, signal);
     } catch (error) {
         if (error.name === 'AbortError' || signal.aborted) throw error;
         return null;
@@ -261,7 +261,7 @@ async function requestVerdict(signal, lang) {
         // A model that rejects json_schema is retried without it by openaiStream; the prompt
         // still spells out the shape.
         text = await openaiText({
-            model: judgeModel(),
+            model: decideModel('verdict'),
             messages,
             temperature: 0.3,
             maxTokens,
@@ -603,7 +603,7 @@ async function askSocrates() {
         for (let attempt = 0; attempt < 2; attempt++) {
             let truncated = false;
             const text = await openaiText({
-                model: judgeModel(),
+                model: decideModel('dialogue'),
                 messages: SynapseEngine.buildSocraticMessages({
                     question: state.question, verdict: state.verdict, dialogue: s.turns,
                     thinker: socrates, persona: PERSONAS[socrates.id], lang: currentLang,

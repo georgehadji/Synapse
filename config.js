@@ -101,16 +101,19 @@ const CONFIG = {
     // Standard and Premium (changes/44_premium-tier), on OpenRouter only: the Critique pair (two labs,
     // answers first, reviews first), the Refine model (changes/47_self-refine), and for Premium the judge model (verdict, Idea Map, idea
     // development, Socratic dialogue) and the model each company's thinkers move to, with its cost tier.
-    // Picked from the Artificial Analysis leaderboard on 2026-12-17.
+    // Picked from the Artificial Analysis leaderboard on 2026-12-17; `decide` (a model per Decide stage) and
+    // Premium's OpenAI thinkers on 2026-12-18, without Fable 5.2 or GPT-6.3 Astra (changes/73_decide-judge/plan.md).
     TIERS: {
-        standard: { critique: ['openai/gpt-6.2-sol', 'google/gemini-4-hydrogen'], refine: 'openai/gpt-6.2-sol' },
+        standard: { critique: ['openai/gpt-6.2-sol', 'google/gemini-4-hydrogen'], refine: 'openai/gpt-6.2-sol',
+            decide: { judge: 'google/gemini-4-hydrogen', verdict: 'anthropic/claude-sonnet-5.5', dialogue: 'anthropic/claude-sonnet-5.5' } },
         premium: {
             critique: ['openai/gpt-6.3-astra', 'google/gemini-4-neon'],
             refine: 'openai/gpt-6.3-astra',
             judge: 'openai/gpt-6.3-astra',
+            decide: { judge: 'google/gemini-4-neon', verdict: 'anthropic/claude-opus-5.5', dialogue: 'anthropic/claude-opus-5.5' },
             thinkers: {
                 anthropic: { model: 'anthropic/claude-opus-5.5', price: 5 },
-                openai: { model: 'openai/gpt-6.3-astra', price: 5 },
+                openai: { model: 'openai/gpt-6.2-sol', price: 4 },
                 google: { model: 'google/gemini-4-neon', price: 4 },
             },
         },

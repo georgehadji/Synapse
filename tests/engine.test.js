@@ -1174,6 +1174,10 @@ test('tiers: Critique pairs from two labs, every model on the curated list, prem
     }
     const premium = CONFIG.TIERS.premium;
     assert.ok(curated.includes(premium.judge));
+    for (const t of Object.values(CONFIG.TIERS)) {
+        assert.deepEqual(Object.keys(t.decide).sort(), ['dialogue', 'judge', 'verdict'], 'change 73: a model per Decide stage');
+        for (const m of Object.values(t.decide)) assert.ok(curated.includes(m) && !/fable|gpt-6\.3-astra/.test(m), m);
+    }
     for (const [vendor, seat] of Object.entries(premium.thinkers)) {
         assert.equal(seat.model.split('/')[0], vendor);
         assert.ok(curated.includes(seat.model) && [1, 2, 3, 4, 5].includes(seat.price), seat.model);
@@ -1189,18 +1193,21 @@ test('getTier, thinkerModel, judgeModel: Premium on OpenRouter only', () => {
     store[CONFIG.STORAGE.tier] = 'premium';
     assert.equal(ctx.getTier(), 'standard', 'OpenAI direct: always standard');
     assert.equal(ctx.judgeModel(), CONFIG.PROVIDERS.openai.model);
+    assert.equal(ctx.decideModel('verdict'), CONFIG.PROVIDERS.openai.model, 'change 73: off OpenRouter, Decide keeps the Settings model');
     store[CONFIG.STORAGE.provider] = 'openrouter';
     store[CONFIG.STORAGE.tier] = 'standard';
     assert.equal(ctx.thinkerModel(by('David Deutsch')), 'openai/gpt-6.2-sol');
     assert.equal(ctx.judgeModel(), CONFIG.PROVIDERS.openrouter.model);
+    assert.deepEqual(['judge', 'verdict', 'dialogue'].map(s => ctx.decideModel(s)), ['google/gemini-4-hydrogen', 'anthropic/claude-sonnet-5.5', 'anthropic/claude-sonnet-5.5'], 'change 73: Standard');
     store[CONFIG.STORAGE.tier] = 'premium';
     assert.equal(ctx.getTier(), 'premium');
-    assert.equal(ctx.thinkerModel(by('David Deutsch')), 'openai/gpt-6.3-astra');
+    assert.equal(ctx.thinkerModel(by('Steve Jobs')), 'openai/gpt-6.2-sol', 'change 73: no Astra');
     assert.equal(ctx.thinkerModel(by('Marcus Aurelius')), 'anthropic/claude-opus-5.5');
     assert.equal(ctx.thinkerModel(by('Aristotle')), 'google/gemini-4-neon');
     assert.equal(ctx.thinkerModel(by('Isaac Newton')), 'deepseek/deepseek-v4-pro', 'other labs keep their own');
-    assert.equal(ctx.thinkerSeat(by('Steve Jobs')).price, 5);
-    assert.equal(ctx.judgeModel(), 'openai/gpt-6.3-astra');
+    assert.equal(ctx.thinkerSeat(by('Steve Jobs')).price, 4);
+    assert.equal(ctx.judgeModel(), 'openai/gpt-6.3-astra', 'Brainstorm and Pythia keep Premium\'s judge');
+    assert.deepEqual(['judge', 'verdict', 'dialogue'].map(s => ctx.decideModel(s)), ['google/gemini-4-neon', 'anthropic/claude-opus-5.5', 'anthropic/claude-opus-5.5'], 'change 73: Premium');
 });
 
 // ---------- change 47: Refine (Reasoner's Self-Refine) ----------

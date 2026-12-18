@@ -42,6 +42,12 @@ function judgeModel(provider = getProvider()) {
     return getTier(provider) === 'premium' ? CONFIG.TIERS.premium.judge : getModel(provider);
 }
 
+// A Decide stage's model ('judge', 'verdict' or 'dialogue'): on OpenRouter the tier's own, else
+// judgeModel() (changes/73_decide-judge).
+function decideModel(stage, provider = getProvider()) {
+    return provider === 'openrouter' ? CONFIG.TIERS[getTier(provider)].decide[stage] : judgeModel(provider);
+}
+
 // Critique mode's second model (the critic's) from Settings, else the provider's default ('' for none).
 function getCriticModel(provider = getProvider()) {
     const p = CONFIG.PROVIDERS[provider];
