@@ -25,7 +25,7 @@ const CONFIG = {
             title: 'Synapse', // sent as X-Title: OpenRouter's app attribution
             storage: { key: 'synapse_openrouter_key', model: 'synapse_openrouter_model', criticModel: 'synapse_openrouter_critic_model' },
             model: 'openai/gpt-6.1-terra', // the same model as OpenAI's default
-            criticModel: 'mistralai/mistral-medium-3-5', // Reasoner's premium critic, another lab than the default model
+            criticModel: 'mistralai/mistral-5-flash', // Reasoner's critic, another lab than the default model
         // Chat models Reasoner routes through OpenRouter (changes/06_openrouter/plan.md lists what was
         // left out and why), refreshed against OpenRouter's catalogue in December 2026 (change 34): the newest
         // of each lab added, ids the catalogue no longer has removed. They are suggested first; the
@@ -40,8 +40,7 @@ const CONFIG = {
             'x-ai/grok-4.7', 'x-ai/grok-4.6', // the owner's choice: Grok above 4.5 only
             'deepseek/deepseek-v4-pro', 'deepseek/deepseek-v4-flash', 'deepseek/deepseek-v4.1-flash',
             'qwen/qwen4-max', 'qwen/qwen4-35b-a3b', 'qwen/qwen3.8-max-0902', 'qwen/qwen3.8-flash', 'qwen/qwen3.8-27b', // Qwen 3.8 and 4 only
-            'mistralai/mistral-large-4-0', 'mistralai/mistral-large-2512', 'mistralai/mistral-medium-3-5', 'mistralai/mistral-small-2603',
-            'mistralai/mistral-small-3.2-24b-instruct', 'mistralai/ministral-14b-2512', 'mistralai/ministral-3b-2512',
+            'mistralai/mistral-5-flash', 'mistralai/mistral-5-nano', // the owner's choice: Mistral 5 Flash and Nano only (change 59)
             'moonshotai/kimi-k3.1-pro', // the owner's choice: Kimi 3.1 only
             'meta/muse-spark-1.3', 'meta/muse-ember-1.1', 'meta/muse-spark-1.2-contributor', 'meta/muse-spark-1.1', 'meta/muse-ember', 'meta-llama/llama-4-maverick', 'meta-llama/llama-4-scout',
             'meta-llama/llama-3.3-70b-instruct',
