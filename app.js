@@ -432,7 +432,7 @@ function initSources() {
         const text = document.createElement('span');
         text.setAttribute('data-i18n', key);
         text.textContent = tr(key);
-        input.maxLength = max;
+        if (max) input.maxLength = max; // title and excerpt have none: over a limit, collectSources refuses instead of the browser cutting the paste
         label.append(text, input);
         return label;
     };
@@ -449,8 +449,8 @@ function initSources() {
         remove.setAttribute('data-i18n', 'sources_remove');
         remove.textContent = tr('sources_remove');
         remove.addEventListener('click', () => { row.remove(); add.hidden = false; (list.lastElementChild ? list.lastElementChild.querySelector('input') : add).focus(); });
-        row.append(field('sources_title', title, CONFIG.SOURCES.titleChars), field('sources_url', url, 2048),
-            field('sources_excerpt', excerpt, CONFIG.SOURCES.excerptChars), remove);
+        row.append(field('sources_title', title), field('sources_url', url, 2048),
+            field('sources_excerpt', excerpt), remove);
         list.appendChild(row);
         add.hidden = list.children.length >= CONFIG.SOURCES.max;
         title.focus();

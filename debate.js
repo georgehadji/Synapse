@@ -262,11 +262,11 @@ function renderEvidence(jury, lang) {
     for (const k of a.contradicted) {
         const note = el('div', 'verdict-evidence-alert');
         note.setAttribute('role', 'note');
-        note.appendChild(el('p', '', t('jury_src_headline').replace('{claim}', k.claim)));
+        note.appendChild(el('p', '', t('jury_src_headline').replace('{claim}', () => k.claim))); // a function: $& in model text stays literal
         head.appendChild(note);
     }
     if (!a.judged) foot.appendChild(el('p', 'critique-note', t('jury_src_unjudged')));
-    if (a.gaps.length) foot.appendChild(el('p', 'critique-note', t('jury_src_gaps').replace('{list}', a.gaps.map(k => k.claim).join('; '))));
+    if (a.gaps.length) foot.appendChild(el('p', 'critique-note', t('jury_src_gaps').replace('{list}', () => a.gaps.map(k => k.claim).join('; '))));
     const list = el('ul', 'verdict-sources');
     for (const s of jury.sources) {
         const item = el('li', '', `${s.id} ${s.title}`);

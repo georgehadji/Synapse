@@ -1689,7 +1689,7 @@ function parseJuryJudge(text, { proposalLetters, criticLetters, sourceIds = [] }
         if (!claim) continue;
         const label = String(e.label || '').trim().toLowerCase();
         // Only ids that are in the run count; ids the model made up are dropped (and `badSources` says it tried).
-        const cited = Array.isArray(e.sources) ? [...new Set(e.sources.map(x => String(x).trim()))].filter(Boolean) : [];
+        const cited = Array.isArray(e.sources) ? [...new Set(e.sources.map(x => String(x).replace(/[[\]\s]/g, '').toUpperCase()))].filter(Boolean) : [];
         const known = cited.filter(id => sourceIds.includes(id));
         claims.push({ letter, claim, label: JURY_LABELS.includes(label) ? label : 'unknown', note: nonEmpty(e.note) || '',
             sources: known, badSources: cited.length > 0 && !known.length });
@@ -1753,8 +1753,8 @@ function evidenceLines(jury, t) {
     if (!a.hasSources) return [t('jury_src_none')];
     const lines = [];
     if (!a.judged) lines.push(t('jury_src_unjudged'));
-    for (const k of a.contradicted) lines.push(t('jury_src_headline').replace('{claim}', k.claim));
-    if (a.gaps.length) lines.push(t('jury_src_gaps').replace('{list}', a.gaps.map(k => k.claim).join('; ')));
+    for (const k of a.contradicted) lines.push(t('jury_src_headline').replace('{claim}', () => k.claim)); // a function: $& in model text stays literal
+    if (a.gaps.length) lines.push(t('jury_src_gaps').replace('{list}', () => a.gaps.map(k => k.claim).join('; ')));
     lines.push(t('jury_src_list') + ':', ...jury.sources.map(s => `${s.id} ${s.title}${s.url ? ' ' + s.url : ''}`), t('jury_src_note'));
     return lines;
 }

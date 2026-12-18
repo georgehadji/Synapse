@@ -1480,11 +1480,12 @@ test('getTier, thinkerModel, judgeModel: Premium on OpenRouter only', () => {
     test('parseJuryJudge keeps only source ids that are in the run; invented ids are flagged (change 79)', () => {
         const j = E.parseJuryJudge(JSON.stringify({
             claims: [{ proposal: 'A', claim: 'c1', label: 'sound', note: '', sources: ['S1', 'S1', 'S9'] },
+                { proposal: 'A', claim: 'c4', label: 'sound', note: '', sources: ['[S2]', ' s1 '] },
                 { proposal: 'A', claim: 'c2', label: 'sound', note: '', sources: ['S9'] },
                 { proposal: 'A', claim: 'c3', label: 'doubtful', note: '', sources: [] }],
             reliability: [],
         }), { proposalLetters: ['A'], criticLetters: ['A'], sourceIds: ['S1', 'S2'] });
-        assert.deepEqual(j.claims.map(k => [k.sources, k.badSources]), [[['S1'], false], [[], true], [[], false]]);
+        assert.deepEqual(j.claims.map(k => [k.sources, k.badSources]), [[['S1'], false], [['S2', 'S1'], false], [[], true], [[], false]]);
     });
 
     test('claimStatus: label plus resolved ids give the four states; none without excerpts (change 79)', () => {
