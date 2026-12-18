@@ -754,7 +754,7 @@ function resetApp() {
         state.verdictData = null;
         state.socratic = newSocratic();
         state.brainstorm = null;
-        applyMode('debate');
+        applyMode(shownModes()[0]); // Decide, unless the key reaches one LLM (change 65)
         document.getElementById('idea-grid').textContent = '';
         document.getElementById('idea-map').textContent = '';
         document.getElementById('brainstorm-status').textContent = '';
@@ -848,6 +848,24 @@ const PAID_AT_ONCE = ['critique', 'refine'];
 
 // What each mode starts: the selection phase starts Decide, Brainstorm and Delphi, the question phase Critique and Refine.
 const RUNS = { debate: triggerDebateStart, brainstorm: triggerBrainstormStart, critique: triggerCritiqueStart, refine: triggerRefineStart, delphi: triggerDelphiStart };
+
+// Modes that need more than one LLM (changes/65_modes-by-llms); the others run on one.
+const MODE_MIN_LLMS = { debate: 2, critique: 2, delphi: 2 };
+
+// The modes the active provider's key can run, in RUNS order. Until a key is saved, all of them: the run asks for one.
+function shownModes() {
+    const provider = getProvider();
+    const llms = getApiKey(provider) ? CONFIG.PROVIDERS[provider].llms ?? Infinity : Infinity;
+    return Object.keys(RUNS).filter(mode => (MODE_MIN_LLMS[mode] || 1) <= llms);
+}
+
+// Hides the mode buttons the key cannot run; a hidden chosen mode gives way to the first shown one.
+// Called by updateApiKeyStatus() (modals.js): at start, on a provider switch, a saved or cleared key.
+function applyModes() {
+    const shown = shownModes();
+    document.querySelectorAll('input[name="mode"]').forEach(r => { r.closest('label').hidden = !shown.includes(r.value); });
+    if (!shown.includes(state.mode)) applyMode(shown[0]);
+}
 
 // The mode switch on the question phase: label and placeholder follow it, and Critique and Refine,
 // which have no council, name their own start on the submit button.

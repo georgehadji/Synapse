@@ -14,6 +14,7 @@ const CONFIG = {
         openai: {
             name: 'OpenAI',
             url: 'https://api.openai.com/v1/chat/completions',
+            llms: 1, // every thinker speaks through the Settings model: modes needing more are hidden (change 65)
             storage: { key: 'synapse_api_key', model: 'synapse_model', criticModel: 'synapse_critic_model' },
             model: 'gpt-6.1-terra',
             criticModel: 'gpt-6.2-sol', // Critique mode's second model; the default pair is one lab
@@ -58,6 +59,7 @@ const CONFIG = {
         // (no default, so the key never goes to another program on a guessed port); `addresses` are suggestions.
         freellmapi: {
             name: 'FreeLLMAPI',
+            llms: 1, // one server whose router picks the model (change 65)
             storage: { key: 'synapse_freellmapi_key', model: 'synapse_freellmapi_model', criticModel: 'synapse_freellmapi_critic_model', address: 'synapse_freellmapi_address' },
             model: 'auto',
             criticModel: '', // none: Critique needs two named models, and auto may route both to one

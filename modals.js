@@ -32,6 +32,7 @@ function initSettingsModal() {
     
     // Update API key status indicator
     function updateApiKeyStatus() {
+        applyModes(); // the key decides which modes are shown (change 65)
         if (!apiKeyStatus) return;
         const storedKey = localStorage.getItem(storage().key);
         if (storedKey && storedKey.trim()) {

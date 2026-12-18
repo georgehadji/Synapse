@@ -1536,5 +1536,22 @@ test('getTier, thinkerModel, judgeModel: Premium on OpenRouter only', () => {
     });
 }
 
+// ---------- change 65: the modes shown follow how many LLMs the key reaches ----------
+{
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    test('each provider reaches one LLM or many; the mode minimums name real modes; the key status applies them', () => {
+        for (const [id, p] of Object.entries(CONFIG.PROVIDERS)) assert.ok(p.llms === undefined || p.llms === 1, id);
+        assert.equal(CONFIG.PROVIDERS.openai.llms, 1);
+        assert.equal(CONFIG.PROVIDERS.openrouter.llms, undefined, 'OpenRouter reaches every lab');
+        const app = read('app.js');
+        const runs = /const RUNS = \{([^}]+)\}/.exec(app)[1].match(/\b[a-z]+(?=:)/g);
+        const mins = /const MODE_MIN_LLMS = \{([^}]+)\}/.exec(app)[1].match(/\b[a-z]+(?=:)/g);
+        assert.deepEqual(mins, ['debate', 'critique', 'delphi']);
+        assert.ok(mins.every(m => runs.includes(m)));
+        assert.match(read('modals.js'), /function updateApiKeyStatus\(\) \{\n\s+applyModes\(\);/);
+        assert.match(app, /applyMode\(shownModes\(\)\[0\]\)/, 'New Inquiry picks the first shown mode');
+    });
+}
+
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');
