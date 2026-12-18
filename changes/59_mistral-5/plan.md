@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done  # planned | approved | done
+commits: [8e4c1f2]
 ---
 
 # Change 59: Mistral 5 Nano and Mistral 5 Flash only
