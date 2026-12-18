@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [798bfa1]
 ---
 
 # Change 72: the mode menu in the composer
