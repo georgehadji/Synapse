@@ -1,6 +1,6 @@
 ---
 status: done      # planned | approved | done
-commits: []
+commits: [8b7367b]
 ---
 
 # Do not show which LLM model is speaking
