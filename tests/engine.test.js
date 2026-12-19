@@ -1112,19 +1112,34 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
 // ---------- change 40: each thinker speaks through its own model ----------
 
 
-test('councilSeats: the tier\'s three seats on OpenRouter, three seats on the Settings Model elsewhere, shown only as Model A/B/C (changes 84, 91)', () => {
+test('councilSeats: the tier\'s three seats on OpenRouter, three seats on the Settings Model elsewhere, named by CONFIG.CAST (changes 84, 91, 93)', () => {
     const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
     const store = {};
-    const names = ['A', 'B', 'C'].map(l => 'Model ' + l);
-    const ctx = { CONFIG, tr: key => ({ seat_name: 'Model {letter}' })[key], localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } };
+    const names = CONFIG.CAST.debate.map(p => p.EN);
+    const ctx = { CONFIG, currentLang: 'EN', localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'api.js'), 'utf8'), ctx);
-    const rows = (f) => JSON.stringify(ctx.councilSeats().map(f));
+    const rows = (f) => JSON.stringify(ctx.councilSeats('debate').map(f));
     assert.equal(rows(s => [s.id, s.letter, s.name, s.model]), JSON.stringify(names.map((n, i) => [i + 1, 'ABC'[i], n, CONFIG.PROVIDERS.openai.model])), 'OpenAI: one model, three seats');
     store[CONFIG.STORAGE.provider] = 'openrouter';
     assert.equal(rows(s => s.model), JSON.stringify(CONFIG.TIERS.standard.council.map(s => s.model)));
     store[CONFIG.STORAGE.tier] = 'premium';
     assert.equal(rows(s => [s.id, s.name, s.label, s.model]), JSON.stringify(CONFIG.TIERS.premium.council.map((s, i) => [i + 1, names[i], names[i], s.model])));
     assert.ok(!rows(s => s.name + s.label).match(new RegExp(CONFIG.TIERS.premium.council.map(s => s.name).join('|'))), 'no model name is shown');
+    ctx.currentLang = 'GR';
+    assert.equal(rows(s => s.name), JSON.stringify(CONFIG.CAST.debate.map(p => p.GR)), 'Greek names in Greek');
+});
+
+test('CONFIG.CAST (change 93): every seat of every mode named, EN and GR, no living person', () => {
+    const seats = { debate: 3, brainstorm: 3, critique: 2, refine: 1, delphi: 3 };
+    for (const [mode, n] of Object.entries(seats)) {
+        assert.equal(CONFIG.CAST[mode].length, n, mode);
+        for (const p of CONFIG.CAST[mode]) {
+            assert.ok(p.EN && p.GR, mode + ': both languages');
+            assert.ok(Number.isInteger(p.died) && p.died <= new Date().getFullYear(), p.EN + ': has died');
+        }
+    }
+    const all = Object.values(CONFIG.CAST).flat().map(p => p.EN);
+    assert.equal(new Set(all).size, all.length, 'one seat a thinker');
 });
 
 // ---------- change 44: Standard and Premium ----------

@@ -22,7 +22,7 @@ async function startDebate() {
     const signal = run.controller.signal;
     const lang = currentLang;
     const plan = SynapseEngine.planJury();
-    const jurors = councilSeats().map((thinker, i) => ({
+    const jurors = councilSeats('debate').map((thinker, i) => ({
         thinker, letter: SynapseEngine.DELPHI_LETTERS[i], model: thinker.model, color: thinkerColor(thinker), label: thinker.label,
     }));
     const jury = state.jury = { proposals: [], critiques: [], judge: null, ranking: [], sources: state.sources.slice(), lang };

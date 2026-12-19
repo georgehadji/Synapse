@@ -138,13 +138,18 @@ window.addEventListener('synapse:usage', ({ detail }) => {
     document.querySelectorAll(`.run-cost[data-run="${run.id}"]`).forEach(updateRunCost);
 });
 
-// The line under a result that says what the run cost. Hidden until a request reports a price
-// (OpenRouter does; OpenAI reports tokens only), and "at least" when some request reported none.
-function runCostLine(lang) {
+// The lines under a result: that AI models answered under the thinkers' names (change 93; not in Brainstorm, whose
+// ideas carry no name), then what the run cost.
+// The cost line stays hidden until a request reports a price (OpenRouter does; OpenAI reports tokens only), and says
+// "at least" when some request reported none.
+function runCostLine(lang, castNote = true) {
     const line = el('p', 'ai-disclaimer run-cost');
     Object.assign(line.dataset, { run: state.run.id, lang, provider: CONFIG.PROVIDERS[getProvider()].name });
     updateRunCost(line);
-    return line;
+    const notes = document.createDocumentFragment();
+    if (castNote) notes.append(el('p', 'ai-disclaimer', tr('cast_note', lang)));
+    notes.append(line);
+    return notes;
 }
 
 function updateRunCost(line) {
@@ -446,7 +451,7 @@ function clearSources() {
 // Council seats
 // ============================================
 
-// The council table of the debate phase: one seat per member of the council (councilSeats()).
+// The council table of the debate phase: one seat per member of the council (councilSeats('debate')).
 function renderSeats(members) {
     const box = document.getElementById('debate-seats');
     box.textContent = '';

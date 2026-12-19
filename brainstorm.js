@@ -18,7 +18,7 @@ async function startBrainstorm() {
     const run = beginRun();
     const signal = run.controller.signal;
     const lang = currentLang;
-    const thinkers = councilSeats();
+    const thinkers = councilSeats('brainstorm');
     const plan = SynapseEngine.planBrainstorm(thinkers.length, lang);
     state.brainstorm = newBrainstorm(lang);
     const grid = document.getElementById('idea-grid');
@@ -251,7 +251,7 @@ function renderIdeaMap(lang) {
             box.appendChild(group);
         }
     }
-    box.appendChild(runCostLine(lang));
+    box.appendChild(runCostLine(lang, false));
     document.getElementById('brainstorm-all-ideas').hidden = false;
     document.getElementById('brainstorm-actions').hidden = false;
 }

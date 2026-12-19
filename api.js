@@ -36,15 +36,21 @@ function brainstormModel(stage, provider = getProvider()) {
 }
 
 // The council every mode runs (Decide's jury, Brainstorm, Pythia; changes/82, 84): three seats { id, letter, name, model, label }.
-// On OpenRouter the tier's models, one lab a seat; elsewhere three seats on the Model from Settings. A seat is shown
-// only as "Model A/B/C", never by its model (change 91); the letter is the seat's jury letter (DELPHI_LETTERS).
-function councilSeats(provider = getProvider()) {
+// On OpenRouter the tier's models, one lab a seat; elsewhere three seats on the Model from Settings. A seat is shown by
+// the thinker CONFIG.CAST names for that mode (change 93), never by its model (change 91); the letter is the seat's jury
+// letter (DELPHI_LETTERS).
+function councilSeats(mode, provider = getProvider()) {
     const models = provider === 'openrouter' ? CONFIG.TIERS[getTier(provider)].council.map(s => s.model) : Array(3).fill(getModel(provider));
     return models.map((model, i) => {
-        const letter = 'ABC'[i];
-        const name = tr('seat_name').replace('{letter}', letter);
-        return { id: i + 1, letter, model, name, label: name };
+        const name = castName(mode, i);
+        return { id: i + 1, letter: 'ABC'[i], model, name, label: name };
     });
+}
+
+// The name of a mode's seat i in the interface language (CONFIG.CAST).
+function castName(mode, i, lang = currentLang) {
+    const person = CONFIG.CAST[mode][i];
+    return person[lang] || person.EN;
 }
 
 // The model that summarises a round and writes Pythia's result: the tier's on OpenRouter, else judgeModel().

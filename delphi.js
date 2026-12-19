@@ -16,7 +16,7 @@ async function startDelphi() {
     const signal = run.controller.signal;
     const lang = currentLang;
     const plan = SynapseEngine.planDelphi();
-    const panel = councilSeats().map((seat, i) => ({ ...seat, letter: SynapseEngine.DELPHI_LETTERS[i], color: thinkerColor(seat) }));
+    const panel = councilSeats('delphi').map((seat, i) => ({ ...seat, letter: SynapseEngine.DELPHI_LETTERS[i], color: thinkerColor(seat) }));
     const d = state.delphi = { rounds: [], dissent: null, result: null, converged: false, lang };
     const status = document.getElementById('delphi-status');
     clearDelphiPhase();
