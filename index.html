@@ -261,7 +261,7 @@
                 <img src="logo.svg" alt="" class="about-logo-img">
             </div>
             <h2 id="about-title" class="about-title" data-i18n="about_title"></h2>
-            <p class="about-subheadline">The Architecture of Wisdom.</p>
+            <p class="about-subheadline" data-i18n="about_subheadline"></p>
             <div class="about-body">
                 <h3 data-i18n="mission_title"></h3>
                 <p data-i18n="mission_text"></p>
@@ -292,7 +292,6 @@
             
             <p class="about-final-tagline" data-i18n="tagline"></p>
             
-            <p class="about-signature"><span data-i18n="footer_credit"></span> <a data-credit target="_blank" rel="noopener noreferrer" class="about-signature-link"></a></p>
         </div>
     </dialog>
     
@@ -341,7 +340,7 @@
                 </div>
                 <div class="settings-status">
                     <span class="status-label" data-i18n="key_status"></span>
-                    <span id="api-key-status" class="status-value">Not Linked</span>
+                    <span id="api-key-status" class="status-value"></span>
                 </div>
                 <label for="model-input" class="settings-label" data-i18n="model_label"></label>
                 <div class="settings-input-row">
@@ -349,11 +348,14 @@
                     <datalist id="model-options"></datalist><!-- filled from CONFIG.PROVIDERS by modals.js -->
                 </div>
                 <p class="settings-note" data-i18n="model_note"></p>
-                <label for="critic-model-input" class="settings-label" data-i18n="critic_model_label"></label>
-                <div class="settings-input-row">
-                    <input type="text" id="critic-model-input" class="settings-input" list="model-options" autocomplete="off" spellcheck="false" aria-describedby="critic-model-note">
-                </div>
-                <p class="settings-note" id="critic-model-note" data-i18n="critic_model_note"></p>
+                <details class="settings-advanced">
+                    <summary class="settings-label" data-i18n="settings_advanced"></summary>
+                    <label for="critic-model-input" class="settings-label" data-i18n="critic_model_label"></label>
+                    <div class="settings-input-row">
+                        <input type="text" id="critic-model-input" class="settings-input" list="model-options" autocomplete="off" spellcheck="false" aria-describedby="critic-model-note">
+                    </div>
+                    <p class="settings-note" id="critic-model-note" data-i18n="critic_model_note"></p>
+                </details>
                 <p class="settings-note" data-i18n="settingsNote"></p>
             </div>
         </div>
