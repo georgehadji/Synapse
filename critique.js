@@ -170,13 +170,13 @@ function renderCritiqueResult(c) {
 }
 
 // The two models of a critique (changes/44_premium-tier): on OpenRouter the tier's pair, elsewhere
-// the Model and the Critic model from Settings. Each seat is labelled by the model's short name.
+// the Model and the Critic model from Settings. The seats are shown as Model A and Model B, never by model (change 91).
 function critiqueSeats(provider) {
     const [first, second] = provider === 'openrouter'
         ? CONFIG.TIERS[getTier(provider)].critique
         : [getModel(provider), getCriticModel(provider)];
-    const seat = (model, color) => ({ model, name: model.split('/').pop(), color });
-    return { proposer: seat(first, 'var(--critique-first)'), critic: seat(second, 'var(--critique-second)') };
+    const seat = (model, color, letter) => ({ model, name: tr('seat_name').replace('{letter}', letter), color });
+    return { proposer: seat(first, 'var(--critique-first)', 'A'), critic: seat(second, 'var(--critique-second)', 'B') };
 }
 
 // Starts a critique from the question phase (no council) only with two models that may form a

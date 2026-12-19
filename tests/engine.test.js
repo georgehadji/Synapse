@@ -1112,17 +1112,19 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
 // ---------- change 40: each thinker speaks through its own model ----------
 
 
-test('councilSeats: the tier\'s three seats on OpenRouter, three seats on the Settings Model elsewhere (change 84)', () => {
+test('councilSeats: the tier\'s three seats on OpenRouter, three seats on the Settings Model elsewhere, shown only as Model A/B/C (changes 84, 91)', () => {
     const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
     const store = {};
-    const ctx = { CONFIG, localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } };
+    const names = ['A', 'B', 'C'].map(l => 'Model ' + l);
+    const ctx = { CONFIG, tr: key => ({ seat_name: 'Model {letter}' })[key], localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } };
     vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'api.js'), 'utf8'), ctx);
     const rows = (f) => JSON.stringify(ctx.councilSeats().map(f));
-    assert.equal(rows(s => [s.id, s.name, s.model]), JSON.stringify(['A', 'B', 'C'].map((l, i) => [i + 1, 'Panelist ' + l, CONFIG.PROVIDERS.openai.model])), 'OpenAI: one model, three seats');
+    assert.equal(rows(s => [s.id, s.letter, s.name, s.model]), JSON.stringify(names.map((n, i) => [i + 1, 'ABC'[i], n, CONFIG.PROVIDERS.openai.model])), 'OpenAI: one model, three seats');
     store[CONFIG.STORAGE.provider] = 'openrouter';
     assert.equal(rows(s => s.model), JSON.stringify(CONFIG.TIERS.standard.council.map(s => s.model)));
     store[CONFIG.STORAGE.tier] = 'premium';
-    assert.equal(rows(s => [s.id, s.label, s.model]), JSON.stringify(CONFIG.TIERS.premium.council.map((s, i) => [i + 1, s.name, s.model])));
+    assert.equal(rows(s => [s.id, s.name, s.label, s.model]), JSON.stringify(CONFIG.TIERS.premium.council.map((s, i) => [i + 1, names[i], names[i], s.model])));
+    assert.ok(!rows(s => s.name + s.label).match(new RegExp(CONFIG.TIERS.premium.council.map(s => s.name).join('|'))), 'no model name is shown');
 });
 
 // ---------- change 44: Standard and Premium ----------

@@ -478,7 +478,7 @@ function renderSeats(members) {
     for (const member of members) {
         const seat = el('span', 'seat is-taken');
         seat.style.setProperty('--thinker-color', thinkerColor(member));
-        const disc = el('span', 'seat-disc', member.name[0]);
+        const disc = el('span', 'seat-disc', member.letter);
         seat.append(disc, el('span', 'seat-name', member.name));
         box.appendChild(seat);
     }

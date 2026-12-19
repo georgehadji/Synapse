@@ -35,12 +35,16 @@ function brainstormModel(stage, provider = getProvider()) {
     return provider === 'openrouter' ? CONFIG.TIERS[getTier(provider)].brainstorm[stage] : judgeModel(provider);
 }
 
-// The council every mode runs (Decide's jury, Brainstorm, Pythia; changes/82, 84): three seats { id, name, model, label }.
-// On OpenRouter the tier's models, one lab a seat, named by model; elsewhere three seats on the Model from Settings.
+// The council every mode runs (Decide's jury, Brainstorm, Pythia; changes/82, 84): three seats { id, letter, name, model, label }.
+// On OpenRouter the tier's models, one lab a seat; elsewhere three seats on the Model from Settings. A seat is shown
+// only as "Model A/B/C", never by its model (change 91); the letter is the seat's jury letter (DELPHI_LETTERS).
 function councilSeats(provider = getProvider()) {
-    if (provider === 'openrouter') return CONFIG.TIERS[getTier(provider)].council.map((s, i) => ({ ...s, id: i + 1, label: s.name }));
-    const model = getModel(provider);
-    return ['A', 'B', 'C'].map((letter, i) => ({ id: i + 1, model, name: `Panelist ${letter}`, label: `Panelist ${letter} · ${model}` }));
+    const models = provider === 'openrouter' ? CONFIG.TIERS[getTier(provider)].council.map(s => s.model) : Array(3).fill(getModel(provider));
+    return models.map((model, i) => {
+        const letter = 'ABC'[i];
+        const name = tr('seat_name').replace('{letter}', letter);
+        return { id: i + 1, letter, model, name, label: name };
+    });
 }
 
 // The model that summarises a round and writes Pythia's result: the tier's on OpenRouter, else judgeModel().

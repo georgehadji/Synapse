@@ -8,10 +8,11 @@
 // function below when it loads. Top-level code here runs before app.js, so it may use only the
 // scripts loaded earlier; the functions run after init() and may use anything app.js declares.
 
-// The model that does all three jobs: on OpenRouter the tier's, elsewhere the Model from Settings.
+// The model that does all three jobs: on OpenRouter the tier's, elsewhere the Model from Settings. Shown as Model A,
+// never by model (change 91).
 function refineSeat(provider = getProvider()) {
     const model = provider === 'openrouter' ? CONFIG.TIERS[getTier(provider)].refine : getModel(provider);
-    return { model, name: model.split('/').pop(), color: 'var(--critique-first)' };
+    return { model, name: tr('seat_name').replace('{letter}', 'A'), color: 'var(--critique-first)' };
 }
 
 // Round 1 answers and grades; each later round revises the last answer and grades it again, until
