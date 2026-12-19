@@ -38,7 +38,6 @@ function setLanguage(lang) {
     document.documentElement.lang = lang === 'GR' ? 'el' : 'en';
 
     updateThemeToggle();
-    renderEra();
 }
 
 // A council seat's colour: ids 1-3 have a --color-<id> in style.css.
@@ -103,7 +102,6 @@ const state = {
     verdictData: null, // checked verdict object from parseVerdict, or null
     verdictLang: 'EN', // language the verdict was requested in
     evidenceText: '', // the verdict's evidence note as plain lines, for Copy and the PDF (renderVerdict, change 79)
-    era: '', // footer era: '' (hidden) or FUTURE_ERA (after a verdict)
     autoStartTimeout: null, // Track auto-start timeout for cancellation
     // Current run of any mode. status: idle | debating | judging | done | error
     run: { id: 0, status: 'idle', controller: null },
@@ -194,7 +192,6 @@ const elements = {
     
     // Footer
     currentYear: document.getElementById('current-year'),
-    eraDisplay: document.getElementById('era-display'),
     
     // Main Content (for print footer)
     mainContent: document.querySelector('.main-content'),
@@ -231,27 +228,6 @@ function escapeHtml(text) {
         "'": '&#039;'
     };
     return text.replace(/[&<>"']/g, m => map[m]);
-}
-
-// ============================================
-// Era Mapping & Time-Traveler Footer
-// ============================================
-
-const FUTURE_ERA = 'future';
-
-function setEra(era) {
-    state.era = era;
-    renderEra();
-}
-
-function renderEra() {
-    if (!elements.eraDisplay) return;
-    const era = state.era;
-    elements.eraDisplay.textContent = era === FUTURE_ERA ? `${tr('era_synapse')}: ${tr('era_convergence')}` : '';
-}
-
-function setFutureEra() {
-    setEra(FUTURE_ERA);
 }
 
 function updateConsensus(progress) {
@@ -533,11 +509,16 @@ function copyButton(getText, lang) {
     return button;
 }
 
-// The progress banner of a multi-round run (Critique, Refine, Pythia; change 85): the status line, then the plain
+// The progress banner of a multi-round run (Critique, Refine, Pythia, Brainstorm; changes 85, 90, 92): the status line, then the plain
 // statement that this is a draft; empty text clears it. Draft tags mark each step until the run ends (endRun), and
 // the final answer's place says it is not ready.
 function setRunStatus(node, text, lang = currentLang) {
-    node.textContent = text ? `${text} ${tr('progress_note', lang)}` : '';
+    if (!text) { node.textContent = ''; return; }
+    if (node.children.length !== 2) node.replaceChildren(el('span', 'run-line'), ' ', el('span', 'run-note-text'));
+    const [line, note] = node.children;
+    line.textContent = text;
+    const noteText = tr('progress_note', lang);
+    if (note.textContent !== noteText) note.textContent = noteText; // unchanged text is not announced again
 }
 function draftTag(lang) { return el('span', 'draft-tag', tr('draft_label', lang)); }
 function pendingFinal(boxId, lang, key = 'final_pending') { document.getElementById(boxId).appendChild(el('p', 'final-pending', tr(key, lang))); }
@@ -667,9 +648,6 @@ function resetApp() {
         if (analyticalDimensions) {
             analyticalDimensions.style.display = 'none';
         }
-        
-        // 12. Reset era display
-        setEra('');
         
         // 13. Reset the progress bar (fill, status text, percentage)
         updateConsensus(0);

@@ -5,7 +5,7 @@
    Inline styles only: visual changes to the verdict may need mirroring here.
    ============================================ */
 
-// The report as one HTML string. `d`: { lang, title, question, date, sessionId, era, logoUrl, year, labels, verdict,
+// The report as one HTML string. `d`: { lang, title, question, date, sessionId, logoUrl, year, labels, verdict,
 // fallbackText, dimensions: [{ name, score, reason }], agreement, jury: [{ speaker, text }], notes, sources, evidence,
 // credit: { text, name, url } } (see exportToPDF). `escape` escapes text for HTML; every value goes through it.
 function buildReportHtml(d, escape) {
@@ -106,7 +106,7 @@ function buildReportHtml(d, escape) {
     <header class="masthead">
         <img src="${esc(d.logoUrl)}" alt="">
         <strong>SYNAPSE</strong>
-        <div class="meta"><div>${esc(d.date)}</div><div>${esc(d.sessionId)}${d.era ? ` · ${esc(L.era)}: ${esc(d.era)}` : ''}</div></div>
+        <div class="meta"><div>${esc(d.date)}</div><div>${esc(d.sessionId)}</div></div>
     </header>
     <h1>${esc(d.question)}</h1>
     <main>
@@ -159,10 +159,9 @@ function exportToPDF(event) {
             question: state.question || '',
             date: new Date().toLocaleDateString(lang === 'GR' ? 'el-GR' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
             sessionId: `SYN-${Date.now().toString(36).toUpperCase()}`,
-            era: state.era === FUTURE_ERA ? t('era_convergence') : '',
             logoUrl: new URL('logo.svg', location.href).href, // logo.svg is the only copy of the logo; the print step waits for it
             year: new Date().getFullYear(),
-            labels: { ...verdictLabels(), era: t('era_label'), dimensions: t('dimensions_title'), agreement: t('consensusLabel'), jury: t('pdf_jury').replace(/:$/, ''), noJury: t('pdf_no_jury'),
+            labels: { ...verdictLabels(), dimensions: t('dimensions_title'), agreement: t('consensusLabel'), jury: t('pdf_jury').replace(/:$/, ''), noJury: t('pdf_no_jury'),
                 fallback: t('verdict_fallback_note') },
             verdict,
             fallbackText: state.verdict.trim() || t('pdf_no_verdict'),

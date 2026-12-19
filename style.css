@@ -1027,6 +1027,10 @@ body {
     font-variant-numeric: tabular-nums;
 }
 
+.arena:empty {
+    display: none; /* no blank sheet before the first proposal (change 92) */
+}
+
 .arena {
     /* The script: one white sheet */
     flex: 1;
@@ -1143,6 +1147,11 @@ body {
     color: var(--text-primary);
 }
 
+/* A section heading between sheets ("The steps", "All ideas"): close to its sheet, not halfway (change 92) */
+.verdict-container > .dimensions-title {
+    margin-bottom: calc(var(--space-4) - var(--space-6));
+}
+
 .chart-container {
     position: relative;
     margin: 0 auto;
@@ -1172,7 +1181,7 @@ body {
     gap: 0.75rem;
     font-size: var(--fs-xs);
     width: 100%;
-    justify-items: center;
+    justify-items: stretch; /* left-aligned notes, not centred lines (change 92) */
     max-width: 600px;
     margin-inline: auto;
 }
@@ -1219,7 +1228,7 @@ body {
     background: var(--surface);
     border: 1px solid var(--control);
     border-radius: var(--radius-sm);
-    min-height: 2rem;
+    min-height: var(--touch-target);
     padding: 0 var(--space-3);
     color: var(--text-primary);
     font-family: var(--font-sans);
@@ -1754,16 +1763,6 @@ body {
 .footer-separator {
     color: var(--text-muted);
     opacity: 0.3;
-}
-
-.era-display {
-    font-size: var(--fs-xs);
-    color: var(--text-secondary);
-}
-
-.era-display:empty,
-.era-display:empty + .footer-separator {
-    display: none;
 }
 
 .footer-name-link {
@@ -3094,6 +3093,20 @@ a:focus-visible,
     border: 1px dashed var(--border-color);
     border-radius: var(--radius-md);
     color: var(--text-muted);
+}
+
+/* Inside the Idea Map's own sheet: one frame, not two (change 92) */
+.idea-map > .final-pending {
+    margin: 0;
+    padding: var(--space-2) 0;
+    border: 0;
+}
+
+/* Decide's note that the jury's cards are its working, not the answer (change 92) */
+.run-note {
+    margin: 0;
+    font-size: var(--fs-sm);
+    color: var(--text-secondary);
 }
 
 /* A model's answer as formatted text (change 81); pre-wrap is for the plain .critique-answer of other modes */

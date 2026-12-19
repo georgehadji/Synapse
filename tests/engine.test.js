@@ -1846,9 +1846,9 @@ test('buildReportHtml: every model or user string is escaped; verdict, dimension
     const x = '<script>alert(1)</script> $& "q"';
     const verdict = { recommendation: x, reasoning: 'r', strongest_for: { thinker: 'A', point: 'p' }, strongest_against: { thinker: 'B', point: 'q' },
         disagreement: 'd', next_step: 'n', would_change: 'w', agreement: 85, safety_note: '' };
-    const base = { lang: 'GR', title: x, question: x, date: 'today', sessionId: 'SYN-1', era: '', logoUrl: 'logo.svg', year: 2026,
+    const base = { lang: 'GR', title: x, question: x, date: 'today', sessionId: 'SYN-1', logoUrl: 'logo.svg', year: 2026,
         labels: { safety: 's', recommendation: 'Rec', reasoning: 'Why', strongest_for: 'For', strongest_against: 'Against', disagreement: 'Split', next_step: 'Next',
-            would_change: 'Change', era: 'Era', dimensions: 'Dims', agreement: 'Agree', jury: 'Jury', noJury: 'none', fallback: 'fb' },
+            would_change: 'Change', dimensions: 'Dims', agreement: 'Agree', jury: 'Jury', noJury: 'none', fallback: 'fb' },
         verdict, fallbackText: x, dimensions: [{ name: 'Logic', score: 70, reason: x }], agreement: 85, jury: [{ speaker: x, text: x }], notes: [x],
         sources: [{ id: 'S1', title: x, url: 'https://a.example/?q=1&b=2' }], evidence: { title: 'Sources', lines: [x] },
         credit: { text: 'c', name: 'n', url: 'https://c.example' } };

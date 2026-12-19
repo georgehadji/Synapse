@@ -23,7 +23,7 @@ async function startDebate() {
     const lang = currentLang;
     const plan = SynapseEngine.planJury();
     const jurors = councilSeats().map((thinker, i) => ({
-        thinker, letter: SynapseEngine.DELPHI_LETTERS[i], model: thinker.model, color: thinkerColor(thinker),
+        thinker, letter: SynapseEngine.DELPHI_LETTERS[i], model: thinker.model, color: thinkerColor(thinker), label: thinker.label,
     }));
     const jury = state.jury = { proposals: [], critiques: [], judge: null, ranking: [], sources: state.sources.slice(), lang };
     let total = 2 * jurors.length + 2; // proposals, critiques, the judge, the verdict
@@ -33,6 +33,7 @@ async function startDebate() {
         elements.currentSpeaker.textContent = tr(key, lang).replace('{done}', count).replace('{total}', of);
     };
     elements.arena.textContent = '';
+    document.getElementById('debate-note').hidden = false;
     updateConsensus(0);
     setWaiting(true);
     renderSeats(jurors.map(j => j.thinker));
@@ -100,6 +101,7 @@ async function startDebate() {
         if (error.name === 'AbortError' || signal.aborted) return;
         run.status = 'error';
         elements.currentSpeaker.textContent = '';
+        document.getElementById('debate-note').hidden = true;
         elements.arena.appendChild(errorBox(error, lang));
     } finally {
         if (state.run === run) setWaiting(false); // a newer run owns the track otherwise
@@ -579,9 +581,6 @@ function renderVerdict({ verdict, text, lang }) {
     // Force reflow to ensure height calculation
     content.style.height = 'auto';
     content.style.maxHeight = 'none';
-
-    // Set future era when verdict is revealed
-    setFutureEra();
 
     const analyticalDimensions = document.querySelector('.analytical-dimensions');
     if (!verdict) {

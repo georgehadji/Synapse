@@ -51,7 +51,7 @@
                             <span class="title">Synapse</span>
                         </button>
                     </h1>
-                    <p class="tagline">First Principles Thinking Engine</p>
+                    <p class="tagline" data-i18n="tagline"></p>
                 </div>
                 <div class="header-actions">
                     <span class="header-link lang-toggle">
@@ -137,6 +137,7 @@
                         </div>
                         <div id="consensus-bar" class="consensus-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-labelledby="status-message"></div>
                     </div>
+                    <p id="debate-note" class="run-note" data-i18n="progress_note_decide" hidden></p>
                     <div id="arena" class="arena"></div>
                 </div>
             </section>
@@ -246,8 +247,6 @@
         <!-- Footer -->
         <footer class="footer">
             <p class="footer-text">
-                <span id="era-display" class="era-display"></span>
-                <span class="footer-separator">|</span>
                 © <span id="current-year"></span>
                 <span class="footer-separator">|</span>
                 <span data-i18n="footer_credit"></span> <a data-credit target="_blank" rel="noopener noreferrer" class="footer-name-link"></a>
@@ -292,7 +291,7 @@
                 </div>
             </div>
             
-            <p class="about-final-tagline">Accelerating Decision Making</p>
+            <p class="about-final-tagline" data-i18n="tagline"></p>
             
             <p class="about-signature"><span data-i18n="footer_credit"></span> <a data-credit target="_blank" rel="noopener noreferrer" class="about-signature-link"></a></p>
         </div>
