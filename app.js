@@ -540,7 +540,7 @@ function setRunStatus(node, text, lang = currentLang) {
     node.textContent = text ? `${text} ${tr('progress_note', lang)}` : '';
 }
 function draftTag(lang) { return el('span', 'draft-tag', tr('draft_label', lang)); }
-function pendingFinal(boxId, lang) { document.getElementById(boxId).appendChild(el('p', 'final-pending', tr('final_pending', lang))); }
+function pendingFinal(boxId, lang, key = 'final_pending') { document.getElementById(boxId).appendChild(el('p', 'final-pending', tr(key, lang))); }
 function endRun(boxId, listId, lang) {
     document.querySelectorAll(`#${boxId} .final-pending`).forEach(n => n.remove());
     document.querySelectorAll(`#${listId} .draft-tag`).forEach(n => { n.textContent = tr('draft_done', lang); n.classList.add('is-done'); });

@@ -32,8 +32,9 @@ async function startBrainstorm() {
     let answered = 0;
     let firstError = null;
     const progress = () => {
-        status.textContent = tr('status_ideas', lang).replace('{n}', answered).replace('{total}', thinkers.length);
+        setRunStatus(status, tr('status_ideas', lang).replace('{n}', answered).replace('{total}', thinkers.length), lang);
     };
+    pendingFinal('idea-map', lang, 'final_pending_map');
     progress();
     try {
         for await (const event of generateIdeas({ signal, plan, lang, thinkers })) {
@@ -52,11 +53,11 @@ async function startBrainstorm() {
         if (state.brainstorm.ideas.length < 4) throw new Error(tr('error_few_ideas', lang));
 
         run.status = 'judging';
-        status.textContent = tr('status_converging', lang);
+        setRunStatus(status, tr('status_converging', lang), lang);
         state.brainstorm.map = await converge(signal, lang);
         signal.throwIfAborted();
         if (state.brainstorm.map) {
-            status.textContent = tr('status_developing', lang);
+            setRunStatus(status, tr('status_developing', lang), lang);
             state.brainstorm.map.developments = await developShortlist(signal, lang, plan);
             signal.throwIfAborted();
         }
@@ -67,6 +68,7 @@ async function startBrainstorm() {
         if (error.name === 'AbortError' || signal.aborted) return;
         run.status = 'error';
         status.textContent = '';
+        endRun('idea-map', 'idea-grid', lang);
         document.getElementById('brainstorm-actions').hidden = false;
         grid.before(errorBox(error, lang));
     }
@@ -192,6 +194,7 @@ function renderIdeas(grid, ideas, plan, lang) {
         const card = el('article', 'idea-card');
         card.style.setProperty('--thinker-color', thinkerColor({ id: idea.thinkerId }));
         card.append(el('h3', 'idea-title', idea.title), el('p', 'idea-text', idea.description));
+        card.prepend(draftTag(lang));
         if (idea.probability < plan.rareBelow) card.prepend(el('span', 'idea-rare', tr('rare_idea', lang)));
         grid.appendChild(card);
     }
@@ -206,6 +209,7 @@ function ideaMapLabels(lang) {
 // The Idea Map: shortlist (ranked by the engine), synthesis and themes; without a map, a note
 // and Copy for the ideas as proposed.
 function renderIdeaMap(lang) {
+    endRun('idea-map', 'idea-grid', lang);
     const { ideas, map } = state.brainstorm;
     const labels = ideaMapLabels(lang);
     const box = document.getElementById('idea-map');
