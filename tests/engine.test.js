@@ -1340,7 +1340,7 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
 
     test('Delphi mode is wired: button, phase, script after refine.js, RUNS, reset, Back and New Inquiry, both languages', () => {
         const html = readFile('index.html');
-        assert.match(html, /value="delphi"><span class="mode-option-name" data-i18n="mode_delphi">/);
+        assert.doesNotMatch(html, /value="delphi"/, 'Pythia is out of the mode menu');
         assert.match(html, /<section id="delphi-phase" class="phase">/);
         assert.ok(html.indexOf('src="refine.js"') < html.indexOf('src="delphi.js"') && html.indexOf('src="delphi.js"') < html.indexOf('src="app.js"'));
         const app = readFile('app.js');
@@ -1695,14 +1695,14 @@ test('resetApp (M): clears the pending chart so a late Chart.js load draws nothi
 });
 
 // ---------- change 72: the modes are chosen from a menu in the composer ----------
-test('the mode menu: a button in the composer opens a popover holding the five modes, each with its line', () => {
+test('the mode menu: a button in the composer opens a popover holding the four modes, each with its line', () => {
     const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
     const html = read('index.html');
     const composer = html.slice(html.indexOf('<div class="composer">'), html.indexOf('</div>', html.indexOf('<div class="composer">')));
     assert.match(composer, /<button id="mode-button" class="mode-button" type="button" popovertarget="mode-menu">/);
     const menu = html.slice(html.indexOf('<div id="mode-menu" class="mode-menu" popover>'), html.indexOf('</fieldset>'));
     assert.match(menu, /<fieldset class="mode-switch" data-i18n-aria="mode_label">/);
-    for (const mode of ['debate', 'brainstorm', 'critique', 'refine', 'delphi']) {
+    for (const mode of ['debate', 'brainstorm', 'critique', 'refine']) {
         assert.match(menu, new RegExp(`value="${mode}"[^>]*>.*data-i18n="mode_desc_${mode}"`), mode);
     }
     const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
