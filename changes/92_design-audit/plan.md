@@ -1,6 +1,6 @@
 ---
 status: done      # planned | approved | done
-commits: []
+commits: [d506761]
 ---
 
 # Design audit: findings and a phased plan
