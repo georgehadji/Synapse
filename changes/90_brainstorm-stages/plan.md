@@ -33,3 +33,6 @@ Decide (single pass), the number of stages, streaming partial text, time estimat
 ## Check results
 - Tests all passed. Browser (mock, EN, 700 ms delay): the banner and the "Idea Map: not ready yet" box showed through all three stages (ideas 0/3, 1/3, 2/3, grouping, developing) with one draft tag per card (4, 8, 12); at the end the banner and box were gone, all 12 tags read "Earlier version", Copy appeared and the map had 3 top ideas.
 - Not checked in the browser: an error or cancel mid-run (the error path calls `endRun`), Greek, a narrow width.
+
+## Fix after review
+- The code review found that the draft tag on idea cards was untrue: no idea is ever revised, so "Draft, still improving" and then "Earlier version" misled, and after an error or without a map "Earlier version" pointed at a version that did not exist. Idea cards now carry no draft tag; the banner and the "Idea Map: not ready yet" box stay.

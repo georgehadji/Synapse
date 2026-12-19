@@ -194,7 +194,6 @@ function renderIdeas(grid, ideas, plan, lang) {
         const card = el('article', 'idea-card');
         card.style.setProperty('--thinker-color', thinkerColor({ id: idea.thinkerId }));
         card.append(el('h3', 'idea-title', idea.title), el('p', 'idea-text', idea.description));
-        card.prepend(draftTag(lang));
         if (idea.probability < plan.rareBelow) card.prepend(el('span', 'idea-rare', tr('rare_idea', lang)));
         grid.appendChild(card);
     }
