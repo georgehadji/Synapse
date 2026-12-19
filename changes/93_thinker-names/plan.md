@@ -1,6 +1,6 @@
 ---
 status: done       # planned | approved | done
-commits: []
+commits: [d550ed0]
 ---
 
 # Name each seat after the thinker whose method fits its job
