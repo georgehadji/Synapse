@@ -2137,9 +2137,9 @@ body:has(dialog[open]) {
     margin: 0;
 }
 
-.about-final-tagline {
+.about-privacy {
     font-size: var(--fs-sm);
-    color: var(--text-secondary);
+    color: var(--text-primary);
     margin-top: var(--space-5);
     margin-bottom: 0;
     padding-top: var(--space-4);
@@ -2694,7 +2694,7 @@ body:has(dialog[open]) {
         font-size: var(--fs-xs);
     }
 
-    .about-final-tagline {
+    .about-privacy {
         font-size: var(--fs-xs);
         margin-top: 1rem;
         padding-top: 1rem;
