@@ -1,5 +1,5 @@
 // Scenarios for the Socratic eval: data only. Ten dilemmas, five behaviours in each of two
-// languages. Each has a verdict shaped like SynapseEngine.VERDICT_SCHEMA, as the council would
+// languages. Each has a verdict shaped like SynnousEngine.VERDICT_SCHEMA, as the council would
 // have left it, so Socrates starts from a real verdict.
 
 // How the simulated person behaves, one entry per behaviour (a Strategy table). `brief` is the

@@ -1,5 +1,5 @@
 /* ============================================
-   SYNAPSE api: the chat client for the providers in CONFIG.PROVIDERS (OpenAI, OpenRouter, FreeLLMAPI). openaiStream() is
+   SYNNOUS api: the chat client for the providers in CONFIG.PROVIDERS (OpenAI, OpenRouter, FreeLLMAPI). openaiStream() is
    the only code that calls the API.
    A classic script: it shares the global scope with the other scripts (see index.html for the order).
    Provider, key and model come from Settings (localStorage), then CONFIG.
@@ -74,7 +74,7 @@ function getCriticModel(provider = getProvider()) {
 // address saved in Settings, null while none is saved.
 function getUrl(provider = getProvider()) {
     const p = CONFIG.PROVIDERS[provider];
-    return p.storage.address ? SynapseEngine.localEndpoint(localStorage.getItem(p.storage.address)) : p.url;
+    return p.storage.address ? SynnousEngine.localEndpoint(localStorage.getItem(p.storage.address)) : p.url;
 }
 
 function getApiKey(provider = getProvider()) {
@@ -117,7 +117,7 @@ async function* openaiStream({ messages, model: modelOverride, maxTokens, temper
     const idleMs = CONFIG.PROVIDERS[provider].idleTimeoutMs || CONFIG.REQUEST_IDLE_TIMEOUT_MS;
     const model = modelOverride || getModel(provider);
     const origin = provider === 'openrouter' && /^https?:/.test(location.protocol) ? location.origin : null;
-    const extraHeaders = SynapseEngine.providerHeaders(provider, { title: CONFIG.PROVIDERS[provider].title, origin });
+    const extraHeaders = SynnousEngine.providerHeaders(provider, { title: CONFIG.PROVIDERS[provider].title, origin });
 
     // The fetch listens to its own controller, aborted by the caller's signal or by the idle timer.
     const controller = new AbortController();
@@ -142,7 +142,7 @@ async function* openaiStream({ messages, model: modelOverride, maxTokens, temper
     let usage = null;
 
     let request = {
-        ...SynapseEngine.requestBody({ model, messages, schema, maxTokens, temperature }, provider),
+        ...SynnousEngine.requestBody({ model, messages, schema, maxTokens, temperature }, provider),
         stream: true,
         stream_options: { include_usage: true },
     };
@@ -174,7 +174,7 @@ async function* openaiStream({ messages, model: modelOverride, maxTokens, temper
             const body = await response.json().catch(() => null);
             if (timedOut || (signal && signal.aborted)) throw fail(new DOMException('Aborted', 'AbortError'));
             const detail = (body && body.error && body.error.message) || `HTTP ${response.status}`;
-            const code = SynapseEngine.classifyHttpError(response.status, body);
+            const code = SynnousEngine.classifyHttpError(response.status, body);
             if ((code === 'rate_limit' || code === 'server') && !transientRetried) {
                 transientRetried = true;
                 clearTimeout(timer);
@@ -183,14 +183,14 @@ async function* openaiStream({ messages, model: modelOverride, maxTokens, temper
                 continue;
             }
             const retry = (response.status === 400 || response.status === 404) && attempt < 3
-                && SynapseEngine.withoutRejectedParam(request, detail);
+                && SynnousEngine.withoutRejectedParam(request, detail);
             if (!retry) throw new ApiError(code, detail);
             request = retry;
         }
 
         reader = response.body.getReader();
         const decoder = new TextDecoder('utf-8');
-        const sse = SynapseEngine.createSseDecoder();
+        const sse = SynnousEngine.createSseDecoder();
         let finished = false; // a reply without finish_reason or [DONE] was cut off in transit
         while (true) {
             arm();
@@ -227,7 +227,7 @@ async function* openaiStream({ messages, model: modelOverride, maxTokens, temper
         if (signal) signal.removeEventListener('abort', onCallerAbort);
         if (reader) reader.cancel().catch(() => {});
         // One line per request: the only record of model, time and token use (and so cost).
-        console.info('[synapse] api', {
+        console.info('[synnous] api', {
             provider, model: request.model, outcome, ms: Date.now() - started,
             prompt_tokens: usage ? usage.prompt_tokens : null,
             completion_tokens: usage ? usage.completion_tokens : null,
@@ -238,12 +238,12 @@ async function* openaiStream({ messages, model: modelOverride, maxTokens, temper
     }
 }
 
-// Tells the page what a billed request cost, for the run's cost line (the synapse:usage event,
+// Tells the page what a billed request cost, for the run's cost line (the synnous:usage event,
 // counted in app.js): `cost` in US dollars, or null when the request was billed but no price came
 // with it. A request that reported no usage (it failed, or was cancelled) is not counted.
 function reportUsage(signal, billed, cost) {
     if (!billed) return;
-    window.dispatchEvent(new CustomEvent('synapse:usage', { detail: { signal, cost: typeof cost === 'number' ? cost : null } }));
+    window.dispatchEvent(new CustomEvent('synnous:usage', { detail: { signal, cost: typeof cost === 'number' ? cost : null } }));
 }
 
 async function openaiText(request) {

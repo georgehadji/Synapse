@@ -1,5 +1,5 @@
 /* ============================================
-   SYNAPSE - Refine mode
+   SYNNOUS - Refine mode
    ============================================ */
 
 // Reasoner's Self-Refine (changes/47_self-refine): one model answers, grades its own answer as a
@@ -16,7 +16,7 @@ function refineSeat(provider = getProvider()) {
 }
 
 // Round 1 answers and grades; each later round revises the last answer and grades it again, until
-// SynapseEngine.refineStop ends the run or the next round would overrun CONFIG.REFINE.timeBudgetMs.
+// SynnousEngine.refineStop ends the run or the next round would overrun CONFIG.REFINE.timeBudgetMs.
 // Uses state.run like the other modes, so Back, the logo and New Inquiry cancel it.
 async function startRefine() {
     const run = beginRun();
@@ -31,8 +31,8 @@ async function startRefine() {
     const started = Date.now();
     const durations = [];
     try {
-        while (!(r.reason = SynapseEngine.refineStop(r.rounds, CONFIG.REFINE))) {
-            if (!SynapseEngine.nextRoundFits(durations, Date.now() - started, CONFIG.REFINE.timeBudgetMs)) {
+        while (!(r.reason = SynnousEngine.refineStop(r.rounds, CONFIG.REFINE))) {
+            if (!SynnousEngine.nextRoundFits(durations, Date.now() - started, CONFIG.REFINE.timeBudgetMs)) {
                 r.reason = 'time_budget';
                 break;
             }
@@ -74,13 +74,13 @@ async function refineRound(r, signal, status) {
     const last = rounds.at(-1);
     say(last ? 'status_revising' : 'status_answering');
     const messages = last
-        ? SynapseEngine.buildRefineReviseMessages({
+        ? SynnousEngine.buildRefineReviseMessages({
             question: state.question, answer: last.answer, lang, score: last.score,
-            flaws: last.degraded ? [SynapseEngine.REFINE_FALLBACK_FLAW] : last.flaws,
+            flaws: last.degraded ? [SynnousEngine.REFINE_FALLBACK_FLAW] : last.flaws,
         })
-        : SynapseEngine.buildCritiqueAnswerMessages({ question: state.question, lang });
-    const draft = await refineCall({ messages, temperature: 0.7, parse: SynapseEngine.parseCritiqueAnswer, rethrow: !last,
-        budget: last ? SynapseEngine.planCritiqueRelay(last.answer, lang) : undefined }, r, signal);
+        : SynnousEngine.buildCritiqueAnswerMessages({ question: state.question, lang });
+    const draft = await refineCall({ messages, temperature: 0.7, parse: SynnousEngine.parseCritiqueAnswer, rethrow: !last,
+        budget: last ? SynnousEngine.planCritiqueRelay(last.answer, lang) : undefined }, r, signal);
     if (!draft) {
         if (last) return null;
         throw new Error(tr('error_refine_no_answer', lang));
@@ -88,19 +88,19 @@ async function refineRound(r, signal, status) {
     say('status_grading');
     const target = CONFIG.REFINE.targetScore;
     const grade = await refineCall({
-        messages: SynapseEngine.buildRefineEvalMessages({ question: state.question, answer: draft.answer, lang, target }),
-        temperature: 0.2, schema: { name: 'refine_eval', schema: SynapseEngine.REFINE_SCHEMA }, parse: SynapseEngine.parseRefineEval,
+        messages: SynnousEngine.buildRefineEvalMessages({ question: state.question, answer: draft.answer, lang, target }),
+        temperature: 0.2, schema: { name: 'refine_eval', schema: SynnousEngine.REFINE_SCHEMA }, parse: SynnousEngine.parseRefineEval,
     }, r, signal);
     if (!grade) return { round: n, answer: draft.answer, score: null, flaws: [], degraded: true };
-    return { round: n, answer: draft.answer, score: SynapseEngine.effectiveScore(grade.score, grade.flaws, target), flaws: grade.flaws, degraded: false };
+    return { round: n, answer: draft.answer, score: SynnousEngine.effectiveScore(grade.score, grade.flaws, target), flaws: grade.flaws, degraded: false };
 }
 
 // One request by the run's model (`r`: state.refine of this run), tried once more when the reply cannot be read, was
-// cut off, or the request fails in passing (SynapseEngine.critiqueSurvives); twice the budget after a cut-off.
+// cut off, or the request fails in passing (SynnousEngine.critiqueSurvives); twice the budget after a cut-off.
 // Returns the parsed reply (a second cut-off reply is kept), or null after a second such failure; with `rethrow`,
 // a last failure that is an API error is thrown instead, so the caller can say why (change 71). Any other error is thrown.
 async function refineCall({ messages, temperature, schema, parse, rethrow = false, budget }, { seat, lang }, signal) {
-    let maxTokens = budget || SynapseEngine.planCritique(lang).maxTokens; // `budget`: a step that rewrites a long answer
+    let maxTokens = budget || SynnousEngine.planCritique(lang).maxTokens; // `budget`: a step that rewrites a long answer
     let cutOff = null; // a reply that parsed but ended at the token limit
     let lastError = null;
     for (let attempt = 0; attempt < 2; attempt++) {
@@ -115,7 +115,7 @@ async function refineCall({ messages, temperature, schema, parse, rethrow = fals
             return reply;
         } catch (error) {
             if (cutOff && error.name !== 'AbortError' && !signal?.aborted) return cutOff; // the retry failed: the cut-off reply stands
-            if (!SynapseEngine.critiqueSurvives(error)) throw error;
+            if (!SynnousEngine.critiqueSurvives(error)) throw error;
             lastError = error;
             // openaiStream() has already waited and retried these once; a third and fourth try at once
             // only meets the rate limit again (change 69)
@@ -188,11 +188,11 @@ function refineLabels(r, best) {
 // The best round's answer and grade, why the run stopped, and, short of the target, its open flaws.
 function renderRefineResult(r) {
     endRun('refine-result', 'refine-rounds', r.lang);
-    const best = SynapseEngine.bestRound(r.rounds);
+    const best = SynnousEngine.bestRound(r.rounds);
     const labels = refineLabels(r, best);
     const box = document.getElementById('refine-result');
     const bar = el('div', 'verdict-header-actions');
-    bar.appendChild(copyButton(() => SynapseEngine.formatRefineText({ best }, labels), r.lang));
+    bar.appendChild(copyButton(() => SynnousEngine.formatRefineText({ best }, labels), r.lang));
     box.append(bar, el('p', 'critique-outcome' + (r.reason === 'target_reached' ? ' is-accepted' : ''), labels.outcome));
     const final = critiqueTurn(r.seat, 'is-final');
     final.append(el('p', 'critique-note', labels.grade), markdownBlock(best.answer));

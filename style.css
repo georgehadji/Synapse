@@ -1,5 +1,5 @@
 /* ============================================
-   SYNAPSE - the ledger: stone, white sheets, ink, and one hue for what happens now
+   SYNNOUS - the ledger: stone, white sheets, ink, and one hue for what happens now
    ============================================ */
 
 @layer app, print; /* later layer wins: print beats the screen rules */
@@ -2797,7 +2797,7 @@ h1, h2, h3, h4 {
     
     /* Show print header */
     .main-content::before {
-        content: 'SYNAPSE ANALYSIS';
+        content: 'SYNNOUS ANALYSIS';
         display: block;
         font-size: 24pt;
         font-weight: bold;

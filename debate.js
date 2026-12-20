@@ -1,5 +1,5 @@
 /* ============================================
-   SYNAPSE - Decision mode
+   SYNNOUS - Decision mode
    ============================================ */
 
 // Decide runs Reasoner's Jury (changes/62_jury), then the verdict and the Socratic dialogue that may
@@ -21,9 +21,9 @@ async function startDebate() {
     const run = beginRun();
     const signal = run.controller.signal;
     const lang = currentLang;
-    const plan = SynapseEngine.planJury();
+    const plan = SynnousEngine.planJury();
     const jurors = councilSeats('debate').map((thinker, i) => ({
-        thinker, letter: SynapseEngine.DELPHI_LETTERS[i], model: thinker.model, color: thinkerColor(thinker), label: thinker.label,
+        thinker, letter: SynnousEngine.DELPHI_LETTERS[i], model: thinker.model, color: thinkerColor(thinker), label: thinker.label,
     }));
     const jury = state.jury = { proposals: [], critiques: [], judge: null, ranking: [], sources: state.sources.slice(), lang };
     let total = 2 * jurors.length + 2; // proposals, critiques, the judge, the verdict
@@ -42,8 +42,8 @@ async function startDebate() {
         let answered = 0;
         say('status_jury_proposals', 0, jurors.length);
         const proposed = await juryRound(jurors, member => refineCall({
-            messages: SynapseEngine.buildJuryProposalMessages({ question: state.question, jurySize: jurors.length, lang }),
-            temperature: 0.7, schema: { name: 'jury_proposal', schema: SynapseEngine.JURY_PROPOSAL_SCHEMA }, parse: SynapseEngine.parseJuryProposal,
+            messages: SynnousEngine.buildJuryProposalMessages({ question: state.question, jurySize: jurors.length, lang }),
+            temperature: 0.7, schema: { name: 'jury_proposal', schema: SynnousEngine.JURY_PROPOSAL_SCHEMA }, parse: SynnousEngine.parseJuryProposal,
             rethrow: true, // juryRound keeps the first API error for the note
         }, { seat: member, lang }, signal), () => { tick(); say('status_jury_proposals', ++answered, jurors.length); }, signal);
         jury.proposals = proposed.items;
@@ -60,9 +60,9 @@ async function startDebate() {
             const others = jury.proposals.filter(p => p.member !== member); // never its own
             const letters = others.map(p => p.letter);
             return refineCall({
-                messages: SynapseEngine.buildJuryCritiqueMessages({ question: state.question, proposals: others, lang }),
-                temperature: 0.3, schema: { name: 'jury_critique', schema: SynapseEngine.JURY_CRITIQUE_SCHEMA },
-                parse: text => SynapseEngine.parseJuryCritique(text, letters), rethrow: true,
+                messages: SynnousEngine.buildJuryCritiqueMessages({ question: state.question, proposals: others, lang }),
+                temperature: 0.3, schema: { name: 'jury_critique', schema: SynnousEngine.JURY_CRITIQUE_SCHEMA },
+                parse: text => SynnousEngine.parseJuryCritique(text, letters), rethrow: true,
             }, { seat: member, lang }, signal);
         }, () => { tick(); say('status_jury_critiques', ++answered, critics.length); }, signal);
         jury.critiques = critiqued.items;
@@ -74,7 +74,7 @@ async function startDebate() {
         elements.currentSpeaker.textContent = tr('status_jury_judge', lang);
         jury.judge = await juryJudge(jury, signal);
         tick();
-        jury.ranking = SynapseEngine.juryRanking(jury.proposals.map(p => p.letter), jury.critiques, jury.judge?.reliability);
+        jury.ranking = SynnousEngine.juryRanking(jury.proposals.map(p => p.letter), jury.critiques, jury.judge?.reliability);
         elements.arena.appendChild(renderJuryRanking(jury));
 
         if (elements.verdictContent) elements.verdictContent.innerHTML = '';
@@ -133,9 +133,9 @@ async function juryRound(members, call, onSettled, signal) {
 async function juryJudge(jury, signal) {
     try {
         return await refineCall({
-            messages: SynapseEngine.buildJuryJudgeMessages({ question: state.question, proposals: jury.proposals, critiques: jury.critiques, lang: jury.lang, sources: jury.sources }),
-            temperature: 0.2, schema: { name: 'jury_judge', schema: jury.sources.length ? SynapseEngine.JURY_JUDGE_SOURCES_SCHEMA : SynapseEngine.JURY_JUDGE_SCHEMA },
-            parse: text => SynapseEngine.parseJuryJudge(text, {
+            messages: SynnousEngine.buildJuryJudgeMessages({ question: state.question, proposals: jury.proposals, critiques: jury.critiques, lang: jury.lang, sources: jury.sources }),
+            temperature: 0.2, schema: { name: 'jury_judge', schema: jury.sources.length ? SynnousEngine.JURY_JUDGE_SOURCES_SCHEMA : SynnousEngine.JURY_JUDGE_SCHEMA },
+            parse: text => SynnousEngine.parseJuryJudge(text, {
                 proposalLetters: jury.proposals.map(p => p.letter), criticLetters: jury.critiques.map(c => c.letter), sourceIds: jury.sources.map(s => s.id),
             }),
         }, { seat: { model: decideModel('judge') }, lang: jury.lang }, signal);
@@ -200,7 +200,7 @@ function renderJuryCritiques(jury, round) {
         const list = el('ul', 'refine-flaws');
         for (const s of c.scores) {
             const item = el('li', '');
-            item.append(el('strong', '', `${nameOf(s.letter)}: ${juryScoreText(SynapseEngine.juryTotal(s), jury.lang)}/10`), s.steelMan ? ' ' + s.steelMan : '');
+            item.append(el('strong', '', `${nameOf(s.letter)}: ${juryScoreText(SynnousEngine.juryTotal(s), jury.lang)}/10`), s.steelMan ? ' ' + s.steelMan : '');
             list.appendChild(item);
         }
         card.appendChild(list);
@@ -229,7 +229,7 @@ function renderJuryRanking(jury) {
             for (const k of checks) {
                 const line = el('li', '');
                 line.append(el('strong', '', t('jury_label_' + k.label) + ': '), k.claim + (k.note ? ` (${k.note})` : ''));
-                const status = SynapseEngine.claimStatus(k, jury.sources.length > 0); // what the excerpts say (change 79)
+                const status = SynnousEngine.claimStatus(k, jury.sources.length > 0); // what the excerpts say (change 79)
                 if (status) line.append(' ', el('span', 'claim-source', '· ' + t('jury_src_' + status).replace('{ids}', k.sources.join(', '))));
                 claims.appendChild(line);
             }
@@ -253,7 +253,7 @@ function renderJuryRanking(jury) {
 // as links, the limit of the check), shown after the terms.
 function renderEvidence(jury, lang) {
     const t = (key) => tr(key, lang);
-    const a = SynapseEngine.answerability(jury);
+    const a = SynnousEngine.answerability(jury);
     const head = el('div', 'verdict-evidence-head');
     const foot = el('div', 'verdict-evidence');
     if (!a.hasSources) {
@@ -284,14 +284,14 @@ function renderEvidence(jury, lang) {
     return { head, foot };
 }
 
-// Strict-JSON verdict from the jury's record, checked by SynapseEngine.parseVerdict, with one retry.
+// Strict-JSON verdict from the jury's record, checked by SynnousEngine.parseVerdict, with one retry.
 // Resolves to { verdict, text, lang }: verdict is the checked object, or null when both attempts
 // failed, in which case text is the raw reply and the UI shows it without scores.
 async function requestVerdict(signal, lang) {
     const jury = state.jury;
     const thinkers = jury.proposals.map(p => p.member.thinker); // the jurors the record speaks of
-    const messages = SynapseEngine.buildJuryVerdictMessages({
-        question: state.question, thinkers, record: SynapseEngine.juryRecord(jury), lang,
+    const messages = SynnousEngine.buildJuryVerdictMessages({
+        question: state.question, thinkers, record: SynnousEngine.juryRecord(jury), lang,
     });
     let maxTokens = lang === 'GR' ? 2500 : 1500;
     let text = '';
@@ -304,14 +304,14 @@ async function requestVerdict(signal, lang) {
             messages,
             temperature: 0.3,
             maxTokens,
-            schema: { name: 'verdict', schema: SynapseEngine.VERDICT_SCHEMA },
+            schema: { name: 'verdict', schema: SynnousEngine.VERDICT_SCHEMA },
             signal,
             onFinish: (reason) => { truncated = reason === 'length'; },
         });
         try {
-            return { verdict: SynapseEngine.parseVerdict(text, thinkers), text, lang };
+            return { verdict: SynnousEngine.parseVerdict(text, thinkers), text, lang };
         } catch (error) {
-            if (!(error instanceof SynapseEngine.VerdictFormatError)) throw error;
+            if (!(error instanceof SynnousEngine.VerdictFormatError)) throw error;
             if (truncated) {
                 if (attempt === 1) showNotice(tr('error_truncated', lang));
                 maxTokens = Math.round(maxTokens * 1.5); // the same budget would cut it off again
@@ -408,10 +408,10 @@ function createInsightChart(dimensions) {
     window.insightChartInstance = new Chart(ctx, {
         type: 'radar',
         data: {
-            labels: SynapseEngine.DIMENSIONS.map(d => trVerdict('dim_' + d)),
+            labels: SynnousEngine.DIMENSIONS.map(d => trVerdict('dim_' + d)),
             datasets: [{
                 label: trVerdict('dimensions_title'),
-                data: SynapseEngine.DIMENSIONS.map(d => dimensions[d].score),
+                data: SynnousEngine.DIMENSIONS.map(d => dimensions[d].score),
                 backgroundColor: accent + '24',
                 borderColor: accent,
                 borderWidth: 2,
@@ -494,7 +494,7 @@ function renderDimensionLegend(dimensions) {
     const legend = document.querySelector('.dimension-legend');
     if (!legend) return;
     legend.textContent = '';
-    for (const d of SynapseEngine.DIMENSIONS) {
+    for (const d of SynnousEngine.DIMENSIONS) {
         const row = document.createElement('div');
         row.className = 'legend-item';
         const label = document.createElement('span');
@@ -517,11 +517,11 @@ function renderVerdict({ verdict, text, lang }) {
     const labels = verdictLabels();
     state.verdictData = verdict;
     state.verdict = verdict
-        ? SynapseEngine.formatVerdictText(verdict, labels)
-        : SynapseEngine.fallbackVerdictText(text, labels);
+        ? SynnousEngine.formatVerdictText(verdict, labels)
+        : SynnousEngine.fallbackVerdictText(text, labels);
     // The evidence (change 79) is kept apart from state.verdict, which the dialogue sends to the model: Copy and the PDF add it.
     const evidence = state.jury ? renderEvidence(state.jury, state.verdictLang) : null;
-    state.evidenceText = state.jury ? SynapseEngine.evidenceLines(state.jury, key => tr(key, state.verdictLang)).join('\n') : '';
+    state.evidenceText = state.jury ? SynnousEngine.evidenceLines(state.jury, key => tr(key, state.verdictLang)).join('\n') : '';
     content.textContent = '';
 
     const actionsBar = el('div', 'verdict-header-actions');
@@ -624,7 +624,7 @@ function socraticInProgress() {
         || !!document.getElementById('socratic-input').value.trim();
 }
 
-// One Socrates reply (SynapseEngine.socraticTurn). Returns false when the request failed or was
+// One Socrates reply (SynnousEngine.socraticTurn). Returns false when the request failed or was
 // cancelled; the caller then undoes what it showed.
 async function askSocrates() {
     const s = state.socratic;
@@ -642,22 +642,22 @@ async function askSocrates() {
             let truncated = false;
             const text = await openaiText({
                 model: decideModel('dialogue'),
-                messages: SynapseEngine.buildSocraticMessages({
+                messages: SynnousEngine.buildSocraticMessages({
                     question: state.question, verdict: state.verdict, dialogue: s.turns,
                     thinker: SOCRATES, persona: SOCRATES.persona, lang: currentLang,
                 }),
                 temperature: 0.7,
                 maxTokens: Math.max(s.maxTokens, base),
-                schema: { name: 'socratic_reply', schema: SynapseEngine.SOCRATIC_SCHEMA },
+                schema: { name: 'socratic_reply', schema: SynnousEngine.SOCRATIC_SCHEMA },
                 signal: controller.signal,
                 onFinish: (reason) => { truncated = reason === 'length'; },
             });
-            reply = SynapseEngine.parseSocraticReply(text);
+            reply = SynnousEngine.parseSocraticReply(text);
             if (reply || !truncated) break;
             s.maxTokens = Math.round(Math.max(s.maxTokens, base) * 1.5); // the same budget would cut it off again
         }
         if (!reply) throw new ApiError('format');
-        const { turn, ended } = SynapseEngine.socraticTurn(reply, s.turns.filter(t => t.role === 'person').length);
+        const { turn, ended } = SynnousEngine.socraticTurn(reply, s.turns.filter(t => t.role === 'person').length);
         s.turns.push(turn);
         s.ended = ended;
         renderSocraticTurn(turn);

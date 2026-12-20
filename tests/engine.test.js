@@ -1723,7 +1723,7 @@ const testAsync = (name, fn) => fn().then(() => console.log('ok   ' + name), e =
 testAsync('refineCall: a rate limit or a 5xx is not retried again (openaiStream already did); a timeout is', async () => {
     const run = async (code) => {
         let calls = 0;
-        const ctx = { SynapseEngine: require('../engine.js'), openaiText: async () => { calls++; throw Object.assign(new Error(code), { code }); } };
+        const ctx = { SynnousEngine: require('../engine.js'), openaiText: async () => { calls++; throw Object.assign(new Error(code), { code }); } };
         require('node:vm').runInNewContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'refine.js'), 'utf8'), ctx);
         const reply = await ctx.refineCall({ messages: [], parse: t => t }, { seat: { model: 'm' }, lang: 'EN' });
         return { reply, calls };
@@ -1736,7 +1736,7 @@ testAsync('refineCall: a rate limit or a 5xx is not retried again (openaiStream 
 // change 71: refine.js, critique.js, api.js and brainstorm.js run in one vm with stubs, as in change 69's test
 function loadScripts(files, globals) {
     const vm = require('node:vm');
-    const ctx = vm.createContext({ SynapseEngine: require('../engine.js'), CONFIG: { STORAGE: { lang: 'lang' }, PROVIDERS: { openai: { name: 'OpenAI', url: 'https://api.openai.com', storage: {} } } }, localStorage: { getItem: () => null }, URL, ...globals });
+    const ctx = vm.createContext({ SynnousEngine: require('../engine.js'), CONFIG: { STORAGE: { lang: 'lang' }, PROVIDERS: { openai: { name: 'OpenAI', url: 'https://api.openai.com', storage: {} } } }, localStorage: { getItem: () => null }, URL, ...globals });
     for (const f of files) vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), ctx);
     return { ctx, get: (name) => vm.runInContext(name, ctx) };
 }

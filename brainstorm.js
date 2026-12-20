@@ -1,5 +1,5 @@
 /* ============================================
-   SYNAPSE - Brainstorm mode
+   SYNNOUS - Brainstorm mode
    ============================================ */
 
 // Ideas from every thinker, then the converge request that builds the Idea Map.
@@ -19,7 +19,7 @@ async function startBrainstorm() {
     const signal = run.controller.signal;
     const lang = currentLang;
     const thinkers = councilSeats('brainstorm');
-    const plan = SynapseEngine.planBrainstorm(thinkers.length, lang);
+    const plan = SynnousEngine.planBrainstorm(thinkers.length, lang);
     state.brainstorm = newBrainstorm(lang);
     const grid = document.getElementById('idea-grid');
     const status = document.getElementById('brainstorm-status');
@@ -95,19 +95,19 @@ async function askIdeas({ signal, plan, lang, thinker }) {
         let truncated = false;
         try {
             const text = await openaiText({
-                messages: SynapseEngine.buildIdeaMessages({ question: state.question, thinker, lang }),
+                messages: SynnousEngine.buildIdeaMessages({ question: state.question, thinker, lang }),
                 model: thinker.model,
                 // Reasoning models (the default) take no temperature: diversity then rests on the prompt.
                 temperature: 0.9,
                 maxTokens,
-                schema: { name: 'ideas', schema: SynapseEngine.IDEAS_SCHEMA },
+                schema: { name: 'ideas', schema: SynnousEngine.IDEAS_SCHEMA },
                 signal,
                 onFinish: (reason) => { truncated = reason === 'length'; },
             });
-            return SynapseEngine.parseIdeas(text, thinker, plan.ideasPerThinker);
+            return SynnousEngine.parseIdeas(text, thinker, plan.ideasPerThinker);
         } catch (error) {
             if (error.name === 'AbortError' || signal.aborted) throw error;
-            if (!(error instanceof SynapseEngine.IdeasFormatError)) throw error;
+            if (!(error instanceof SynnousEngine.IdeasFormatError)) throw error;
             last = error;
             if (truncated) maxTokens *= 2;
         }
@@ -132,13 +132,13 @@ async function* generateIdeas({ signal, plan, lang, thinkers }) {
     }
 }
 
-// The Idea Map request, checked by SynapseEngine.parseIdeaMap with one retry (a larger budget
+// The Idea Map request, checked by SynnousEngine.parseIdeaMap with one retry (a larger budget
 // if the reply was cut off). Resolves to the map, or null when both attempts failed or the request failed
 // on the API (kept in state.brainstorm.mapError, change 71): the UI then lists the ideas as proposed.
 async function converge(signal, lang) {
     const ideas = state.brainstorm.ideas;
-    const messages = SynapseEngine.buildConvergeMessages({ question: state.question, ideas, lang });
-    let maxTokens = SynapseEngine.planBrainstorm(0, lang).convergeMaxTokens;
+    const messages = SynnousEngine.buildConvergeMessages({ question: state.question, ideas, lang });
+    let maxTokens = SynnousEngine.planBrainstorm(0, lang).convergeMaxTokens;
     for (let attempt = 0; attempt < 2; attempt++) {
         let truncated = false;
         let text;
@@ -148,7 +148,7 @@ async function converge(signal, lang) {
                 messages,
                 temperature: 0.3,
                 maxTokens,
-                schema: { name: 'idea_map', schema: SynapseEngine.CONVERGE_SCHEMA },
+                schema: { name: 'idea_map', schema: SynnousEngine.CONVERGE_SCHEMA },
                 signal,
                 onFinish: (reason) => { truncated = reason === 'length'; },
             });
@@ -158,9 +158,9 @@ async function converge(signal, lang) {
             return null;
         }
         try {
-            return SynapseEngine.parseIdeaMap(text, ideas);
+            return SynnousEngine.parseIdeaMap(text, ideas);
         } catch (error) {
-            if (!(error instanceof SynapseEngine.IdeaMapFormatError)) throw error;
+            if (!(error instanceof SynnousEngine.IdeaMapFormatError)) throw error;
             if (truncated) maxTokens = Math.round(maxTokens * 1.5);
         }
     }
@@ -171,17 +171,17 @@ async function converge(signal, lang) {
 // map still stands, so a failure (other than a cancel) leaves the shortlist undeveloped.
 async function developShortlist(signal, lang, plan) {
     const { ideas, map } = state.brainstorm;
-    const top = SynapseEngine.topIdeas(SynapseEngine.rankIdeas(ideas, map.scores)).map(r => r.idea);
+    const top = SynnousEngine.topIdeas(SynnousEngine.rankIdeas(ideas, map.scores)).map(r => r.idea);
     try {
         const text = await openaiText({
             model: brainstormModel('develop'),
-            messages: SynapseEngine.buildDevelopMessages({ question: state.question, ideas: top, lang }),
+            messages: SynnousEngine.buildDevelopMessages({ question: state.question, ideas: top, lang }),
             temperature: 0.3,
             maxTokens: plan.developMaxTokens,
-            schema: { name: 'developments', schema: SynapseEngine.DEVELOP_SCHEMA },
+            schema: { name: 'developments', schema: SynnousEngine.DEVELOP_SCHEMA },
             signal,
         });
-        return SynapseEngine.parseDevelopments(text, top);
+        return SynnousEngine.parseDevelopments(text, top);
     } catch (error) {
         if (error.name === 'AbortError' || signal.aborted) throw error;
         return {};
@@ -214,7 +214,7 @@ function renderIdeaMap(lang) {
     const box = document.getElementById('idea-map');
     box.textContent = '';
     const bar = el('div', 'verdict-header-actions');
-    bar.appendChild(copyButton(() => SynapseEngine.formatIdeaMapText(state.brainstorm, labels), lang));
+    bar.appendChild(copyButton(() => SynnousEngine.formatIdeaMapText(state.brainstorm, labels), lang));
     box.appendChild(bar);
 
     if (!map) {
@@ -224,7 +224,7 @@ function renderIdeaMap(lang) {
         const byId = Object.fromEntries(ideas.map(i => [i.id, i]));
         box.appendChild(el('h3', 'dimensions-title', labels.top));
         const list = el('ol', 'idea-top');
-        for (const r of SynapseEngine.topIdeas(SynapseEngine.rankIdeas(ideas, map.scores))) {
+        for (const r of SynnousEngine.topIdeas(SynnousEngine.rankIdeas(ideas, map.scores))) {
             const item = el('li', 'idea-top-item');
             item.style.setProperty('--thinker-color', thinkerColor({ id: r.idea.thinkerId }));
             item.append(el('h4', 'idea-title', r.idea.title), el('p', 'idea-text', r.idea.description),

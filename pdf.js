@@ -1,5 +1,5 @@
 /* ============================================
-   SYNAPSE pdf: exportToPDF() builds a standalone, print-ready HTML document of the verdict
+   SYNNOUS pdf: exportToPDF() builds a standalone, print-ready HTML document of the verdict
    (changes/80_pdf-redesign). A classic script: it shares the global scope with the other scripts
    (see index.html for the order). buildReportHtml() is pure, so the tests can `require` it.
    Inline styles only: visual changes to the verdict may need mirroring here.
@@ -105,7 +105,7 @@ function buildReportHtml(d, escape) {
 <body>
     <header class="masthead">
         <img src="${esc(d.logoUrl)}" alt="">
-        <strong>SYNAPSE</strong>
+        <strong>SYNNOUS</strong>
         <div class="meta"><div>${esc(d.date)}</div><div>${esc(d.sessionId)}</div></div>
     </header>
     <h1>${esc(d.question)}</h1>
@@ -142,7 +142,7 @@ function exportToPDF(event) {
         });
 
         // What the excerpts say (change 79), from the jury as the verdict screen reads it (renderEvidence)
-        const a = jury ? SynapseEngine.answerability(jury) : { hasSources: false, judged: false, contradicted: [], gaps: [] };
+        const a = jury ? SynnousEngine.answerability(jury) : { hasSources: false, judged: false, contradicted: [], gaps: [] };
         const notes = a.contradicted.map(k => t('jury_src_headline').replace('{claim}', () => k.claim));
         const lines = [];
         if (!a.hasSources) lines.push(t('jury_src_none'));
@@ -155,7 +155,7 @@ function exportToPDF(event) {
         const verdict = state.verdictData;
         const html = buildReportHtml({
             lang,
-            title: `${(state.question || 'Synapse').slice(0, 70)} – Synapse`,
+            title: `${(state.question || 'Synnous').slice(0, 70)} – Synnous`,
             question: state.question || '',
             date: new Date().toLocaleDateString(lang === 'GR' ? 'el-GR' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
             sessionId: `SYN-${Date.now().toString(36).toUpperCase()}`,
@@ -165,7 +165,7 @@ function exportToPDF(event) {
                 fallback: t('verdict_fallback_note') },
             verdict,
             fallbackText: state.verdict.trim() || t('pdf_no_verdict'),
-            dimensions: verdict ? SynapseEngine.DIMENSIONS.map(k => ({ name: t('dim_' + k), score: verdict.dimensions[k].score, reason: verdict.dimensions[k].reason })) : [],
+            dimensions: verdict ? SynnousEngine.DIMENSIONS.map(k => ({ name: t('dim_' + k), score: verdict.dimensions[k].score, reason: verdict.dimensions[k].reason })) : [],
             jury: juryRows,
             notes,
             sources: a.hasSources ? jury.sources : [],

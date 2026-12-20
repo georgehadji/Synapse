@@ -1,5 +1,5 @@
 /* ============================================
-   SYNAPSE - Critique mode
+   SYNNOUS - Critique mode
    ============================================ */
 
 // A review-and-improve relay between two models (changes/42_models-answer-plainly).
@@ -8,9 +8,9 @@
 // scripts loaded earlier; the functions run after init() and may use anything app.js declares.
 
 // The first model answers; then the second reviews and improves that answer, then the first
-// improves the second's, and so on, until SynapseEngine.critiqueStop ends the run or the next
+// improves the second's, and so on, until SynnousEngine.critiqueStop ends the run or the next
 // step would overrun CONFIG.CRITIQUE.timeBudgetMs. Uses state.run like the other modes, so Back,
-// the logo and New Inquiry cancel it. `pair`: SynapseEngine.critiquePair's verdict on the two models.
+// the logo and New Inquiry cancel it. `pair`: SynnousEngine.critiquePair's verdict on the two models.
 async function startCritique(pair) {
     const run = beginRun();
     const signal = run.controller.signal;
@@ -26,7 +26,7 @@ async function startCritique(pair) {
     const durations = [];
     try {
         while (true) {
-            if (!SynapseEngine.nextRoundFits(durations, Date.now() - started, CONFIG.CRITIQUE.timeBudgetMs)) {
+            if (!SynnousEngine.nextRoundFits(durations, Date.now() - started, CONFIG.CRITIQUE.timeBudgetMs)) {
                 c.reason = 'time_budget';
                 break;
             }
@@ -39,7 +39,7 @@ async function startCritique(pair) {
             }
             c.steps.push(step);
             list.appendChild(renderCritiqueStep(step, c));
-            c.reason = SynapseEngine.critiqueStop(c.steps, CONFIG.CRITIQUE);
+            c.reason = SynnousEngine.critiqueStop(c.steps, CONFIG.CRITIQUE);
             if (c.reason) break;
         }
         status.textContent = '';
@@ -61,7 +61,7 @@ async function startCritique(pair) {
 }
 
 // One step: the first answer, or a review and improvement of the last answer by the other model.
-// A reply that cannot be read, or a request that fails in passing (SynapseEngine.critiqueSurvives),
+// A reply that cannot be read, or a request that fails in passing (SynnousEngine.critiqueSurvives),
 // is tried once more (with twice the budget when it was cut off). A second failure of the first
 // answer ends the run; of a relay step, returns null so the last good answer stands.
 async function critiqueStep(c, signal, status) {
@@ -71,9 +71,9 @@ async function critiqueStep(c, signal, status) {
     const previous = steps.filter(s => s.answer).at(-1);
     setRunStatus(status, tr(n ? 'status_reviewing' : 'status_answering', lang).replace('{name}', seat.name).replace('{n}', n + 1), lang);
     const messages = n
-        ? SynapseEngine.buildCritiqueRelayMessages({ question: state.question, answer: previous.answer, lang })
-        : SynapseEngine.buildCritiqueAnswerMessages({ question: state.question, lang });
-    let maxTokens = n ? SynapseEngine.planCritiqueRelay(previous.answer, lang) : SynapseEngine.planCritique(lang).maxTokens;
+        ? SynnousEngine.buildCritiqueRelayMessages({ question: state.question, answer: previous.answer, lang })
+        : SynnousEngine.buildCritiqueAnswerMessages({ question: state.question, lang });
+    let maxTokens = n ? SynnousEngine.planCritiqueRelay(previous.answer, lang) : SynnousEngine.planCritique(lang).maxTokens;
     let cutOff = null; // a reply that parsed but ended at the token limit: tried once more, kept if the retry fails (change 71)
     for (let attempt = 0; attempt < 2; attempt++) {
         let truncated = false;
@@ -82,17 +82,17 @@ async function critiqueStep(c, signal, status) {
                 messages, model: seat.model, temperature: 0.7, maxTokens, signal,
                 onFinish: (reason) => { truncated = reason === 'length'; },
             });
-            const reply = n ? SynapseEngine.parseCritiqueRelay(text) : { done: false, review: '', ...SynapseEngine.parseCritiqueAnswer(text) };
+            const reply = n ? SynnousEngine.parseCritiqueRelay(text) : { done: false, review: '', ...SynnousEngine.parseCritiqueAnswer(text) };
             if (truncated && attempt === 0) { cutOff = { seat, ...reply }; maxTokens *= 2; continue; }
             return { seat, ...reply };
         } catch (error) {
             if (cutOff && error.name !== 'AbortError' && !signal?.aborted) return cutOff; // the retry failed: the cut-off reply stands
-            if (!SynapseEngine.critiqueSurvives(error)) throw error;
+            if (!SynnousEngine.critiqueSurvives(error)) throw error;
             if (truncated) maxTokens *= 2; // cut off: once more with room to finish
             // openaiStream() has already waited and retried a rate limit or a 5xx once (changes 69, 71)
             if (attempt === 1 || error.code === 'rate_limit' || error.code === 'server') {
                 if (n) return null;
-                throw error instanceof SynapseEngine.CritiqueFormatError ? new Error(tr('error_critique_no_answer', lang)) : error;
+                throw error instanceof SynnousEngine.CritiqueFormatError ? new Error(tr('error_critique_no_answer', lang)) : error;
             }
         }
     }
@@ -159,7 +159,7 @@ function renderCritiqueResult(c) {
     const labels = critiqueLabels(c);
     const box = document.getElementById('critique-result');
     const bar = el('div', 'verdict-header-actions');
-    bar.appendChild(copyButton(() => SynapseEngine.formatCritiqueText(c, labels), c.lang));
+    bar.appendChild(copyButton(() => SynnousEngine.formatCritiqueText(c, labels), c.lang));
     box.append(bar, el('p', 'critique-outcome' + (c.reason === 'converged' ? ' is-accepted' : ''), labels.outcome));
     const last = c.steps.filter(s => s.answer).at(-1);
     const final = critiqueTurn(last.seat, 'is-final');
@@ -184,7 +184,7 @@ function critiqueSeats(provider) {
 function triggerCritiqueStart() {
     const provider = getProvider();
     const { proposer, critic } = critiqueSeats(provider);
-    const pair = SynapseEngine.critiquePair(provider, proposer.model, critic.model);
+    const pair = SynnousEngine.critiquePair(provider, proposer.model, critic.model);
     if (!pair.ok) {
         showNotice(tr('critique_pair_' + pair.reason).replace('{vendor}', pair.vendor || ''));
         return;

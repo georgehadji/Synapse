@@ -1,5 +1,5 @@
 /* ============================================
-   SYNAPSE i18n: UI strings in English and Greek, and the lookup helpers.
+   SYNNOUS i18n: UI strings in English and Greek, and the lookup helpers.
    A classic script: it shares the global scope with the other scripts (see index.html for the order).
    Every new UI string needs both an EN and a GR entry.
    ============================================ */
@@ -12,10 +12,10 @@ const translations = {
         skip_to_content: "Skip to content",
         close_label: "Close",
         privacy_label: "How your key is kept",
-        home_label: "Synapse, back to the start",
+        home_label: "Synnous, back to the start",
         theme_to_dark: "Switch to dark theme",
         theme_to_light: "Switch to light theme",
-        about_title: "About Synapse",
+        about_title: "About Synnous",
         footer_credit: "Design and development:",
         mission_title: "Mission",
         mission_text: "To accelerate human decision-making by synthesizing classical wisdom with modern strategic thought.",
@@ -311,10 +311,10 @@ const translations = {
         skip_to_content: "Μετάβαση στο περιεχόμενο",
         close_label: "Κλείσιμο",
         privacy_label: "Πώς φυλάσσεται το κλειδί σας",
-        home_label: "Synapse, επιστροφή στην αρχή",
+        home_label: "Synnous, επιστροφή στην αρχή",
         theme_to_dark: "Σκούρο θέμα",
         theme_to_light: "Φωτεινό θέμα",
-        about_title: "Σχετικά με το Synapse",
+        about_title: "Σχετικά με το Synnous",
         footer_credit: "Σχεδιασμός και ανάπτυξη:",
         mission_title: "Αποστολή",
         mission_text: "Η επιτάχυνση της ανθρώπινης λήψης αποφάσεων μέσω της σύνθεσης της κλασικής σοφίας με τη σύγχρονη στρατηγική σκέψη.",

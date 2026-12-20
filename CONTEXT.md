@@ -1,4 +1,4 @@
-# How work moves in Synapse
+# How work moves in Synnous
 
 One unit of work is a **change**: a feature, a fix, or a refactor. Each change is one folder in `changes/`, and moves through five steps. Two of them stop for the owner.
 

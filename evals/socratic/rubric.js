@@ -1,7 +1,7 @@
 // Checks for a Socratic dialogue: pure functions (no network, no files) and the judge's prompt.
 // tests/engine.test.js requires this file, so CI covers the deterministic checks at no cost.
 // A dialogue is [{ role: 'socrates' | 'person', text, close, notes? }], oldest first (the shape
-// SynapseEngine.socraticTurn produces).
+// SynnousEngine.socraticTurn produces).
 
 const { fenceSafe } = require('../../engine.js');
 

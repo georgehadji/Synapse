@@ -1,6 +1,6 @@
 # map/ — what each part is, and what moves with it
 
-One job: answer "what is X" and "what else changes if I change X" for Synapse. The code is the source of truth; these files point at it.
+One job: answer "what is X" and "what else changes if I change X" for Synnous. The code is the source of truth; these files point at it.
 
 ## Files
 - `architecture.md` — runtime (script order, global scope, CDN pins) and one entry per part of the app.

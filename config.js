@@ -1,5 +1,5 @@
 /* ============================================
-   SYNAPSE config: settings every other script reads.
+   SYNNOUS config: settings every other script reads.
    A classic script: it shares the global scope with the other scripts (see index.html for the order).
    Loaded in the page head, before every other script.
    ============================================ */
@@ -34,7 +34,7 @@ const CONFIG = {
         openrouter: {
             name: 'OpenRouter',
             url: 'https://openrouter.ai/api/v1/chat/completions',
-            title: 'Synapse', // sent as X-Title: OpenRouter's app attribution
+            title: 'Synnous', // sent as X-Title: OpenRouter's app attribution
             storage: { key: 'synapse_openrouter_key', model: 'synapse_openrouter_model', criticModel: 'synapse_openrouter_critic_model' },
             model: 'openai/gpt-6.1-terra', // the same model as OpenAI's default
             criticModel: 'mistralai/mistral-5-flash', // Reasoner's critic, another lab than the default model

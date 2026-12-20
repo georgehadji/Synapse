@@ -1,5 +1,5 @@
 /* ============================================
-   SYNAPSE - First Principles Thinking Engine
+   SYNNOUS - First Principles Thinking Engine
    ============================================ */
 
 // ============================================
@@ -115,7 +115,7 @@ const state = {
     sources: [], // [{ id, title, url, excerpt }] the Decide question carries (initSources, changes/79_evidence-grounded-answers); never stored
 };
 
-// turns: [{ role: 'socrates' | 'person', text, close }] (SynapseEngine.socraticTurn); ended: no
+// turns: [{ role: 'socrates' | 'person', text, close }] (SynnousEngine.socraticTurn); ended: no
 // answer may follow; maxTokens: a budget raised after a cut-off reply (0 = the default).
 function newSocratic() {
     return { turns: [], ended: false, busy: false, maxTokens: 0, controller: null };
@@ -130,7 +130,7 @@ function beginRun() {
 
 // What the current run's requests cost (reportUsage() in api.js), the dialogue after the verdict
 // included. A request from an earlier, cancelled run carries that run's signal and is not counted.
-window.addEventListener('synapse:usage', ({ detail }) => {
+window.addEventListener('synnous:usage', ({ detail }) => {
     const run = state.run;
     if (!run.cost || (detail.signal !== run.controller.signal && detail.signal !== state.socratic.controller?.signal)) return;
     if (detail.cost === null) run.cost.unpriced++;
@@ -157,7 +157,7 @@ function updateRunCost(line) {
     line.hidden = !cost || !cost.priced;
     if (line.hidden) return;
     line.textContent = tr(cost.unpriced ? 'run_cost_at_least' : 'run_cost', line.dataset.lang)
-        .replace('{cost}', SynapseEngine.formatCost(cost.usd)).replace('{provider}', line.dataset.provider);
+        .replace('{cost}', SynnousEngine.formatCost(cost.usd)).replace('{provider}', line.dataset.provider);
 }
 
 // While a request is open and nothing streams yet (before the first turn, while the verdict is
@@ -428,7 +428,7 @@ function collectSources() {
     const error = document.getElementById('sources-error');
     error.hidden = true;
     if (state.mode !== 'debate') { state.sources = []; return true; }
-    const result = SynapseEngine.normalizeSources(sourceRows(), CONFIG.SOURCES);
+    const result = SynnousEngine.normalizeSources(sourceRows(), CONFIG.SOURCES);
     if (!result.error) { state.sources = result.sources; return true; }
     const limit = { too_many: CONFIG.SOURCES.max, title_long: CONFIG.SOURCES.titleChars, excerpt_long: CONFIG.SOURCES.excerptChars, total_long: CONFIG.SOURCES.totalChars }[result.error];
     error.textContent = tr('sources_err_' + result.error).replace('{n}', limit);
@@ -532,11 +532,11 @@ function endRun(boxId, listId, lang) {
     document.querySelectorAll(`#${listId} .draft-tag`).forEach(n => { n.textContent = tr('draft_done', lang); n.classList.add('is-done'); });
 }
 
-// A model's answer as formatted text (SynapseEngine.markdownToHtml escapes it all; change 81).
+// A model's answer as formatted text (SynnousEngine.markdownToHtml escapes it all; change 81).
 function markdownBlock(text, className = '') {
     const node = document.createElement('div');
     node.className = ('md-answer critique-answer ' + className).trim();
-    node.innerHTML = SynapseEngine.markdownToHtml(text);
+    node.innerHTML = SynnousEngine.markdownToHtml(text);
     return node;
 }
 

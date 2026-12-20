@@ -1,6 +1,6 @@
 # tests/ — automated and mock checks
 
-One job: check Synapse without a real OpenAI key or paid calls.
+One job: check Synnous without a real OpenAI key or paid calls.
 
 ## Inputs
 - `../engine.js`, `../personas.js` and `thinkers.fixture.js` (loaded with `require`)

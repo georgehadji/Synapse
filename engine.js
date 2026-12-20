@@ -1,5 +1,5 @@
 /* ============================================
-   SYNAPSE engine: pure logic, no DOM, no fetch, no global state.
+   SYNNOUS engine: pure logic, no DOM, no fetch, no global state.
    Loaded as a classic script in the browser and with require() in Node tests.
    ============================================ */
 
@@ -1920,7 +1920,7 @@ function markdownToHtml(text) {
     return html.join('');
 }
 
-const SynapseEngine = { markdownToHtml, modelParams, supportsJsonSchema, withCacheControl, requestBody, localEndpoint, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
+const SynnousEngine = { markdownToHtml, modelParams, supportsJsonSchema, withCacheControl, requestBody, localEndpoint, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
     eraFacts, DIMENSIONS, VERDICT_SCHEMA,
     buildJuryVerdictMessages, VerdictFormatError, parseVerdict, formatVerdictText, fallbackVerdictText,
     SOCRATIC_MAX_ANSWERS, SOCRATIC_CLOSES, SOCRATIC_SCHEMA, buildSocraticMessages, parseSocraticReply, socraticTurn, fenceSafe,
@@ -1937,4 +1937,4 @@ const SynapseEngine = { markdownToHtml, modelParams, supportsJsonSchema, withCac
     planJury, JuryFormatError, JURY_DIMENSIONS, JURY_LABELS, JURY_PROPOSAL_SCHEMA, JURY_CRITIQUE_SCHEMA, JURY_JUDGE_SCHEMA, JURY_JUDGE_SOURCES_SCHEMA, isHttpsUrl, normalizeSources, claimStatus, answerability, evidenceLines,
     buildJuryProposalMessages, buildJuryCritiqueMessages, buildJuryJudgeMessages, parseJuryProposal, parseJuryCritique, parseJuryJudge,
     juryTotal, juryRanking, juryRecord };
-if (typeof module !== 'undefined') module.exports = SynapseEngine;
+if (typeof module !== 'undefined') module.exports = SynnousEngine;

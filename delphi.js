@@ -1,5 +1,5 @@
 /* ============================================
-   SYNAPSE - Delphi mode
+   SYNNOUS - Delphi mode
    ============================================ */
 
 // Reasoner's Delphi method (changes/60_delphi): the council is the panel. Each member estimates alone,
@@ -15,8 +15,8 @@ async function startDelphi() {
     const run = beginRun();
     const signal = run.controller.signal;
     const lang = currentLang;
-    const plan = SynapseEngine.planDelphi();
-    const panel = councilSeats('delphi').map((seat, i) => ({ ...seat, letter: SynapseEngine.DELPHI_LETTERS[i], color: thinkerColor(seat) }));
+    const plan = SynnousEngine.planDelphi();
+    const panel = councilSeats('delphi').map((seat, i) => ({ ...seat, letter: SynnousEngine.DELPHI_LETTERS[i], color: thinkerColor(seat) }));
     const d = state.delphi = { rounds: [], dissent: null, result: null, converged: false, lang };
     const status = document.getElementById('delphi-status');
     clearDelphiPhase();
@@ -67,14 +67,14 @@ async function delphiRound(n, members, prev, d, signal, status) {
     const settled = await Promise.all(members.map(async member => {
         const own = prev && prev.estimates.find(e => e.member === member);
         const messages = own
-            ? SynapseEngine.buildDelphiRevisionMessages({
-                question: state.question, own, lang, ...SynapseEngine.delphiCentre(prev),
+            ? SynnousEngine.buildDelphiRevisionMessages({
+                question: state.question, own, lang, ...SynnousEngine.delphiCentre(prev),
                 others: prev.estimates.filter(e => e !== own),
             })
-            : SynapseEngine.buildDelphiEstimateMessages({ question: state.question, panelSize: members.length, lang });
+            : SynnousEngine.buildDelphiEstimateMessages({ question: state.question, panelSize: members.length, lang });
         try {
-            const schema = own ? { name: 'delphi_revision', schema: SynapseEngine.DELPHI_REVISION_SCHEMA } : { name: 'delphi_estimate', schema: SynapseEngine.DELPHI_ESTIMATE_SCHEMA };
-            const estimate = await refineCall({ messages, temperature: 0.7, schema, parse: SynapseEngine.parseDelphiEstimate, rethrow: true }, { seat: member, lang }, signal);
+            const schema = own ? { name: 'delphi_revision', schema: SynnousEngine.DELPHI_REVISION_SCHEMA } : { name: 'delphi_estimate', schema: SynnousEngine.DELPHI_ESTIMATE_SCHEMA };
+            const estimate = await refineCall({ messages, temperature: 0.7, schema, parse: SynnousEngine.parseDelphiEstimate, rethrow: true }, { seat: member, lang }, signal);
             return estimate && { ...estimate, member, letter: member.letter };
         } catch (error) {
             if (error.name === 'AbortError' || signal.aborted) throw error;
@@ -95,15 +95,15 @@ async function delphiRound(n, members, prev, d, signal, status) {
 // failed summary, an unreadable reply or an API error, leaves the round unsummarised and not converged). Round 1 is independent by design and never
 // counts as converged; a round with fewer estimates than round 1 never does either (Reasoner's quorum).
 async function summariseRound(round, first, signal, status, lang) {
-    round.stats = SynapseEngine.delphiRoundStats(round.estimates);
+    round.stats = SynnousEngine.delphiRoundStats(round.estimates);
     if (round.stats) {
-        round.outlier = SynapseEngine.delphiOutlier(round.estimates, round.stats.median);
+        round.outlier = SynnousEngine.delphiOutlier(round.estimates, round.stats.median);
     } else {
         setRunStatus(status, tr('status_delphi_summary', lang), lang);
         try {
             round.summary = await refineCall({
-                messages: SynapseEngine.buildDelphiSummaryMessages({ question: state.question, estimates: round.estimates, lang }),
-                temperature: 0.2, schema: { name: 'delphi_summary', schema: SynapseEngine.DELPHI_SUMMARY_SCHEMA }, parse: SynapseEngine.parseDelphiSummary,
+                messages: SynnousEngine.buildDelphiSummaryMessages({ question: state.question, estimates: round.estimates, lang }),
+                temperature: 0.2, schema: { name: 'delphi_summary', schema: SynnousEngine.DELPHI_SUMMARY_SCHEMA }, parse: SynnousEngine.parseDelphiSummary,
             }, { seat: { model: pythiaJudge() }, lang }, signal);
         } catch (error) {
             if (error.name === 'AbortError' || signal.aborted) throw error;
@@ -112,7 +112,7 @@ async function summariseRound(round, first, signal, status, lang) {
         round.outlier = round.summary && round.estimates.find(e => e.letter === round.summary.outlier) || null;
     }
     const quorum = round.estimates.length === (first || round).estimates.length;
-    round.converged = round.n > 1 && quorum && (round.stats ? SynapseEngine.delphiConverged(round.stats) : !!round.summary?.converged);
+    round.converged = round.n > 1 && quorum && (round.stats ? SynnousEngine.delphiConverged(round.stats) : !!round.summary?.converged);
 }
 
 // The last round's outlier writes a minority report through its own model. Without an outlier, or when
@@ -123,8 +123,8 @@ async function delphiDissent(d, signal, status) {
     setRunStatus(status, tr('status_delphi_dissent', d.lang).replace('{name}', last.outlier.member.name), d.lang);
     try {
         const dissent = await refineCall({
-            messages: SynapseEngine.buildDelphiDissentMessages({ question: state.question, own: last.outlier, centre: SynapseEngine.delphiCentre(last).centre, lang: d.lang }),
-            temperature: 0.5, schema: { name: 'delphi_dissent', schema: SynapseEngine.DELPHI_DISSENT_SCHEMA }, parse: SynapseEngine.parseDelphiDissent,
+            messages: SynnousEngine.buildDelphiDissentMessages({ question: state.question, own: last.outlier, centre: SynnousEngine.delphiCentre(last).centre, lang: d.lang }),
+            temperature: 0.5, schema: { name: 'delphi_dissent', schema: SynnousEngine.DELPHI_DISSENT_SCHEMA }, parse: SynnousEngine.parseDelphiDissent,
         }, { seat: last.outlier.member, lang: d.lang }, signal);
         return dissent && { ...dissent, member: last.outlier.member };
     } catch (error) {
@@ -136,8 +136,8 @@ async function delphiDissent(d, signal, status) {
 // The result, by the judge model, with one more try on an unreadable reply (refineCall).
 async function delphiResult(d, signal) {
     const result = await refineCall({
-        messages: SynapseEngine.buildDelphiResultMessages({ question: state.question, rounds: d.rounds, converged: d.converged, dissent: d.dissent, lang: d.lang }),
-        temperature: 0.3, schema: { name: 'delphi_result', schema: SynapseEngine.DELPHI_RESULT_SCHEMA }, parse: SynapseEngine.parseDelphiResult,
+        messages: SynnousEngine.buildDelphiResultMessages({ question: state.question, rounds: d.rounds, converged: d.converged, dissent: d.dissent, lang: d.lang }),
+        temperature: 0.3, schema: { name: 'delphi_result', schema: SynnousEngine.DELPHI_RESULT_SCHEMA }, parse: SynnousEngine.parseDelphiResult,
     }, { seat: { model: pythiaJudge() }, lang: d.lang }, signal);
     if (!result) throw new Error(tr('error_delphi_result', d.lang));
     return result;
@@ -225,7 +225,7 @@ function renderDelphiResult(d) {
     const labels = delphiLabels(d);
     const box = document.getElementById('delphi-result');
     const bar = el('div', 'verdict-header-actions');
-    bar.appendChild(copyButton(() => SynapseEngine.formatDelphiText({ result, dissent }, labels), d.lang));
+    bar.appendChild(copyButton(() => SynnousEngine.formatDelphiText({ result, dissent }, labels), d.lang));
     box.append(bar, el('p', 'critique-outcome' + (d.converged ? ' is-accepted' : ''), labels.outcome));
     const final = critiqueTurn({ name: tr('delphi_panel', d.lang), color: 'var(--critique-first)' }, 'is-final');
     if (result.safetyNote) final.appendChild(el('p', 'critique-note', `${labels.safety}: ${result.safetyNote}`));

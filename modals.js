@@ -1,5 +1,5 @@
 /* ============================================
-   SYNAPSE modals: the About and Settings dialogs.
+   SYNNOUS modals: the About and Settings dialogs.
    A classic script: it shares the global scope with the other scripts (see index.html for the order).
    init() in app.js wires them up.
    ============================================ */
@@ -191,7 +191,7 @@ function initSettingsModal() {
         const key = storage().address;
         if (!key || !addressInput) return;
         const value = addressInput.value.trim();
-        const endpoint = value ? SynapseEngine.localEndpoint(value) : '';
+        const endpoint = value ? SynnousEngine.localEndpoint(value) : '';
         if (endpoint === null) {
             // The alert region stays rendered; emptied first and filled a moment later, so the text always
             // changes and a screen reader reads it again, even when it is the same message. Not if a valid
@@ -301,9 +301,9 @@ function initSettingsModal() {
                 return;
             }
 
-            // A key that names its provider (SynapseEngine.keyOwner) saved under another: switch first,
+            // A key that names its provider (SynnousEngine.keyOwner) saved under another: switch first,
             // and say so, so the key is never sent to the wrong service.
-            const owner = SynapseEngine.keyOwner(keyValue);
+            const owner = SynnousEngine.keyOwner(keyValue);
             if (owner && getProvider() !== owner) {
                 saveModel();
                 saveAddress();
