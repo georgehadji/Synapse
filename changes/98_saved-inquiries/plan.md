@@ -29,8 +29,8 @@ Approving the plan accepts the recommended column. Edit a row to change it.
 
 ## What the person sees
 - **Question screen, signed in:** a quiet line under the question box: "Saved to your account. History". With saving off: "Saving is off. History".
-- **Under a result:** "Saved", or "Not saved" with the reason and a **Try again** button. It is a polite live region.
-- **History:** a dialog like Settings. Newest first, 20 at a time with **Show more**. Each row has the question (two lines at most), the mode and the date, and its own **Delete**, which asks first. Empty, loading and failed states each have their own text.
+- **Under a result:** "Saved", or "Not saved" with the reason and a **Try again** button, or "Not saved: this inquiry was changed on another page" without one. It is a polite live region.
+- **History:** a dialog like Settings. Newest first, 20 at a time with **Show more**. Each row has the question (two lines at most), the mode and the date, and its own **Delete**, which asks first. Empty, loading and failed states each have their own text; a failed read or delete says so and adds the same kind of reason.
 - **Opening one:** the result screen as it was, in the language it was written in. Copy, the PDF (with the original date) and, in Decide, the dialogue with Socrates all work. New answers in the dialogue are saved to the same inquiry. Opening costs nothing: no model is called.
 - **Settings, Manage account:** a "Save my inquiries" checkbox and **Delete all history**, above Delete account. Turning saving off keeps what is already there.
 
@@ -56,7 +56,7 @@ A pattern is used only where it removes a real problem. Where the project alread
 | `supabase/migrations/002_inquiries.sql` (new) | Tables, limits, who may read or write what | Declarative | Row-level security, deny by default | The page is public code, so only the database can enforce a rule. |
 | `engine.js`: `packInquiry()`, `unpackInquiry()` | Turn a run into a plain saved object, and back | Pure functions | Data mapper with an allowlist and a `version` | A field must be named to be saved, so a key, a model id, an excerpt or an error object cannot slip in. Old rows stay readable after the code changes. |
 | `auth.js`: `request(action)` | Run one database call as the signed-in person | Closure, as now | Port and adapter (already there) | supabase-js stays behind `auth.js`. Nothing else sees the client. |
-| `inquiries.js` (new, no DOM): `createInquiryRepository(request)` | `insert`, `update`, `list`, `read`, `remove`, `removeAll`, `saving`, `setSaving` | Factory with an injected function | Repository | One place knows table and column names. Tests pass a fake `request`. |
+| `inquiries.js` (new, no DOM): `createInquiryRepository(request)` | `insert`, `update`, `revision`, `list`, `read`, `remove`, `removeAll`, `saving`, `setSaving` | Factory with an injected function | Repository | One place knows table and column names. Tests pass a fake `request`. |
 | `inquiries.js`: `createInquirySaver({ repository, onStatus })` | Save the open inquiry, in order, without duplicates | Small stateful closure | Single-flight queue where the newest snapshot wins | Socrates' replies can finish faster than a save. Two overlapping writes could leave the older text in the row. |
 | Mode files, end of a run | Announce "this result is final" | Event | Observer, as `synnous:usage` does now | Modes stay ignorant of accounts. Signed out, nobody listens. |
 | Mode files: `reopenDebate()` and one per mode | Draw a saved result | Imperative, thin | Strategy: a `REOPEN` table beside `RUNS` in `app.js` | The current render functions are reused, so a saved result cannot look different from a live one. |
@@ -80,9 +80,10 @@ create table public.inquiries (
     question   text not null check (char_length(question) between 1 and 50000),
     version    smallint not null,
     result     jsonb not null check (octet_length(result::text) <= 524288),
+    revision   uuid not null,                       -- new with every write
     created_at timestamptz not null default now()
 );
-create index on public.inquiries (user_id, created_at desc);
+create index on public.inquiries (user_id, created_at desc, id);
 
 create table public.inquiry_settings (
     user_id uuid primary key references auth.users (id) on delete cascade,
@@ -90,7 +91,7 @@ create table public.inquiry_settings (
 );
 ```
 - Both tables: `enable` and `force row level security`. `revoke all` from `public`, `anon` and `authenticated`, then grant back only what is used.
-- Grants on `inquiries` for `authenticated`: `select`, `delete`, `insert` on every column but `created_at`, `update` on `result` only. So a question, an owner or a date can never be rewritten.
+- Grants on `inquiries` for `authenticated`: `select`, `delete`, `insert` on every column but `created_at`, `update` on `result` and `revision` only. So a question, an owner or a date can never be rewritten.
 - Every policy compares `user_id = (select auth.uid())`. Insert and update also refuse when that person's `inquiry_settings.saving` is false, so the switch holds on every device at once.
 - A `before insert` trigger refuses the 501st row with its own error code. It is a guard against filling the database, not an exact count: two inserts at the same moment may both pass.
 - Deleting the account removes both tables' rows through `on delete cascade`.
@@ -112,7 +113,7 @@ create table public.inquiry_settings (
 1. The person's id is fixed when the run ends and sent with the row. If someone else has signed in by then, the database refuses it.
 2. One write at a time. While one is running, only the newest snapshot waits.
 3. The first write is an insert. "This id already exists" means an earlier try did arrive, so it goes on as an update.
-4. An update that finds no row means the inquiry was deleted elsewhere. The saver stops and does not create it again.
+4. An update that finds no row means the inquiry was deleted elsewhere. The saver stops and does not create it again. An update writes only over the revision this page last read or wrote; if another page has saved since, the saver stops and says so, and the newer text stays.
 5. A failure never touches the result on screen. **Try again** sends the newest snapshot.
 6. Deleting the open inquiry in History also stops its saver.
 
@@ -127,7 +128,7 @@ create table public.inquiry_settings (
 - The event at the end of each mode's run and after each of Socrates' replies; `REOPEN` and its four functions.
 - `app.js`: the part of `resetApp()` that clears the page becomes `clearRun()`, so History can use it without the fade. Opening an inquiry asks first when a run or a dialogue would be lost, as the logo does.
 - `pdf.js`: the date of the inquiry instead of today's.
-- `userdata.js`: the `inquiries` store. Export reads every page.
+- `userdata.js`: the `inquiries` store. Export reads every page, each from the last row of the one before.
 - `sources_note`, `account_intro`, `account_data_note`, the About text, README and `privacy.html` in both languages. Two sentences on the privacy page ("not saved", "not stored in the account") become false with this change, in each language.
 - `map/architecture.md`: script order, the new parts, Reset, `Auth`.
 - `tests/mock-fetch.js`: `MockInquiries`, an in-memory repository, picked the way `MockAuth` is.

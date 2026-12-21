@@ -1935,7 +1935,8 @@ class InquiryFormatError extends Error {
 }
 
 const badInquiry = () => { throw new InquiryFormatError('not a saved inquiry'); };
-const aString = v => (typeof v === 'string' ? v : badInquiry());
+// Without NUL and half surrogate pairs (a cut emoji): Postgres refuses both, so the row could never be saved.
+const aString = v => (typeof v === 'string' ? v.replace(/[\p{Cs}\0]/gu, '') : badInquiry());
 const aNumber = v => (Number.isFinite(v) ? v : badInquiry());
 const aBoolean = v => (typeof v === 'boolean' ? v : badInquiry());
 const anObject = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : badInquiry());

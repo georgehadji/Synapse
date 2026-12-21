@@ -11,9 +11,10 @@ create table public.inquiries (
     question   text not null check (char_length(question) between 1 and 50000),
     version    smallint not null,
     result     jsonb not null check (octet_length(result::text) <= 524288),
+    revision   uuid not null, -- new with every write, so a page that has an older copy cannot write over a newer one
     created_at timestamptz not null default now()
 );
-create index inquiries_owner_newest on public.inquiries (user_id, created_at desc);
+create index inquiries_owner_newest on public.inquiries (user_id, created_at desc, id);
 
 -- The person's off switch. No row means saving is on.
 create table public.inquiry_settings (
@@ -29,8 +30,8 @@ alter table public.inquiry_settings force row level security;
 -- Nothing by default; then only what the page uses. A question, an owner or a date can never be rewritten.
 revoke all on public.inquiries, public.inquiry_settings from public, anon, authenticated;
 grant select, delete on public.inquiries to authenticated;
-grant insert (id, user_id, mode, lang, question, version, result) on public.inquiries to authenticated;
-grant update (result) on public.inquiries to authenticated;
+grant insert (id, user_id, mode, lang, question, version, result, revision) on public.inquiries to authenticated;
+grant update (result, revision) on public.inquiries to authenticated;
 grant select, insert, update on public.inquiry_settings to authenticated;
 
 create policy inquiries_select on public.inquiries for select to authenticated

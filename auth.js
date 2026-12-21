@@ -113,15 +113,17 @@ function authErrorKey(error) {
     return 'auth_err_generic';
 }
 
-// The tr() key for why a database call failed. `status` is the HTTP status, 0 when no answer came. The codes are
-// Postgres's (42501: a row-level security rule said no; 23514: a check, so too big) and SY501, our own limit
+// The tr() key for why a database call failed: the reason only, since the same call reads, saves and deletes; the page
+// says what failed. `status` is the HTTP status: 0 when no answer came, 401 when nobody is signed in any more. The codes
+// are Postgres's (42501: a row-level security rule said no; 23514: a check, so too big) and SY501, our own limit
 // (supabase/migrations/002_inquiries.sql).
 function dbErrorKey(error, status) {
     const code = error && error.code ? String(error.code) : '';
     if (status === 0) return 'inquiry_err_network';
+    if (status === 401) return 'inquiry_err_signin';
     if (code === 'SY501') return 'inquiry_err_full';
     if (code === '23514') return 'inquiry_err_too_big';
-    if (code === '42501' || status === 401) return 'inquiry_err_refused';
+    if (code === '42501') return 'inquiry_err_refused';
     if (status >= 500) return 'inquiry_err_server';
     return 'inquiry_err_generic';
 }

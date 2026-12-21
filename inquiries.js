@@ -9,15 +9,23 @@
 function createInquiryRepository(request) {
     const inquiries = db => db.from('inquiries');
     return {
-        // row: { id, user_id, mode, lang, question, version, result }
+        // row: { id, user_id, mode, lang, question, version, result, revision }
         insert: row => request(db => inquiries(db).insert(row)),
-        // false when there is no such row any more: it was deleted elsewhere
-        update: async (id, result) => (await request(db => inquiries(db).update({ result }).eq('id', id).select('id'))).length > 0,
-        // Newest first, without the results. The id breaks ties, so pages do not overlap.
-        list: (offset = 0, limit = 20) => request(db => inquiries(db).select('id, mode, lang, question, created_at')
-            .order('created_at', { ascending: false }).order('id').range(offset, offset + limit - 1)),
+        // Writes only over the revision `seen`, and leaves `next` in its place. false when the row is not at `seen`: it
+        // was changed or deleted.
+        update: async (id, result, seen, next) => (await request(db => inquiries(db).update({ result, revision: next })
+            .eq('id', id).eq('revision', seen).select('id'))).length > 0,
+        // the row's revision now; null when there is no such row
+        revision: async id => (await request(db => inquiries(db).select('revision').eq('id', id).maybeSingle()))?.revision ?? null,
+        // Newest first, without the results. `after` is the last row already listed ({ id, created_at }, as it came), not a
+        // count, so a row saved or deleted meanwhile does not shift the next page.
+        list: (after = null, limit = 20) => request(db => {
+            const rows = inquiries(db).select('id, mode, lang, question, created_at');
+            return (after ? rows.or(`created_at.lt."${after.created_at}",and(created_at.eq."${after.created_at}",id.gt.${after.id})`) : rows)
+                .order('created_at', { ascending: false }).order('id').limit(limit);
+        }),
         // the whole row, for unpackInquiry(); null when there is none
-        read: id => request(db => inquiries(db).select('id, mode, lang, question, version, result, created_at').eq('id', id).maybeSingle()),
+        read: id => request(db => inquiries(db).select('id, mode, lang, question, version, result, revision, created_at').eq('id', id).maybeSingle()),
         remove: id => request(db => inquiries(db).delete().eq('id', id)),
         // Only `owner`'s rows are asked for, so a sign-in that changed meanwhile loses nothing.
         removeAll: owner => request(db => inquiries(db).delete().eq('user_id', owner)),
@@ -30,27 +38,38 @@ function createInquiryRepository(request) {
 }
 
 // Saves one inquiry: one write at a time, and while one runs only the newest row waits. `owner` is fixed here, when
-// the run ends, so the database refuses the row if someone else has signed in since. `stored`: the row is already in
-// the database (an inquiry opened from History). onStatus(status, key): 'saving', 'saved', 'failed' (key for tr()),
-// or 'gone' (deleted elsewhere; it is not created again).
-function createInquirySaver({ repository, owner, id = crypto.randomUUID(), stored = false, onStatus = () => {} }) {
+// the run ends, so the database refuses the row if someone else has signed in since. `revision`: the one read with an
+// inquiry opened from History; null when it is not in the database yet. onStatus(status, key): 'saving', 'saved',
+// 'failed' (key for tr()), or an end after which nothing more is written: 'gone' (deleted elsewhere; it is not created
+// again) or 'changed' (another page saved it since; its newer text is kept).
+function createInquirySaver({ repository, owner, id = crypto.randomUUID(), revision = null, onStatus = () => {} }) {
     let latest = null; // the row not yet written
+    let next = null; // the revision of an update that has no answer yet; kept until one comes
     let stopped = false;
     let chain = Promise.resolve();
 
-    // false when the inquiry is no longer there
+    // 'saved', 'gone' or 'changed'
     async function write(row) {
-        if (!stored) {
+        if (!revision) {
             try {
-                await repository.insert({ ...row, id, user_id: owner });
-                stored = true;
-                return true;
+                await repository.insert({ ...row, id, user_id: owner, revision: id }); // the first revision is the id
+                revision = id;
+                return 'saved';
             } catch (error) {
                 if (error.code !== '23505') throw error;
-                stored = true; // an earlier try did arrive: go on as an update
+                revision = id; // an earlier try did arrive: go on as an update
             }
         }
-        return repository.update(id, row.result);
+        for (;;) {
+            next ??= crypto.randomUUID();
+            const written = await repository.update(id, row.result, revision, next);
+            const current = written ? next : await repository.revision(id);
+            if (current !== next) return current ? 'changed' : 'gone';
+            revision = next;
+            next = null;
+            if (written) return 'saved';
+            // An earlier update did arrive although its answer was lost: write over our own.
+        }
     }
 
     async function writeLatest() {
@@ -59,10 +78,10 @@ function createInquirySaver({ repository, owner, id = crypto.randomUUID(), store
         latest = null;
         onStatus('saving');
         try {
-            const there = await write(row);
+            const outcome = await write(row);
             if (stopped) return;
-            if (!there) stopped = true;
-            onStatus(there ? 'saved' : 'gone');
+            if (outcome !== 'saved') stopped = true;
+            onStatus(outcome);
         } catch (error) {
             if (stopped) return;
             latest ??= row; // kept for Try again, unless a newer row has come

@@ -2498,6 +2498,18 @@ test('inquiries: a run with no answer is not packed', () => {
     assert.throws(() => E.packInquiry({ mode: 'delphi', question: 'q' }), E.InquiryFormatError);
 });
 
+test('inquiries: text Postgres refuses (NUL, half a surrogate pair) is dropped, whole emoji stay', () => {
+    const E = require('../engine.js');
+    const live = liveRun(E, 'critique');
+    live.question = 'Why\u0000 \ud83d?';
+    live.critique.steps[0].answer = 'a\u0000b \ude00\ud83d c \ud83d\ude00';
+    const packed = E.packInquiry(live);
+    assert.equal(packed.question, 'Why ?');
+    assert.equal(packed.result.steps[0].answer, 'ab  c \ud83d\ude00');
+    live.question = '\u0000';
+    assert.throws(() => E.packInquiry(live), E.InquiryFormatError, 'nothing left of the question');
+});
+
 test('inquiries: every reason a run can stop for is one the saved shape knows, with its text', () => {
     const E = require('../engine.js'), fs = require('node:fs'), path = require('node:path');
     const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
@@ -2505,7 +2517,10 @@ test('inquiries: every reason a run can stop for is one the saved shape knows, w
     for (const lang of ['EN', 'GR']) {
         for (const r of E.CRITIQUE_REASONS) assert.ok(translations[lang]['outcome_' + r], lang + ' ' + r);
         for (const r of E.REFINE_REASONS) assert.ok(translations[lang]['refine_outcome_' + r], lang + ' ' + r);
-        for (const m of read('auth.js').matchAll(/'(inquiry_err_[a-z_]+)'/g)) assert.ok(translations[lang][m[1]], lang + ' ' + m[1]);
+        for (const m of read('auth.js').matchAll(/'(inquiry_err_[a-z_]+)'/g)) {
+            assert.ok(translations[lang][m[1]], lang + ' ' + m[1]);
+            assert.ok(!/not saved|αποθηκεύτηκε|αποθηκευτεί/i.test(translations[lang][m[1]]), m[1] + ': the reason only; reads and deletes use it too');
+        }
     }
     for (const [file, set] of [['critique.js', E.CRITIQUE_REASONS], ['refine.js', E.REFINE_REASONS]]) {
         const used = [...read(file).matchAll(/\.reason = '([a-z_]+)'/g)].map(m => m[1]);
@@ -2519,15 +2534,22 @@ function loadInquiries() {
     return vm.runInContext('({ createInquiryRepository, createInquirySaver })', ctx);
 }
 
-// A repository that records what the saver asks. `fail` is a list of errors, one per call, undefined = succeed.
-function fakeRepository({ fail = [], gone = false } = {}) {
-    const log = [];
+// A repository that keeps one row's revision as the database does, and records what the saver asks. `fail` is a list of
+// errors, one per call, undefined = succeed; an error with `arrived` comes after the write was made (a lost answer).
+function fakeRepository({ fail = [], at = null } = {}) {
+    const log = [], row = { at };
     const call = (name, ...args) => new Promise((resolve, reject) => setImmediate(() => {
         log.push([name, ...args]);
         const error = fail.shift();
-        if (error) reject(error); else resolve(name === 'update' ? !gone : null);
+        let answer = row.at;
+        if (!error || error.arrived) {
+            if (name === 'insert') { row.at = args[3]; answer = null; }
+            if (name === 'update') { answer = row.at !== null && row.at === args[2]; if (answer) row.at = args[3]; }
+        }
+        if (error) reject(error); else resolve(answer);
     }));
-    return { log, insert: row => call('insert', row.id, row.user_id, row.result), update: (id, result) => call('update', id, result) };
+    return { log, row, insert: r => call('insert', r.id, r.user_id, r.result, r.revision), revision: id => call('revision', id),
+        update: (id, result, seen, next) => call('update', id, result, seen, next) };
 }
 const failure = (code, key = 'inquiry_err_network') => Object.assign(new Error('x'), { code, key });
 
@@ -2543,14 +2565,14 @@ testAsync('createInquirySaver: insert once, then update; one write at a time and
     saver.save({ result: 4 }); // while 2 or 3 is on its way, only the newest waits
     await saver.save({ result: 5 });
     await running;
-    assert.deepEqual(repository.log[0], ['insert', saver.id, 'u1', 1]);
+    assert.deepEqual(repository.log[0], ['insert', saver.id, 'u1', 1, saver.id]);
     assert.deepEqual(repository.log.slice(1).map(c => [c[0], c[2]]), [['update', 3], ['update', 5]], '2 and 4 were replaced before their turn');
     assert.equal(seen.at(-1), 'saved');
 });
 
 testAsync('createInquirySaver: repeated insert, failure then Try again, deleted elsewhere, stopped', async () => {
     const { createInquirySaver } = loadInquiries();
-    let repository = fakeRepository({ fail: [failure('23505')] });
+    let repository = fakeRepository({ at: 'i', fail: [failure('23505')] });
     await createInquirySaver({ repository, owner: 'u1', id: 'i' }).save({ result: 1 });
     assert.deepEqual(repository.log.map(c => c[0]), ['insert', 'update'], 'an earlier try did arrive');
 
@@ -2560,7 +2582,7 @@ testAsync('createInquirySaver: repeated insert, failure then Try again, deleted 
     await saver.save({ result: 1 });
     await saver.retry();
     assert.deepEqual(seen, ['saving', 'failed:inquiry_err_network', 'saving', 'saved']);
-    assert.deepEqual(repository.log.map(c => [c[0], c.at(-1)]), [['insert', 1], ['insert', 1]]);
+    assert.deepEqual(repository.log.map(c => [c[0], c[3]]), [['insert', 1], ['insert', 1]]);
 
     repository = fakeRepository({ fail: [failure('42501', 'inquiry_err_refused')] }); // another person signed in
     saver = createInquirySaver({ repository, owner: 'u1', id: 'i' });
@@ -2568,12 +2590,12 @@ testAsync('createInquirySaver: repeated insert, failure then Try again, deleted 
     await saver.retry();
     assert.deepEqual(repository.log.map(c => c[2]), ['u1', 'u1'], 'the owner is the one from the end of the run');
 
-    repository = fakeRepository({ gone: true });
+    repository = fakeRepository();
     const states = [];
-    saver = createInquirySaver({ repository, owner: 'u1', id: 'i', stored: true, onStatus: s => states.push(s) });
+    saver = createInquirySaver({ repository, owner: 'u1', id: 'i', revision: 'r1', onStatus: s => states.push(s) });
     await saver.save({ result: 1 });
     await saver.save({ result: 2 });
-    assert.deepEqual(repository.log.map(c => c[0]), ['update'], 'deleted elsewhere: never created again');
+    assert.deepEqual(repository.log.map(c => c[0]), ['update', 'revision'], 'deleted elsewhere: never created again');
     assert.deepEqual(states, ['saving', 'gone']);
 
     repository = fakeRepository();
@@ -2584,6 +2606,32 @@ testAsync('createInquirySaver: repeated insert, failure then Try again, deleted 
     assert.equal(repository.log.length, 1, 'stop waits for the write on its way');
     await saver.save({ result: 2 });
     assert.equal(repository.log.length, 1, 'and nothing follows it');
+});
+
+testAsync('createInquirySaver: a page with an older copy never writes over a newer one', async () => {
+    const { createInquirySaver } = loadInquiries();
+    const repository = fakeRepository({ at: 'r1' }), seen = [];
+    const open = states => createInquirySaver({ repository, owner: 'u1', id: 'i', revision: 'r1', onStatus: s => states && states.push(s) });
+    const laptop = open(), phone = open(seen);
+    await laptop.save({ result: 1 });
+    await laptop.save({ result: 2 });
+    const kept = repository.row.at;
+    await phone.save({ result: 3 });
+    await phone.save({ result: 4 });
+    assert.equal(repository.row.at, kept, 'the laptop\'s text stays');
+    assert.deepEqual(seen, ['saving', 'changed'], 'the phone is told, and writes nothing more');
+});
+
+testAsync('createInquirySaver: an update that arrived but lost its answer is not taken for another page\'s', async () => {
+    const { createInquirySaver } = loadInquiries();
+    const lost = Object.assign(failure(''), { arrived: true });
+    const repository = fakeRepository({ at: 'r1', fail: [lost] }), seen = [];
+    const saver = createInquirySaver({ repository, owner: 'u1', id: 'i', revision: 'r1', onStatus: s => seen.push(s) });
+    await saver.save({ result: 1 });
+    await saver.save({ result: 2 });
+    assert.deepEqual(seen, ['saving', 'failed', 'saving', 'saved']);
+    assert.deepEqual(repository.log.map(c => [c[0], c[2]]), [['update', 1], ['update', 2], ['revision', undefined], ['update', 2]]);
+    assert.equal(repository.row.at, repository.log.at(-1)[4]);
 });
 
 // A stand-in for a supabase-js query: records the chain, resolves to `reply`.
@@ -2601,11 +2649,17 @@ testAsync('createInquiryRepository: the queries it builds', async () => {
         return { out, calls: JSON.parse(JSON.stringify(db.calls)) };
     };
     assert.deepEqual((await ask({ data: null }, r => r.insert({ id: 'i' }))).calls, [['from', 'inquiries'], ['insert', { id: 'i' }]]);
-    let t = await ask({ data: [] }, r => r.update('i', { a: 1 }));
+    let t = await ask({ data: [] }, r => r.update('i', { a: 1 }, 'r1', 'r2'));
     assert.equal(t.out, false);
-    assert.deepEqual(t.calls, [['from', 'inquiries'], ['update', { result: { a: 1 } }], ['eq', 'id', 'i'], ['select', 'id']]);
-    assert.equal((await ask({ data: [{ id: 'i' }] }, r => r.update('i', {}))).out, true);
-    assert.deepEqual((await ask({ data: [] }, r => r.list(20))).calls.at(-1), ['range', 20, 39]);
+    assert.deepEqual(t.calls, [['from', 'inquiries'], ['update', { result: { a: 1 }, revision: 'r2' }], ['eq', 'id', 'i'], ['eq', 'revision', 'r1'], ['select', 'id']]);
+    assert.equal((await ask({ data: [{ id: 'i' }] }, r => r.update('i', {}, 'r1', 'r2'))).out, true);
+    assert.equal((await ask({ data: { revision: 'r2' } }, r => r.revision('i'))).out, 'r2');
+    assert.equal((await ask({ data: null }, r => r.revision('i'))).out, null, 'no such row');
+    const last = { id: 'i9', created_at: '2026-12-21T10:00:00.123456+00:00' };
+    t = await ask({ data: [] }, r => r.list(last));
+    assert.deepEqual(t.calls.slice(2), [['or', 'created_at.lt."2026-12-21T10:00:00.123456+00:00",and(created_at.eq."2026-12-21T10:00:00.123456+00:00",id.gt.i9)'],
+        ['order', 'created_at', { ascending: false }], ['order', 'id'], ['limit', 20]], 'the next page starts after the last row, not at a count');
+    assert.ok(!(await ask({ data: [] }, r => r.list())).calls.some(c => c[0] === 'or'), 'the first page has no start');
     assert.ok(!(await ask({ data: [] }, r => r.list())).calls[1][1].includes('result'), 'the list carries no results');
     assert.deepEqual((await ask({ data: null }, r => r.remove('i'))).calls.slice(1), [['delete'], ['eq', 'id', 'i']]);
     assert.deepEqual((await ask({ data: null }, r => r.removeAll('u1'))).calls.slice(1), [['delete'], ['eq', 'user_id', 'u1']], 'only the owner’s rows');
@@ -2629,7 +2683,8 @@ testAsync('Auth.request: the adapter gives only from(), returns data, and maps d
     assert.equal(dbErrorKey({ code: 'SY501' }, 400), 'inquiry_err_full');
     assert.equal(dbErrorKey({ code: '23514' }, 400), 'inquiry_err_too_big');
     assert.equal(dbErrorKey({ code: '42501' }, 403), 'inquiry_err_refused');
-    assert.equal(dbErrorKey({ code: 'PGRST301' }, 401), 'inquiry_err_refused');
+    assert.equal(dbErrorKey({ code: 'PGRST301' }, 401), 'inquiry_err_signin');
+    assert.equal(dbErrorKey({ code: '42501' }, 401), 'inquiry_err_signin', 'signed out');
     assert.equal(dbErrorKey({ code: 'XX000' }, 500), 'inquiry_err_server');
 });
 
@@ -2640,7 +2695,7 @@ test('inquiries (static): the migration is locked down', () => {
     }
     assert.ok(sql.includes('revoke all on public.inquiries, public.inquiry_settings from public, anon, authenticated;'));
     for (const grant of sql.match(/grant [^;]*;/g)) assert.ok(grant.endsWith('to authenticated;'), grant);
-    assert.deepEqual(sql.match(/grant update[^;]*;/g), ['grant update (result) on public.inquiries to authenticated;']);
+    assert.deepEqual(sql.match(/grant update[^;]*;/g), ['grant update (result, revision) on public.inquiries to authenticated;']);
     assert.ok(!/grant [^;]*\ball\b/.test(sql));
     for (const policy of sql.match(/create policy [^;]*;/g)) assert.ok(policy.includes('to authenticated') && policy.includes('(select auth.uid())'), policy);
     assert.equal(sql.match(/and not s\.saving/g).length, 2, 'saving off stops insert and update');
