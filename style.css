@@ -2506,6 +2506,10 @@ body:has(dialog[open]) {
     font-style: normal;
 }
 
+.about-privacy .about-signature-link {
+    text-decoration: underline; /* inside a sentence, color alone does not show a link */
+}
+
 .about-signature-link:hover {
     color: var(--text-primary);
 }
