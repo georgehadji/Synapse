@@ -38,7 +38,8 @@ python -m http.server 8000
 
 ## Privacy and keys
 
-- There is no backend. Your API key is stored in this browser's `localStorage` and is sent only to the provider you chose.
+- There is no backend of our own. Your API key is stored in this browser's `localStorage` and is sent only to the provider you chose.
+- An account is optional. If you sign in (an emailed code, or Google), your email address is stored with Supabase (EU region) and nothing else is: your key and settings stay on this device and are removed from it when you sign out. Without an account nothing changes. To run your own copy with accounts, create a Supabase project, enable Email and Google sign-in, put its address and publishable key in `CONFIG.AUTH` (`config.js`), and add the project address to `connect-src` in `vercel.json`.
 - Because the key lives in the browser, use a key with a spend limit, never a shared or production key.
 - The Content-Security-Policy in `vercel.json` allows connections only to OpenAI, OpenRouter and `localhost`.
 
@@ -61,6 +62,8 @@ index.html, style.css     the page and its styles
 config.js                 settings every script reads (providers, tiers, storage keys)
 engine.js                 pure logic: prompts, parsing, scoring (no DOM, no network)
 api.js                    chat client for the providers
+store.js, auth.js         per-user settings storage; accounts (optional sign-in)
+vendor/                   the Supabase sign-in library, loaded only when someone signs in
 app.js                    start-up, modes, shared state
 debate.js, brainstorm.js, critique.js, refine.js    one file per mode
 i18n.js                   English and Greek strings

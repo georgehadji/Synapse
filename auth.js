@@ -1,8 +1,8 @@
 /* ============================================
    SYNNOUS auth: who is using the page (changes/94_accounts, phase B1).
    A classic script: it shares the global scope with the other scripts (see index.html for the order).
-   This is the core only: the state machine, the rules for what the page does when the account changes, and
-   an adapter that says nobody can sign in yet. Sign-in itself (a Supabase adapter) comes in phase B2.
+   The state machine, the rules for what the page does when the account changes, and the adapters: NullAuth
+   (nobody can sign in) and the Supabase one (phase B2), which loads vendor/supabase.js only when it is needed.
    ============================================ */
 
 // An account state: { status, user }.
@@ -41,16 +41,21 @@ function nextAuthState(state, event) {
 function createAuth(adapter, { timeoutMs = 5000, setTimer = setTimeout, clearTimer = clearTimeout } = {}) {
     let state = { status: adapter.enabled ? 'loading' : 'off', user: null };
     let timer = null;
+    let unavailable = false;
     const listeners = new Set();
+    const call = name => (...args) => adapter[name](...args);
     function emit(event) {
         const result = nextAuthState(state, event);
         if (result.state === state && !result.ownerChanged && !result.wipeAll) return;
+        if (event.type === 'TIMEOUT') unavailable = true;
         state = result.state;
         if (timer !== null && state.status !== 'loading') { clearTimer(timer); timer = null; }
         listeners.forEach(listen => listen(state, result));
     }
     return {
         get state() { return state; },
+        // true once the adapter gave up (the SDK did not load): the Account section says sign-in is unavailable
+        get unavailable() { return unavailable; },
         // listen(state, { ownerChanged, leaving, wipeAll }); returns a function that removes it.
         subscribe(listen) { listeners.add(listen); return () => listeners.delete(listen); },
         start() {
@@ -58,6 +63,11 @@ function createAuth(adapter, { timeoutMs = 5000, setTimer = setTimeout, clearTim
             timer = setTimer(() => emit({ type: 'TIMEOUT' }), timeoutMs);
             adapter.start(emit);
         },
+        // Only an enabled adapter has these (the Account section is hidden while the state is `off`).
+        requestCode: call('requestCode'),
+        verifyCode: call('verifyCode'),
+        signInWithGoogle: call('signInWithGoogle'),
+        signOut: call('signOut'),
     };
 }
 
@@ -68,8 +78,106 @@ function accountsAvailable(authConfig, protocol) {
 
 const NullAuth = { enabled: false, start() {} };
 
-// `adapters.mock` exists only where tests/mock-fetch.js was loaded (tests/ is not deployed); `adapters.supabase`
-// arrives with phase B2. Without a usable adapter the page behaves as it did before accounts.
+// A sign-in that returns to the page (Google, an emailed link) puts `code` (or `error`, `error_description`) in the
+// address. Returns { returned, failed }. The text of an error is never shown: the address is anyone's to write.
+function readAuthReturn(search, hash) {
+    const params = [new URLSearchParams(search), new URLSearchParams(String(hash).replace(/^#/, ''))];
+    const has = name => params.some(p => p.has(name));
+    return { returned: has('code') || has('error') || has('error_description'), failed: has('error') || has('error_description') };
+}
+
+// The address without the sign-in return parameters (and without a hash that carries them).
+function cleanAuthAddress(pathname, search, hash) {
+    const params = new URLSearchParams(search);
+    for (const name of ['code', 'error', 'error_code', 'error_description']) params.delete(name);
+    const rest = params.toString();
+    const keepHash = !/(^#|&)(code|error|error_code|error_description|access_token)=/.test(hash);
+    return pathname + (rest ? '?' + rest : '') + (keepHash ? hash : '');
+}
+
+// The tr() key for what went wrong, from a supabase-js error ({ code, status, name }).
+function authErrorKey(error) {
+    const code = error && error.code ? String(error.code) : '';
+    const status = error && error.status;
+    if (status === 429 || /rate_limit/.test(code)) return 'auth_err_rate';
+    if (code === 'otp_expired' || code === 'otp_disabled') return 'auth_err_code';
+    if (code === 'email_address_invalid' || code === 'validation_failed') return 'auth_err_email';
+    if ((error && error.name === 'AuthRetryableFetchError') || status === 0) return 'auth_err_network';
+    return 'auth_err_generic';
+}
+
+// The Supabase adapter. `deps` carries what touches the page, so tests can fake it: config ({ url, publishableKey }),
+// storageKey, returned (the address came back from a sign-in), loadSdk() -> the supabase-js namespace,
+// hasStoredSession(), onSessionStored(fn) (another tab stored a session), cleanAddress(), redirectTo().
+// The SDK loads only when it is needed: a stored session, a sign-in returning to the page, or the person opening
+// Sign in. Without any of those the page is anonymous at once and downloads nothing.
+// supabase-js holds a lock while it runs the listener, so the listener below only reports: no call back into it.
+function createSupabaseAdapter(deps) {
+    let emit = null;
+    let connecting = null;
+    function connect() {
+        if (!connecting) {
+            connecting = deps.loadSdk().then(sdk => {
+                const client = sdk.createClient(deps.config.url, deps.config.publishableKey, {
+                    auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: deps.storageKey },
+                });
+                client.auth.onAuthStateChange((type, session) => {
+                    emit({ type, session });
+                    if (type === 'INITIAL_SESSION') deps.cleanAddress();
+                });
+                return client;
+            });
+            connecting.catch(() => { connecting = null; }); // the next try loads it again
+        }
+        return connecting;
+    }
+    async function run(action) {
+        let client;
+        try { client = await connect(); } catch (err) { throw Object.assign(new Error('sdk'), { key: 'auth_err_network' }); }
+        const { error } = await action(client.auth);
+        if (error) throw Object.assign(new Error(error.message), { key: authErrorKey(error) });
+    }
+    return {
+        enabled: true,
+        start(emitEvent) {
+            emit = emitEvent;
+            // A tab that never loaded the SDK learns of another tab's sign-in here, loads it, and so follows.
+            deps.onSessionStored(() => connect().catch(() => {}));
+            if (!deps.hasStoredSession() && !deps.returned) { emit({ type: 'INITIAL_SESSION', session: null }); return; }
+            connect().catch(() => emit({ type: 'TIMEOUT' }));
+        },
+        // A 6-digit code by email: it proves the address, so there are no passwords.
+        requestCode: email => run(auth => auth.signInWithOtp({ email, options: { shouldCreateUser: true } })),
+        verifyCode: (email, token) => run(auth => auth.verifyOtp({ email, token, type: 'email' })),
+        // A full-page redirect (a popup could not report back under Cross-Origin-Opener-Policy: same-origin).
+        signInWithGoogle: () => run(auth => auth.signInWithOAuth({ provider: 'google', options: { redirectTo: deps.redirectTo() } })),
+        // This device only: the other devices stay signed in.
+        signOut: () => run(auth => auth.signOut({ scope: 'local' })),
+    };
+}
+
+const authReturn = readAuthReturn(location.search, location.hash);
+
+const SupabaseAuth = createSupabaseAdapter({
+    config: CONFIG.AUTH,
+    storageKey: CONFIG.STORAGE.auth,
+    returned: authReturn.returned,
+    loadSdk: () => new Promise((resolve, reject) => {
+        const script = document.createElement('script');
+        script.src = 'vendor/supabase.js';
+        script.integrity = CONFIG.AUTH.sdkIntegrity; // the browser refuses a file that is not the pinned one
+        script.onload = () => resolve(window.supabase);
+        script.onerror = () => reject(new Error('sdk'));
+        document.head.append(script);
+    }),
+    hasStoredSession: () => UserStore.device.get(CONFIG.STORAGE.auth) !== null,
+    onSessionStored: fn => window.addEventListener('storage', e => { if (e.key === CONFIG.STORAGE.auth && e.newValue) fn(); }),
+    cleanAddress: () => history.replaceState(null, '', cleanAuthAddress(location.pathname, location.search, location.hash)),
+    redirectTo: () => location.origin + location.pathname,
+});
+
+// `adapters.mock` exists only where tests/mock-fetch.js was loaded (tests/ is not deployed). Without accounts set up
+// (or on a file) the page behaves as it did before accounts.
 function pickAuthAdapter(authConfig, protocol, adapters) {
     if (adapters.mock) return adapters.mock;
     return accountsAvailable(authConfig, protocol) && adapters.supabase ? adapters.supabase : NullAuth;
@@ -77,7 +185,7 @@ function pickAuthAdapter(authConfig, protocol, adapters) {
 
 const Auth = createAuth(pickAuthAdapter(CONFIG.AUTH, location.protocol, {
     mock: typeof MockAuth === 'undefined' ? null : MockAuth,
-    supabase: typeof SupabaseAuth === 'undefined' ? null : SupabaseAuth,
+    supabase: SupabaseAuth,
 }));
 
 // What the page does when the account changes: the owner first, then the screen.

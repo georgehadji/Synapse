@@ -41,6 +41,7 @@ function initSettingsModal() {
     // Update API key status indicator
     function updateApiKeyStatus() {
         applyModes(); // the key decides which modes are shown (change 65)
+        renderAccount(); // ... and whether the account offers this browser's settings
         if (!apiKeyStatus) return;
         const storedKey = UserStore.get(storage().key);
         if (storedKey && storedKey.trim()) {
@@ -355,4 +356,121 @@ function initSettingsModal() {
     
     // Initialize status on page load
     updateApiKeyStatus();
+}
+
+// ============================================
+// Account section of Settings (changes/94_accounts)
+// ============================================
+
+const accountEl = id => document.getElementById(id);
+
+// Says something in the Account section. `key` is a tr() key; the line keeps following the language (data-i18n).
+// null clears it. It is an aria-live line, so a screen reader hears it.
+function accountSay(key) {
+    const line = accountEl('account-message');
+    if (!key) { line.removeAttribute('data-i18n'); line.textContent = ''; return; }
+    line.dataset.i18n = key;
+    line.textContent = tr(key);
+}
+
+// What "Use the settings saved on this browser" copies: the provider and tier choices, and each provider's key and models.
+function savedSettingKeys() {
+    return [CONFIG.STORAGE.provider, CONFIG.STORAGE.tier, ...Object.values(CONFIG.PROVIDERS).flatMap(p => Object.values(p.storage))];
+}
+
+// Shows the block that fits the account state: nothing while accounts are off, the sign-in form, or the signed-in
+// address. Also the dot on the Settings button. Called by app.js when the state is known, and after a key is saved.
+function renderAccount(account = Auth.state) {
+    const off = account.status === 'off';
+    accountEl('account-section').hidden = off;
+    const signedIn = account.status === 'authenticated';
+    accountEl('signed-in-dot').hidden = !signedIn;
+    if (off) return;
+    accountEl('account-signed-out').hidden = signedIn;
+    accountEl('account-signed-in').hidden = !signedIn;
+    if (signedIn) {
+        accountEl('account-address').textContent = account.user.email;
+        // An account that has no key yet, on a browser that has one: offer it, never copy it unasked (decision 5).
+        const providers = Object.values(CONFIG.PROVIDERS);
+        const hasKey = providers.some(p => UserStore.get(p.storage.key));
+        const browserHasKey = providers.some(p => UserStore.anonymous.get(p.storage.key));
+        accountEl('account-import').hidden = hasKey || !browserHasKey;
+    } else if (Auth.unavailable && !accountEl('account-message').textContent) {
+        accountSay('account_unavailable');
+    }
+}
+
+function initAccountSection() {
+    const email = accountEl('account-email'), code = accountEl('account-code');
+    const sendBtn = accountEl('account-send-code'), verifyBtn = accountEl('account-verify');
+    if (!email) return;
+    // A new account state starts the page over, so a council or a dialogue in progress would be lost: ask first, as Back does.
+    const confirmLeave = () => {
+        const running = state.run.status === 'debating' || state.run.status === 'judging';
+        const ask = running ? leaveRunText() : socraticInProgress() ? 'confirm_leave_dialogue' : null;
+        return !ask || confirm(tr(ask));
+    };
+    const showEmailStep = on => {
+        accountEl('account-step-email').hidden = !on;
+        accountEl('account-step-code').hidden = on;
+        (on ? email : code).focus();
+    };
+    // One action at a time: the button is off while it runs, and a failure says why, in the shown language.
+    async function attempt(button, doing, action) {
+        button.disabled = true;
+        accountSay(doing);
+        try { await action(); return true; }
+        catch (err) { accountSay(err.key || 'auth_err_generic'); return false; }
+        finally { button.disabled = false; }
+    }
+
+    sendBtn.addEventListener('click', async () => {
+        const address = email.value.trim();
+        if (!address || !email.checkValidity()) {
+            email.setAttribute('aria-invalid', 'true');
+            accountSay('auth_err_email');
+            email.focus();
+            return;
+        }
+        email.removeAttribute('aria-invalid');
+        if (await attempt(sendBtn, 'account_sending', () => Auth.requestCode(address))) {
+            showEmailStep(false);
+            accountSay('account_code_sent');
+        }
+    });
+    verifyBtn.addEventListener('click', async () => {
+        const token = code.value.trim();
+        if (!token) { accountSay('auth_err_code'); code.focus(); return; }
+        if (!confirmLeave()) return;
+        // On success the session arrives and the page starts over; nothing more to do here.
+        await attempt(verifyBtn, 'account_signing_in', () => Auth.verifyCode(email.value.trim(), token));
+    });
+    accountEl('account-change-email').addEventListener('click', () => { code.value = ''; accountSay(null); showEmailStep(true); });
+    accountEl('account-google').addEventListener('click', () => {
+        if (confirmLeave()) attempt(accountEl('account-google'), 'account_signing_in', () => Auth.signInWithGoogle());
+    });
+    accountEl('account-sign-out').addEventListener('click', () => {
+        if (confirmLeave()) attempt(accountEl('account-sign-out'), null, () => Auth.signOut());
+    });
+    accountEl('account-import-btn').addEventListener('click', () => {
+        if (!confirmLeave()) return;
+        try {
+            for (const key of savedSettingKeys()) {
+                const value = UserStore.anonymous.get(key);
+                if (value !== null) UserStore.set(key, value);
+            }
+        } catch (err) {
+            accountSay('notice_setting_save_failed');
+            return;
+        }
+        location.reload(); // the fields, the tier and the modes all show the copied settings
+    });
+    // Enter sends the code and signs in; there is no form, so nothing submits.
+    email.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendBtn.click(); } });
+    code.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); verifyBtn.click(); } });
+    // A sign-in that came back from Google or an emailed link with an error: say it outside the closed dialog too.
+    if (authReturn.failed) {
+        accountSay('account_return_failed');
+        showNotice(tr('account_return_failed'));
+    }
 }

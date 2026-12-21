@@ -752,6 +752,7 @@ function init() {
     
     // Initialize Settings modal
     initSettingsModal();
+    initAccountSection();
     
     // ============================================
     // Language Switcher - Direct Event Listeners
@@ -825,6 +826,7 @@ function init() {
             const waiting = account.status === 'loading';
             elements.questionSubmit.disabled = waiting;
             elements.apiKeyBtn.disabled = waiting;
+            renderAccount(account);
             applyTier();
             applyModes();
         },

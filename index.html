@@ -65,6 +65,7 @@
                     <button id="api-key-btn" class="header-link">
                         <svg class="link-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                         <span class="link-text">API Key</span>
+                        <span id="signed-in-dot" class="signed-in-dot" role="img" data-i18n-aria="account_signed_in_mark" hidden></span>
                     </button>
                     <button id="about-btn" class="header-link">
                         <svg class="link-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
@@ -301,6 +302,49 @@
             <button type="button" id="settings-close" class="settings-close-btn" data-i18n-aria="close_label">×</button>
             <h2 id="settings-title" class="settings-modal-title" data-i18n="settings_title"></h2>
             <div class="settings-content">
+                <!-- Accounts (changes/94_accounts): hidden while accounts are off; modals.js renderAccount() shows one block -->
+                <section id="account-section" class="account-section" aria-labelledby="account-title" hidden>
+                    <h3 id="account-title" class="settings-label" data-i18n="account_title"></h3>
+                    <div id="account-signed-out" hidden>
+                        <p class="settings-note" data-i18n="account_intro"></p>
+                        <div id="account-step-email">
+                            <label for="account-email" class="settings-label" data-i18n="account_email_label"></label>
+                            <div class="settings-input-row">
+                                <input type="email" id="account-email" class="settings-input" autocomplete="email" inputmode="email" spellcheck="false">
+                                <div class="settings-actions">
+                                    <button type="button" id="account-send-code" class="btn-settings" data-i18n="account_send_code"></button>
+                                </div>
+                            </div>
+                        </div>
+                        <div id="account-step-code" hidden>
+                            <label for="account-code" class="settings-label" data-i18n="account_code_label"></label>
+                            <div class="settings-input-row">
+                                <input type="text" id="account-code" class="settings-input" inputmode="numeric" autocomplete="one-time-code" maxlength="10" spellcheck="false">
+                                <div class="settings-actions">
+                                    <button type="button" id="account-verify" class="btn-settings" data-i18n="account_verify"></button>
+                                    <button type="button" id="account-change-email" class="btn-settings btn-settings-secondary" data-i18n="account_change_email"></button>
+                                </div>
+                            </div>
+                        </div>
+                        <div class="settings-actions">
+                            <button type="button" id="account-google" class="btn-settings btn-settings-secondary" data-i18n="account_google"></button>
+                        </div>
+                    </div>
+                    <div id="account-signed-in" hidden>
+                        <p class="settings-note"><span data-i18n="account_signed_in_as"></span> <strong id="account-address"></strong></p>
+                        <div class="settings-actions">
+                            <button type="button" id="account-sign-out" class="btn-settings btn-settings-secondary" data-i18n="account_sign_out"></button>
+                        </div>
+                        <p class="settings-note" data-i18n="account_sign_out_note"></p>
+                        <div id="account-import" hidden>
+                            <p class="settings-note" data-i18n="account_import_note"></p>
+                            <div class="settings-actions">
+                                <button type="button" id="account-import-btn" class="btn-settings btn-settings-secondary" data-i18n="account_import"></button>
+                            </div>
+                        </div>
+                    </div>
+                    <p class="settings-note settings-error" id="account-message" role="status" aria-live="polite"></p><!-- text set by modals.js; empty = nothing to say -->
+                </section>
                 <label for="provider-input" class="settings-label" data-i18n="provider_label"></label>
                 <div class="settings-input-row">
                     <select id="provider-input" class="settings-input">

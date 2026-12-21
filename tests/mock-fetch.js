@@ -74,10 +74,20 @@
 // tests/, which is not deployed. window.MockAuth.send(type, id) reports one event as supabase-js would, with the
 // user id (null: no session): send('INITIAL_SESSION', 'a'), send('SIGNED_IN', 'b'), send('TOKEN_REFRESHED', 'a'),
 // send('SIGNED_OUT', null). Until the first send, the page is `loading` (Run and Settings wait; 5 s, then anonymous).
+// The Account section works against it: requestCode(email) does nothing but resolve (or rejects for an address
+// starting with "bad"), verifyCode(email, code) signs in as the address's name for the code 123456 and rejects any
+// other, signInWithGoogle() signs in as "google", signOut() signs out.
 window.MockAuth ??= {
     enabled: true,
     start(emit) { this.emit = emit; },
     send(type, id) { this.emit({ type, session: id ? { user: { id, email: id + '@example.com' } } : null }); },
+    async requestCode(email) { if (email.startsWith('bad')) throw Object.assign(new Error('rate'), { key: 'auth_err_rate' }); },
+    async verifyCode(email, code) {
+        if (code !== '123456') throw Object.assign(new Error('code'), { key: 'auth_err_code' });
+        this.send('SIGNED_IN', email.split('@')[0]);
+    },
+    async signInWithGoogle() { this.send('SIGNED_IN', 'google'); },
+    async signOut() { this.send('SIGNED_OUT', null); },
 };
 (() => {
     if (window.__mockInstalled) return;

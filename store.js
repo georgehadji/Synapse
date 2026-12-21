@@ -39,6 +39,8 @@ const UserStore = (() => {
         },
         // Removes every signed-in user's keys (the start of a visit with no stored session).
         wipeAllUsers() { dropAll(keysWhere(key => key.includes(USER_KEY_MARK))); },
+        // The keys of a visit with no account: what "Use the settings saved on this browser" copies from.
+        anonymous: { get: base => localStorage.getItem(base) },
         device: {
             get: key => localStorage.getItem(key),
             set: (key, value) => localStorage.setItem(key, value),

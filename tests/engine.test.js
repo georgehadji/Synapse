@@ -596,7 +596,7 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
     }
     assert.equal(CONFIG.PROVIDERS.openai.storage.key, 'synapse_api_key', 'existing OpenAI keys keep working');
     assert.equal(CONFIG.PROVIDERS.openai.storage.model, 'synapse_model');
-    assert.deepEqual({ ...CONFIG.STORAGE }, { provider: 'synapse_provider', tier: 'synapse_tier', lang: 'selectedLang', theme: 'synapse_theme' }, 'saved choices keep working');
+    assert.deepEqual({ ...CONFIG.STORAGE }, { provider: 'synapse_provider', tier: 'synapse_tier', lang: 'selectedLang', theme: 'synapse_theme', auth: 'synapse_auth' }, 'saved choices keep working');
     assert.ok(Number.isFinite(CONFIG.AUTO_START_DELAY) && CONFIG.AUTO_START_DELAY >= 1000, 'a full council leaves time to undo a mis-tap');
     for (const m of CONFIG.PROVIDERS.openrouter.models) assert.match(m, /^[a-z0-9-]+\/[a-z0-9._-]+$/, m);
     assert.equal(CONFIG.API_KEY, '', 'no key in committed code');
@@ -1943,11 +1943,11 @@ test('storage seam (static): localStorage is called only by store.js, theme.js a
 });
 
 // ---------- change 94, phase B1: auth core (auth.js) ----------
-function loadAuth({ seed, config = { AUTH: { url: '', publishableKey: '' } }, protocol = 'https:', globals = {} } = {}) {
+function loadAuth({ seed, config = { AUTH: { url: '', publishableKey: '' }, STORAGE: {} }, protocol = 'https:', globals = {} } = {}) {
     const vm = require('node:vm'), localStorage = fakeStorage(seed);
-    const ctx = vm.createContext({ localStorage, CONFIG: config, location: { protocol }, setTimeout, clearTimeout, ...globals });
+    const ctx = vm.createContext({ localStorage, CONFIG: config, location: { protocol, search: '', hash: '', pathname: '/' }, URLSearchParams, setTimeout, clearTimeout, ...globals });
     for (const f of ['store.js', 'auth.js']) vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), ctx);
-    return { localStorage, data: localStorage.data, ...vm.runInContext('({ nextAuthState, createAuth, accountsAvailable, pickAuthAdapter, applyAuthChange, startAccounts, NullAuth, Auth, UserStore })', ctx) };
+    return { localStorage, data: localStorage.data, ...vm.runInContext('({ nextAuthState, createAuth, accountsAvailable, pickAuthAdapter, applyAuthChange, startAccounts, readAuthReturn, cleanAuthAddress, authErrorKey, createSupabaseAdapter, NullAuth, Auth, UserStore })', ctx) };
 }
 const authEvent = (type, id) => ({ type, session: id ? { user: { id, email: id + '@example.com' } } : null });
 const fakeAdapter = () => { const a = { enabled: true, start(emit) { a.emit = emit; } }; return a; };
@@ -2035,11 +2035,13 @@ test('pickAuthAdapter: NullAuth unless accounts are set up, not on a file, and a
     const supabase = fakeAdapter(), mock = fakeAdapter();
     assert.equal(pickAuthAdapter({ url: '', publishableKey: '' }, 'https:', { mock: null, supabase }), NullAuth);
     assert.equal(pickAuthAdapter(set, 'file:', { mock: null, supabase }), NullAuth);
-    assert.equal(pickAuthAdapter(set, 'https:', { mock: null, supabase: null }), NullAuth, 'before phase B2 there is no adapter');
+    assert.equal(pickAuthAdapter(set, 'https:', { mock: null, supabase: null }), NullAuth, 'accounts set up but no adapter');
     assert.equal(pickAuthAdapter(set, 'https:', { mock: null, supabase }), supabase);
     assert.equal(pickAuthAdapter({ url: '', publishableKey: '' }, 'file:', { mock, supabase }), mock, 'the mock is for tests only: it is not deployed');
     assert.equal(Auth.state.status, 'off', 'the page\'s own Auth, with the committed CONFIG.AUTH');
-    assert.equal(loadAuth({ config: { AUTH: CONFIG.AUTH } }).Auth.state.status, 'off', 'the real CONFIG.AUTH is empty');
+    const real = { AUTH: CONFIG.AUTH, STORAGE: CONFIG.STORAGE };
+    assert.equal(loadAuth({ config: real }).Auth.state.status, 'loading', 'the real CONFIG.AUTH is set: accounts are on');
+    assert.equal(loadAuth({ config: real, protocol: 'file:' }).Auth.state.status, 'off', 'but not on a file');
     assert.equal(loadAuth({ globals: { MockAuth: mock } }).Auth.state.status, 'loading', 'a MockAuth global is picked up');
 });
 
@@ -2107,7 +2109,7 @@ test('startAccounts: the page waits while loading, leftover user keys go when th
     assert.ok(!('synapse_api_key__u_b' in scope.data), 'a switch to c takes b\'s keys off the device');
 });
 
-test('auth.js (static): loads after store.js and before modals.js; app.js starts accounts last; CONFIG.AUTH is empty or a publishable key', () => {
+test('auth.js (static): loads after store.js and before modals.js; app.js starts accounts last; CONFIG.AUTH is a publishable key', () => {
     const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
     const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
     const order = ['config.js', 'store.js', 'auth.js', 'modals.js', 'app.js'].map(f => html.indexOf('<script src="' + f + '"></script>'));
@@ -2115,9 +2117,132 @@ test('auth.js (static): loads after store.js and before modals.js; app.js starts
     const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
     assert.ok(app.indexOf('UserStore.set(slot, key);') < app.indexOf('startAccounts(Auth,'), 'the ?api_key= seeding runs before an owner can be set');
     assert.ok(!/localStorage/.test(fs.readFileSync(path.join(root, 'auth.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')), 'auth.js reaches storage only through UserStore');
-    assert.deepEqual(Object.keys(CONFIG.AUTH).sort(), ['publishableKey', 'url']);
+    assert.deepEqual(Object.keys(CONFIG.AUTH).sort(), ['publishableKey', 'sdkIntegrity', 'url']);
     assert.ok(CONFIG.AUTH.publishableKey === '' || CONFIG.AUTH.publishableKey.startsWith('sb_publishable_'), 'never a secret key in a served file');
     assert.ok(CONFIG.AUTH.url === '' || /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(CONFIG.AUTH.url));
+});
+
+
+test('readAuthReturn, cleanAuthAddress, authErrorKey', () => {
+    const { readAuthReturn, cleanAuthAddress, authErrorKey } = loadAuth();
+    const read = (search, hash = '') => JSON.stringify(readAuthReturn(search, hash));
+    assert.equal(read(''), '{"returned":false,"failed":false}');
+    assert.equal(read('?code=abc'), '{"returned":true,"failed":false}', 'a PKCE return');
+    assert.equal(read('?error=access_denied&error_description=x'), '{"returned":true,"failed":true}');
+    assert.equal(read('', '#error=access_denied'), '{"returned":true,"failed":true}', 'an error may come in the hash');
+    assert.equal(read('?a=1'), '{"returned":false,"failed":false}');
+    assert.equal(cleanAuthAddress('/app', '?code=abc&x=1', ''), '/app?x=1', 'other parameters stay');
+    assert.equal(cleanAuthAddress('/', '?error=a&error_description=b&error_code=c', ''), '/');
+    assert.equal(cleanAuthAddress('/', '', '#error=a'), '/', 'a hash that carries the error goes');
+    assert.equal(cleanAuthAddress('/', '', '#about'), '/#about', 'another hash stays');
+    assert.equal(authErrorKey({ status: 429 }), 'auth_err_rate');
+    assert.equal(authErrorKey({ code: 'over_email_send_rate_limit' }), 'auth_err_rate');
+    assert.equal(authErrorKey({ code: 'otp_expired', status: 403 }), 'auth_err_code');
+    assert.equal(authErrorKey({ code: 'email_address_invalid' }), 'auth_err_email');
+    assert.equal(authErrorKey({ name: 'AuthRetryableFetchError', status: 0 }), 'auth_err_network');
+    assert.equal(authErrorKey({ message: 'x' }), 'auth_err_generic');
+    assert.equal(authErrorKey(null), 'auth_err_generic');
+});
+
+// A supabase-js client that records what it is asked, and answers with `errors[method]` when there is one.
+function fakeSdk(errors = {}) {
+    const log = { created: null, listener: null, calls: [] };
+    const reply = method => ({ error: errors[method] || null });
+    const auth = {
+        onAuthStateChange: fn => { log.listener = fn; },
+        signInWithOtp: async args => { log.calls.push(['signInWithOtp', args]); return reply('signInWithOtp'); },
+        verifyOtp: async args => { log.calls.push(['verifyOtp', args]); return reply('verifyOtp'); },
+        signInWithOAuth: async args => { log.calls.push(['signInWithOAuth', args]); return reply('signInWithOAuth'); },
+        signOut: async args => { log.calls.push(['signOut', args]); return reply('signOut'); },
+    };
+    return { log, sdk: { createClient: (url, key, options) => { log.created = { url, key, options }; return { auth }; } } };
+}
+function adapterDeps(over = {}) {
+    const calls = { loadSdk: 0, cleaned: 0, stored: [] };
+    const fake = fakeSdk(over.errors);
+    return { calls, fake, deps: { config: { url: 'https://p.supabase.co', publishableKey: 'sb_publishable_x' }, storageKey: 'synapse_auth', returned: false,
+        loadSdk: async () => { calls.loadSdk++; if (over.sdkFails) throw new Error('blocked'); return fake.sdk; },
+        hasStoredSession: () => false, onSessionStored: fn => calls.stored.push(fn), cleanAddress: () => { calls.cleaned++; }, redirectTo: () => 'https://app.example/', ...over.deps } };
+}
+
+testAsync('createSupabaseAdapter: loads the SDK only when needed, forwards its events, maps errors', async () => {
+    const { createSupabaseAdapter } = loadAuth();
+    const events = [], emit = e => events.push(e.type + ':' + (e.session ? e.session.user.id : '-'));
+    // nothing stored, nothing returned: anonymous at once, no download
+    let t = adapterDeps(), adapter = createSupabaseAdapter(t.deps);
+    adapter.start(emit);
+    assert.deepEqual(events, ['INITIAL_SESSION:-']);
+    assert.equal(t.calls.loadSdk, 0, 'a visitor without an account downloads nothing');
+    // a stored session: the SDK loads with PKCE and the fixed storage key; its events are forwarded
+    events.length = 0;
+    t = adapterDeps({ deps: { hasStoredSession: () => true } }); adapter = createSupabaseAdapter(t.deps);
+    adapter.start(emit);
+    await new Promise(r => setImmediate(r));
+    assert.equal(t.calls.loadSdk, 1);
+    assert.deepEqual(JSON.parse(JSON.stringify(t.fake.log.created)), { url: 'https://p.supabase.co', key: 'sb_publishable_x', options: { auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: 'synapse_auth' } } });
+    t.fake.log.listener('INITIAL_SESSION', { user: { id: 'a' } });
+    t.fake.log.listener('SIGNED_OUT', null);
+    assert.deepEqual(events, ['INITIAL_SESSION:a', 'SIGNED_OUT:-']);
+    assert.equal(t.calls.cleaned, 1, 'the sign-in parameters leave the address once the SDK has read them');
+    // a return from Google loads it too; another tab's session loads it later
+    t = adapterDeps({ deps: { returned: true } }); adapter = createSupabaseAdapter(t.deps); adapter.start(emit);
+    await new Promise(r => setImmediate(r));
+    assert.equal(t.calls.loadSdk, 1, 'a sign-in came back');
+    t = adapterDeps(); adapter = createSupabaseAdapter(t.deps); adapter.start(emit);
+    assert.equal(t.calls.loadSdk, 0);
+    t.calls.stored[0]();
+    await new Promise(r => setImmediate(r));
+    assert.equal(t.calls.loadSdk, 1, 'another tab stored a session');
+    // an SDK that will not load: the adapter says so with TIMEOUT, and a later try loads it again
+    events.length = 0;
+    t = adapterDeps({ sdkFails: true, deps: { hasStoredSession: () => true } }); adapter = createSupabaseAdapter(t.deps); adapter.start(emit);
+    await new Promise(r => setImmediate(r));
+    assert.deepEqual(events, ['TIMEOUT:-']);
+    await assert.rejects(adapter.requestCode('a@b.c'), e => e.key === 'auth_err_network');
+    assert.equal(t.calls.loadSdk, 2, 'the failed load is tried again');
+    // the four actions
+    t = adapterDeps(); adapter = createSupabaseAdapter(t.deps); adapter.start(emit);
+    await adapter.requestCode('a@b.c');
+    await adapter.verifyCode('a@b.c', '123456');
+    await adapter.signInWithGoogle();
+    await adapter.signOut();
+    assert.deepEqual(JSON.parse(JSON.stringify(t.fake.log.calls)), [
+        ['signInWithOtp', { email: 'a@b.c', options: { shouldCreateUser: true } }],
+        ['verifyOtp', { email: 'a@b.c', token: '123456', type: 'email' }],
+        ['signInWithOAuth', { provider: 'google', options: { redirectTo: 'https://app.example/' } }],
+        ['signOut', { scope: 'local' }]]);
+    t = adapterDeps({ errors: { verifyOtp: { code: 'otp_expired', status: 403, message: 'x' }, signInWithOtp: { status: 429, message: 'y' } } });
+    adapter = createSupabaseAdapter(t.deps); adapter.start(emit);
+    await assert.rejects(adapter.verifyCode('a@b.c', '000000'), e => e.key === 'auth_err_code');
+    await assert.rejects(adapter.requestCode('a@b.c'), e => e.key === 'auth_err_rate');
+});
+
+test('UserStore.anonymous reads the plain key whoever the owner is', () => {
+    const { UserStore } = loadAuth({ seed: { synapse_api_key: 'anon', synapse_api_key__u_a: 'k-a' } });
+    UserStore.setOwner('a');
+    assert.equal(UserStore.get('synapse_api_key'), 'k-a');
+    assert.equal(UserStore.anonymous.get('synapse_api_key'), 'anon');
+    assert.equal(UserStore.anonymous.get('synapse_nothing'), null);
+});
+
+test('Account section (static): its ids exist, its strings exist in EN and GR, and no served file holds a secret key', () => {
+    const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
+    const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+    const html = read('index.html'), modals = read('modals.js'), app = read('app.js');
+    for (const id of new Set([...modals.matchAll(/accountEl\('([a-z-]+)'\)/g)].map(m => m[1]))) assert.ok(html.includes('id="' + id + '"'), id + ' is in index.html');
+    assert.ok(html.includes('id="signed-in-dot"') && /renderAccount\(account\)/.test(app) && /initAccountSection\(\);/.test(app));
+    const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
+    const keys = new Set([...(modals + html).matchAll(/['"](account_[a-z_]+|auth_err_[a-z]+)['"]/g)].map(m => m[1]));
+    for (const m of read('auth.js').matchAll(/'(auth_err_[a-z]+)'/g)) keys.add(m[1]);
+    for (const m of html.matchAll(/data-i18n(?:-aria)?="(account_[a-z_]+)"/g)) keys.add(m[1]);
+    assert.ok(keys.size >= 20, 'the strings were found');
+    for (const k of keys) for (const lang of ['EN', 'GR']) assert.ok(translations[lang][k], lang + ' ' + k);
+    const served = fs.readdirSync(root).filter(f => /\.(js|html|json|css)$/.test(f)).concat(['vendor/supabase.js']);
+    for (const f of served) assert.ok(!/sb_secret_[A-Za-z0-9_-]{10,}|service_role/.test(read(f)), f + ' holds no secret key');
+    const sdk = fs.readFileSync(path.join(root, 'vendor', 'supabase.js'));
+    assert.equal('sha256-' + require('node:crypto').createHash('sha256').update(sdk).digest('base64'), CONFIG.AUTH.sdkIntegrity, 'vendor/supabase.js is the pinned file');
+    const csp = JSON.parse(read('vercel.json')).headers[0].headers.find(h => h.key === 'Content-Security-Policy').value;
+    assert.ok(csp.split(';').find(d => d.trim().startsWith('connect-src')).split(/\s+/).includes(new URL(CONFIG.AUTH.url).origin), 'connect-src holds the Supabase address');
 });
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }

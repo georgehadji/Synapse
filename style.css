@@ -2348,6 +2348,34 @@ body:has(dialog[open]) {
     color: var(--text-muted);
 }
 
+/* Accounts (changes/94_accounts): the Account section sits first in Settings; the dot marks a signed-in person on the
+   Settings button, so someone on a shared computer can see it. */
+.account-section {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    padding-bottom: 0.75rem;
+    margin-bottom: 0.25rem;
+    border-bottom: 1px solid var(--border);
+}
+
+.account-section[hidden],
+.account-section [hidden] {
+    display: none;
+}
+
+.signed-in-dot {
+    inline-size: 0.5rem;
+    block-size: 0.5rem;
+    border-radius: 50%;
+    background: var(--accent);
+    margin-inline-start: 0.25rem;
+}
+
+.signed-in-dot[hidden] {
+    display: none;
+}
+
 .settings-note {
     font-size: var(--fs-xs);
     color: var(--text-muted);
