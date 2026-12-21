@@ -378,12 +378,12 @@ function accountSay(key) {
 }
 
 // Shows the block that fits the account state: nothing while accounts are off, the sign-in form, or the signed-in
-// address. Also the dot on the Settings button. Called by app.js when the state is known, and after a key is saved.
+// address. Also the person icon on the Settings button. Called by app.js when the state is known, and after a key is saved.
 function renderAccount(account = Auth.state) {
     const off = account.status === 'off';
     accountEl('account-section').hidden = off;
     const signedIn = account.status === 'authenticated';
-    accountEl('signed-in-dot').hidden = !signedIn;
+    accountEl('signed-in-mark').hidden = !signedIn;
     if (off) return;
     accountEl('account-signed-out').hidden = signedIn;
     accountEl('account-signed-in').hidden = !signedIn;

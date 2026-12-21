@@ -2290,7 +2290,7 @@ test('Account section (static): its ids exist, its strings exist in EN and GR, a
     const read = f => fs.readFileSync(path.join(root, f), 'utf8');
     const html = read('index.html'), modals = read('modals.js'), app = read('app.js');
     for (const id of new Set([...modals.matchAll(/accountEl\('([a-z-]+)'\)/g)].map(m => m[1]))) assert.ok(html.includes('id="' + id + '"'), id + ' is in index.html');
-    assert.ok(html.includes('id="signed-in-dot"') && /renderAccount\(account\)/.test(app) && /initAccountSection\(\);/.test(app));
+    assert.ok(html.includes('id="signed-in-mark"') && /renderAccount\(account\)/.test(app) && /initAccountSection\(\);/.test(app));
     const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
     const keys = new Set([...(modals + html).matchAll(/['"](account_[a-z_]+|auth_err_[a-z]+)['"]/g)].map(m => m[1]));
     for (const m of read('auth.js').matchAll(/'(auth_err_[a-z]+)'/g)) keys.add(m[1]);

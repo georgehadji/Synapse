@@ -2390,16 +2390,22 @@ body:has(dialog[open]) {
     display: none;
 }
 
-.signed-in-dot {
-    inline-size: 0.5rem;
-    block-size: 0.5rem;
-    border-radius: 50%;
-    background: var(--accent);
-    margin-inline-start: 0.25rem;
+/* A person on the Settings button: signed in */
+.signed-in-mark {
+    display: inline-flex;
+    color: var(--accent);
 }
 
-.signed-in-dot[hidden] {
+.signed-in-mark[hidden] {
     display: none;
+}
+
+/* Two icons on one button: tighter on phones, so the 320px header still fits */
+@media (width <= 480px) {
+    .header-link:has(.signed-in-mark:not([hidden])) {
+        padding-inline: 0.25rem;
+        gap: 0.25rem;
+    }
 }
 
 .settings-note {
