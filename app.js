@@ -10,7 +10,7 @@ function setLanguage(lang) {
     if (!translations[lang]) lang = 'EN';
     // Update global variable and save to localStorage
     currentLang = lang;
-    localStorage.setItem(CONFIG.STORAGE.lang, lang);
+    UserStore.device.set(CONFIG.STORAGE.lang, lang);
     
     // Update UI elements
     document.querySelectorAll('[data-i18n]').forEach(el => {
@@ -81,7 +81,7 @@ function initThemeToggle() {
         const next = currentTheme() === 'dark' ? 'light' : 'dark';
         const apply = () => {
             document.documentElement.dataset.theme = next;
-            try { localStorage.setItem(CONFIG.STORAGE.theme, next); } catch (err) { /* this visit only */ }
+            try { UserStore.device.set(CONFIG.STORAGE.theme, next); } catch (err) { /* this visit only */ }
             redraw();
         };
         // The whole page changes brightness: a cross-fade instead of a one-frame flash. Opacity only, so it
@@ -350,7 +350,7 @@ function initQuestionPhase() {
     });
 
     document.getElementById('premium-toggle').addEventListener('click', () => {
-        localStorage.setItem(CONFIG.STORAGE.tier, getTier() === 'premium' ? 'standard' : 'premium');
+        UserStore.set(CONFIG.STORAGE.tier, getTier() === 'premium' ? 'standard' : 'premium');
         applyTier();
     });
     applyTier();
@@ -806,9 +806,9 @@ function init() {
         const key = urlParams.get('api_key');
         const provider = key.startsWith('sk-or-') ? 'openrouter' : 'openai';
         const slot = CONFIG.PROVIDERS[provider].storage.key;
-        if (isLocal && !localStorage.getItem(slot)) {
-            localStorage.setItem(slot, key);
-            if (provider === 'openrouter' && !localStorage.getItem(CONFIG.STORAGE.provider)) localStorage.setItem(CONFIG.STORAGE.provider, provider);
+        if (isLocal && !UserStore.get(slot)) {
+            UserStore.set(slot, key);
+            if (provider === 'openrouter' && !UserStore.get(CONFIG.STORAGE.provider)) UserStore.set(CONFIG.STORAGE.provider, provider);
             applyModes(); // the modes were filtered before this key existed (change 67)
         }
         urlParams.delete('api_key');

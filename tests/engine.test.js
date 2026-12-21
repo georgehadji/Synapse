@@ -1117,7 +1117,8 @@ test('councilSeats: the tier\'s three seats on OpenRouter, three seats on the Se
     const store = {};
     const names = CONFIG.CAST.debate.map(p => p.EN);
     const ctx = { CONFIG, currentLang: 'EN', localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } };
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'api.js'), 'utf8'), ctx);
+    vm.createContext(ctx);
+    for (const f of ['store.js', 'api.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
     const rows = (f) => JSON.stringify(ctx.councilSeats('debate').map(f));
     assert.equal(rows(s => [s.id, s.letter, s.name, s.model]), JSON.stringify(names.map((n, i) => [i + 1, 'ABC'[i], n, CONFIG.PROVIDERS.openai.model])), 'OpenAI: one model, three seats');
     store[CONFIG.STORAGE.provider] = 'openrouter';
@@ -1163,7 +1164,8 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
     const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
     const store = {};
     const ctx = { CONFIG, localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } } };
-    vm.runInNewContext(fs.readFileSync(path.join(__dirname, '..', 'api.js'), 'utf8'), ctx);
+    vm.createContext(ctx);
+    for (const f of ['store.js', 'api.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
     store[CONFIG.STORAGE.tier] = 'premium';
     assert.equal(ctx.getTier(), 'standard', 'OpenAI direct: always standard');
     assert.equal(ctx.judgeModel(), CONFIG.PROVIDERS.openai.model);
@@ -1617,7 +1619,7 @@ test('the Premium button hides when applyTier() sets hidden', () => {
         assert.match(app, /if \(!shown\.includes\(state\.mode\) && elements\.questionPhase\.classList\.contains\('active'\)\) applyMode\(shown\[0\]\);/);
         assert.match(app, /if \(phaseName === 'question'\) applyModes\(\);/);
         assert.match(app, /if \(el\.tagName === 'BUTTON'\) el\.title = text;/);
-        assert.match(app, /localStorage\.setItem\(slot, key\);[\s\S]{0,200}applyModes\(\);/);
+        assert.match(app, /UserStore\.set\(slot, key\);[\s\S]{0,200}applyModes\(\);/);
         assert.ok(!read('debate.js').includes('"No proposal from 1."'));
     });
 }
@@ -1737,7 +1739,7 @@ testAsync('refineCall: a rate limit or a 5xx is not retried again (openaiStream 
 function loadScripts(files, globals) {
     const vm = require('node:vm');
     const ctx = vm.createContext({ SynnousEngine: require('../engine.js'), CONFIG: { STORAGE: { lang: 'lang' }, PROVIDERS: { openai: { name: 'OpenAI', url: 'https://api.openai.com', storage: {} } } }, localStorage: { getItem: () => null }, URL, ...globals });
-    for (const f of files) vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), ctx);
+    for (const f of ['store.js', ...files]) vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), ctx);
     return { ctx, get: (name) => vm.runInContext(name, ctx) };
 }
 const apiError = (get, code) => new (get('ApiError'))(code, code);
@@ -1879,6 +1881,65 @@ test('buildReportHtml: every model or user string is escaped; verdict, dimension
     assert.match(odd, /style="width:0%"/, 'a non-number never reaches the style');
     const fb = buildReportHtml({ ...base, verdict: null, dimensions: [] }, escapeHtml);
     assert.ok(!fb.includes('class="recommendation"') && fb.includes('class="raw"') && !fb.includes('Dims'));
+});
+
+// ---------- change 94, phase A: per-user storage seam (store.js) ----------
+// A localStorage double with the length/key() the real one has (store.js walks it to wipe).
+function fakeStorage(seed = {}) {
+    const data = { ...seed };
+    return { data, get length() { return Object.keys(data).length; }, key: i => Object.keys(data)[i] ?? null,
+        getItem: k => (k in data ? data[k] : null), setItem: (k, v) => { data[k] = String(v); }, removeItem: k => { delete data[k]; } };
+}
+function loadStore(seed) {
+    const vm = require('node:vm'), localStorage = fakeStorage(seed);
+    const ctx = vm.createContext({ localStorage });
+    vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'store.js'), 'utf8'), ctx);
+    return { localStorage, data: localStorage.data, ...vm.runInContext('({ storageKey, UserStore })', ctx) };
+}
+test('storage seam: the anonymous key is today\'s key; two owners never share one', () => {
+    const { storageKey } = loadStore();
+    assert.equal(storageKey('synapse_provider', null), 'synapse_provider');
+    assert.equal(storageKey('synapse_provider', ''), 'synapse_provider');
+    const a = storageKey('synapse_provider', 'a'), ab = storageKey('synapse_provider', 'ab');
+    assert.notEqual(a, ab);
+    assert.notEqual(a, 'synapse_provider');
+});
+test('UserStore: reads and writes follow the owner; the device keys ignore it', () => {
+    const { UserStore, data } = loadStore();
+    UserStore.set('synapse_provider', 'openrouter');
+    assert.deepEqual(data, { synapse_provider: 'openrouter' }, 'no owner: the plain key');
+    UserStore.setOwner('u1');
+    assert.equal(UserStore.get('synapse_provider'), null, 'a signed-in user does not see the anonymous setting');
+    UserStore.set('synapse_provider', 'openai');
+    UserStore.device.set('synapse_theme', 'dark');
+    assert.equal(data.synapse_provider__u_u1, 'openai');
+    assert.equal(data.synapse_provider, 'openrouter', 'the anonymous key is untouched');
+    assert.equal(data.synapse_theme, 'dark', 'the device key has no suffix');
+    UserStore.remove('synapse_provider');
+    assert.ok(!('synapse_provider__u_u1' in data) && data.synapse_provider === 'openrouter');
+    UserStore.setOwner(null);
+    assert.equal(UserStore.get('synapse_provider'), 'openrouter', 'back to anonymous');
+});
+test('UserStore.wipe: one user\'s keys only; wipe(null) throws; wipeAllUsers takes every user and nothing else', () => {
+    const seed = { synapse_provider: 'x', synapse_theme: 'dark', selectedLang: 'GR', synapse_provider__u_a: '1', synapse_key__u_a: '2', synapse_provider__u_ab: '3', synapse_provider__u_b: '4' };
+    const one = loadStore(seed);
+    one.UserStore.wipe('a');
+    assert.deepEqual(Object.keys(one.data).sort(), ['selectedLang', 'synapse_provider', 'synapse_provider__u_ab', 'synapse_provider__u_b', 'synapse_theme'], 'a, not ab');
+    for (const none of [null, undefined, '']) assert.throws(() => one.UserStore.wipe(none), /needs a user id/);
+    assert.equal(Object.keys(one.data).length, 5, 'a refused wipe removed nothing');
+    const all = loadStore(seed);
+    all.UserStore.wipeAllUsers();
+    assert.deepEqual(Object.keys(all.data).sort(), ['selectedLang', 'synapse_provider', 'synapse_theme']);
+});
+test('storage seam (static): localStorage is called only by store.js, theme.js and i18n.js', () => {
+    const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
+    const allowed = new Set(['store.js', 'theme.js', 'i18n.js']);
+    const files = fs.readdirSync(root).filter(f => /\.(js|html)$/.test(f) && !allowed.has(f));
+    assert.ok(files.includes('api.js') && files.includes('modals.js') && files.includes('app.js'));
+    for (const f of files) assert.ok(!/localStorage\.(get|set|remove)Item|localStorage\[/.test(fs.readFileSync(path.join(root, f), 'utf8')), f + ' calls localStorage directly');
+    const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+    const order = ['config.js', 'store.js', 'i18n.js', 'api.js', 'modals.js'].map(f => html.indexOf('<script src="' + f + '"></script>'));
+    assert.ok(order.every(i => i >= 0) && order.every((i, n) => !n || order[n - 1] < i), 'store.js loads after config.js and before i18n.js and api.js');
 });
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }

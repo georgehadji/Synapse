@@ -42,7 +42,7 @@ function initSettingsModal() {
     function updateApiKeyStatus() {
         applyModes(); // the key decides which modes are shown (change 65)
         if (!apiKeyStatus) return;
-        const storedKey = localStorage.getItem(storage().key);
+        const storedKey = UserStore.get(storage().key);
         if (storedKey && storedKey.trim()) {
             apiKeyStatus.textContent = tr('status_linked');
             apiKeyStatus.classList.remove('status-not-linked');
@@ -57,7 +57,7 @@ function initSettingsModal() {
     // Load existing key into input (masked)
     function loadApiKeyToInput() {
         if (!apiKeyInput) return;
-        const storedKey = localStorage.getItem(storage().key);
+        const storedKey = UserStore.get(storage().key);
         if (storedKey && storedKey.trim()) {
             // Show masked version (first 7 chars + ...)
             const maskedKey = storedKey.substring(0, 7) + '...' + storedKey.substring(storedKey.length - 4);
@@ -76,11 +76,11 @@ function initSettingsModal() {
         updateApiKeyStatus();
         loadApiKeyToInput();
         if (modelInput) {
-            modelInput.value = localStorage.getItem(storage().model) || '';
+            modelInput.value = UserStore.get(storage().model) || '';
             modelInput.placeholder = CONFIG.PROVIDERS[provider].model;
         }
         if (criticInput) {
-            criticInput.value = localStorage.getItem(storage().criticModel) || '';
+            criticInput.value = UserStore.get(storage().criticModel) || '';
             criticInput.placeholder = CONFIG.PROVIDERS[provider].criticModel;
         }
         // The server address, only for a provider on this computer; empty means none (calls fail with no_address).
@@ -89,7 +89,7 @@ function initSettingsModal() {
         if (addressError) addressError.textContent = '';
         addressInput?.removeAttribute('aria-invalid');
         if (address && addressInput) {
-            addressInput.value = localStorage.getItem(address) || '';
+            addressInput.value = UserStore.get(address) || '';
             addressInput.placeholder = CONFIG.PROVIDERS[provider].addresses[0];
             document.getElementById('address-options')?.replaceChildren(...CONFIG.PROVIDERS[provider].addresses.map(value => {
                 const option = document.createElement('option');
@@ -148,8 +148,8 @@ function initSettingsModal() {
     function setProvider(id) {
         if (id !== getProvider() && refuseProviderChange()) return false;
         try {
-            if (id === 'openai') localStorage.removeItem(CONFIG.STORAGE.provider);
-            else localStorage.setItem(CONFIG.STORAGE.provider, id);
+            if (id === 'openai') UserStore.remove(CONFIG.STORAGE.provider);
+            else UserStore.set(CONFIG.STORAGE.provider, id);
         } catch (err) {
             showNotice(tr('notice_setting_save_failed'));
             loadProviderFields();
@@ -206,8 +206,8 @@ function initSettingsModal() {
         if (addressError) addressError.textContent = '';
         addressInput.removeAttribute('aria-invalid');
         try {
-            if (endpoint) localStorage.setItem(key, addressInput.value = new URL(endpoint).origin);
-            else localStorage.removeItem(key);
+            if (endpoint) UserStore.set(key, addressInput.value = new URL(endpoint).origin);
+            else UserStore.remove(key);
         } catch (err) {
             showNotice(tr('notice_setting_save_failed'));
         }
@@ -242,16 +242,16 @@ function initSettingsModal() {
         if (!input) return;
         // Still in the field, untouched: the name it held (showWholeList)
         const value = (input.value || (input.dataset.edited ? '' : input.dataset.kept || '')).trim();
-        if (value === (localStorage.getItem(key) || '')) return;
+        if (value === (UserStore.get(key) || '')) return;
         // OpenRouter ids carry a vendor: "anthropic/claude-sonnet-5".
         if (value && !/^[A-Za-z0-9][A-Za-z0-9._:-]{0,63}(\/[A-Za-z0-9][A-Za-z0-9._:-]{0,63})?$/.test(value)) {
             showNotice(tr('notice_invalid_model'));
-            input.value = localStorage.getItem(key) || '';
+            input.value = UserStore.get(key) || '';
             return;
         }
         try {
-            if (value) localStorage.setItem(key, value);
-            else localStorage.removeItem(key);
+            if (value) UserStore.set(key, value);
+            else UserStore.remove(key);
         } catch (err) {
             showNotice(tr('notice_model_save_failed'));
         }
@@ -312,7 +312,7 @@ function initSettingsModal() {
             }
             
             try {
-                localStorage.setItem(storage().key, keyValue);
+                UserStore.set(storage().key, keyValue);
                 updateApiKeyStatus();
                 loadApiKeyToInput();
                 loadServerModels(true);
@@ -336,7 +336,7 @@ function initSettingsModal() {
         clearApiKeyBtn.addEventListener('click', () => {
             if (confirm(tr('confirm_clear_key'))) {
                 try {
-                    localStorage.removeItem(storage().key);
+                    UserStore.remove(storage().key);
                     apiKeyInput.value = '';
                     apiKeyInput.removeAttribute('data-has-key');
                     updateApiKeyStatus();

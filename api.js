@@ -7,20 +7,20 @@
 
 // The provider id from Settings ('openai' unless another was chosen).
 function getProvider() {
-    const id = localStorage.getItem(CONFIG.STORAGE.provider);
+    const id = UserStore.get(CONFIG.STORAGE.provider);
     return id && Object.prototype.hasOwnProperty.call(CONFIG.PROVIDERS, id) ? id : 'openai';
 }
 
 // The provider's model id from Settings, else its default.
 function getModel(provider = getProvider()) {
     const p = CONFIG.PROVIDERS[provider];
-    return (localStorage.getItem(p.storage.model) || '').trim() || p.model;
+    return (UserStore.get(p.storage.model) || '').trim() || p.model;
 }
 
 // 'premium' or 'standard' (changes/44_premium-tier). Only OpenRouter reaches every lab, so elsewhere
 // the tier is always standard.
 function getTier(provider = getProvider()) {
-    return provider === 'openrouter' && localStorage.getItem(CONFIG.STORAGE.tier) === 'premium' ? 'premium' : 'standard';
+    return provider === 'openrouter' && UserStore.get(CONFIG.STORAGE.tier) === 'premium' ? 'premium' : 'standard';
 }
 
 // The model that judges and synthesises (verdict, Idea Map, idea development, Socratic dialogue):
@@ -67,19 +67,19 @@ function decideModel(stage, provider = getProvider()) {
 // Critique mode's second model (the critic's) from Settings, else the provider's default ('' for none).
 function getCriticModel(provider = getProvider()) {
     const p = CONFIG.PROVIDERS[provider];
-    return (localStorage.getItem(p.storage.criticModel) || '').trim() || p.criticModel;
+    return (UserStore.get(p.storage.criticModel) || '').trim() || p.criticModel;
 }
 
 // Where the provider's calls go: its URL, or for a server on this computer (storage.address) the
 // address saved in Settings, null while none is saved.
 function getUrl(provider = getProvider()) {
     const p = CONFIG.PROVIDERS[provider];
-    return p.storage.address ? SynnousEngine.localEndpoint(localStorage.getItem(p.storage.address)) : p.url;
+    return p.storage.address ? SynnousEngine.localEndpoint(UserStore.get(p.storage.address)) : p.url;
 }
 
 function getApiKey(provider = getProvider()) {
     // Priority: localStorage > CONFIG.API_KEY (OpenAI only, for development) > null
-    const storedKey = localStorage.getItem(CONFIG.PROVIDERS[provider].storage.key);
+    const storedKey = UserStore.get(CONFIG.PROVIDERS[provider].storage.key);
     if (storedKey && storedKey.trim()) {
         return storedKey.trim();
     }
