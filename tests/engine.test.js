@@ -2165,7 +2165,7 @@ function adapterDeps(over = {}) {
     const fake = fakeSdk(over.errors);
     return { calls, fake, deps: { config: { url: 'https://p.supabase.co', publishableKey: 'sb_publishable_x' }, storageKey: 'synapse_auth', returned: false,
         loadSdk: async () => { calls.loadSdk++; if (over.sdkFails) throw new Error('blocked'); return fake.sdk; },
-        hasStoredSession: () => false, onSessionStored: fn => calls.stored.push(fn), cleanAddress: () => { calls.cleaned++; }, redirectTo: () => 'https://app.example/', ...over.deps } };
+        hasStoredSession: () => false, forgetSession: () => { calls.forgot = (calls.forgot || 0) + 1; }, onSessionStored: fn => calls.stored.push(fn), cleanAddress: () => { calls.cleaned++; }, redirectTo: () => 'https://app.example/', ...over.deps } };
 }
 
 testAsync('createSupabaseAdapter: loads the SDK only when needed, forwards its events, maps errors', async () => {
@@ -2328,9 +2328,12 @@ testAsync('createSupabaseAdapter: sign out everywhere, account info, delete acco
     t = adapterDeps({ errors: { rpc: { code: 'PGRST202', message: 'no function' } } }); adapter = createSupabaseAdapter(t.deps); adapter.start(emit);
     await assert.rejects(adapter.deleteAccount());
     assert.ok(!t.fake.log.calls.some(c => c[0] === 'signOut'), 'this device stays signed in when the identity was not deleted');
-    t = adapterDeps({ errors: { signOut: { message: 'offline' } } }); adapter = createSupabaseAdapter(t.deps); adapter.start(emit);
+    t = adapterDeps({ errors: { signOut: { message: 'offline' } } }); adapter = createSupabaseAdapter(t.deps);
+    const seen = []; adapter.start(e => seen.push(e.type));
     await adapter.deleteAccount(); // the identity is gone: a failed local sign-out is not a failed delete
     assert.deepEqual(t.fake.log.calls.map(c => c[0]), ['rpc', 'signOut']);
+    assert.equal(t.calls.forgot, 1, 'the stored session is dropped');
+    assert.deepEqual(seen.slice(-1), ['SIGNED_OUT'], 'the page hears the sign-out, so it does not wait');
 });
 
 test('account control (static): userdata.js loads between auth.js and modals.js; the migration is locked down; supabase/ is not deployed', () => {

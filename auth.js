@@ -113,7 +113,8 @@ function authErrorKey(error) {
 
 // The Supabase adapter. `deps` carries what touches the page, so tests can fake it: config ({ url, publishableKey }),
 // storageKey, returned (the address came back from a sign-in), loadSdk() -> the supabase-js namespace,
-// hasStoredSession(), onSessionStored(fn) (another tab stored a session), cleanAddress(), redirectTo().
+// hasStoredSession(), forgetSession() (removes the stored session), onSessionStored(fn) (another tab stored a session),
+// cleanAddress(), redirectTo().
 // The SDK loads only when it is needed: a stored session, a sign-in returning to the page, or the person opening
 // Sign in. Without any of those the page is anonymous at once and downloads nothing.
 // supabase-js holds a lock while it runs the listener, so the listener below only reports: no call back into it.
@@ -168,11 +169,17 @@ function createSupabaseAdapter(deps) {
             return user ? { email: user.email || '', createdAt: user.created_at || null, lastSignInAt: user.last_sign_in_at || null } : null;
         },
         // delete_account() (supabase/migrations/001_accounts.sql) removes the identity; then this device signs out
-        // locally, because a normal sign-out would call the server with a user that no longer exists.
+        // locally. A local sign-out still calls the server, which may answer that the user is gone; supabase-js
+        // accepts that answer.
         async deleteAccount() {
             await run(c => c.rpc('delete_account'));
-            // The identity is gone. If this sign-out fails, the session still ends at its next token refresh.
-            await run(c => c.auth.signOut({ scope: 'local' })).catch(() => {});
+            try { await run(c => c.auth.signOut({ scope: 'local' })); }
+            catch (err) {
+                // The identity is gone but the sign-out failed (offline, say): drop the stored session here and
+                // report the sign-out, so the page wipes this user and starts over instead of waiting.
+                deps.forgetSession();
+                emit({ type: 'SIGNED_OUT', session: null });
+            }
         },
     };
 }
@@ -192,6 +199,7 @@ const SupabaseAuth = createSupabaseAdapter({
         document.head.append(script);
     }),
     hasStoredSession: () => UserStore.device.get(CONFIG.STORAGE.auth) !== null,
+    forgetSession: () => UserStore.device.remove(CONFIG.STORAGE.auth),
     onSessionStored: fn => window.addEventListener('storage', e => { if (e.key === CONFIG.STORAGE.auth && e.newValue) fn(); }),
     cleanAddress: () => history.replaceState(null, '', cleanAuthAddress(location.pathname, location.search, location.hash)),
     redirectTo: () => location.origin + location.pathname,
