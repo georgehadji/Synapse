@@ -1980,6 +1980,7 @@ test('nextAuthState: the reducer table', () => {
     assert.deepEqual(run(signedIn('a'), 'SIGNED_OUT', null), to('anonymous', null, true, 'a', false), 'a sign-out: wipe the user, reload');
     assert.deepEqual(run(ANON, 'INITIAL_SESSION', 'a'), to('authenticated', 'a', true, null, false), 'a session that arrives after the time limit: reload');
     assert.deepEqual({ ...run(ANON, 'SIGNED_OUT', null), same: false }, to('anonymous', null, false, null, false), 'a sign-out nobody is signed in to wipes nothing');
+    assert.deepEqual({ ...run(ANON, 'INITIAL_SESSION', null), same: false }, to('anonymous', null, false, null, true), 'no session, known only after the time limit: wipe every user');
     // the load limit
     assert.deepEqual(run(LOADING, 'TIMEOUT', null), to('anonymous', null, false, null, false), 'time limit: anonymous, nothing wiped');
     assert.deepEqual(run(signedIn('a'), 'TIMEOUT', null), unchanged(signedIn('a')));

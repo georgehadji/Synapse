@@ -18,7 +18,8 @@ const SESSION_EVENTS = ['INITIAL_SESSION', 'SIGNED_IN', 'TOKEN_REFRESHED', 'USER
 //   ownerChanged  another person than the page's owner is now in charge: cancel the run and reload. The first
 //                 answer while `loading` only says who the owner is, so it never asks for a reload.
 //   leaving       the id of a user whose keys must go from this device (a sign-out, or a switch to another user)
-//   wipeAll       no session at start: every user's keys left on the device must go
+//   wipeAll       no session at start (or after the load limit, when nobody was signed in): every user's keys
+//                 left on the device must go
 // An event that changes nothing returns the same `state` object. The same user again (a repeat SIGNED_IN, a
 // token refresh when a tab regains focus) changes nothing.
 function nextAuthState(state, event) {
@@ -29,7 +30,7 @@ function nextAuthState(state, event) {
     const was = state.user ? state.user.id : null;
     const user = event.session && event.session.user ? { id: event.session.user.id, email: event.session.user.email || '' } : null;
     if (event.type === 'SIGNED_OUT' || (event.type === 'INITIAL_SESSION' && !user)) {
-        return { state: ANONYMOUS, ownerChanged: was !== null, leaving: was, wipeAll: loading };
+        return { state: ANONYMOUS, ownerChanged: was !== null, leaving: was, wipeAll: loading || (event.type === 'INITIAL_SESSION' && was === null) };
     }
     if (!SESSION_EVENTS.includes(event.type) || !user || was === user.id) return same;
     return { state: { status: 'authenticated', user }, ownerChanged: !loading, leaving: loading ? null : was, wipeAll: false };
