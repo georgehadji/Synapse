@@ -1942,5 +1942,183 @@ test('storage seam (static): localStorage is called only by store.js, theme.js a
     assert.ok(order.every(i => i >= 0) && order.every((i, n) => !n || order[n - 1] < i), 'store.js loads after config.js and before i18n.js and api.js');
 });
 
+// ---------- change 94, phase B1: auth core (auth.js) ----------
+function loadAuth({ seed, config = { AUTH: { url: '', publishableKey: '' } }, protocol = 'https:', globals = {} } = {}) {
+    const vm = require('node:vm'), localStorage = fakeStorage(seed);
+    const ctx = vm.createContext({ localStorage, CONFIG: config, location: { protocol }, setTimeout, clearTimeout, ...globals });
+    for (const f of ['store.js', 'auth.js']) vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), ctx);
+    return { localStorage, data: localStorage.data, ...vm.runInContext('({ nextAuthState, createAuth, accountsAvailable, pickAuthAdapter, applyAuthChange, startAccounts, NullAuth, Auth, UserStore })', ctx) };
+}
+const authEvent = (type, id) => ({ type, session: id ? { user: { id, email: id + '@example.com' } } : null });
+const fakeAdapter = () => { const a = { enabled: true, start(emit) { a.emit = emit; } }; return a; };
+// Timers that run when the test says so, not after a real 5 seconds.
+const fakeTimers = () => { const t = { set: [], cleared: [], setTimer: (fn, ms) => { t.set.push({ fn, ms }); return t.set.length; }, clearTimer: id => t.cleared.push(id) }; return t; };
+
+test('nextAuthState: the reducer table', () => {
+    const { nextAuthState } = loadAuth();
+    const OFF = { status: 'off', user: null }, LOADING = { status: 'loading', user: null }, ANON = { status: 'anonymous', user: null };
+    const signedIn = id => ({ status: 'authenticated', user: { id, email: id + '@example.com' } });
+    const run = (state, type, id) => {
+        const out = nextAuthState(state, authEvent(type, id));
+        return { status: out.state.status, id: out.state.user && out.state.user.id, ownerChanged: out.ownerChanged, leaving: out.leaving, wipeAll: out.wipeAll, same: out.state === state };
+    };
+    const to = (status, id, ownerChanged, leaving, wipeAll) => ({ status, id, ownerChanged, leaving, wipeAll, same: false });
+    const unchanged = (state, ownerChanged = false) => ({ status: state.status, id: state.user && state.user.id, ownerChanged, leaving: null, wipeAll: false, same: true });
+    // start: a stored session, or none
+    assert.deepEqual(run(LOADING, 'INITIAL_SESSION', null), to('anonymous', null, false, null, true), 'no session at start: wipe every user');
+    assert.deepEqual(run(LOADING, 'INITIAL_SESSION', 'a'), to('authenticated', 'a', false, null, false), 'a stored session names the owner, no reload');
+    assert.deepEqual(run(LOADING, 'SIGNED_OUT', null), to('anonymous', null, false, null, true), 'a revoked session at start counts as none');
+    assert.deepEqual(run(LOADING, 'SIGNED_IN', 'a'), to('authenticated', 'a', false, null, false), 'a sign-in before INITIAL_SESSION still just names the owner');
+    // the same person again changes nothing: a tab regaining focus must not stop a council
+    assert.deepEqual(run(signedIn('a'), 'SIGNED_IN', 'a'), unchanged(signedIn('a')));
+    assert.deepEqual(run(signedIn('a'), 'TOKEN_REFRESHED', 'a'), unchanged(signedIn('a')));
+    assert.deepEqual(run(signedIn('a'), 'USER_UPDATED', 'a'), unchanged(signedIn('a')));
+    assert.deepEqual(run(signedIn('a'), 'INITIAL_SESSION', 'a'), unchanged(signedIn('a')));
+    // another person, or none
+    assert.deepEqual(run(ANON, 'SIGNED_IN', 'b'), to('authenticated', 'b', true, null, false), 'a sign-in: reload, nothing to wipe');
+    assert.deepEqual(run(signedIn('a'), 'SIGNED_IN', 'b'), to('authenticated', 'b', true, 'a', false), 'a switch: the first user leaves the device');
+    assert.deepEqual(run(signedIn('a'), 'SIGNED_OUT', null), to('anonymous', null, true, 'a', false), 'a sign-out: wipe the user, reload');
+    assert.deepEqual(run(ANON, 'INITIAL_SESSION', 'a'), to('authenticated', 'a', true, null, false), 'a session that arrives after the time limit: reload');
+    assert.deepEqual({ ...run(ANON, 'SIGNED_OUT', null), same: false }, to('anonymous', null, false, null, false), 'a sign-out nobody is signed in to wipes nothing');
+    // the load limit
+    assert.deepEqual(run(LOADING, 'TIMEOUT', null), to('anonymous', null, false, null, false), 'time limit: anonymous, nothing wiped');
+    assert.deepEqual(run(signedIn('a'), 'TIMEOUT', null), unchanged(signedIn('a')));
+    // events with nothing to learn from
+    assert.deepEqual(run(signedIn('a'), 'TOKEN_REFRESHED', null), unchanged(signedIn('a')), 'a refresh without a session is ignored');
+    assert.deepEqual(run(signedIn('a'), 'PASSWORD_RECOVERY', 'b'), unchanged(signedIn('a')), 'an event this app does not use is ignored');
+    for (const type of ['INITIAL_SESSION', 'SIGNED_IN', 'SIGNED_OUT', 'TIMEOUT']) assert.deepEqual(run(OFF, type, 'a'), unchanged(OFF), 'accounts off: ' + type);
+});
+
+test('createAuth: off without an enabled adapter, loading until the first answer, the load limit, repeats not announced', () => {
+    const { createAuth, NullAuth } = loadAuth();
+    const idle = fakeTimers(), off = createAuth(NullAuth, idle);
+    off.start();
+    assert.equal(off.state.status, 'off');
+    assert.equal(idle.set.length, 0, 'no timer when accounts are off');
+    // the limit
+    let timers = fakeTimers(), adapter = fakeAdapter(), auth = createAuth(adapter, timers);
+    const seen = [];
+    auth.subscribe((state, effects) => seen.push([state.status, effects.ownerChanged, effects.wipeAll]));
+    assert.equal(auth.state.status, 'loading');
+    auth.start();
+    assert.equal(timers.set.length, 1);
+    assert.equal(timers.set[0].ms, 5000, 'the plan: 5 seconds');
+    timers.set[0].fn();
+    assert.equal(auth.state.status, 'anonymous');
+    assert.deepEqual(seen, [['anonymous', false, false]]);
+    // an answer before the limit stops the timer; repeats are silent; a sign-out is announced; unsubscribe works
+    timers = fakeTimers(); adapter = fakeAdapter(); auth = createAuth(adapter, timers);
+    const heard = [];
+    const unsubscribe = auth.subscribe((state, effects) => heard.push([state.status, effects.ownerChanged, effects.leaving]));
+    auth.start();
+    adapter.emit(authEvent('INITIAL_SESSION', 'a'));
+    assert.deepEqual(timers.cleared, [1], 'the timer stops once the state is known');
+    adapter.emit(authEvent('SIGNED_IN', 'a'));
+    adapter.emit(authEvent('TOKEN_REFRESHED', 'a'));
+    adapter.emit(authEvent('SIGNED_OUT', null));
+    assert.deepEqual(heard, [['authenticated', false, null], ['anonymous', true, 'a']]);
+    unsubscribe();
+    adapter.emit(authEvent('SIGNED_IN', 'b'));
+    assert.equal(heard.length, 2, 'removed listener hears nothing');
+    assert.equal(auth.state.user.id, 'b');
+});
+
+test('pickAuthAdapter: NullAuth unless accounts are set up, not on a file, and an adapter exists; the mock wins where loaded', () => {
+    const { accountsAvailable, pickAuthAdapter, NullAuth, Auth } = loadAuth();
+    const set = { url: 'https://example.supabase.co', publishableKey: 'sb_publishable_example' };
+    assert.equal(accountsAvailable({ url: '', publishableKey: '' }, 'https:'), false, 'empty CONFIG.AUTH');
+    assert.equal(accountsAvailable(undefined, 'https:'), false);
+    assert.equal(accountsAvailable({ url: set.url, publishableKey: '' }, 'https:'), false, 'a key is needed too');
+    assert.equal(accountsAvailable(set, 'file:'), false, 'a file has no address a sign-in could return to');
+    assert.equal(accountsAvailable(set, 'https:'), true);
+    assert.equal(accountsAvailable(set, 'http:'), true, 'localhost');
+    const supabase = fakeAdapter(), mock = fakeAdapter();
+    assert.equal(pickAuthAdapter({ url: '', publishableKey: '' }, 'https:', { mock: null, supabase }), NullAuth);
+    assert.equal(pickAuthAdapter(set, 'file:', { mock: null, supabase }), NullAuth);
+    assert.equal(pickAuthAdapter(set, 'https:', { mock: null, supabase: null }), NullAuth, 'before phase B2 there is no adapter');
+    assert.equal(pickAuthAdapter(set, 'https:', { mock: null, supabase }), supabase);
+    assert.equal(pickAuthAdapter({ url: '', publishableKey: '' }, 'file:', { mock, supabase }), mock, 'the mock is for tests only: it is not deployed');
+    assert.equal(Auth.state.status, 'off', 'the page\'s own Auth, with the committed CONFIG.AUTH');
+    assert.equal(loadAuth({ config: { AUTH: CONFIG.AUTH } }).Auth.state.status, 'off', 'the real CONFIG.AUTH is empty');
+    assert.equal(loadAuth({ globals: { MockAuth: mock } }).Auth.state.status, 'loading', 'a MockAuth global is picked up');
+});
+
+test('applyAuthChange: an owner change cancels the run, wipes the leaving user and reloads, even if the wipe fails', () => {
+    const seed = { synapse_provider: 'x', synapse_theme: 'dark', synapse_api_key__u_a: 'k-a', synapse_api_key__u_b: 'k-b' };
+    const { applyAuthChange, UserStore, data, localStorage } = loadAuth({ seed });
+    const calls = [];
+    const page = { cancelRun: () => calls.push('cancel'), reload: () => calls.push('reload'), refresh: s => calls.push('refresh:' + s.status) };
+    applyAuthChange({ status: 'anonymous', user: null }, { ownerChanged: true, leaving: 'a', wipeAll: false }, page);
+    assert.deepEqual(calls, ['cancel', 'reload'], 'cancel first, then reload; the screen is not refreshed');
+    assert.deepEqual(Object.keys(data).sort(), ['synapse_api_key__u_b', 'synapse_provider', 'synapse_theme'], 'only the leaving user\'s keys are gone');
+    calls.length = 0;
+    applyAuthChange({ status: 'authenticated', user: { id: 'b' } }, { ownerChanged: true, leaving: null, wipeAll: false }, page);
+    assert.deepEqual(calls, ['cancel', 'reload']);
+    assert.ok('synapse_api_key__u_b' in data, 'a sign-in wipes nobody');
+    // no owner change: the owner is set and the screen refreshed
+    calls.length = 0;
+    applyAuthChange({ status: 'authenticated', user: { id: 'b' } }, { ownerChanged: false, leaving: null, wipeAll: false }, page);
+    assert.deepEqual(calls, ['refresh:authenticated']);
+    assert.equal(UserStore.get('synapse_api_key'), 'k-b', 'the user\'s own key, not the anonymous one');
+    applyAuthChange({ status: 'anonymous', user: null }, { ownerChanged: false, leaving: null, wipeAll: false }, page);
+    assert.equal(UserStore.get('synapse_api_key'), null, 'back to the anonymous namespace');
+    // a storage that refuses: the page still starts over
+    calls.length = 0;
+    localStorage.removeItem = () => { throw new Error('blocked'); };
+    assert.throws(() => applyAuthChange({ status: 'anonymous', user: null }, { ownerChanged: true, leaving: 'b', wipeAll: false }, page), /blocked/);
+    assert.deepEqual(calls, ['cancel', 'reload']);
+});
+
+test('startAccounts: the page waits while loading, leftover user keys go when there is no session, a council survives a repeat sign-in', () => {
+    const seed = { synapse_api_key: 'anon', synapse_api_key__u_a: 'k-a', synapse_theme: 'dark' };
+    const page = (log, run) => ({ cancelRun: () => { log.push('cancel'); run.status = 'idle'; }, reload: () => log.push('reload'), refresh: s => log.push('refresh:' + s.status) });
+    // accounts off: nobody can own the leftover keys
+    let log = [], run = { status: 'debating' };
+    let scope = loadAuth({ seed });
+    scope.startAccounts(scope.createAuth(scope.NullAuth), page(log, run));
+    assert.deepEqual(log, ['refresh:off']);
+    assert.deepEqual(Object.keys(scope.data).sort(), ['synapse_api_key', 'synapse_theme'], 'no accounts: the user\'s keys are removed, the anonymous ones stay');
+    // an adapter: first the page waits, then the answer
+    log = []; run = { status: 'debating' };
+    scope = loadAuth({ seed });
+    let adapter = fakeAdapter(), auth = scope.createAuth(adapter, fakeTimers());
+    scope.startAccounts(auth, page(log, run));
+    assert.deepEqual(log, ['refresh:loading'], 'the gate closes before the adapter answers');
+    assert.equal(scope.UserStore.get('synapse_api_key'), 'anon', 'until then the anonymous namespace');
+    adapter.emit(authEvent('INITIAL_SESSION', null));
+    assert.deepEqual(log, ['refresh:loading', 'refresh:anonymous']);
+    assert.ok(!('synapse_api_key__u_a' in scope.data), 'no stored session at start: the leftover user keys are removed');
+    assert.equal(scope.data.synapse_api_key, 'anon');
+    // a stored session: its owner, no reload; a repeat sign-in leaves the run alone; another user stops it
+    log = []; run = { status: 'debating' };
+    scope = loadAuth({ seed: { ...seed, synapse_api_key__u_b: 'k-b' } });
+    adapter = fakeAdapter(); auth = scope.createAuth(adapter, fakeTimers());
+    scope.startAccounts(auth, page(log, run));
+    adapter.emit(authEvent('INITIAL_SESSION', 'b'));
+    assert.equal(scope.UserStore.get('synapse_api_key'), 'k-b');
+    assert.ok('synapse_api_key__u_a' in scope.data && 'synapse_api_key__u_b' in scope.data, 'a stored session: nothing is wiped at start');
+    adapter.emit(authEvent('SIGNED_IN', 'b'));
+    adapter.emit(authEvent('TOKEN_REFRESHED', 'b'));
+    assert.deepEqual(log, ['refresh:loading', 'refresh:authenticated']);
+    assert.equal(run.status, 'debating', 'a repeat sign-in (a tab regaining focus) does not stop a council');
+    adapter.emit(authEvent('SIGNED_IN', 'c'));
+    assert.deepEqual(log.slice(2), ['cancel', 'reload']);
+    assert.equal(run.status, 'idle', 'another user: the run in flight is cancelled');
+    assert.ok(!('synapse_api_key__u_b' in scope.data), 'a switch to c takes b\'s keys off the device');
+});
+
+test('auth.js (static): loads after store.js and before modals.js; app.js starts accounts last; CONFIG.AUTH is empty or a publishable key', () => {
+    const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
+    const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+    const order = ['config.js', 'store.js', 'auth.js', 'modals.js', 'app.js'].map(f => html.indexOf('<script src="' + f + '"></script>'));
+    assert.ok(order.every(i => i >= 0) && order.every((i, n) => !n || order[n - 1] < i), 'config, store, auth, modals, app');
+    const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+    assert.ok(app.indexOf('UserStore.set(slot, key);') < app.indexOf('startAccounts(Auth,'), 'the ?api_key= seeding runs before an owner can be set');
+    assert.ok(!/localStorage/.test(fs.readFileSync(path.join(root, 'auth.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')), 'auth.js reaches storage only through UserStore');
+    assert.deepEqual(Object.keys(CONFIG.AUTH).sort(), ['publishableKey', 'url']);
+    assert.ok(CONFIG.AUTH.publishableKey === '' || CONFIG.AUTH.publishableKey.startsWith('sb_publishable_'), 'never a secret key in a served file');
+    assert.ok(CONFIG.AUTH.url === '' || /^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(CONFIG.AUTH.url));
+});
+
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');

@@ -815,6 +815,20 @@ function init() {
         const rest = urlParams.toString();
         history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
     }
+
+    // Accounts (changes/94_accounts): last, so everything above (the key seeding too) ran before an owner could be
+    // set, in the anonymous namespace. While the session is being confirmed, Run and Settings wait.
+    startAccounts(Auth, {
+        cancelRun,
+        reload: () => location.reload(),
+        refresh: (account) => {
+            const waiting = account.status === 'loading';
+            elements.questionSubmit.disabled = waiting;
+            elements.apiKeyBtn.disabled = waiting;
+            applyTier();
+            applyModes();
+        },
+    });
 }
 
 // Start the application

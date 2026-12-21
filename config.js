@@ -82,6 +82,9 @@ const CONFIG = {
     },
     // localStorage keys of the other settings (the provider keys are in PROVIDERS[...].storage).
     STORAGE: { provider: 'synapse_provider', tier: 'synapse_tier', lang: 'selectedLang', theme: 'synapse_theme' },
+    // Accounts (changes/94_accounts). Empty: nobody can sign in and the app works as without accounts. A Supabase
+    // project's address and its publishable key (sb_publishable_..., public by design; never a secret key) go here.
+    AUTH: { url: '', publishableKey: '' },
     // Linked from the page footer, the About box and the PDF footer.
     CREDIT: { name: 'Polytonik', url: 'https://polytonik.co/el/?utm_source=tourkikanea&utm_medium=footer&utm_campaign=polytonik&utm_content=site-credit' }, // design and development credit: footer, About, PDF, print
     // Source excerpts a user may paste with a Decide question (changes/79_evidence-grounded-answers). Over a limit, the composer refuses.

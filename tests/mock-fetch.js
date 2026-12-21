@@ -69,6 +69,16 @@
 //   mode 'html403'             403 with a non-JSON body
 // Every response honours AbortSignal like real fetch: an aborted signal rejects the call or
 // errors the body (error bodies stream slowly too, so a cancel can land mid-read).
+// Accounts (change 94): MockAuth is the account adapter auth.js picks when this file is loaded as a <script> before
+// auth.js (a temporary copy of index.html, tests/CONTEXT.md); a console injection comes too late. It never leaves
+// tests/, which is not deployed. window.MockAuth.send(type, id) reports one event as supabase-js would, with the
+// user id (null: no session): send('INITIAL_SESSION', 'a'), send('SIGNED_IN', 'b'), send('TOKEN_REFRESHED', 'a'),
+// send('SIGNED_OUT', null). Until the first send, the page is `loading` (Run and Settings wait; 5 s, then anonymous).
+window.MockAuth ??= {
+    enabled: true,
+    start(emit) { this.emit = emit; },
+    send(type, id) { this.emit({ type, session: id ? { user: { id, email: id + '@example.com' } } : null }); },
+};
 (() => {
     if (window.__mockInstalled) return;
     window.__mockInstalled = true;
