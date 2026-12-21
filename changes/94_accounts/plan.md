@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done       # planned | approved | done
+commits: [77a002b, 0fa29f3, a6ccb84, d2edf67, 85b2eb3, e8558a2]   # phase D (settings sync) was not built
 ---
 
 # Accounts and per-user settings
