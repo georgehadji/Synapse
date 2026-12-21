@@ -47,6 +47,7 @@ async function startDebate() {
             rethrow: true, // juryRound keeps the first API error for the note
         }, { seat: member, lang }, signal), () => { tick(); say('status_jury_proposals', ++answered, jurors.length); }, signal);
         jury.proposals = proposed.items;
+        jury.missing = { proposals: proposed.missing, critiques: [] }; // kept: a saved run is redrawn from state.jury
         if (jury.proposals.length < plan.minProposals) {
             throw proposed.firstError instanceof ApiError ? proposed.firstError : new Error(tr('error_jury_few', lang));
         }
@@ -66,6 +67,7 @@ async function startDebate() {
             }, { seat: member, lang }, signal);
         }, () => { tick(); say('status_jury_critiques', ++answered, critics.length); }, signal);
         jury.critiques = critiqued.items;
+        jury.missing.critiques = critiqued.missing;
         if (!jury.critiques.length) {
             throw critiqued.firstError instanceof ApiError ? critiqued.firstError : new Error(tr('error_jury_no_critique', lang));
         }

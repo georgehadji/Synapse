@@ -2003,7 +2003,7 @@ function loadAuth({ seed, config = { AUTH: { url: '', publishableKey: '' }, STOR
     const vm = require('node:vm'), localStorage = fakeStorage(seed);
     const ctx = vm.createContext({ localStorage, CONFIG: config, location: { protocol, search: '', hash: '', pathname: '/' }, URLSearchParams, setTimeout, clearTimeout, ...globals });
     for (const f of ['store.js', 'auth.js']) vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), ctx);
-    return { localStorage, data: localStorage.data, ...vm.runInContext('({ nextAuthState, createAuth, accountsAvailable, pickAuthAdapter, applyAuthChange, startAccounts, readAuthReturn, cleanAuthAddress, authErrorKey, createSupabaseAdapter, NullAuth, Auth, UserStore })', ctx) };
+    return { localStorage, data: localStorage.data, ...vm.runInContext('({ nextAuthState, createAuth, accountsAvailable, pickAuthAdapter, applyAuthChange, startAccounts, readAuthReturn, cleanAuthAddress, authErrorKey, createSupabaseAdapter, dbErrorKey, NullAuth, Auth, UserStore })', ctx) };
 }
 const authEvent = (type, id) => ({ type, session: id ? { user: { id, email: id + '@example.com' } } : null });
 const fakeAdapter = () => { const a = { enabled: true, start(emit) { a.emit = emit; } }; return a; };
@@ -2406,6 +2406,246 @@ test('account control (static): userdata.js loads between auth.js and modals.js;
     for (const part of [/security definer/, /set search_path = ''/, /auth\.uid\(\)/, /revoke all on function public\.delete_account\(\) from public, anon;/, /grant execute on function public\.delete_account\(\) to authenticated;/]) assert.ok(part.test(sql), String(part));
     assert.ok(!/service_role/.test(sql));
     assert.ok(/^supabase\/$/m.test(fs.readFileSync(path.join(root, '.vercelignore'), 'utf8')), 'supabase/ is not deployed');
+});
+
+// ---------- change 98: saved inquiries ----------
+const savedRows = require('./inquiries.fixture.js');
+const savedRow = mode => JSON.parse(JSON.stringify(savedRows.find(r => r.mode === mode)));
+
+// The page's state for a saved row, with what a real run also carries and a saved one must not.
+function liveRun(E, mode) {
+    const u = E.unpackInquiry(savedRow(mode)), secret = { model: 'SECRET-model', color: 'SECRET-color', apiKey: 'SECRET-key' };
+    const dirty = o => Object.assign(o, secret);
+    if (u.jury) {
+        dirty(u.jury); u.jury.sources.forEach(x => { x.excerpt = 'SECRET-excerpt'; });
+        u.jury.proposals.concat(u.jury.critiques).forEach(x => { dirty(x); dirty(x.member); dirty(x.member.thinker); });
+        u.turns.forEach(dirty); dirty(u.verdict);
+    }
+    if (u.brainstorm) { dirty(u.brainstorm); u.brainstorm.mapError = new Error('SECRET-error'); u.brainstorm.ideas.forEach(dirty); }
+    if (u.critique) { [u.critique, u.critique.proposer, u.critique.critic, ...u.critique.steps].forEach(dirty); }
+    if (u.refine) { [u.refine, u.refine.seat, ...u.refine.rounds].forEach(dirty); }
+    return { ...u, mode };
+}
+
+// What Copy would give for a run's state.
+function copyText(E, run) {
+    const labels = new Proxy({}, { get: (_, k) => String(k) });
+    if (run.jury) return [run.verdict.verdict ? E.formatVerdictText(run.verdict.verdict, labels) : E.fallbackVerdictText(run.verdict.text, labels), ...E.evidenceLines(run.jury, k => k)].join('\n');
+    if (run.brainstorm) return E.formatIdeaMapText(run.brainstorm, labels);
+    if (run.critique) return E.formatCritiqueText(run.critique, labels) + run.critique.reason;
+    const best = E.bestRound(run.refine.rounds);
+    return E.formatRefineText({ best }, labels) + run.refine.reason + run.target;
+}
+
+test('inquiries: each mode packs to the saved version-1 row, drops the rest, and copies the same', () => {
+    const E = require('../engine.js');
+    assert.deepEqual(savedRows.map(r => r.mode), ['debate', 'brainstorm', 'critique', 'refine']);
+    for (const { mode, question, result, created_at } of savedRows) {
+        const live = liveRun(E, mode);
+        const packed = E.packInquiry(live);
+        assert.deepEqual(packed, { mode, lang: 'EN', question, version: 1, result }, mode);
+        assert.ok(!JSON.stringify(packed).includes('SECRET'), mode + ': no model, colour, key, excerpt or error');
+        const back = E.unpackInquiry({ ...JSON.parse(JSON.stringify(packed)), created_at });
+        assert.equal(back.createdAt, created_at);
+        assert.equal(copyText(E, back), copyText(E, live), mode + ': the same Copy text');
+    }
+});
+
+test('inquiries: unpack rebuilds what the render functions read', () => {
+    const E = require('../engine.js');
+    const d = E.unpackInquiry(savedRow('debate'));
+    assert.deepEqual(d.jury.proposals[1].member, { letter: 'B', label: 'Hannah Arendt', thinker: { id: 2, name: 'Hannah Arendt' } });
+    assert.deepEqual(d.jury.missing, { proposals: ['Daniel Kahneman'], critiques: ['Hannah Arendt'] });
+    assert.equal(d.ended, false);
+    const c = E.unpackInquiry(savedRow('critique')).critique;
+    assert.equal(c.steps[1].seat, c.critic, 'a step shares its seat object, so one colour paints both');
+    assert.equal(c.steps[0].seat, c.proposer);
+});
+
+test('inquiries: a row that cannot be shown is refused', () => {
+    const E = require('../engine.js');
+    const broken = (mode, change) => { const r = savedRow(mode); change(r, r.result); assert.throws(() => E.unpackInquiry(r), E.InquiryFormatError); };
+    assert.throws(() => E.unpackInquiry(null), E.InquiryFormatError);
+    broken('debate', r => { r.version = 2; });
+    broken('debate', r => { r.mode = 'delphi'; });
+    broken('debate', r => { r.mode = 'toString'; });
+    broken('debate', r => { r.lang = 'FR'; });
+    broken('debate', r => { r.question = ' '; });
+    broken('debate', r => { r.result = 'text'; });
+    broken('debate', (r, x) => { x.sources[0].url = 'javascript:alert(1)'; });
+    broken('debate', (r, x) => { x.ranking[0].letter = 'Z'; });
+    broken('debate', (r, x) => { x.critiques[0].scores[0].letter = 'Z'; });
+    broken('debate', (r, x) => { delete x.verdict.agreement; });
+    broken('debate', (r, x) => { x.verdict = null; }); // and no raw reply either
+    broken('debate', (r, x) => { x.turns[0].role = 'system'; });
+    broken('brainstorm', (r, x) => { x.map.themes[0].ids = ['9-9']; });
+    broken('brainstorm', (r, x) => { x.ideas = []; });
+    broken('critique', (r, x) => { x.reason = 'because'; });
+    broken('critique', (r, x) => { x.steps[1].seat = 3; });
+    broken('refine', (r, x) => { x.rounds = []; });
+    broken('refine', (r, x) => { x.rounds[0].score = '6'; });
+    const raw = savedRow('debate');
+    Object.assign(raw.result, { verdict: null, raw: 'Plain reply.' });
+    assert.equal(E.unpackInquiry(raw).verdict.text, 'Plain reply.', 'an unread verdict is kept as its text');
+});
+
+test('inquiries: a run with no answer is not packed', () => {
+    const E = require('../engine.js');
+    const refine = liveRun(E, 'refine'); refine.refine.rounds = []; refine.refine.reason = 'error';
+    assert.throws(() => E.packInquiry(refine), E.InquiryFormatError);
+    const critique = liveRun(E, 'critique'); critique.critique.steps = critique.critique.steps.filter(s => !s.answer);
+    assert.throws(() => E.packInquiry(critique), E.InquiryFormatError);
+    assert.throws(() => E.packInquiry({ mode: 'delphi', question: 'q' }), E.InquiryFormatError);
+});
+
+test('inquiries: every reason a run can stop for is one the saved shape knows, with its text', () => {
+    const E = require('../engine.js'), fs = require('node:fs'), path = require('node:path');
+    const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+    const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
+    for (const lang of ['EN', 'GR']) {
+        for (const r of E.CRITIQUE_REASONS) assert.ok(translations[lang]['outcome_' + r], lang + ' ' + r);
+        for (const r of E.REFINE_REASONS) assert.ok(translations[lang]['refine_outcome_' + r], lang + ' ' + r);
+        for (const m of read('auth.js').matchAll(/'(inquiry_err_[a-z_]+)'/g)) assert.ok(translations[lang][m[1]], lang + ' ' + m[1]);
+    }
+    for (const [file, set] of [['critique.js', E.CRITIQUE_REASONS], ['refine.js', E.REFINE_REASONS]]) {
+        const used = [...read(file).matchAll(/\.reason = '([a-z_]+)'/g)].map(m => m[1]);
+        for (const r of used) assert.ok(set.includes(r), file + ': ' + r);
+    }
+});
+
+function loadInquiries() {
+    const vm = require('node:vm'), ctx = vm.createContext({ crypto: require('node:crypto').webcrypto });
+    vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'inquiries.js'), 'utf8'), ctx);
+    return vm.runInContext('({ createInquiryRepository, createInquirySaver })', ctx);
+}
+
+// A repository that records what the saver asks. `fail` is a list of errors, one per call, undefined = succeed.
+function fakeRepository({ fail = [], gone = false } = {}) {
+    const log = [];
+    const call = (name, ...args) => new Promise((resolve, reject) => setImmediate(() => {
+        log.push([name, ...args]);
+        const error = fail.shift();
+        if (error) reject(error); else resolve(name === 'update' ? !gone : null);
+    }));
+    return { log, insert: row => call('insert', row.id, row.user_id, row.result), update: (id, result) => call('update', id, result) };
+}
+const failure = (code, key = 'inquiry_err_network') => Object.assign(new Error('x'), { code, key });
+
+testAsync('createInquirySaver: insert once, then update; one write at a time and the newest wins', async () => {
+    const { createInquirySaver } = loadInquiries();
+    const repository = fakeRepository(), seen = [];
+    const saver = createInquirySaver({ repository, owner: 'u1', onStatus: s => seen.push(s) });
+    assert.match(saver.id, /^[0-9a-f-]{36}$/);
+    await saver.save({ result: 1 });
+    const running = saver.save({ result: 2 });
+    saver.save({ result: 3 });
+    await new Promise(r => queueMicrotask(r));
+    saver.save({ result: 4 }); // while 2 or 3 is on its way, only the newest waits
+    await saver.save({ result: 5 });
+    await running;
+    assert.deepEqual(repository.log[0], ['insert', saver.id, 'u1', 1]);
+    assert.deepEqual(repository.log.slice(1).map(c => [c[0], c[2]]), [['update', 3], ['update', 5]], '2 and 4 were replaced before their turn');
+    assert.equal(seen.at(-1), 'saved');
+});
+
+testAsync('createInquirySaver: repeated insert, failure then Try again, deleted elsewhere, stopped', async () => {
+    const { createInquirySaver } = loadInquiries();
+    let repository = fakeRepository({ fail: [failure('23505')] });
+    await createInquirySaver({ repository, owner: 'u1', id: 'i' }).save({ result: 1 });
+    assert.deepEqual(repository.log.map(c => c[0]), ['insert', 'update'], 'an earlier try did arrive');
+
+    repository = fakeRepository({ fail: [failure('', 'inquiry_err_network')] });
+    const seen = [];
+    let saver = createInquirySaver({ repository, owner: 'u1', id: 'i', onStatus: (s, key) => seen.push(key ? s + ':' + key : s) });
+    await saver.save({ result: 1 });
+    await saver.retry();
+    assert.deepEqual(seen, ['saving', 'failed:inquiry_err_network', 'saving', 'saved']);
+    assert.deepEqual(repository.log.map(c => [c[0], c.at(-1)]), [['insert', 1], ['insert', 1]]);
+
+    repository = fakeRepository({ fail: [failure('42501', 'inquiry_err_refused')] }); // another person signed in
+    saver = createInquirySaver({ repository, owner: 'u1', id: 'i' });
+    await saver.save({ result: 1 });
+    await saver.retry();
+    assert.deepEqual(repository.log.map(c => c[2]), ['u1', 'u1'], 'the owner is the one from the end of the run');
+
+    repository = fakeRepository({ gone: true });
+    const states = [];
+    saver = createInquirySaver({ repository, owner: 'u1', id: 'i', stored: true, onStatus: s => states.push(s) });
+    await saver.save({ result: 1 });
+    await saver.save({ result: 2 });
+    assert.deepEqual(repository.log.map(c => c[0]), ['update'], 'deleted elsewhere: never created again');
+    assert.deepEqual(states, ['saving', 'gone']);
+
+    repository = fakeRepository();
+    saver = createInquirySaver({ repository, owner: 'u1', id: 'i' });
+    saver.save({ result: 1 });
+    await new Promise(r => queueMicrotask(r));
+    await saver.stop();
+    assert.equal(repository.log.length, 1, 'stop waits for the write on its way');
+    await saver.save({ result: 2 });
+    assert.equal(repository.log.length, 1, 'and nothing follows it');
+});
+
+// A stand-in for a supabase-js query: records the chain, resolves to `reply`.
+function fakeDb(reply) {
+    const calls = [];
+    const query = new Proxy({}, { get: (_, name) => (name === 'then' ? (ok, no) => Promise.resolve(reply).then(ok, no) : (...args) => { calls.push([name, ...args]); return query; }) });
+    return { calls, from: table => { calls.push(['from', table]); return query; } };
+}
+
+testAsync('createInquiryRepository: the queries it builds', async () => {
+    const { createInquiryRepository } = loadInquiries();
+    const ask = async (reply, run) => {
+        const db = fakeDb(reply);
+        const out = await run(createInquiryRepository(async action => (await action(db)).data));
+        return { out, calls: JSON.parse(JSON.stringify(db.calls)) };
+    };
+    assert.deepEqual((await ask({ data: null }, r => r.insert({ id: 'i' }))).calls, [['from', 'inquiries'], ['insert', { id: 'i' }]]);
+    let t = await ask({ data: [] }, r => r.update('i', { a: 1 }));
+    assert.equal(t.out, false);
+    assert.deepEqual(t.calls, [['from', 'inquiries'], ['update', { result: { a: 1 } }], ['eq', 'id', 'i'], ['select', 'id']]);
+    assert.equal((await ask({ data: [{ id: 'i' }] }, r => r.update('i', {}))).out, true);
+    assert.deepEqual((await ask({ data: [] }, r => r.list(20))).calls.at(-1), ['range', 20, 39]);
+    assert.ok(!(await ask({ data: [] }, r => r.list())).calls[1][1].includes('result'), 'the list carries no results');
+    assert.deepEqual((await ask({ data: null }, r => r.remove('i'))).calls.slice(1), [['delete'], ['eq', 'id', 'i']]);
+    assert.deepEqual((await ask({ data: null }, r => r.removeAll('u1'))).calls.slice(1), [['delete'], ['eq', 'user_id', 'u1']], 'only the owner’s rows');
+    assert.equal((await ask({ data: null }, r => r.saving())).out, true, 'no row: saving is on');
+    assert.equal((await ask({ data: { saving: false } }, r => r.saving())).out, false);
+    assert.deepEqual((await ask({ data: null }, r => r.setSaving('u1', false))).calls, [['from', 'inquiry_settings'], ['upsert', { user_id: 'u1', saving: false }]]);
+});
+
+testAsync('Auth.request: the adapter gives only from(), returns data, and maps database errors', async () => {
+    const { createSupabaseAdapter, createAuth, dbErrorKey } = loadAuth();
+    const t = adapterDeps();
+    const client = { auth: { onAuthStateChange: () => {} }, from: table => ({ table }), rpc: () => {} };
+    t.deps.loadSdk = async () => ({ createClient: () => client });
+    const adapter = createSupabaseAdapter(t.deps); adapter.start(() => {});
+    let got;
+    const data = await createAuth(adapter).request(async db => { got = Object.keys(db); return { data: db.from('inquiries'), error: null, status: 200 }; });
+    assert.deepEqual([...got], ['from']);
+    assert.equal(data.table, 'inquiries');
+    await assert.rejects(adapter.request(async () => ({ error: { code: '23505', message: 'dup' }, status: 409 })), e => e.code === '23505' && e.key === 'inquiry_err_generic');
+    assert.equal(dbErrorKey({ code: '' }, 0), 'inquiry_err_network');
+    assert.equal(dbErrorKey({ code: 'SY501' }, 400), 'inquiry_err_full');
+    assert.equal(dbErrorKey({ code: '23514' }, 400), 'inquiry_err_too_big');
+    assert.equal(dbErrorKey({ code: '42501' }, 403), 'inquiry_err_refused');
+    assert.equal(dbErrorKey({ code: 'PGRST301' }, 401), 'inquiry_err_refused');
+    assert.equal(dbErrorKey({ code: 'XX000' }, 500), 'inquiry_err_server');
+});
+
+test('inquiries (static): the migration is locked down', () => {
+    const sql = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'supabase', 'migrations', '002_inquiries.sql'), 'utf8').replace(/--.*$/gm, '').replace(/\s+/g, ' ');
+    for (const table of ['public.inquiries', 'public.inquiry_settings']) {
+        for (const what of ['enable', 'force']) assert.ok(sql.includes(`alter table ${table} ${what} row level security;`), `${what} ${table}`);
+    }
+    assert.ok(sql.includes('revoke all on public.inquiries, public.inquiry_settings from public, anon, authenticated;'));
+    for (const grant of sql.match(/grant [^;]*;/g)) assert.ok(grant.endsWith('to authenticated;'), grant);
+    assert.deepEqual(sql.match(/grant update[^;]*;/g), ['grant update (result) on public.inquiries to authenticated;']);
+    assert.ok(!/grant [^;]*\ball\b/.test(sql));
+    for (const policy of sql.match(/create policy [^;]*;/g)) assert.ok(policy.includes('to authenticated') && policy.includes('(select auth.uid())'), policy);
+    assert.equal(sql.match(/and not s\.saving/g).length, 2, 'saving off stops insert and update');
+    assert.ok(sql.includes(">= 500") && sql.includes("errcode = 'SY501'"));
+    assert.ok(!/security definer|service_role/.test(sql));
 });
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }

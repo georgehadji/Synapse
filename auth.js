@@ -72,6 +72,7 @@ function createAuth(adapter, { timeoutMs = 5000, setTimer = setTimeout, clearTim
         signOutEverywhere: call('signOutEverywhere'),
         accountInfo: call('accountInfo'),
         deleteAccount: call('deleteAccount'),
+        request: call('request'),
     };
 }
 
@@ -110,6 +111,19 @@ function authErrorKey(error) {
     if (status >= 500) return 'auth_err_server';
     if (error && error.name === 'AuthRetryableFetchError') return 'auth_err_network';
     return 'auth_err_generic';
+}
+
+// The tr() key for why a database call failed. `status` is the HTTP status, 0 when no answer came. The codes are
+// Postgres's (42501: a row-level security rule said no; 23514: a check, so too big) and SY501, our own limit
+// (supabase/migrations/002_inquiries.sql).
+function dbErrorKey(error, status) {
+    const code = error && error.code ? String(error.code) : '';
+    if (status === 0) return 'inquiry_err_network';
+    if (code === 'SY501') return 'inquiry_err_full';
+    if (code === '23514') return 'inquiry_err_too_big';
+    if (code === '42501' || status === 401) return 'inquiry_err_refused';
+    if (status >= 500) return 'inquiry_err_server';
+    return 'inquiry_err_generic';
 }
 
 // The Supabase adapter. `deps` carries what touches the page, so tests can fake it: config ({ url, publishableKey }),
@@ -168,6 +182,14 @@ function createSupabaseAdapter(deps) {
             const { data } = await (await sdkClient()).auth.getSession();
             const user = data && data.session && data.session.user;
             return user ? { email: user.email || '', createdAt: user.created_at || null, lastSignInAt: user.last_sign_in_at || null } : null;
+        },
+        // One database call as the signed-in person: action(db) builds a supabase-js query from db.from(table), the
+        // only part of the client it gets. Resolves to the data; rejects with .key (for tr()) and .code.
+        async request(action) {
+            const client = await sdkClient();
+            const { data, error, status } = await action({ from: table => client.from(table) });
+            if (error) throw Object.assign(new Error(error.message), { key: dbErrorKey(error, status), code: error.code });
+            return data;
         },
         // delete_account() (supabase/migrations/001_accounts.sql) removes the identity; then this device signs out
         // locally. A local sign-out still calls the server, which may answer that the user is gone; supabase-js

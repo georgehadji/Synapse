@@ -1919,6 +1919,155 @@ function markdownToHtml(text) {
     return html.join('');
 }
 
+// ---------- Saved inquiries (changes/98_saved-inquiries) ----------
+// A finished run as the database keeps it, and back. A shape takes a value and returns a clean copy of it, or throws
+// InquiryFormatError: a field must be named here to be kept, so a key, a model id, a colour, a source excerpt or an
+// error object cannot be saved. The same shapes read a saved row back, which is treated as untrusted input.
+const INQUIRY_VERSION = 1; // raised when a saved shape changes; older rows must stay readable
+const CRITIQUE_REASONS = ['converged', 'max_rounds', 'time_budget', 'unavailable', 'error'];
+const REFINE_REASONS = ['target_reached', 'max_rounds', 'no_improvement', 'evaluator_unavailable', 'time_budget', 'unavailable', 'error'];
+
+class InquiryFormatError extends Error {
+    constructor(message) {
+        super(message);
+        this.name = 'InquiryFormatError';
+    }
+}
+
+const badInquiry = () => { throw new InquiryFormatError('not a saved inquiry'); };
+const aString = v => (typeof v === 'string' ? v : badInquiry());
+const aNumber = v => (Number.isFinite(v) ? v : badInquiry());
+const aBoolean = v => (typeof v === 'boolean' ? v : badInquiry());
+const anObject = v => (v && typeof v === 'object' && !Array.isArray(v) ? v : badInquiry());
+const oneOf = (...allowed) => v => (allowed.includes(v) ? v : badInquiry());
+const orNull = shape => v => (v === null || v === undefined ? null : shape(v));
+const listOf = (shape, min = 0) => v => (Array.isArray(v) && v.length >= min ? v.map(x => shape(x)) : badInquiry());
+const recordOf = fields => v => { anObject(v); return Object.fromEntries(Object.entries(fields).map(([k, shape]) => [k, shape(v[k])])); };
+const mapOf = shape => v => Object.fromEntries(Object.entries(anObject(v)).map(([k, x]) => [k, shape(x)]));
+const suchThat = (shape, test) => v => { const out = shape(v); return test(out) ? out : badInquiry(); };
+
+const savedArgument = recordOf({ thinker: aString, point: aString });
+const savedDimension = recordOf({ score: aNumber, reason: aString });
+const savedVerdict = recordOf({
+    recommendation: aString, reasoning: aString, disagreement: aString, next_step: aString, would_change: aString,
+    strongest_for: savedArgument, strongest_against: savedArgument,
+    dimensions: recordOf({ logic: savedDimension, ethics: savedDimension, empathy: savedDimension, action: savedDimension }),
+    agreement: aNumber, safety_note: orNull(aString),
+});
+const savedTurn = recordOf({ role: oneOf('socrates', 'person'), text: aString, close: orNull(oneOf(...SOCRATIC_CLOSES, 'limit')) });
+const savedSource = recordOf({ id: aString, title: aString, url: suchThat(aString, u => u === '' || isHttpsUrl(u)) });
+
+const savedDecide = suchThat(recordOf({
+    proposals: listOf(recordOf({ letter: aString, seat: aNumber, name: aString, approach: aString, answer: aString, confidence: orNull(aNumber), claims: listOf(aString) }), 1),
+    critiques: listOf(recordOf({ letter: aString, seat: aNumber, name: aString, note: aString,
+        scores: listOf(recordOf({ letter: aString, factuality: aNumber, reasoning: aNumber, completeness: aNumber, helpfulness: aNumber, penalty: aNumber, steelMan: aString })) })),
+    judge: orNull(recordOf({
+        claims: listOf(recordOf({ letter: aString, claim: aString, label: v => oneOf(...JURY_LABELS)(v), note: aString, sources: listOf(aString), badSources: aBoolean })),
+        reliability: mapOf(recordOf({ score: aNumber, bias: aString })),
+    })),
+    ranking: listOf(recordOf({ letter: aString, score: orNull(aNumber), critics: aNumber }), 1),
+    missing: recordOf({ proposals: listOf(aString), critiques: listOf(aString) }),
+    sources: listOf(savedSource),
+    verdict: orNull(savedVerdict),
+    raw: aString, // the reply, kept only when it could not be read as a verdict
+    turns: listOf(savedTurn),
+}), d => {
+    const letters = new Set(d.proposals.map(p => p.letter)); // every score and rank names a saved proposal
+    return d.ranking.every(r => letters.has(r.letter)) && d.critiques.every(c => c.scores.every(s => letters.has(s.letter)))
+        && (d.verdict !== null || d.raw.trim() !== '');
+});
+
+const savedBrainstorm = suchThat(recordOf({
+    ideas: listOf(recordOf({ id: aString, thinkerId: aNumber, thinker: aString, title: aString, description: aString, probability: aNumber }), 1),
+    map: orNull(recordOf({
+        themes: listOf(recordOf({ name: orNull(aString), ids: listOf(aString) })),
+        scores: mapOf(recordOf({ feasibility: aNumber, novelty: aNumber, impact: aNumber })),
+        synthesis: aString,
+        developments: mapOf(recordOf({ first_step: aString, risk: aString, test: aString })),
+    })),
+}), b => {
+    const ids = new Set(b.ideas.map(i => i.id));
+    return !b.map || b.map.themes.every(t => t.ids.every(id => ids.has(id)));
+});
+
+const savedCritique = suchThat(recordOf({
+    proposer: aString, critic: aString, sameLab: aBoolean, reason: oneOf(...CRITIQUE_REASONS),
+    steps: listOf(recordOf({ seat: oneOf(1, 2), done: aBoolean, review: aString, answer: aString }), 1),
+}), c => c.steps.some(s => s.answer));
+
+const savedRefine = recordOf({
+    name: aString, reason: oneOf(...REFINE_REASONS), target: aNumber,
+    rounds: listOf(recordOf({ round: aNumber, answer: aString, score: orNull(aNumber), degraded: aBoolean,
+        flaws: listOf(recordOf({ flaw: aString, severity: v => oneOf(...REFINE_SEVERITIES)(v), fix: aString })) }), 1),
+});
+
+const SAVED_RESULTS = { debate: savedDecide, brainstorm: savedBrainstorm, critique: savedCritique, refine: savedRefine };
+const savedResult = (mode, value) => (Object.hasOwn(SAVED_RESULTS, mode) ? SAVED_RESULTS[mode](value) : badInquiry());
+const savedHead = recordOf({ mode: aString, lang: oneOf('EN', 'GR'), question: suchThat(aString, q => q.trim() !== '') });
+
+// Each mode's run, from the page's state to the saved fields (before the shape drops the rest).
+const PACK = {
+    debate: ({ jury, verdict, turns }) => ({
+        lang: jury.lang,
+        result: {
+            ...jury,
+            proposals: jury.proposals.map(p => ({ ...p, seat: p.member.thinker.id })),
+            critiques: jury.critiques.map(c => ({ ...c, seat: c.member.thinker.id })),
+            verdict: verdict.verdict,
+            raw: verdict.verdict ? '' : verdict.text,
+            turns,
+        },
+    }),
+    brainstorm: ({ brainstorm }) => ({ lang: brainstorm.lang, result: brainstorm }),
+    critique: ({ critique: c }) => ({
+        lang: c.lang,
+        result: { ...c, proposer: c.proposer.name, critic: c.critic.name, steps: c.steps.map(s => ({ ...s, seat: s.seat === c.critic ? 2 : 1 })) },
+    }),
+    refine: ({ refine: r, target }) => ({ lang: r.lang, result: { ...r, name: r.seat.name, target } }),
+};
+
+// The row for one run, less its id and owner: { mode, lang, question, version, result }. `run` holds the mode, the
+// question and the mode's state: Decide { jury (with .missing), verdict (requestVerdict()'s result), turns },
+// Brainstorm { brainstorm }, Critique { critique }, Refine { refine, target }. A run with no answer to show throws
+// InquiryFormatError: it is not saved.
+function packInquiry({ mode, question, ...run }) {
+    if (!Object.hasOwn(PACK, mode)) badInquiry();
+    const { lang, result } = PACK[mode](run);
+    return { ...savedHead({ mode, lang, question }), version: INQUIRY_VERSION, result: savedResult(mode, result) };
+}
+
+// A Decide member as the jury's render functions read one; the page adds the colour from the seat.
+const savedMember = ({ seat, letter, name }) => ({ letter, label: name, thinker: { id: seat, name } });
+
+// Saved fields back to the state each mode draws from. Seats carry no model and no colour.
+const UNPACK = {
+    debate: ({ verdict, raw, turns, proposals, critiques, ...rest }, lang) => ({
+        jury: {
+            ...rest, lang,
+            proposals: proposals.map(({ seat, ...p }) => ({ ...p, member: savedMember({ ...p, seat }) })),
+            critiques: critiques.map(({ seat, ...c }) => ({ ...c, member: savedMember({ ...c, seat }) })),
+        },
+        verdict: { verdict, text: raw, lang },
+        turns,
+        ended: turns.filter(t => t.role === 'person').length >= SOCRATIC_MAX_ANSWERS,
+    }),
+    brainstorm: (b, lang) => ({ brainstorm: { ...b, lang } }),
+    critique: ({ proposer, critic, steps, ...rest }, lang) => {
+        const seats = [{ name: proposer }, { name: critic }];
+        return { critique: { ...rest, lang, proposer: seats[0], critic: seats[1], steps: steps.map(s => ({ ...s, seat: seats[s.seat - 1] })) } };
+    },
+    refine: ({ name, target, ...rest }, lang) => ({ refine: { ...rest, lang, seat: { name } }, target }),
+};
+
+// A saved row back: { mode, lang, question, createdAt, ...the mode's state }. Throws InquiryFormatError for a row
+// this code cannot show (another version, a missing field, a link that is not https).
+function unpackInquiry(row) {
+    if (anObject(row).version !== INQUIRY_VERSION) throw new InquiryFormatError('unknown version');
+    const head = savedHead(row);
+    const result = savedResult(head.mode, row.result); // first: it refuses a mode that is not saved
+    return { ...head, createdAt: typeof row.created_at === 'string' ? row.created_at : null, ...UNPACK[head.mode](result, head.lang) };
+}
+
 const SynnousEngine = { markdownToHtml, modelParams, supportsJsonSchema, withCacheControl, requestBody, localEndpoint, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
     eraFacts, DIMENSIONS, VERDICT_SCHEMA,
     buildJuryVerdictMessages, VerdictFormatError, parseVerdict, formatVerdictText, fallbackVerdictText,
@@ -1935,5 +2084,6 @@ const SynnousEngine = { markdownToHtml, modelParams, supportsJsonSchema, withCac
     delphiConverged, delphiOutlier, formatDelphiText,
     planJury, JuryFormatError, JURY_DIMENSIONS, JURY_LABELS, JURY_PROPOSAL_SCHEMA, JURY_CRITIQUE_SCHEMA, JURY_JUDGE_SCHEMA, JURY_JUDGE_SOURCES_SCHEMA, isHttpsUrl, normalizeSources, claimStatus, answerability, evidenceLines,
     buildJuryProposalMessages, buildJuryCritiqueMessages, buildJuryJudgeMessages, parseJuryProposal, parseJuryCritique, parseJuryJudge,
-    juryTotal, juryRanking, juryRecord };
+    juryTotal, juryRanking, juryRecord,
+    INQUIRY_VERSION, InquiryFormatError, packInquiry, unpackInquiry, CRITIQUE_REASONS, REFINE_REASONS };
 if (typeof module !== 'undefined') module.exports = SynnousEngine;
