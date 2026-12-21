@@ -2275,7 +2275,7 @@ testAsync('exportUserData: settings and account, never a provider key', async ()
     const out = await exportUserData('a');
     const text = JSON.stringify(out);
     for (const secret of Object.values(secrets)) assert.ok(!text.includes(secret), 'no provider key in the file');
-    assert.deepEqual(JSON.parse(JSON.stringify(out.settings)), { [CONFIG.STORAGE.provider]: 'openrouter', [CONFIG.PROVIDERS.openai.storage.model]: 'gpt-6.1-terra' });
+    assert.deepEqual(JSON.parse(JSON.stringify(out.settings)), { provider: 'openrouter', 'openai.model': 'gpt-6.1-terra' }, 'plain names, not storage keys');
     assert.deepEqual(JSON.parse(JSON.stringify(out.account)), info);
     assert.ok(!Number.isNaN(Date.parse(out.exportedAt)));
 });
@@ -2328,6 +2328,9 @@ testAsync('createSupabaseAdapter: sign out everywhere, account info, delete acco
     t = adapterDeps({ errors: { rpc: { code: 'PGRST202', message: 'no function' } } }); adapter = createSupabaseAdapter(t.deps); adapter.start(emit);
     await assert.rejects(adapter.deleteAccount());
     assert.ok(!t.fake.log.calls.some(c => c[0] === 'signOut'), 'this device stays signed in when the identity was not deleted');
+    t = adapterDeps({ errors: { signOut: { message: 'offline' } } }); adapter = createSupabaseAdapter(t.deps); adapter.start(emit);
+    await adapter.deleteAccount(); // the identity is gone: a failed local sign-out is not a failed delete
+    assert.deepEqual(t.fake.log.calls.map(c => c[0]), ['rpc', 'signOut']);
 });
 
 test('account control (static): userdata.js loads between auth.js and modals.js; the migration is locked down; supabase/ is not deployed', () => {

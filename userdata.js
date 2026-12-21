@@ -11,6 +11,16 @@ function savedSettingKeys() {
     return [CONFIG.STORAGE.provider, CONFIG.STORAGE.tier, ...Object.values(CONFIG.PROVIDERS).flatMap(p => Object.values(p.storage))];
 }
 
+// The plain name of each saved setting except the keys: provider, tier, and '<provider>.model', '<provider>.criticModel'
+// or '<provider>.address'. The Download file uses these instead of the storage keys.
+function settingNames() {
+    const names = { [CONFIG.STORAGE.provider]: 'provider', [CONFIG.STORAGE.tier]: 'tier' };
+    for (const [id, p] of Object.entries(CONFIG.PROVIDERS)) {
+        for (const [field, key] of Object.entries(p.storage)) if (field !== 'key') names[key] = id + '.' + field;
+    }
+    return names;
+}
+
 // The localStorage slots that hold a provider key. A key never leaves the device, so it is never exported.
 function apiKeySlots() {
     return Object.values(CONFIG.PROVIDERS).map(p => p.storage.key);
@@ -21,11 +31,11 @@ const USER_DATA_STORES = [
     {
         name: 'settings',
         export: () => {
-            const keys = apiKeySlots();
+            const slots = apiKeySlots(), names = settingNames();
             const out = {};
             for (const key of savedSettingKeys()) {
                 const value = UserStore.get(key);
-                if (value !== null && !keys.includes(key)) out[key] = value;
+                if (value !== null && !slots.includes(key)) out[names[key]] = value;
             }
             return out;
         },

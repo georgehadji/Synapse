@@ -171,7 +171,8 @@ function createSupabaseAdapter(deps) {
         // locally, because a normal sign-out would call the server with a user that no longer exists.
         async deleteAccount() {
             await run(c => c.rpc('delete_account'));
-            await run(c => c.auth.signOut({ scope: 'local' }));
+            // The identity is gone. If this sign-out fails, the session still ends at its next token refresh.
+            await run(c => c.auth.signOut({ scope: 'local' })).catch(() => {});
         },
     };
 }

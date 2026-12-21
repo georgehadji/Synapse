@@ -71,6 +71,7 @@ function initSettingsModal() {
     }
     
     // The key, status and model fields of the current provider.
+    refreshSettingsFields = loadProviderFields;
     function loadProviderFields() {
         const provider = getProvider();
         if (providerInput) providerInput.value = provider;
@@ -364,6 +365,10 @@ function initSettingsModal() {
 
 const accountEl = id => document.getElementById(id);
 
+// Fills the Settings fields from storage again. initSettingsModal() sets it; the Account section calls it after
+// it changed stored settings (a failed Delete account has already erased them).
+let refreshSettingsFields = () => {};
+
 // Says something in the Account section. `key` is a tr() key; the line keeps following the language (data-i18n).
 // null clears it. It is an aria-live line, so a screen reader hears it.
 function accountSay(key) {
@@ -491,7 +496,7 @@ function initAccountSection() {
         deleteConfirm.disabled = true;
         accountSay('account_deleting');
         try { await eraseUserData(Auth.state.user.id); }
-        catch (err) { accountSay('account_delete_failed'); deleteConfirm.disabled = false; }
+        catch (err) { refreshSettingsFields(); accountSay('account_delete_failed'); deleteConfirm.disabled = false; }
     });
     // Enter sends the code and signs in; there is no form, so nothing submits.
     email.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendBtn.click(); } });
