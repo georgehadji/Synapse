@@ -373,11 +373,6 @@ function accountSay(key) {
     line.textContent = tr(key);
 }
 
-// What "Use the settings saved on this browser" copies: the provider and tier choices, and each provider's key and models.
-function savedSettingKeys() {
-    return [CONFIG.STORAGE.provider, CONFIG.STORAGE.tier, ...Object.values(CONFIG.PROVIDERS).flatMap(p => Object.values(p.storage))];
-}
-
 // Shows the block that fits the account state: nothing while accounts are off, the sign-in form, or the signed-in
 // address. Also the dot on the Settings button. Called by app.js when the state is known, and after a key is saved.
 function renderAccount(account = Auth.state) {
@@ -464,6 +459,39 @@ function initAccountSection() {
             return;
         }
         location.reload(); // the fields, the tier and the modes all show the copied settings
+    });
+    accountEl('account-sign-out-all').addEventListener('click', () => {
+        if (confirmLeave()) attempt(accountEl('account-sign-out-all'), null, () => Auth.signOutEverywhere());
+    });
+    // The file is built here from the registry in userdata.js: nothing is sent anywhere, and it holds no API key.
+    accountEl('account-download').addEventListener('click', async () => {
+        accountSay(null);
+        try {
+            const data = await exportUserData(Auth.state.user.id);
+            const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+            const link = Object.assign(document.createElement('a'), { href: url, download: 'synnous-my-data.json' });
+            document.body.append(link);
+            link.click();
+            link.remove();
+            setTimeout(() => URL.revokeObjectURL(url));
+        } catch (err) { accountSay('account_download_failed'); }
+    });
+    // Delete account: the person types their email first. On success the sign-out arrives and the page starts over.
+    const deleteStep = accountEl('account-delete-step'), deleteEmail = accountEl('account-delete-email');
+    const deleteConfirm = accountEl('account-delete-confirm');
+    const closeDelete = () => { deleteEmail.value = ''; deleteConfirm.disabled = true; deleteStep.hidden = true; };
+    accountEl('account-delete').addEventListener('click', () => { accountSay(null); deleteStep.hidden = false; deleteEmail.focus(); });
+    accountEl('account-delete-cancel').addEventListener('click', closeDelete);
+    deleteEmail.addEventListener('input', () => {
+        const mine = Auth.state.user ? Auth.state.user.email.toLowerCase() : '';
+        deleteConfirm.disabled = !mine || deleteEmail.value.trim().toLowerCase() !== mine;
+    });
+    deleteConfirm.addEventListener('click', async () => {
+        if (!confirmLeave()) return;
+        deleteConfirm.disabled = true;
+        accountSay('account_deleting');
+        try { await eraseUserData(Auth.state.user.id); }
+        catch (err) { accountSay('account_delete_failed'); deleteConfirm.disabled = false; }
     });
     // Enter sends the code and signs in; there is no form, so nothing submits.
     email.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendBtn.click(); } });

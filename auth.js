@@ -68,6 +68,9 @@ function createAuth(adapter, { timeoutMs = 5000, setTimer = setTimeout, clearTim
         verifyCode: call('verifyCode'),
         signInWithGoogle: call('signInWithGoogle'),
         signOut: call('signOut'),
+        signOutEverywhere: call('signOutEverywhere'),
+        accountInfo: call('accountInfo'),
+        deleteAccount: call('deleteAccount'),
     };
 }
 
@@ -133,10 +136,11 @@ function createSupabaseAdapter(deps) {
         }
         return connecting;
     }
+    async function sdkClient() {
+        try { return await connect(); } catch (err) { throw Object.assign(new Error('sdk'), { key: 'auth_err_network' }); }
+    }
     async function run(action) {
-        let client;
-        try { client = await connect(); } catch (err) { throw Object.assign(new Error('sdk'), { key: 'auth_err_network' }); }
-        const { error } = await action(client.auth);
+        const { error } = await action(await sdkClient());
         if (error) throw Object.assign(new Error(error.message), { key: authErrorKey(error) });
     }
     return {
@@ -149,12 +153,26 @@ function createSupabaseAdapter(deps) {
             connect().catch(() => emit({ type: 'TIMEOUT' }));
         },
         // A 6-digit code by email: it proves the address, so there are no passwords.
-        requestCode: email => run(auth => auth.signInWithOtp({ email, options: { shouldCreateUser: true } })),
-        verifyCode: (email, token) => run(auth => auth.verifyOtp({ email, token, type: 'email' })),
+        requestCode: email => run(c => c.auth.signInWithOtp({ email, options: { shouldCreateUser: true } })),
+        verifyCode: (email, token) => run(c => c.auth.verifyOtp({ email, token, type: 'email' })),
         // A full-page redirect (a popup could not report back under Cross-Origin-Opener-Policy: same-origin).
-        signInWithGoogle: () => run(auth => auth.signInWithOAuth({ provider: 'google', options: { redirectTo: deps.redirectTo() } })),
+        signInWithGoogle: () => run(c => c.auth.signInWithOAuth({ provider: 'google', options: { redirectTo: deps.redirectTo() } })),
         // This device only: the other devices stay signed in.
-        signOut: () => run(auth => auth.signOut({ scope: 'local' })),
+        signOut: () => run(c => c.auth.signOut({ scope: 'local' })),
+        // Every device: their refresh tokens are revoked, and each one signs out when its current token runs out.
+        signOutEverywhere: () => run(c => c.auth.signOut({ scope: 'global' })),
+        // The signed-in person's email and dates, read from the stored session (no network call).
+        async accountInfo() {
+            const { data } = await (await sdkClient()).auth.getSession();
+            const user = data && data.session && data.session.user;
+            return user ? { email: user.email || '', createdAt: user.created_at || null, lastSignInAt: user.last_sign_in_at || null } : null;
+        },
+        // delete_account() (supabase/migrations/001_accounts.sql) removes the identity; then this device signs out
+        // locally, because a normal sign-out would call the server with a user that no longer exists.
+        async deleteAccount() {
+            await run(c => c.rpc('delete_account'));
+            await run(c => c.auth.signOut({ scope: 'local' }));
+        },
     };
 }
 

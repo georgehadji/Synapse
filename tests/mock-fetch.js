@@ -76,11 +76,12 @@
 // send('SIGNED_OUT', null). Until the first send, the page is `loading` (Run and Settings wait; 5 s, then anonymous).
 // The Account section works against it: requestCode(email) does nothing but resolve (or rejects for an address
 // starting with "bad"), verifyCode(email, code) signs in as the address's name for the code 123456 and rejects any
-// other, signInWithGoogle() signs in as "google", signOut() signs out.
+// other, signInWithGoogle() signs in as "google", signOut() and signOutEverywhere() sign out, accountInfo() gives the
+// signed-in person's email and dates, and deleteAccount() signs out (it rejects while MockAuth.failDelete is true).
 window.MockAuth ??= {
     enabled: true,
     start(emit) { this.emit = emit; },
-    send(type, id) { this.emit({ type, session: id ? { user: { id, email: id + '@example.com' } } : null }); },
+    send(type, id) { this.userId = id; this.emit({ type, session: id ? { user: { id, email: id + '@example.com' } } : null }); },
     async requestCode(email) { if (email.startsWith('bad')) throw Object.assign(new Error('rate'), { key: 'auth_err_rate' }); },
     async verifyCode(email, code) {
         if (code !== '123456') throw Object.assign(new Error('code'), { key: 'auth_err_code' });
@@ -88,6 +89,12 @@ window.MockAuth ??= {
     },
     async signInWithGoogle() { this.send('SIGNED_IN', 'google'); },
     async signOut() { this.send('SIGNED_OUT', null); },
+    async signOutEverywhere() { this.send('SIGNED_OUT', null); },
+    async accountInfo() { return { email: this.userId + '@example.com', createdAt: '2026-01-01T00:00:00Z', lastSignInAt: '2026-01-02T00:00:00Z' }; },
+    async deleteAccount() {
+        if (this.failDelete) throw Object.assign(new Error('delete'), { key: 'auth_err_server' });
+        this.send('SIGNED_OUT', null);
+    },
 };
 (() => {
     if (window.__mockInstalled) return;

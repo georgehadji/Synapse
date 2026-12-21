@@ -2155,8 +2155,10 @@ function fakeSdk(errors = {}) {
         verifyOtp: async args => { log.calls.push(['verifyOtp', args]); return reply('verifyOtp'); },
         signInWithOAuth: async args => { log.calls.push(['signInWithOAuth', args]); return reply('signInWithOAuth'); },
         signOut: async args => { log.calls.push(['signOut', args]); return reply('signOut'); },
+        getSession: async () => ({ data: { session: log.session || null } }),
     };
-    return { log, sdk: { createClient: (url, key, options) => { log.created = { url, key, options }; return { auth }; } } };
+    const rpc = async name => { log.calls.push(['rpc', name]); return reply('rpc'); };
+    return { log, sdk: { createClient: (url, key, options) => { log.created = { url, key, options }; return { auth, rpc }; } } };
 }
 function adapterDeps(over = {}) {
     const calls = { loadSdk: 0, cleaned: 0, stored: [] };
@@ -2244,6 +2246,100 @@ test('Account section (static): its ids exist, its strings exist in EN and GR, a
     assert.equal('sha256-' + require('node:crypto').createHash('sha256').update(sdk).digest('base64'), CONFIG.AUTH.sdkIntegrity, 'vendor/supabase.js is the pinned file');
     const csp = JSON.parse(read('vercel.json')).headers[0].headers.find(h => h.key === 'Content-Security-Policy').value;
     assert.ok(csp.split(';').find(d => d.trim().startsWith('connect-src')).split(/\s+/).includes(new URL(CONFIG.AUTH.url).origin), 'connect-src holds the Supabase address');
+});
+
+// ---------- change 94, phase C: account control (userdata.js) ----------
+function loadUserData({ seed, account = {} } = {}) {
+    const vm = require('node:vm'), localStorage = fakeStorage(seed);
+    const ctx = vm.createContext({ localStorage, CONFIG, Auth: account });
+    for (const f of ['store.js', 'userdata.js']) vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), ctx);
+    return { localStorage, data: localStorage.data, ...vm.runInContext('({ UserStore, savedSettingKeys, apiKeySlots, USER_DATA_STORES, exportUserData, eraseUserData })', ctx) };
+}
+
+test('userdata registry: the names and the order, identity last', () => {
+    const { USER_DATA_STORES } = loadUserData();
+    assert.deepEqual([...USER_DATA_STORES.map(s => s.name)], ['settings', 'account']);
+    assert.ok(USER_DATA_STORES.every(s => typeof s.export === 'function' && typeof s.erase === 'function'));
+});
+
+testAsync('exportUserData: settings and account, never a provider key', async () => {
+    const secrets = {}, seed = {};
+    const probe = loadUserData();
+    probe.apiKeySlots().forEach((slot, i) => { secrets[slot] = 'sk-secret-' + i + '-xxxxxxxxxxxx'; seed[slot + '__u_a'] = secrets[slot]; });
+    seed[CONFIG.STORAGE.provider + '__u_a'] = 'openrouter';
+    seed[CONFIG.PROVIDERS.openai.storage.model + '__u_a'] = 'gpt-6.1-terra';
+    seed[CONFIG.STORAGE.tier] = 'premium'; // someone else's / anonymous key: not this owner's
+    const info = { email: 'a@example.com', createdAt: '2026-01-01T00:00:00Z', lastSignInAt: '2026-01-02T00:00:00Z' };
+    const { UserStore, exportUserData } = loadUserData({ seed, account: { accountInfo: async () => info } });
+    UserStore.setOwner('a');
+    const out = await exportUserData('a');
+    const text = JSON.stringify(out);
+    for (const secret of Object.values(secrets)) assert.ok(!text.includes(secret), 'no provider key in the file');
+    assert.deepEqual(JSON.parse(JSON.stringify(out.settings)), { [CONFIG.STORAGE.provider]: 'openrouter', [CONFIG.PROVIDERS.openai.storage.model]: 'gpt-6.1-terra' });
+    assert.deepEqual(JSON.parse(JSON.stringify(out.account)), info);
+    assert.ok(!Number.isNaN(Date.parse(out.exportedAt)));
+});
+
+testAsync('eraseUserData: stops at the first failing store and names it', async () => {
+    const { eraseUserData } = loadUserData();
+    const log = [];
+    const stores = [
+        { name: 'one', erase: async () => { log.push('one'); } },
+        { name: 'two', erase: async () => { log.push('two'); throw Object.assign(new Error('x'), { key: 'auth_err_server' }); } },
+        { name: 'three', erase: async () => { log.push('three'); } },
+    ];
+    await assert.rejects(eraseUserData('a', stores), e => e.store === 'two' && e.key === 'auth_err_server');
+    assert.deepEqual(log, ['one', 'two'], 'the store after the failure is not touched');
+});
+
+testAsync('eraseUserData (the real registry): settings go first, the account last, and a failed account keeps nothing else half-done', async () => {
+    const seed = { synapse_api_key__u_a: 'ka', synapse_api_key__u_b: 'kb', synapse_api_key: 'anon' };
+    let left;
+    const account = { deleteAccount: async () => { left = Object.keys(t.data).sort(); } };
+    const t = loadUserData({ seed, account });
+    await t.eraseUserData('a');
+    assert.deepEqual(left, ['synapse_api_key', 'synapse_api_key__u_b'], "a's keys were already gone when the identity was deleted; b's and the anonymous keys stay");
+    const failing = loadUserData({ seed, account: { deleteAccount: async () => { throw Object.assign(new Error('rpc'), { key: 'auth_err_generic' }); } } });
+    await assert.rejects(failing.eraseUserData('a'), e => e.store === 'account');
+});
+
+test('createAuth passes the account-control calls to its adapter', async () => {
+    const { createAuth } = loadAuth();
+    const calls = [];
+    const adapter = { ...fakeAdapter(), signOutEverywhere: async () => calls.push('all'), accountInfo: async () => 'info', deleteAccount: async () => calls.push('delete') };
+    const auth = createAuth(adapter);
+    await auth.signOutEverywhere();
+    await auth.deleteAccount();
+    assert.equal(await auth.accountInfo(), 'info');
+    assert.deepEqual(calls, ['all', 'delete']);
+});
+
+testAsync('createSupabaseAdapter: sign out everywhere, account info, delete account', async () => {
+    const { createSupabaseAdapter } = loadAuth();
+    const emit = () => {};
+    let t = adapterDeps(); t.fake.log.session = { user: { id: 'a', email: 'a@b.c', created_at: '2026-01-01', last_sign_in_at: '2026-01-02' } };
+    let adapter = createSupabaseAdapter(t.deps); adapter.start(emit);
+    await adapter.signOutEverywhere();
+    assert.deepEqual(JSON.parse(JSON.stringify(await adapter.accountInfo())), { email: 'a@b.c', createdAt: '2026-01-01', lastSignInAt: '2026-01-02' });
+    await adapter.deleteAccount();
+    assert.deepEqual(JSON.parse(JSON.stringify(t.fake.log.calls)), [['signOut', { scope: 'global' }], ['rpc', 'delete_account'], ['signOut', { scope: 'local' }]]);
+    t = adapterDeps(); adapter = createSupabaseAdapter(t.deps); adapter.start(emit);
+    assert.equal(await adapter.accountInfo(), null, 'no session, no info');
+    t = adapterDeps({ errors: { rpc: { code: 'PGRST202', message: 'no function' } } }); adapter = createSupabaseAdapter(t.deps); adapter.start(emit);
+    await assert.rejects(adapter.deleteAccount());
+    assert.ok(!t.fake.log.calls.some(c => c[0] === 'signOut'), 'this device stays signed in when the identity was not deleted');
+});
+
+test('account control (static): userdata.js loads between auth.js and modals.js; the migration is locked down; supabase/ is not deployed', () => {
+    const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
+    const html = fs.readFileSync(path.join(root, 'index.html'), 'utf8');
+    const order = ['auth.js', 'userdata.js', 'modals.js'].map(f => html.indexOf('<script src="' + f + '"></script>'));
+    assert.ok(order.every(i => i >= 0) && order[0] < order[1] && order[1] < order[2]);
+    assert.ok(!/localStorage/.test(fs.readFileSync(path.join(root, 'userdata.js'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/\/\/.*$/gm, '')), 'userdata.js reaches storage only through UserStore');
+    const sql = fs.readFileSync(path.join(root, 'supabase', 'migrations', '001_accounts.sql'), 'utf8').replace(/--.*$/gm, '');
+    for (const part of [/security definer/, /set search_path = ''/, /auth\.uid\(\)/, /revoke all on function public\.delete_account\(\) from public, anon;/, /grant execute on function public\.delete_account\(\) to authenticated;/]) assert.ok(part.test(sql), String(part));
+    assert.ok(!/service_role/.test(sql));
+    assert.ok(/^supabase\/$/m.test(fs.readFileSync(path.join(root, '.vercelignore'), 'utf8')), 'supabase/ is not deployed');
 });
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }

@@ -1,0 +1,55 @@
+/* ============================================
+   SYNNOUS user data: every place that holds one person's data (changes/94_accounts, phase C).
+   A classic script: it shares the global scope with the other scripts (see index.html for the order).
+   One ordered list names those places. Download my data and Delete account both walk it, so a store added
+   later cannot be exported but forgotten at erase. The identity (the account itself) is last: if an earlier
+   store fails to erase, the account is still there to try again.
+   ============================================ */
+
+// The settings a person saves: the provider and tier choices, and each provider's key, models and address.
+function savedSettingKeys() {
+    return [CONFIG.STORAGE.provider, CONFIG.STORAGE.tier, ...Object.values(CONFIG.PROVIDERS).flatMap(p => Object.values(p.storage))];
+}
+
+// The localStorage slots that hold a provider key. A key never leaves the device, so it is never exported.
+function apiKeySlots() {
+    return Object.values(CONFIG.PROVIDERS).map(p => p.storage.key);
+}
+
+// { name, export(owner), erase(owner) }, in the order they are erased. Both may be async.
+const USER_DATA_STORES = [
+    {
+        name: 'settings',
+        export: () => {
+            const keys = apiKeySlots();
+            const out = {};
+            for (const key of savedSettingKeys()) {
+                const value = UserStore.get(key);
+                if (value !== null && !keys.includes(key)) out[key] = value;
+            }
+            return out;
+        },
+        erase: owner => UserStore.wipe(owner),
+    },
+    {
+        name: 'account',
+        export: () => Auth.accountInfo(),
+        erase: () => Auth.deleteAccount(),
+    },
+];
+
+// Everything held about `owner`, as one object a person can save: when it was made, then each store by name.
+async function exportUserData(owner, stores = USER_DATA_STORES) {
+    const out = { exportedAt: new Date().toISOString() };
+    for (const store of stores) out[store.name] = await store.export(owner);
+    return out;
+}
+
+// Erases every store in order and stops at the first failure. The error names the store (`.store`) and keeps the
+// reason's tr() key (`.key`), so the page can say what failed and the person can try again.
+async function eraseUserData(owner, stores = USER_DATA_STORES) {
+    for (const store of stores) {
+        try { await store.erase(owner); }
+        catch (err) { throw Object.assign(new Error('erase failed: ' + store.name), { store: store.name, key: err && err.key }); }
+    }
+}

@@ -336,10 +336,29 @@
                             <button type="button" id="account-sign-out" class="btn-settings btn-settings-secondary" data-i18n="account_sign_out"></button>
                         </div>
                         <p class="settings-note" data-i18n="account_sign_out_note"></p>
+                        <div class="settings-actions">
+                            <button type="button" id="account-sign-out-all" class="btn-settings btn-settings-secondary" data-i18n="account_sign_out_all"></button>
+                        </div>
+                        <p class="settings-note" data-i18n="account_sign_out_all_note"></p>
                         <div id="account-import" hidden>
                             <p class="settings-note" data-i18n="account_import_note"></p>
                             <div class="settings-actions">
                                 <button type="button" id="account-import-btn" class="btn-settings btn-settings-secondary" data-i18n="account_import"></button>
+                            </div>
+                        </div>
+                        <div class="settings-actions">
+                            <button type="button" id="account-download" class="btn-settings btn-settings-secondary" data-i18n="account_download"></button>
+                            <button type="button" id="account-delete" class="btn-settings btn-settings-secondary" data-i18n="account_delete"></button>
+                        </div>
+                        <p class="settings-note" data-i18n="account_data_note"></p>
+                        <div id="account-delete-step" hidden>
+                            <label for="account-delete-email" class="settings-label" data-i18n="account_delete_label"></label>
+                            <div class="settings-input-row">
+                                <input type="email" id="account-delete-email" class="settings-input" autocomplete="off" spellcheck="false">
+                                <div class="settings-actions">
+                                    <button type="button" id="account-delete-confirm" class="btn-settings" data-i18n="account_delete_confirm" disabled></button>
+                                    <button type="button" id="account-delete-cancel" class="btn-settings btn-settings-secondary" data-i18n="account_delete_cancel"></button>
+                                </div>
                             </div>
                         </div>
                     </div>
@@ -409,6 +428,7 @@
     <script src="engine.js"></script>
     <script src="store.js"></script>
     <script src="auth.js"></script>
+    <script src="userdata.js"></script>
     <script src="i18n.js"></script>
     <script src="api.js"></script>
     <script src="pdf.js"></script>
