@@ -1829,19 +1829,17 @@ function mdEmphasis(raw) {
         .replace(/(^|[^\w])_(?=[^\s_])(.+?)(?<=[^\s_])_(?!\w)/g, '$1<em>$2</em>');
 }
 
+// Code and links are set aside as \0n\0 while emphasis is read, so "**`x`**" and "**[x](url)**" come out bold.
 function mdInline(raw) {
-    let out = '';
-    raw.split(/(`[^`\n]+`)/).forEach((part, i) => {
-        if (i % 2) { out += `<code>${mdEscape(part.slice(1, -1))}</code>`; return; }
-        let last = 0;
-        for (const m of part.matchAll(/\[([^\]\n]+)\]\((\S+?)\)/g)) {
-            if (!isHttpsUrl(m[2])) continue; // not a link: stays as text
-            out += mdEmphasis(part.slice(last, m.index)) + `<a href="${mdEscape(m[2])}" target="_blank" rel="noopener noreferrer">${mdEmphasis(m[1])}</a>`;
-            last = m.index + m[0].length;
-        }
-        out += mdEmphasis(part.slice(last));
-    });
-    return out;
+    const kept = [];
+    const keep = (html) => `\0${kept.push(html) - 1}\0`;
+    const restore = (s) => s.replace(/\0(\d+)\0/g, (_, n) => restore(kept[n]));
+    const text = raw.replace(/\0/g, '')
+        .replace(/`([^`\n]+)`/g, (_, code) => keep(`<code>${mdEscape(code)}</code>`))
+        // A URL may hold one level of brackets ("/wiki/Foo_(bar)"); not https: stays as text
+        .replace(/\[([^\]\n]+)\]\(((?:[^\s()\0]|\([^\s()\0]*\))+)\)/g, (all, label, url) => (isHttpsUrl(url)
+            ? keep(`<a href="${mdEscape(url)}" target="_blank" rel="noopener noreferrer">${mdEmphasis(label)}</a>`) : all));
+    return restore(mdEmphasis(text));
 }
 
 const MD_ITEM = /^(\s*)([-*+]|\d+[.)])\s+(.*)$/;
@@ -1878,7 +1876,8 @@ function markdownToHtml(text) {
             const after = MD_ITEM.exec(lines[k] ?? '');
             if (after && after[1].length === indent && k > i) i = k;
         }
-        return `<${tag}>${items.join('')}</${tag}>`;
+        const start = tag === 'ol' ? parseInt(first[2], 10) : 1; // a list cut in two by a paragraph goes on counting
+        return `<${tag}${start === 1 ? '' : ` start="${start}"`}>${items.join('')}</${tag}>`;
     }
 
     while (i < lines.length) {

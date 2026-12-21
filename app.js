@@ -685,7 +685,7 @@ function i18nEl(tag, className, key) {
 }
 
 // The Premium button (changes/44_premium-tier): shown on OpenRouter only, pressed on Premium, with
-// its note. The thinker cards show the tier's models when renderThinkers() next draws them.
+// its note.
 function applyTier() {
     const premium = getTier() === 'premium';
     const button = document.getElementById('premium-toggle');

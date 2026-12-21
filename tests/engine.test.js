@@ -1350,6 +1350,7 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
         assert.match(app, /clearDelphiPhase\(\)/);
         const debate = readFile('debate.js');
         assert.match(debate, /'delphi-back'/);
+        assert.doesNotMatch(debate, /if \(state\.run\.status === 'debating' && !confirm/, 'Back also asks while the result is written (change 95)');
         assert.match(debate, /#delphi-new-inquiry/);
         const keys = [...readFile('delphi.js').matchAll(/tr\('([a-z_]+)'/g)].map(m => m[1])
             .concat(['mode_delphi', 'questionLabel_delphi', 'placeholder_delphi', 'delphi_title', 'delphi_rounds_title', 'confirm_leave_delphi',
@@ -1828,6 +1829,43 @@ test('markdownToHtml: formats common markdown and escapes everything else (chang
     assert.equal(md(null), '');
     assert.equal(md('a\nb'), '<p>a<br>b</p>');
     assert.ok(md('- a\n  - nested\n- b').includes('<li>a<ul><li>nested</li></ul></li><li>b</li>'));
+});
+
+test('markdownToHtml: a numbered list cut in two goes on counting (change 95)', () => {
+    const { markdownToHtml: md } = require('../engine.js');
+    assert.equal(md('1. a\n\ntext\n\n2. b'), '<ol><li>a</li></ol><p>text</p><ol start="2"><li>b</li></ol>');
+    assert.equal(md('1. a\n2. b'), '<ol><li>a</li><li>b</li></ol>');
+});
+
+test('markdownToHtml: bold around code and links, brackets in a URL, and still nothing unescaped (change 95)', () => {
+    const { markdownToHtml: md } = require('../engine.js');
+    const link = (url, label) => `<a href="${url}" target="_blank" rel="noopener noreferrer">${label}</a>`;
+    assert.equal(md('**`x`**'), '<p><strong><code>x</code></strong></p>');
+    assert.equal(md('**[D](https://a.example/x)**'), `<p><strong>${link('https://a.example/x', 'D')}</strong></p>`);
+    assert.equal(md('[`c`](https://a.example/x)'), `<p>${link('https://a.example/x', '<code>c</code>')}</p>`);
+    assert.equal(md('`a*b` and `c*d`'), '<p><code>a*b</code> and <code>c*d</code></p>', 'marks inside code stay');
+    assert.equal(md('[F](https://a.example/F_(b)) end'), `<p>${link('https://a.example/F_(b)', 'F')} end</p>`);
+    assert.equal(md('**`<b>`** [<i>](https://a.example/"x)'), `<p><strong><code>&lt;b&gt;</code></strong> ${link('https://a.example/&quot;x', '&lt;i&gt;')}</p>`);
+    assert.equal(md('\u00000\u0000 `a`'), '<p>0 <code>a</code></p>', 'text cannot forge a placeholder');
+});
+
+// A classic script that calls a function deleted elsewhere fails only when that line runs (change 95: renderThinkers).
+test('every function the page scripts call as a statement exists', () => {
+    const fs = require('node:fs');
+    const root = require('node:path').join(__dirname, '..');
+    const files = [...fs.readFileSync(root + '/index.html', 'utf8').matchAll(/<script src="([\w-]+\.js)"/g)].map(m => m[1]);
+    assert.ok(files.includes('modals.js') && files.includes('app.js'));
+    const src = Object.fromEntries(files.map(f => [f, fs.readFileSync(root + '/' + f, 'utf8')]));
+    const all = Object.values(src).join('\n');
+    const known = new Set(['if', 'for', 'while', 'return', 'super', 'matchMedia', 'requestAnimationFrame']); // keywords, browser functions
+    const missing = [];
+    for (const f of files) {
+        for (const [, name] of src[f].matchAll(/^[ \t]+(?:await )?([A-Za-z_]\w*)\([^\n]*\);/gm)) {
+            if (known.has(name) || name in globalThis) continue;
+            if (!new RegExp(`(?:function\\*? |const |let )${name}\\b|[({,] *${name} *[,)}]|\\b${name} *=>|\\b${name}\\(.*\\) \\{`).test(all)) missing.push(f + ': ' + name);
+        }
+    }
+    assert.deepEqual(missing, []);
 });
 
 test('config: the council and Pythia\'s judge per tier (changes 82, 84): three labs, ids in the OpenRouter list', () => {

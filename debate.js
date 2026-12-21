@@ -334,7 +334,8 @@ function initDebatePhase() {
     // Critique and Refine have no council (changes/44_premium-tier, 47_self-refine): their back button
     // returns to the question.
     for (const id of ['critique-back', 'refine-back', 'delphi-back']) document.getElementById(id).addEventListener('click', () => {
-        if (state.run.status === 'debating' && !confirm(tr(leaveRunText()))) return;
+        const running = state.run.status === 'debating' || state.run.status === 'judging'; // Pythia writes its result as 'judging'
+        if (running && !confirm(tr(leaveRunText()))) return;
         cancelRun();
         showPhase('question');
     });

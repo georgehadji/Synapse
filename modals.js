@@ -158,8 +158,7 @@ function initSettingsModal() {
             return false;
         }
         loadProviderFields();
-        renderThinkers(); // the cards show each thinker's model on OpenRouter only
-        applyTier(); // and Premium is offered there only
+        applyTier(); // Premium is offered on OpenRouter only
         return true;
     }
 
