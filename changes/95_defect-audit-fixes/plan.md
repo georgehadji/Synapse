@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done       # planned | approved | done
+commits: [eca9d76]
 ---
 
 # Fix four defects found by the defect audit
