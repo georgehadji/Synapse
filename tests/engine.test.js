@@ -940,15 +940,15 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         for (const key of keys) assert.ok(ctx.T.EN[key] && ctx.T.GR[key], 'no EN/GR text for ' + key);
     });
 
-    test('index.html: About and Settings are named dialogs; the privacy note describes the key field', () => {
+    test('index.html: About and Settings are named dialogs; the key note describes the key field', () => {
         const html = read('index.html');
         for (const id of ['aboutModal', 'settingsModal']) {
             const tag = new RegExp(`<dialog id="${id}"[^>]*aria-labelledby="([^"]+)"`).exec(html);
             assert.ok(tag, id + ' is a <dialog> with aria-labelledby');
             assert.ok(html.includes(`id="${tag[1]}"`), id + ' names an element that exists');
         }
-        assert.match(html, /id="api-key-input"[^>]*aria-describedby="privacy-tooltip"/);
-        assert.match(html, /aria-controls="privacy-tooltip"/);
+        assert.match(html, /id="api-key-input"[^>]*aria-describedby="key-note"/);
+        assert.match(html, /id="key-note"/);
         assert.match(html, /<body>\s*<a class="skip-link" href="#main"/, 'skip link is the first Tab stop');
         assert.match(html, /<main id="main"/);
     });
@@ -2290,6 +2290,9 @@ test('Account section (static): its ids exist, its strings exist in EN and GR, a
     const read = f => fs.readFileSync(path.join(root, f), 'utf8');
     const html = read('index.html'), modals = read('modals.js'), app = read('app.js');
     for (const id of new Set([...modals.matchAll(/accountEl\('([a-z-]+)'\)/g)].map(m => m[1]))) assert.ok(html.includes('id="' + id + '"'), id + ' is in index.html');
+    const manage = html.slice(html.indexOf('<details id="account-manage">'), html.indexOf('</details>', html.indexOf('<details id="account-manage">')));
+    assert.ok(manage.includes('id="account-delete"') && manage.includes('id="account-delete-step"'), 'Delete account is inside Manage account');
+    assert.match(modals, /clearApiKeyBtn\.hidden = !storedKey/, 'no Clear without a key');
     assert.ok(html.includes('id="signed-in-mark"') && /renderAccount\(account\)/.test(app) && /initAccountSection\(\);/.test(app));
     const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
     const keys = new Set([...(modals + html).matchAll(/['"](account_[a-z_]+|auth_err_[a-z]+)['"]/g)].map(m => m[1]));

@@ -62,7 +62,7 @@
                         <svg class="link-icon icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
                         <svg class="link-icon icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
                     </button>
-                    <button id="api-key-btn" class="header-link">
+                    <button id="api-key-btn" class="header-link settings-link">
                         <svg class="link-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
                         <span class="link-text" data-i18n="settings_title"></span>
                         <span id="signed-in-mark" class="signed-in-mark" role="img" data-i18n-aria="account_signed_in_mark" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
@@ -311,15 +311,17 @@
     <!-- Settings Modal -->
     <dialog id="settingsModal" class="settings-modal" aria-labelledby="settings-title">
         <div class="settings-modal-content">
-            <button type="button" id="settings-close" class="settings-close-btn" data-i18n-aria="close_label">×</button>
-            <h2 id="settings-title" class="settings-modal-title" data-i18n="settings_title"></h2>
+            <div class="settings-head">
+                <h2 id="settings-title" class="settings-modal-title" data-i18n="settings_title"></h2>
+                <button type="button" id="settings-close" class="settings-close-btn" data-i18n-aria="close_label">×</button>
+            </div>
             <div class="settings-content">
                 <!-- Accounts (changes/94_accounts): hidden while accounts are off; modals.js renderAccount() shows one block -->
                 <section id="account-section" class="account-section" aria-labelledby="account-title" hidden>
                     <h3 id="account-title" class="settings-label" data-i18n="account_title"></h3>
-                    <div id="account-signed-out" hidden>
+                    <div id="account-signed-out" class="settings-group" hidden>
                         <p class="settings-note" data-i18n="account_intro"></p>
-                        <div id="account-step-email">
+                        <div id="account-step-email" class="settings-group">
                             <label for="account-email" class="settings-label" data-i18n="account_email_label"></label>
                             <div class="settings-input-row">
                                 <input type="email" id="account-email" class="settings-input" autocomplete="email" inputmode="email" spellcheck="false">
@@ -328,7 +330,7 @@
                                 </div>
                             </div>
                         </div>
-                        <div id="account-step-code" hidden>
+                        <div id="account-step-code" class="settings-group" hidden>
                             <label for="account-code" class="settings-label" data-i18n="account_code_label"></label>
                             <div class="settings-input-row">
                                 <input type="text" id="account-code" class="settings-input" inputmode="numeric" autocomplete="one-time-code" maxlength="10" spellcheck="false">
@@ -342,37 +344,45 @@
                             <button type="button" id="account-google" class="btn-settings btn-settings-secondary" data-i18n="account_google"></button>
                         </div>
                     </div>
-                    <div id="account-signed-in" hidden>
-                        <p class="settings-note"><span data-i18n="account_signed_in_as"></span> <strong id="account-address"></strong></p>
-                        <div class="settings-actions">
+                    <div id="account-signed-in" class="settings-group" hidden>
+                        <div class="account-row">
+                            <strong id="account-address"></strong>
                             <button type="button" id="account-sign-out" class="btn-settings btn-settings-secondary" data-i18n="account_sign_out"></button>
                         </div>
                         <p class="settings-note" data-i18n="account_sign_out_note"></p>
-                        <div class="settings-actions">
-                            <button type="button" id="account-sign-out-all" class="btn-settings btn-settings-secondary" data-i18n="account_sign_out_all"></button>
-                        </div>
-                        <p class="settings-note" data-i18n="account_sign_out_all_note"></p>
-                        <div id="account-import" hidden>
-                            <p class="settings-note" data-i18n="account_import_note"></p>
+                        <div id="account-import" class="settings-group" hidden>
                             <div class="settings-actions">
                                 <button type="button" id="account-import-btn" class="btn-settings btn-settings-secondary" data-i18n="account_import"></button>
                             </div>
+                            <p class="settings-note" data-i18n="account_import_note"></p>
                         </div>
-                        <div class="settings-actions">
-                            <button type="button" id="account-download" class="btn-settings btn-settings-secondary" data-i18n="account_download"></button>
-                            <button type="button" id="account-delete" class="btn-settings btn-settings-secondary" data-i18n="account_delete"></button>
-                        </div>
-                        <p class="settings-note" data-i18n="account_data_note"></p>
-                        <div id="account-delete-step" hidden>
-                            <label for="account-delete-email" class="settings-label" data-i18n="account_delete_label"></label>
-                            <div class="settings-input-row">
-                                <input type="email" id="account-delete-email" class="settings-input" autocomplete="off" spellcheck="false">
+                        <!-- Rare and permanent actions, closed each time Settings opens (modals.js); Delete is last -->
+                        <details id="account-manage">
+                            <summary class="settings-label" data-i18n="account_manage"></summary>
+                            <div class="settings-group">
                                 <div class="settings-actions">
-                                    <button type="button" id="account-delete-confirm" class="btn-settings" data-i18n="account_delete_confirm" disabled></button>
-                                    <button type="button" id="account-delete-cancel" class="btn-settings btn-settings-secondary" data-i18n="account_delete_cancel"></button>
+                                    <button type="button" id="account-sign-out-all" class="btn-settings btn-settings-secondary" data-i18n="account_sign_out_all"></button>
+                                </div>
+                                <p class="settings-note" data-i18n="account_sign_out_all_note"></p>
+                                <div class="settings-actions">
+                                    <button type="button" id="account-download" class="btn-settings btn-settings-secondary" data-i18n="account_download"></button>
+                                </div>
+                                <p class="settings-note" data-i18n="account_data_note"></p>
+                                <div class="settings-actions">
+                                    <button type="button" id="account-delete" class="btn-settings btn-settings-secondary btn-settings-danger" data-i18n="account_delete"></button>
+                                </div>
+                                <div id="account-delete-step" class="settings-group" hidden>
+                                    <label for="account-delete-email" class="settings-label" data-i18n="account_delete_label"></label>
+                                    <div class="settings-input-row">
+                                        <input type="email" id="account-delete-email" class="settings-input" autocomplete="off" spellcheck="false">
+                                        <div class="settings-actions">
+                                            <button type="button" id="account-delete-confirm" class="btn-settings btn-settings-secondary btn-settings-danger" data-i18n="account_delete_confirm" disabled></button>
+                                            <button type="button" id="account-delete-cancel" class="btn-settings btn-settings-secondary" data-i18n="account_delete_cancel"></button>
+                                        </div>
+                                    </div>
                                 </div>
                             </div>
-                        </div>
+                        </details>
                     </div>
                     <p class="settings-note settings-error" id="account-message" role="status" aria-live="polite"></p><!-- text set by modals.js; empty = nothing to say -->
                 </section>
@@ -385,7 +395,7 @@
                     </select>
                 </div>
                 <!-- Only for a server on this computer (CONFIG.PROVIDERS[id].storage.address); modals.js shows it -->
-                <div id="address-field" hidden>
+                <div id="address-field" class="settings-group" hidden>
                     <label for="address-input" class="settings-label" data-i18n="provider_address_label"></label>
                     <div class="settings-input-row">
                         <input type="url" id="address-input" class="settings-input" list="address-options" autocomplete="off" spellcheck="false" aria-describedby="address-error">
@@ -395,9 +405,7 @@
                 </div>
                 <div class="settings-label settings-label-row">
                     <label for="api-key-input" data-i18n="apiKeyLabel"></label>
-                    <!-- Discloses the privacy note: click, Enter or hover opens it; Escape or leaving closes it (modals.js) -->
-                    <button type="button" class="info-icon" id="privacy-info-icon" aria-expanded="false" aria-controls="privacy-tooltip" data-i18n-aria="privacy_label">ⓘ</button>
-                    <p class="privacy-tooltip" id="privacy-tooltip" data-i18n="privacyTooltip"></p>
+                    <span id="api-key-status" class="status-value" role="status"></span>
                 </div>
                 <div class="settings-input-row">
                     <input 
@@ -406,17 +414,14 @@
                         class="settings-input" 
                         placeholder="sk-..."
                         autocomplete="off"
-                        aria-describedby="privacy-tooltip"
+                        aria-describedby="key-note"
                     >
                     <div class="settings-actions">
                         <button id="save-api-key" class="btn-settings" data-i18n="save_key"></button>
                         <button id="clear-api-key" class="btn-settings btn-settings-secondary" data-i18n="clear_key"></button>
                     </div>
                 </div>
-                <div class="settings-status">
-                    <span class="status-label" data-i18n="key_status"></span>
-                    <span id="api-key-status" class="status-value"></span>
-                </div>
+                <p class="settings-note" id="key-note"><span data-i18n="settingsNote"></span> <a href="privacy.html" target="_blank" class="about-signature-link" data-i18n="about_privacy_link"></a></p>
                 <label for="model-input" class="settings-label" data-i18n="model_label"></label>
                 <div class="settings-input-row">
                     <input type="text" id="model-input" class="settings-input" list="model-options" autocomplete="off" spellcheck="false">
@@ -425,13 +430,14 @@
                 <p class="settings-note" data-i18n="model_note"></p>
                 <details class="settings-advanced">
                     <summary class="settings-label" data-i18n="settings_advanced"></summary>
-                    <label for="critic-model-input" class="settings-label" data-i18n="critic_model_label"></label>
-                    <div class="settings-input-row">
-                        <input type="text" id="critic-model-input" class="settings-input" list="model-options" autocomplete="off" spellcheck="false" aria-describedby="critic-model-note">
+                    <div class="settings-group">
+                        <label for="critic-model-input" class="settings-label" data-i18n="critic_model_label"></label>
+                        <div class="settings-input-row">
+                            <input type="text" id="critic-model-input" class="settings-input" list="model-options" autocomplete="off" spellcheck="false" aria-describedby="critic-model-note">
+                        </div>
+                        <p class="settings-note" id="critic-model-note" data-i18n="critic_model_note"></p>
                     </div>
-                    <p class="settings-note" id="critic-model-note" data-i18n="critic_model_note"></p>
                 </details>
-                <p class="settings-note" data-i18n="settingsNote"></p>
             </div>
         </div>
     </dialog>

@@ -44,6 +44,7 @@ function initSettingsModal() {
         renderAccount(); // ... and whether the account offers this browser's settings
         if (!apiKeyStatus) return;
         const storedKey = UserStore.get(storage().key);
+        if (clearApiKeyBtn) clearApiKeyBtn.hidden = !storedKey?.trim(); // nothing to clear
         if (storedKey && storedKey.trim()) {
             apiKeyStatus.textContent = tr('status_linked');
             apiKeyStatus.classList.remove('status-not-linked');
@@ -273,19 +274,6 @@ function initSettingsModal() {
         if (saveAddress() === false) showNotice(addressInvalidText());
     });
 
-    // The privacy note: a disclosure. Click or Enter toggles it, hover shows it; Escape closes it
-    // before it closes the dialog, and so does focus leaving the button.
-    const privacyBtn = document.getElementById('privacy-info-icon');
-    const setPrivacy = (open) => privacyBtn?.setAttribute('aria-expanded', String(open));
-    privacyBtn?.addEventListener('click', () => setPrivacy(privacyBtn.getAttribute('aria-expanded') !== 'true'));
-    privacyBtn?.addEventListener('blur', () => setPrivacy(false));
-    elements.settingsModal?.addEventListener('cancel', (e) => {
-        if (privacyBtn?.getAttribute('aria-expanded') === 'true') {
-            e.preventDefault();
-            setPrivacy(false);
-        }
-    });
-    
     // Save API key
     if (saveApiKeyBtn && apiKeyInput) {
         saveApiKeyBtn.addEventListener('click', () => {
@@ -342,11 +330,7 @@ function initSettingsModal() {
                     apiKeyInput.removeAttribute('data-has-key');
                     updateApiKeyStatus();
                     
-                    // Visual feedback
-                    clearApiKeyBtn.textContent = tr('cleared');
-                    setTimeout(() => {
-                        clearApiKeyBtn.textContent = tr('clear_key');
-                    }, 2000);
+                    apiKeyInput.focus(); // the button is gone now; the status beside the label says "Not linked"
                 } catch (err) {
                     showNotice(tr('notice_clear_failed'));
                 }
@@ -485,6 +469,7 @@ function initAccountSection() {
     const deleteConfirm = accountEl('account-delete-confirm');
     const closeDelete = () => { deleteEmail.value = ''; deleteConfirm.disabled = true; deleteStep.hidden = true; };
     accountEl('account-delete').addEventListener('click', () => { accountSay(null); deleteStep.hidden = false; deleteEmail.focus(); });
+    elements.apiKeyBtn?.addEventListener('click', () => { accountEl('account-manage').open = false; closeDelete(); });
     accountEl('account-delete-cancel').addEventListener('click', closeDelete);
     deleteEmail.addEventListener('input', () => {
         const mine = Auth.state.user ? Auth.state.user.email.toLowerCase() : '';

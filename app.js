@@ -35,6 +35,7 @@ function setLanguage(lang) {
         el.setAttribute('aria-label', text);
         if (el.tagName === 'BUTTON') el.title = text; // not the mode fieldset: its name is not shown (change 67)
     });
+    elements.apiKeyBtn.title = tr('settings_title', lang); // the gear's tooltip; not an aria-label, which would hide "Signed in"
     document.documentElement.lang = lang === 'GR' ? 'el' : 'en';
 
     updateThemeToggle();
