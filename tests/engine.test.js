@@ -1849,6 +1849,16 @@ test('markdownToHtml: bold around code and links, brackets in a URL, and still n
     assert.equal(md('\u00000\u0000 `a`'), '<p>0 <code>a</code></p>', 'text cannot forge a placeholder');
 });
 
+test('privacy page: linked from the footer, both languages with the same sections, one contact (change 96)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const page = read('privacy.html');
+    assert.match(read('index.html'), /<a href="privacy\.html" target="_blank"/);
+    const [en, el] = page.split('<article').slice(1);
+    const shape = s => (s.match(/<(h1|h2|p|li)\b/g) || []).join();
+    assert.ok(shape(en).includes('h2') && shape(en) === shape(el), 'EN and GR say the same things in the same order');
+    assert.deepEqual([...new Set(page.match(/mailto:[^"]+/g))], ['mailto:privacy@polytonik.co']);
+});
+
 // A classic script that calls a function deleted elsewhere fails only when that line runs (change 95: renderThinkers).
 test('every function the page scripts call as a statement exists', () => {
     const fs = require('node:fs');

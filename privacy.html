@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Privacy policy | Synnous</title>
+    <meta name="description" content="What Synnous stores, where it goes and how to delete it.">
+    <link rel="icon" type="image/svg+xml" href="logo.svg">
+    <script src="config.js"></script>
+    <script src="theme.js"></script>
+    <link rel="stylesheet" href="style.css">
+    <style>
+        .policy { max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+        .policy nav { display: flex; justify-content: space-between; gap: 1rem; }
+        .policy nav a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
+        .policy a { color: var(--now); overflow-wrap: anywhere; }
+        .policy h1 { font-size: 1.75rem; line-height: 1.25; margin: 1.5rem 0 0.5rem; }
+        .policy h2 { font-size: 1.125rem; margin: 1.75rem 0 0.5rem; }
+        .policy p, .policy li { margin-bottom: 0.5rem; }
+        .policy ul { padding-left: 1.25rem; }
+        .policy .date { color: var(--muted); }
+        .policy article + article { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
+    </style>
+</head>
+<body>
+<!-- Plain text, no script of its own: it must read the same for a person, a crawler and Google's reviewer.
+     Every statement describes what the code does today; when that changes, both languages change with it. -->
+<main class="policy">
+    <nav><a href="./">Synnous</a> <a href="#el" lang="el">Ελληνικά</a></nav>
+
+    <article id="en">
+        <h1>Privacy policy</h1>
+        <p class="date">Last updated: 21 December 2026</p>
+        <p>Synnous is a web app made by Polytonik (<a href="https://polytonik.co">polytonik.co</a>). You describe a dilemma and AI models weigh it. This page says what happens to your data. For any question, write to <a href="mailto:privacy@polytonik.co">privacy@polytonik.co</a>.</p>
+
+        <h2>Without an account</h2>
+        <p>Your provider key, model choices, language and theme are saved in your browser. We do not receive them. Your questions and the answers are not saved: they are gone when you close or reload the page.</p>
+
+        <h2>Your questions go to the AI provider you chose</h2>
+        <p>Your browser sends your question, any sources you add, and your key straight to the provider you picked, and never through a server of ours. That provider handles them under its own privacy policy:</p>
+        <ul>
+            <li>OpenAI.</li>
+            <li>OpenRouter, which passes the question on to the companies that run the models.</li>
+            <li>FreeLLMAPI, a server on your own computer, which passes the question on to the providers you enabled there.</li>
+        </ul>
+        <p>Avoid writing details that identify you or other people.</p>
+
+        <h2>With an account</h2>
+        <p>An account is optional. If you make one, we store:</p>
+        <ul>
+            <li>your email address;</li>
+            <li>if you use Google, also the name and profile photo Google shares with us;</li>
+            <li>the dates you signed up and signed in, and technical details of the sign-in, such as IP address and browser.</li>
+        </ul>
+        <p>We use this only to sign you in and keep the service secure. We ask Google for nothing else: no contacts, mail or files. Your provider key and your questions are not stored in the account.</p>
+        <p>While you are signed in, your browser keeps the sign-in session. Signing out removes it, along with the settings and key you saved while signed in, from that browser.</p>
+
+        <h2>Who else handles data</h2>
+        <ul>
+            <li>Supabase stores the accounts, in the European Union.</li>
+            <li>Resend delivers the email with the sign-in code.</li>
+            <li>Google, if you sign in with it.</li>
+            <li>Vercel hosts the site, and jsDelivr delivers the chart library. Like any web server, they see your IP address.</li>
+        </ul>
+        <p>Some of these companies may process data outside the European Union. We do not sell your data or show ads, and we use no analytics or tracking cookies.</p>
+
+        <h2>Your choices</h2>
+        <ul>
+            <li>See your data: API settings, Account, Download my data.</li>
+            <li>Delete your account: API settings, Account, Delete account. This erases what we store about you and cannot be undone. Otherwise we keep it for as long as you have the account.</li>
+            <li>You can also remove Synnous from the connected apps in your Google account.</li>
+            <li>You may ask us for a copy, a correction or a deletion, object to how we use your data, or complain to the data protection authority of your country.</li>
+        </ul>
+
+        <h2>Changes</h2>
+        <p>If this policy changes, the new text and its date appear on this page.</p>
+    </article>
+
+    <article id="el" lang="el">
+        <h1>Πολιτική απορρήτου</h1>
+        <p class="date">Τελευταία ενημέρωση: 21 Δεκεμβρίου 2026</p>
+        <p>Το Synnous είναι μια εφαρμογή ιστού της Polytonik (<a href="https://polytonik.co">polytonik.co</a>). Περιγράφετε ένα δίλημμα και μοντέλα τεχνητής νοημοσύνης το εξετάζουν. Εδώ θα δείτε τι γίνεται με τα δεδομένα σας. Για κάθε ερώτηση, γράψτε στο <a href="mailto:privacy@polytonik.co">privacy@polytonik.co</a>.</p>
+
+        <h2>Χωρίς λογαριασμό</h2>
+        <p>Το κλειδί του παρόχου, τα μοντέλα που επιλέξατε, η γλώσσα και το θέμα αποθηκεύονται στον browser σας. Εμείς δεν τα λαμβάνουμε. Οι ερωτήσεις και οι απαντήσεις δεν αποθηκεύονται: χάνονται όταν κλείσετε ή ανανεώσετε τη σελίδα.</p>
+
+        <h2>Οι ερωτήσεις σας πηγαίνουν στον πάροχο που επιλέξατε</h2>
+        <p>Ο browser σας στέλνει την ερώτηση, όσες πηγές προσθέσετε και το κλειδί σας απευθείας στον πάροχο που ορίσατε, ποτέ μέσα από δικό μας server. Ο πάροχος τα χειρίζεται σύμφωνα με τη δική του πολιτική απορρήτου:</p>
+        <ul>
+            <li>OpenAI.</li>
+            <li>OpenRouter, που προωθεί την ερώτηση στις εταιρείες που λειτουργούν τα μοντέλα.</li>
+            <li>FreeLLMAPI, ένας server στον δικό σας υπολογιστή, που προωθεί την ερώτηση στους παρόχους που ενεργοποιήσατε εκεί.</li>
+        </ul>
+        <p>Αποφύγετε να γράφετε στοιχεία που αποκαλύπτουν τη δική σας ταυτότητα ή άλλων προσώπων.</p>
+
+        <h2>Με λογαριασμό</h2>
+        <p>Ο λογαριασμός είναι προαιρετικός. Αν φτιάξετε έναν, αποθηκεύουμε:</p>
+        <ul>
+            <li>τη διεύθυνση email σας·</li>
+            <li>αν συνδεθείτε με Google, και το όνομα και τη φωτογραφία προφίλ που μας δίνει η Google·</li>
+            <li>τις ημερομηνίες εγγραφής και σύνδεσης, και τεχνικά στοιχεία της σύνδεσης, όπως η διεύθυνση IP και ο browser.</li>
+        </ul>
+        <p>Τα χρησιμοποιούμε μόνο για τη σύνδεσή σας και την ασφάλεια της υπηρεσίας. Δεν ζητάμε τίποτα άλλο από την Google: ούτε επαφές, ούτε αλληλογραφία, ούτε αρχεία. Το κλειδί του παρόχου και οι ερωτήσεις σας δεν αποθηκεύονται στον λογαριασμό.</p>
+        <p>Όσο είστε συνδεδεμένοι, ο browser σας κρατά τη συνεδρία σύνδεσης. Η αποσύνδεση την αφαιρεί από αυτόν τον browser, μαζί με τις ρυθμίσεις και το κλειδί που αποθηκεύσατε όσο ήσασταν συνδεδεμένοι.</p>
+
+        <h2>Ποιοι άλλοι χειρίζονται δεδομένα</h2>
+        <ul>
+            <li>Η Supabase αποθηκεύει τους λογαριασμούς, στην Ευρωπαϊκή Ένωση.</li>
+            <li>Η Resend παραδίδει το email με τον κωδικό σύνδεσης.</li>
+            <li>Η Google, αν συνδεθείτε μέσω αυτής.</li>
+            <li>Η Vercel φιλοξενεί τον ιστότοπο και το jsDelivr παρέχει τη βιβλιοθήκη των γραφημάτων. Όπως κάθε web server, βλέπουν τη διεύθυνση IP σας.</li>
+        </ul>
+        <p>Ορισμένες από αυτές τις εταιρείες μπορεί να επεξεργάζονται δεδομένα εκτός Ευρωπαϊκής Ένωσης. Δεν πουλάμε τα δεδομένα σας, δεν δείχνουμε διαφημίσεις και δεν χρησιμοποιούμε στατιστικά επισκεψιμότητας ή cookies παρακολούθησης.</p>
+
+        <h2>Οι επιλογές σας</h2>
+        <ul>
+            <li>Δείτε τα δεδομένα σας: Ρυθμίσεις API, Λογαριασμός, Λήψη των δεδομένων μου.</li>
+            <li>Διαγράψτε τον λογαριασμό σας: Ρυθμίσεις API, Λογαριασμός, Διαγραφή λογαριασμού. Σβήνεται ό,τι αποθηκεύουμε για εσάς και δεν αναιρείται. Αλλιώς τα κρατάμε για όσο έχετε τον λογαριασμό.</li>
+            <li>Μπορείτε επίσης να αφαιρέσετε το Synnous από τις συνδεδεμένες εφαρμογές του λογαριασμού σας Google.</li>
+            <li>Μπορείτε να μας ζητήσετε αντίγραφο, διόρθωση ή διαγραφή, να αντιταχθείτε στη χρήση των δεδομένων σας ή να υποβάλετε καταγγελία στην αρχή προστασίας δεδομένων της χώρας σας.</li>
+        </ul>
+
+        <h2>Αλλαγές</h2>
+        <p>Αν αλλάξει αυτή η πολιτική, το νέο κείμενο και η ημερομηνία του θα εμφανιστούν σε αυτή τη σελίδα.</p>
+    </article>
+</main>
+</body>
+</html>
