@@ -1849,6 +1849,14 @@ test('markdownToHtml: bold around code and links, brackets in a URL, and still n
     assert.equal(md('\u00000\u0000 `a`'), '<p>0 <code>a</code></p>', 'text cannot forge a placeholder');
 });
 
+test('About describes every mode of the menu, in the same words', () => {
+    const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8');
+    const about = html.slice(html.indexOf('id="aboutModal"'));
+    const modes = [...html.matchAll(/name="mode" value="(\w+)"/g)].map(m => m[1]);
+    assert.ok(modes.length >= 4);
+    assert.deepEqual([...about.matchAll(/<dd data-i18n="mode_desc_(\w+)"/g)].map(m => m[1]), modes);
+});
+
 test('privacy page: linked from the footer, both languages with the same sections, one contact (change 96)', () => {
     const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
     const page = read('privacy.html');

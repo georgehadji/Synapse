@@ -2137,6 +2137,32 @@ body:has(dialog[open]) {
     margin: 0;
 }
 
+/* The modes, in the words of the mode menu */
+.about-modes {
+    font-size: var(--fs-sm);
+}
+
+.about-process + .about-process {
+    margin-top: var(--space-5);
+}
+
+.about-modes dt {
+    font-weight: 600;
+}
+
+.about-modes dd {
+    margin: 0 0 var(--space-2);
+    color: var(--text-secondary);
+}
+
+@media (width > 480px) {
+    .about-modes {
+        display: grid;
+        grid-template-columns: max-content minmax(0, 1fr);
+        column-gap: var(--space-4);
+    }
+}
+
 .about-privacy {
     font-size: var(--fs-sm);
     color: var(--text-primary);
