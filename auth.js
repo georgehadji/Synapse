@@ -102,7 +102,9 @@ function authErrorKey(error) {
     if (status === 429 || /rate_limit/.test(code)) return 'auth_err_rate';
     if (code === 'otp_expired' || code === 'otp_disabled') return 'auth_err_code';
     if (code === 'email_address_invalid' || code === 'validation_failed') return 'auth_err_email';
-    if ((error && error.name === 'AuthRetryableFetchError') || status === 0) return 'auth_err_network';
+    if (status === 0) return 'auth_err_network';
+    if (status >= 500) return 'auth_err_server';
+    if (error && error.name === 'AuthRetryableFetchError') return 'auth_err_network';
     return 'auth_err_generic';
 }
 

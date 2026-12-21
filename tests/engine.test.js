@@ -2140,6 +2140,7 @@ test('readAuthReturn, cleanAuthAddress, authErrorKey', () => {
     assert.equal(authErrorKey({ code: 'otp_expired', status: 403 }), 'auth_err_code');
     assert.equal(authErrorKey({ code: 'email_address_invalid' }), 'auth_err_email');
     assert.equal(authErrorKey({ name: 'AuthRetryableFetchError', status: 0 }), 'auth_err_network');
+    assert.equal(authErrorKey({ name: 'AuthRetryableFetchError', status: 500, code: 'unexpected_failure' }), 'auth_err_server');
     assert.equal(authErrorKey({ message: 'x' }), 'auth_err_generic');
     assert.equal(authErrorKey(null), 'auth_err_generic');
 });
