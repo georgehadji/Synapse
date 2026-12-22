@@ -5,7 +5,7 @@
 // Reasoner's Self-Refine (changes/47_self-refine): one model answers, a strict evaluator grades the answer, and the
 // model revises it against the flaws named until the grade reaches the target. On OpenRouter the evaluator is a
 // second model from another lab (changes/105_model-settings); elsewhere the model grades itself.
-// Loaded after critique.js and before app.js (index.html): app.js builds RUNS from the start
+// Loaded after critique.js and before app.js (index.html): app.js builds MODES from the start
 // function below when it loads. Top-level code here runs before app.js, so it may use only the
 // scripts loaded earlier; the functions run after init() and may use anything app.js declares.
 
@@ -113,6 +113,13 @@ function clearRefinePhase() {
     for (const id of ['refine-note', 'refine-status', 'refine-result', 'refine-rounds']) document.getElementById(id).textContent = '';
     document.getElementById('refine-actions').hidden = true;
     document.querySelectorAll('#refine-phase .is-error').forEach(n => n.remove());
+}
+
+// What is saved of a run, and its result as text for the chat (MODES in app.js).
+const savedRefineRun = () => ({ refine: state.refine, target: state.refine.target ?? CONFIG.REFINE.targetScore });
+function refineText() {
+    const best = SynnousEngine.bestRound(state.refine.rounds);
+    return SynnousEngine.formatRefineText({ best }, refineLabels(state.refine, best));
 }
 
 // "graded 8.5/10" ("self-graded" when no second model did), or a note that the grade could not be read.

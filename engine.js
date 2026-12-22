@@ -177,6 +177,7 @@ function classifyHttpError(status, body) {
 function createSseDecoder() {
     let buffer = '';
     let model = null;
+    let id = null;
 
     function parseLine(line, out) {
         if (!line.startsWith('data:')) return;
@@ -184,6 +185,7 @@ function createSseDecoder() {
         if (payload === '[DONE]') { out.push({ done: true }); return; }
         let json;
         try { json = JSON.parse(payload); } catch (_) { return; }
+        if (json.id && json.id !== id) out.push({ id: id = json.id });
         if (json.error) {
             const raw = json.error.metadata && json.error.metadata.raw; // OpenRouter: the provider's own words
             const status = json.error.code; // OpenRouter: the HTTP status it would have sent had the reply not begun

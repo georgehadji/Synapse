@@ -3,7 +3,7 @@
    ============================================ */
 
 // Ideas from every thinker, then the converge request that builds the Idea Map.
-// Loaded after modals.js and before app.js (index.html): app.js builds RUNS from the start
+// Loaded after modals.js and before app.js (index.html): app.js builds MODES from the start
 // function below when it loads. Top-level code here runs before app.js, so it may use only the
 // scripts loaded earlier; the functions run after init() and may use anything app.js declares.
 
@@ -23,10 +23,7 @@ async function startBrainstorm() {
     state.brainstorm = newBrainstorm(lang);
     const grid = document.getElementById('idea-grid');
     const status = document.getElementById('brainstorm-status');
-    grid.textContent = '';
-    document.getElementById('idea-map').textContent = '';
-    document.getElementById('brainstorm-actions').hidden = true;
-    document.querySelectorAll('#brainstorm-phase .is-error').forEach(n => n.remove()); // from an earlier run
+    clearBrainstormPhase(); // from an earlier run
 
     let answered = 0;
     let firstError = null;
@@ -74,10 +71,15 @@ async function startBrainstorm() {
     }
 }
 
-// The confirm text for leaving a run in flight, by mode.
-function leaveRunText() {
-    return state.mode === 'debate' ? 'confirm_leave_debate' : 'confirm_leave_' + state.mode;
+function clearBrainstormPhase() {
+    for (const id of ['idea-grid', 'idea-map', 'brainstorm-status']) document.getElementById(id).textContent = '';
+    document.getElementById('brainstorm-actions').hidden = true;
+    document.querySelectorAll('#brainstorm-phase .is-error').forEach(n => n.remove());
 }
+
+// What is saved of a run, and its result as text for the chat (MODES in app.js).
+const savedBrainstormRun = () => ({ brainstorm: state.brainstorm });
+const brainstormText = () => SynnousEngine.formatIdeaMapText(state.brainstorm, ideaMapLabels(state.brainstorm.lang));
 
 function newBrainstorm(lang) {
     return { ideas: [], map: null, lang };

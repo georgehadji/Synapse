@@ -103,7 +103,7 @@ function initThemeToggle() {
 // State Management
 // ============================================
 
-// The mode a visit and a New Inquiry start in: one that every provider's key can run (MODE_MIN_LLMS).
+// The mode a visit and a New Inquiry start in: one that every provider's key can run (MODES, `minLlms`).
 const DEFAULT_MODE = 'refine';
 
 const state = {
@@ -188,10 +188,11 @@ function setWaiting(on) {
 
 const runInFlight = () => state.run.status === 'debating' || state.run.status === 'judging';
 
-// Aborts the in-flight run (fetch, typewriter, sleeps). Safe to call when idle.
+// Stops everything that is paid for: the run in flight (fetch, typewriter, sleeps), the dialogue and the chat (change 125).
+// Their texts stay until resetChat() or clearRun(). Safe to call when idle.
 function cancelRun() {
     if ((runInFlight() || state.socratic.busy || state.chat.busy) && getProvider() === 'credits') readCreditsLater(); // the calls under way are charged to their end
-    if (state.run.controller) state.run.controller.abort();
+    for (const { controller } of [state.run, state.socratic, state.chat]) controller?.abort();
     state.run = { id: state.run.id, status: 'idle', controller: null };
     document.getElementById('run-ready').textContent = '';
 }
@@ -212,7 +213,6 @@ const elements = {
     
     // Debate Phase
     arena: document.getElementById('arena'),
-    debateBack: document.getElementById('debate-back'),
     currentSpeaker: document.getElementById('current-speaker'),
     
     // Verdict Phase
@@ -385,7 +385,7 @@ function initQuestionPhase() {
             const provider = getProvider();
             if (provider !== 'credits' && !getApiKey(provider)) return showStartError(errorMessage(new ApiError('no_key'))); // credits: the server asks for the sign-in
             state.question = question; // as typed: every sink escapes it (textContent, escapeHtml, fenceSafe)
-            RUNS[state.mode](); // fixed models, no council to pick (change 84)
+            MODES[state.mode].start(); // fixed models, no council to pick (change 84)
         }
     });
     
@@ -453,9 +453,10 @@ function sourceRows() {
 // one in the box, or the one a run that did not finish was about. Put back, once, when the same person returns.
 const DRAFT_KEY = 'synapse_draft';
 function keepDraft() {
-    const question = elements.questionPhase.classList.contains('active') ? elements.questionInput.value : state.run.status === 'done' ? '' : state.question;
+    const { draftMode, status } = state.run, typed = elements.questionInput.value; // draftMode: it waits behind a saved inquiry (history.js)
+    const [question, mode] = elements.questionPhase.classList.contains('active') ? [typed, state.mode] : draftMode ? [typed, draftMode] : [status === 'done' ? '' : state.question, state.mode];
     if (!question.trim()) return;
-    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ user: Auth.state.user.id, question, mode: state.mode, sources: sourceRows() })); }
+    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ user: Auth.state.user.id, question, mode, sources: sourceRows() })); }
     catch (err) { /* storage blocked or full: the question is lost, the payment is not */ }
 }
 function restoreDraft() {
@@ -484,7 +485,7 @@ function restoreDraft() {
 function collectSources() {
     const error = document.getElementById('sources-error');
     clearSourcesError();
-    if (state.mode !== 'debate') { state.sources = []; return true; }
+    if (!MODES[state.mode].sources) { state.sources = []; return true; }
     const result = SynnousEngine.normalizeSources(sourceRows(), CONFIG.SOURCES);
     if (!result.error) { state.sources = result.sources; return true; }
     const limit = { too_many: CONFIG.SOURCES.max, title_long: CONFIG.SOURCES.titleChars, excerpt_long: CONFIG.SOURCES.excerptChars, total_long: CONFIG.SOURCES.totalChars }[result.error];
@@ -689,8 +690,27 @@ function announceInquiry(mode) {
 
 // A run in flight is paid for, and a dialogue or chat in progress is the user's work: ask before discarding either.
 function confirmDiscard() {
-    const ask = runInFlight() ? leaveRunText() : socraticInProgress() || chatInProgress() ? 'confirm_leave_dialogue' : null;
+    const ask = runInFlight() ? 'confirm_leave_' + state.mode : socraticInProgress() || chatInProgress() ? 'confirm_leave_dialogue' : null;
     return !ask || confirm(tr(ask));
+}
+
+// The one way out of a run or a result (change 125): ask, close the drawer, go. Run again asks its own question (chat.js).
+function leaveTo(go) {
+    if (!confirmDiscard()) return;
+    closeDrawer();
+    go();
+}
+
+// Back, in every mode.
+function backToQuestion() {
+    const { draftMode, reopened } = state.run;
+    cancelRun();
+    resetChat();
+    state.jury = null;
+    // From a saved inquiry: a question that was being written waits in the box, in its own mode; else the saved one goes there
+    if (draftMode && (elements.questionInput.value.trim() || sourceRows().length)) applyMode(draftMode);
+    else if (reopened) { clearSources(); elements.questionInput.value = state.question; }
+    showPhase('question');
 }
 
 // New Inquiry and the logo: cancel any run and restore every phase to its first-load state,
@@ -700,9 +720,7 @@ function resetApp(again) {
     if (appContainer?.classList.contains('is-leaving')) return; // a second click during the fade
     // Leaving an inquiry opened from History: the question box, its sources and mode are from before it, so they stay.
     const { draftMode, reopened } = state.run;
-    cancelRun();
-    if (state.socratic.controller) state.socratic.controller.abort(); // now, not after the fade
-    state.chat.controller.abort();
+    cancelRun(); // now, not after the fade
     // ============================================
     // Smooth Fade-Out Transition
     // ============================================
@@ -729,69 +747,10 @@ function resetApp(again) {
 function clearRun() {
     cancelRun();
     resetChat();
-    if (state.socratic.controller) state.socratic.controller.abort();
     document.querySelectorAll('.inquiry-status').forEach(n => { n.textContent = ''; });
-
-    // 3. Clear finalVerdict container's HTML
-    if (elements.verdictContent) {
-        elements.verdictContent.innerHTML = '';
-    }
-
-    // 4. Clear arena content
-    if (elements.arena) {
-        elements.arena.innerHTML = '';
-    }
-
-    // 5. Reset all state variables
-    state.question = '';
-    state.jury = null;
-    state.verdict = '';
-    state.verdictData = null;
-    state.evidenceText = '';
-    state.socratic = newSocratic();
-    state.brainstorm = null;
-    document.getElementById('idea-grid').textContent = '';
-    document.getElementById('idea-map').textContent = '';
-    document.getElementById('brainstorm-status').textContent = '';
-    document.getElementById('brainstorm-actions').hidden = true;
-    document.querySelectorAll('#brainstorm-phase .is-error').forEach(n => n.remove());
-    state.critique = null;
-    clearCritiquePhase();
-    state.refine = null;
-    clearRefinePhase();
-    state.delphi = null;
-    clearDelphiPhase();
-
-    // ============================================
-    // UI Restoration
-    // ============================================
-
-    // 6. Hide verdict actions (Export PDF and New Inquiry buttons)
-    const verdictActions = document.getElementById('verdict-actions');
-    if (verdictActions) {
-        verdictActions.hidden = true;
-    }
-    document.getElementById('socratic-log').textContent = '';
-    document.getElementById('socratic-input').value = '';
-    document.getElementById('socratic-dialogue').hidden = true;
-    document.getElementById('socratic-form').hidden = true;
-    document.getElementById('socratic-start').hidden = false;
-
-    // 7. Hide the jury's steps and the analytical dimensions
-    document.getElementById('jury-steps').hidden = true;
-    document.getElementById('jury-steps-body').textContent = '';
-    document.querySelector('.analytical-dimensions').hidden = true;
-
-    // 13. Reset the progress bar (fill, status text, percentage)
-    updateConsensus(0);
-
-    // 14. Destroy chart if it exists
-    dropInsightChart();
-
-    // 15. Reset current speaker display
-    if (elements.currentSpeaker) {
-        elements.currentSpeaker.textContent = '';
-    }
+    for (const mode of Object.values(MODES)) mode.clear();
+    Object.assign(state, { question: '', jury: null, verdict: '', verdictData: null, verdictResult: null, evidenceText: '', socratic: newSocratic(),
+        brainstorm: null, critique: null, refine: null, delphi: null });
 }
 
 // An element whose text follows the page language: setLanguage() relabels it via data-i18n.
@@ -811,20 +770,27 @@ function applyTier() {
     document.getElementById('premium-note').hidden = button.hidden || !premium;
 }
 
-// What each mode starts: the question phase starts them all, on the tier's models (change 84).
-const RUNS = { debate: triggerDebateStart, brainstorm: triggerBrainstormStart, critique: triggerCritiqueStart, refine: triggerRefineStart, delphi: triggerDelphiStart };
+// What the page knows of each mode (change 126); the functions are in the mode's own file. `minLlms`: it needs that many
+// models (changes/65_modes-by-llms). `sources`: it reads the excerpts. `clear` empties its screen, not its part of `state`
+// (clearRun): its start calls it too. A saved mode (changes/98_saved-inquiries) also has `reopen`, which draws it again,
+// `savedLine`, the line under its result, `saved`, what packInquiry() reads, and `text`, the result as the chat gets it. Pythia is not saved.
+const MODES = {
+    debate: { name: 'mode_decide', start: triggerDebateStart, clear: clearDebatePhase, minLlms: 2, sources: true,
+        reopen: reopenDebate, savedLine: 'verdict-saved', saved: savedDebateRun, text: debateText },
+    brainstorm: { name: 'mode_brainstorm', start: triggerBrainstormStart, clear: clearBrainstormPhase,
+        reopen: reopenBrainstorm, savedLine: 'brainstorm-saved', saved: savedBrainstormRun, text: brainstormText },
+    critique: { name: 'mode_critique', start: triggerCritiqueStart, clear: clearCritiquePhase, minLlms: 2,
+        reopen: reopenCritique, savedLine: 'critique-saved', saved: savedCritiqueRun, text: critiqueText },
+    refine: { name: 'mode_refine', start: triggerRefineStart, clear: clearRefinePhase,
+        reopen: reopenRefine, savedLine: 'refine-saved', saved: savedRefineRun, text: refineText },
+    delphi: { name: 'mode_delphi', start: triggerDelphiStart, clear: clearDelphiPhase, minLlms: 2 },
+};
 
-// What draws each saved mode again (changes/98_saved-inquiries; history.js). Pythia is not saved.
-const REOPEN = { debate: reopenDebate, brainstorm: reopenBrainstorm, critique: reopenCritique, refine: reopenRefine };
-
-// Modes that need more than one LLM (changes/65_modes-by-llms); the others run on one.
-const MODE_MIN_LLMS = { debate: 2, critique: 2, delphi: 2 };
-
-// The modes the active provider's key can run, in RUNS order. Until a key is saved, all of them: the run asks for one.
+// The modes the active provider's key can run, in the table's order. Until a key is saved, all of them: the run asks for one.
 function shownModes() {
     const provider = getProvider();
     const llms = getApiKey(provider) ? CONFIG.PROVIDERS[provider].llms ?? Infinity : Infinity;
-    return Object.keys(RUNS).filter(mode => (MODE_MIN_LLMS[mode] || 1) <= llms);
+    return Object.keys(MODES).filter(mode => (MODES[mode].minLlms || 1) <= llms);
 }
 
 // Hides the modes the key cannot run in the mode menu. A hidden chosen mode gives way to the first shown one, but only
@@ -840,15 +806,15 @@ function applyModes() {
 // The mode menu on the question phase: the mode button, label and placeholder follow it, and Critique and Refine,
 // which have no council, name their own start on the submit button.
 function applyMode(mode) {
-    state.mode = Object.hasOwn(RUNS, mode) ? mode : DEFAULT_MODE;
+    state.mode = Object.hasOwn(MODES, mode) ? mode : DEFAULT_MODE;
     showStartError(null);
     const suffix = state.mode === 'debate' ? '' : '_' + state.mode;
     document.querySelector('label[for="question-input"]').setAttribute('data-i18n', 'questionLabel' + suffix);
     elements.questionInput.setAttribute('data-i18n', 'placeholder' + suffix);
     elements.questionSubmit.setAttribute('data-i18n-aria', 'questionSubmit' + suffix);
     document.querySelectorAll('input[name="mode"]').forEach(r => { r.checked = r.value === state.mode; });
-    document.getElementById('sources-box').hidden = state.mode !== 'debate'; // excerpts are kept, not used, in other modes (change 79)
-    document.getElementById('mode-button-text').setAttribute('data-i18n', state.mode === 'debate' ? 'mode_decide' : 'mode_' + state.mode);
+    document.getElementById('sources-box').hidden = !MODES[state.mode].sources; // excerpts are kept, not used, in other modes (change 79)
+    document.getElementById('mode-button-text').setAttribute('data-i18n', MODES[state.mode].name);
     setLanguage(currentLang);
 }
 
@@ -865,7 +831,6 @@ function init() {
     
     // Initialize phases
     initQuestionPhase();
-    initDebatePhase();
     initVerdictPhase();
     initChat();
     
@@ -902,12 +867,11 @@ function init() {
         });
     }
     
-    // The logo and name go back to the start, from the header and from the sidebar
-    document.querySelectorAll('.logo-container').forEach(home => home.addEventListener('click', () => {
-        if (!confirmDiscard()) return;
-        closeDrawer();
-        resetApp();
-    }));
+    // Every button that leaves a run or a result says where to: Back ("question"), New Inquiry and the logos ("new")
+    document.addEventListener('click', event => {
+        const to = event.target.closest('[data-leave]')?.dataset.leave;
+        if (to) leaveTo(to === 'question' ? backToQuestion : () => resetApp());
+    });
     
     // The question screen's mode, and with it the page language
     applyMode(state.mode);

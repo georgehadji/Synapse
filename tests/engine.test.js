@@ -1458,18 +1458,14 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
         assert.ok(!('resultMaxTokens' in E.planDelphi()), 'every Delphi request uses planCritique().maxTokens');
     });
 
-    test('Delphi mode is wired: button, phase, script after refine.js, RUNS, reset, Back and New Inquiry, both languages', () => {
+    test('Delphi mode is wired: button, phase, script after refine.js, MODES, Back and New Inquiry, both languages', () => {
         const html = readFile('index.html');
         assert.doesNotMatch(html, /value="delphi"/, 'Pythia is out of the mode menu');
         assert.match(html, /<section id="delphi-phase" class="phase">/);
         assert.ok(html.indexOf('src="refine.js"') < html.indexOf('src="delphi.js"') && html.indexOf('src="delphi.js"') < html.indexOf('src="app.js"'));
-        const app = readFile('app.js');
-        assert.match(app, /delphi: triggerDelphiStart/);
-        assert.match(app, /clearDelphiPhase\(\)/);
-        const debate = readFile('debate.js');
-        assert.match(debate, /'delphi-back'/);
-        assert.doesNotMatch(debate, /if \(state\.run\.status === 'debating' && !confirm/, 'Back also asks while the result is written (change 95)');
-        assert.match(debate, /#delphi-new-inquiry/);
+        const { delphi } = pageModes().MODES;
+        assert.deepEqual([delphi.start.name, delphi.clear.name, delphi.reopen], ['triggerDelphiStart', 'clearDelphiPhase', undefined], 'not saved');
+        for (const id of ['delphi-back', 'delphi-new-inquiry']) assert.match(html, new RegExp(`id="${id}"[^>]* data-leave=`));
         const keys = [...readFile('delphi.js').matchAll(/tr\('([a-z_]+)'/g)].map(m => m[1])
             .concat(['mode_delphi', 'questionLabel_delphi', 'placeholder_delphi', 'delphi_title', 'delphi_rounds_title', 'confirm_leave_delphi',
                 'delphi_confidence_high', 'delphi_confidence_medium', 'delphi_confidence_low', 'delphi_revised', 'delphi_maintained',
@@ -1713,10 +1709,8 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
         assert.equal(CONFIG.PROVIDERS.openai.llms, 1);
         assert.equal(CONFIG.PROVIDERS.openrouter.llms, undefined, 'OpenRouter reaches every lab');
         const app = read('app.js');
-        const runs = /const RUNS = \{([^}]+)\}/.exec(app)[1].match(/\b[a-z]+(?=:)/g);
-        const mins = /const MODE_MIN_LLMS = \{([^}]+)\}/.exec(app)[1].match(/\b[a-z]+(?=:)/g);
+        const { MODES } = pageModes(), runs = Object.keys(MODES), mins = runs.filter(m => MODES[m].minLlms > 1);
         assert.deepEqual(mins, ['debate', 'critique', 'delphi']);
-        assert.ok(mins.every(m => runs.includes(m)));
         const start = /const DEFAULT_MODE = '([a-z]+)'/.exec(app)[1];
         assert.equal(start, 'refine');
         assert.ok(runs.includes(start) && !mins.includes(start), 'every key can run the default mode');
@@ -1853,8 +1847,9 @@ test('resetApp, through clearRun (M): clears the pending chart so a late Chart.j
     const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
     const body = name => src.slice(src.indexOf('function ' + name), src.indexOf('\n}', src.indexOf('function ' + name)));
     assert.match(body('resetApp'), /clearRun\(\);/);
-    assert.match(body('clearRun'), /dropInsightChart\(\);/);
+    assert.match(body('clearRun'), /mode\.clear\(\)/);
     const debate = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'debate.js'), 'utf8');
+    assert.match(debate, /function clearDebatePhase\(\) \{[^}]*dropInsightChart\(\);/);
     assert.match(debate, /function dropInsightChart\(\) \{\n\s+chartFor = null;/);
 });
 
@@ -3195,11 +3190,11 @@ test('saved inquiries on the page (change 98, static): every menu mode reopens, 
     const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
     const read = f => fs.readFileSync(path.join(root, f), 'utf8');
     const html = read('index.html'), app = read('app.js'), history = read('history.js');
-    const reopen = /const REOPEN = \{([^}]*)\}/.exec(app)[1];
+    const { MODES } = pageModes();
     const modes = [...html.matchAll(/name="mode" value="([a-z]+)"/g)].map(m => m[1]);
     assert.equal(modes.length, 4);
     for (const mode of modes) {
-        assert.ok(reopen.includes(mode + ':'), 'REOPEN has ' + mode);
+        assert.ok(MODES[mode].reopen, mode + ' reopens');
         assert.match(read(mode === 'debate' ? 'debate.js' : mode + '.js'), new RegExp(`announceInquiry\\('${mode}'\\)`), mode + ' announces its result');
     }
     const order = ['auth.js', 'inquiries.js', 'userdata.js', 'modals.js', 'drag.js', 'sidebar.js', 'history.js', 'app.js'].map(f => html.indexOf('<script src="' + f + '"></script>'));
@@ -3244,7 +3239,7 @@ function loadSidebar({ wide, saved = null, signedIn = true, confirmed = true, mo
     const ctx = vm.createContext({ document: { getElementById: node, querySelectorAll: () => [column] }, window: { matchMedia: () => query }, scrollBehavior: () => motion, cssVar: name => (name === '--dur-screen' ? '240ms' : 'ease'), makeDrawerDraggable() {}, CONFIG: { STORAGE: { sidebar: 'sidebar' } },
         UserStore: { device: { get: k => stored[k], set: (k, v) => { stored[k] = v; } } }, signedInId: () => (signedIn ? 'u' : null), wireDialog() {}, loadHistory: () => log.push('load'),
         elements: { questionPhase: { classList: { contains: () => ctx.onQuestion } }, questionInput: { focus: () => log.push('focus question') } }, onQuestion: false,
-        confirmDiscard: () => confirmed, resetApp: () => log.push('reset') });
+        leaveTo: go => { if (confirmed) { ctx.closeDrawer(); go(); } }, resetApp: () => log.push('reset') }); // leaveTo: as in app.js
     node('header').append(node('sidebar-toggle'));
     vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'sidebar.js'), 'utf8'), ctx);
     ctx.initSidebar();
@@ -3573,7 +3568,7 @@ function loadHistoryPage(repository) {
     const said = [];
     const state = { run: { id: 1 }, question: 'q', jury: {}, verdictResult: {}, socratic: { turns: [], ended: false, busy: false }, chat: { turns: [] } };
     const document = { getElementById: id => (nodes[id] ??= node()) };
-    const ctx = vm.createContext({ setTimeout: () => 0, clearTimeout() {}, crypto: globalThis.crypto, sidebarShown: () => false, closeDrawer() {}, MockInquiries: repository, state, document, elements: {}, window: { addEventListener() {} }, confirm: () => true, tr: k => k,
+    const ctx = vm.createContext({ setTimeout: () => 0, clearTimeout() {}, crypto: globalThis.crypto, sidebarShown: () => false, leaveTo: go => { if (ctx.confirmDiscard()) go(); }, MockInquiries: repository, state, document, MODES: { debate: { savedLine: 'verdict-saved', saved: () => ({}) } }, elements: {}, window: { addEventListener() {} }, confirm: () => true, tr: k => k,
         Auth: { state: { status: 'authenticated', user: { id: 'u' } } }, SynnousEngine: { packInquiry: () => ({ result: state.socratic.turns.length }) },
         i18nEl: (tag, c, key) => Object.assign(node(), { key, button: tag === 'button' }), accountSay: key => said.push(key), wireDialog() {} });
     const debate = read('debate.js');
@@ -3609,7 +3604,7 @@ function loadDeletes(repository) {
             matches: () => node.hover, setAttribute(k, v) { node.attrs[k] = v; }, addEventListener(type, fn) { node.on[type] = fn; }, focus() { ctx.focused = ctx.document.activeElement = node; }, contains: other => other === node || flat(node).includes(other) };
         return node;
     };
-    Object.assign(ctx, { el: make, i18nEl: (tag, cls, key) => make(tag, cls, key), currentLang: 'EN', MODE_NAMES: {}, matchMedia: () => ({ matches: true }), closeRow: item => { page.closed.push(item.id); }, labelHistory() {}, historyMessage: key => page.said.push(key),
+    Object.assign(ctx, { el: make, i18nEl: (tag, cls, key) => make(tag, cls, key), currentLang: 'EN', MODES: {}, matchMedia: () => ({ matches: true }), closeRow: item => { page.closed.push(item.id); }, labelHistory() {}, historyMessage: key => page.said.push(key),
         setTimeout: fn => { timers.set(++n, fn); return n; }, clearTimeout: id => timers.delete(id) });
     const row = id => { const item = make('li', 'history-item'); item.id = id; item.append(make('button', 'history-open'), make('button', 'history-delete')); return item; };
     return Object.assign(page, { closed: [], row, press: (id, item) => ctx.deleteSaved(id, item), undo: item => item.querySelector('.history-undo').on.click(),
@@ -3848,7 +3843,7 @@ testAsync('history.js: a row opens only if nothing newer came first, and what Ne
 
     let onQuestion = true;
     Object.assign(ctx, { clearRun() { state.run = { id: state.run.id, status: 'idle' }; }, applyMode: m => { state.mode = m; }, beginRun: () => (state.run = { id: state.run.id + 1 }),
-        REOPEN: { debate() { onQuestion = false; } }, scrollBehavior: () => 'auto', markOpenInquiry() {} });
+        MODES: { debate: { savedLine: 'verdict-saved', reopen() { onQuestion = false; } } }, scrollBehavior: () => 'auto', markOpenInquiry() {} });
     ctx.window.scrollTo = () => {};
     ctx.elements.questionPhase = { classList: { contains: () => onQuestion } };
     state.mode = 'critique';
@@ -4038,7 +4033,7 @@ test('Send without a key says so under the box and starts nothing; credits and a
     const vm = require('node:vm'), page = plainDocument(), said = [], started = [];
     let provider, key;
     const ctx = vm.createContext({ document: page.document, elements: { questionInput: Object.assign(page.get('q'), { value: ' Q ' }), questionSubmit: page.get('send') }, state: { mode: 'refine' },
-        collectSources: () => true, getProvider: () => provider, getApiKey: () => key, showStartError: m => said.push(m), errorMessage: e => e.code, ApiError: class { constructor(code) { this.code = code; } }, RUNS: { refine: () => started.push(provider) } });
+        collectSources: () => true, getProvider: () => provider, getApiKey: () => key, showStartError: m => said.push(m), errorMessage: e => e.code, ApiError: class { constructor(code) { this.code = code; } }, MODES: { refine: { start: () => started.push(provider) } } });
     const src = functionOf('app.js', 'initQuestionPhase'), at = src.indexOf("elements.questionSubmit.addEventListener('click'");
     vm.runInContext(src.slice(at, src.indexOf('\n    });', at) + 8), ctx);
     const send = (p, k) => { provider = p; key = k; page.get('send').on.click(); };
@@ -4327,7 +4322,7 @@ test('collectSources marks the field that broke a limit and focuses it; typing c
     let focused = null;
     const rows = [0, 1].map(() => { const f = { '.sources-title': field('title'), '.sources-url': field('url'), '.sources-excerpt': field('excerpt') }; return { f, querySelector: s => f[s] }; });
     const error = { hidden: true, scrollIntoView() {} };
-    const ctx = vm.createContext({ state: { mode: 'debate' }, tr: k => k, scrollBehavior: () => 'auto', sourceRows: () => [], CONFIG: { SOURCES: {} },
+    const ctx = vm.createContext({ state: { mode: 'debate' }, MODES: { debate: { sources: true } }, tr: k => k, scrollBehavior: () => 'auto', sourceRows: () => [], CONFIG: { SOURCES: {} },
         SynnousEngine: { normalizeSources: () => ctx.result },
         document: { getElementById: id => (id === 'sources-error' ? error : {}),
             querySelectorAll: s => (s.includes('aria-invalid') ? rows.flatMap(r => Object.values(r.f)).filter(x => x.attrs['aria-invalid']) : rows) } });
@@ -4387,8 +4382,8 @@ function loadChat(reply) {
     const vm = require('node:vm'), page = plainDocument(), log = [], create = page.document.createElement;
     page.document.createElement = tag => Object.defineProperty(Object.assign(create(tag), { scrollIntoView() {} }), 'lastChild', { get() { return this.kids.at(-1); } });
     const state = { question: 'Q', run: { id: 1 }, refine: { rounds: [{ answer: 'BEST', score: 9 }], lang: 'EN' } };
-    const ctx = vm.createContext({ document: page.document, state, SynnousEngine: require('../engine.js'), AbortController, ApiError: class extends Error {}, currentLang: 'EN', saved: true, SAVE_LINES: { refine: 'refine-saved' },
-        tr: k => k, langTag: () => 'en', decideModel: () => 'm', refineLabels: () => ({ best_answer: 'Best', outcome: 'Done' }), scrollBehavior: () => 'auto', matchMedia: () => ({ matches: false }), requestAnimationFrame: () => 0, cancelAnimationFrame() {},
+    const ctx = vm.createContext({ document: page.document, state, SynnousEngine: require('../engine.js'), AbortController, ApiError: class extends Error {}, currentLang: 'EN', saved: true, MODES: { refine: { savedLine: 'refine-saved', text: () => 'Best\n\nBEST\n\nDone' } },
+        tr: k => k, langTag: () => 'en', decideModel: () => 'm', scrollBehavior: () => 'auto', matchMedia: () => ({ matches: false }), requestAnimationFrame: () => 0, cancelAnimationFrame() {},
         window: { addEventListener() {} }, showNotice: t => log.push('notice ' + t), errorMessage: e => e.message, announceInquiry: m => log.push('saved ' + m), inquirySaved: () => ctx.saved, socraticInProgress: () => ctx.dialogue, dialogue: false, elements: { questionInput: { value: '' } }, sourceRows: () => [], confirm: t => { log.push('confirm ' + t); return ctx.agrees; }, resetApp: again => log.push(again),
         openaiText: async request => { ctx.sent = request; return reply(request); } });
     vm.runInContext([elSource(), functionOf('app.js', 'i18nEl'), functionOf('app.js', 'markdownBlock'), require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'chat.js'), 'utf8')].join('\n'), ctx);
@@ -4484,12 +4479,166 @@ test('resetApp: a run asked again keeps its sources, a reopened one never takes 
     assert.match(functionOf('history.js', 'showSaved'), /reopened: true/);
 });
 
+// The page's table of modes (app.js), with the real functions of every mode's file.
+function pageModes() {
+    const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
+    const { get } = loadScripts(['i18n.js', 'api.js', 'debate.js', 'brainstorm.js', 'critique.js', 'refine.js', 'delphi.js'], { CONFIG, state: {}, triggerDebateStart() {} });
+    const at = app.indexOf('const MODES = {');
+    assert.ok(at > 0, 'app.js has the table');
+    get(app.slice(at, app.indexOf('\n};', at) + 3));
+    return { MODES: get('MODES') };
+}
+test('change 126: one table names the modes; a saved mode has every field, and the engine saves the same ones', () => {
+    const fs = require('node:fs'), root = require('node:path').join(__dirname, '..'), read = f => fs.readFileSync(root + '/' + f, 'utf8');
+    const { MODES } = pageModes(), { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
+    const html = read('index.html'), engine = read('engine.js');
+    for (const [key, mode] of Object.entries(MODES)) {
+        assert.ok(translations.EN[mode.name] && translations.GR[mode.name], key + ' has a name');
+        for (const f of ['start', 'clear']) assert.equal(typeof mode[f], 'function', key + '.' + f);
+    }
+    const saved = Object.keys(MODES).filter(key => MODES[key].reopen);
+    for (const key of saved) {
+        for (const f of ['reopen', 'saved', 'text']) assert.equal(typeof MODES[key][f], 'function', key + '.' + f);
+        assert.ok(html.includes(`id="${MODES[key].savedLine}"`), key + '.savedLine');
+    }
+    assert.deepEqual([...html.matchAll(/name="mode" value="([a-z]+)"/g)].map(m => m[1]).sort(), [...saved].sort(), 'every mode of the menu');
+    const keys = name => { const at = engine.indexOf(`const ${name} = {`); return engine.slice(at, engine.indexOf(';\n', at)).match(/(?<=[{\s])(debate|brainstorm|critique|refine|delphi)(?=: *(?:saved|\())/g).sort(); };
+    for (const name of ['PACK', 'SAVED_RESULTS']) assert.deepEqual(keys(name), [...saved].sort(), name);
+    for (const f of fs.readdirSync(root).filter(f => f.endsWith('.js') && !['engine.js', 'config.js', 'app.js'].includes(f))) {
+        assert.ok(!/critique: *['"\w][^\n]*refine: *['"\w]|=== 'critique'/.test(read(f)), f + ' lists the modes again');
+    }
+});
+test('change 126: clearRun empties what every mode left', () => {
+    const page = plainDocument(), log = [];
+    const state = { question: 'q', jury: {}, verdict: 'v', verdictData: {}, verdictResult: {}, evidenceText: 'e', socratic: { turns: [1] }, brainstorm: {}, critique: {}, refine: {}, delphi: {} };
+    const ctx = require('node:vm').createContext({ state, document: page.document, cancelRun() {}, resetChat() {}, newSocratic: () => 'new', MODES: { a: { clear: () => log.push('a') }, b: { clear: () => log.push('b') } } });
+    require('node:vm').runInContext(functionOf('app.js', 'clearRun'), ctx);
+    ctx.clearRun();
+    assert.deepEqual(log, ['a', 'b']);
+    assert.deepEqual({ ...state }, { question: '', jury: null, verdict: '', verdictData: null, verdictResult: null, evidenceText: '', socratic: 'new', brainstorm: null, critique: null, refine: null, delphi: null });
+});
+test('change 127: createSseDecoder reports the reply\'s id once, also with an error', () => {
+    const ids = (...events) => createSseDecoder().push(events.map(sse).join('')).filter(e => 'id' in e);
+    assert.deepEqual(ids({ id: 'gen-1', choices: [{ delta: { content: 'a' } }] }, { id: 'gen-1', usage: {} }), [{ id: 'gen-1' }]);
+    assert.deepEqual(ids({ choices: [{ delta: { content: 'a' } }] }), []);
+    assert.deepEqual(createSseDecoder().push(sse({ id: 'gen-2', error: { message: 'x' } })), [{ id: 'gen-2' }, { error: 'x' }]);
+});
+testAsync('change 127: the line of a request carries our id of the call and the provider\'s id of the reply', async () => {
+    const line = o => 'data: ' + JSON.stringify(o) + '\n\n', store = { [CONFIG.PROVIDERS.openrouter.storage.key]: 'k' }, logs = [];
+    let answer;
+    const { ctx } = loadScripts(['i18n.js', 'api.js'], { CONFIG, AbortController, TextDecoder, setTimeout, clearTimeout, DOMException, fetch: async () => answer(),
+        location: { protocol: 'https:', origin: 'https://a' }, console: { info: (tag, entry) => logs.push(entry) }, window: { dispatchEvent() {} }, CustomEvent: class {},
+        Auth: { accessToken: async () => 't' }, Credits: { spend() {} }, localStorage: { getItem: k => store[k] ?? null } });
+    const ids = async (provider, reply) => {
+        store[CONFIG.STORAGE.provider] = provider;
+        answer = reply;
+        await ctx.openaiText({ messages: [], model: 'anthropic/claude-sonnet-5.6', maxTokens: 10 }).catch(() => {});
+        return [logs.at(-1).call, logs.at(-1).reply_id];
+    };
+    const good = (id, headers) => () => new Response(line({ ...id, choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }] }) + 'data: [DONE]\n\n', { headers });
+    const ours = { 'Synnous-Call': 'call-1' };
+    assert.deepEqual(await ids('credits', good({ id: 'gen-1' }, ours)), ['call-1', 'gen-1']);
+    assert.deepEqual(await ids('openrouter', good({ id: 'gen-1' })), [null, 'gen-1']);
+    assert.deepEqual(await ids('openrouter', good({})), [null, null]);
+    assert.deepEqual(await ids('credits', () => new Response('{"error":{"code":"no_credits"}}', { status: 402, headers: ours })), ['call-1', null], 'a refusal too');
+    assert.deepEqual(await ids('credits', () => { throw new TypeError('Failed to fetch'); }), [null, null]);
+});
+testAsync('credits: a call lost before the server answered counts as one without a price; a refused one and an own key do not', async () => {
+    const events = [], store = { [CONFIG.PROVIDERS.openrouter.storage.key]: 'k' };
+    let answers;
+    const { ctx } = loadScripts(['i18n.js', 'api.js'], { CONFIG, AbortController, TextDecoder, setTimeout: fn => setImmediate(fn), clearTimeout() {}, sleep: async () => {}, DOMException, fetch: async () => answers.shift()(),
+        location: { protocol: 'https:', origin: 'https://a' }, console: { info() {} }, window: { dispatchEvent: e => events.push(e.detail.cost) }, CustomEvent: class { constructor(type, init) { Object.assign(this, init); } },
+        Auth: { accessToken: async () => 't' }, Credits: { spend() {} }, localStorage: { getItem: k => store[k] ?? null } });
+    ctx.setTimeout = () => 0;
+    const lost = () => { throw new TypeError('Failed to fetch'); }, refused = status => () => new Response('{"error":{"code":"x"}}', { status });
+    const asked = async (provider, ...list) => { store[CONFIG.STORAGE.provider] = provider; events.length = 0; answers = list; await ctx.openaiText({ messages: [], model: 'anthropic/claude-sonnet-5.6', maxTokens: 10 }).catch(() => {}); return [...events]; };
+    assert.deepEqual(await asked('credits', lost), [null], 'lost');
+    assert.deepEqual(await asked('credits', refused(502), lost), [null], 'the second try was lost, whatever the first said');
+    assert.deepEqual(await asked('credits', refused(402)), [], 'refused: nothing was charged');
+    assert.deepEqual(await asked('openrouter', lost), [], 'own key: as before');
+});
+test('change 128: Back from a saved inquiry: the draft in its own mode, else the saved question; from a new result nothing changes', () => {
+    const back = (run, box, rows = 0) => {
+        const out = { mode: 'critique', cleared: false }, state = { run, question: 'SAVED', jury: {} };
+        const elements = { questionInput: { value: box } };
+        const ctx = require('node:vm').createContext({ state, elements, sourceRows: () => Array(rows).fill({}), clearSources() { out.cleared = true; }, applyMode(m) { out.mode = m; }, cancelRun() { state.run = {}; }, resetChat() {}, showPhase() {} });
+        require('node:vm').runInContext(functionOf('app.js', 'backToQuestion'), ctx);
+        ctx.backToQuestion();
+        return [elements.questionInput.value, out.mode, out.cleared];
+    };
+    assert.deepEqual(back({ draftMode: 'refine', reopened: true }, 'DRAFT'), ['DRAFT', 'refine', false]);
+    assert.deepEqual(back({ draftMode: 'debate', reopened: true }, '', 1), ['', 'debate', false], 'only sources were being written');
+    assert.deepEqual(back({ draftMode: 'refine', reopened: true }, ' '), ['SAVED', 'critique', true]);
+    assert.deepEqual(back({ reopened: true }, 'the last question'), ['SAVED', 'critique', true], 'opened from a new result');
+    assert.deepEqual(back({}, 'Q'), ['Q', 'critique', false], 'a run of its own');
+});
+test('change 128: keepDraft: a question waiting behind a saved inquiry goes along to the payment page, in its own mode', () => {
+    const kept = (active, run, box) => {
+        let draft = null;
+        const ctx = require('node:vm').createContext({ DRAFT_KEY: 'd', state: { run, question: 'ASKED', mode: 'critique' }, sourceRows: () => [], Auth: { state: { user: { id: 'u' } } },
+            elements: { questionPhase: { classList: { contains: () => active } }, questionInput: { value: box } }, sessionStorage: { setItem: (k, v) => { draft = JSON.parse(v); } } });
+        require('node:vm').runInContext(functionOf('app.js', 'keepDraft'), ctx);
+        ctx.keepDraft();
+        return draft && [draft.question, draft.mode];
+    };
+    assert.deepEqual(kept(false, { status: 'done', draftMode: 'refine' }, 'DRAFT'), ['DRAFT', 'refine']);
+    assert.equal(kept(false, { status: 'done', draftMode: 'refine' }, ''), null);
+    assert.deepEqual(kept(true, { status: 'idle' }, 'BOX'), ['BOX', 'critique']);
+    assert.deepEqual(kept(false, { status: 'error' }, 'ASKED'), ['ASKED', 'critique']);
+    assert.equal(kept(false, { status: 'done' }, 'ASKED'), null, 'a finished one is not asked again');
+});
+testAsync('change 128: requestVerdict: an empty reply never becomes the verdict, nor hides an unreadable one', async () => {
+    const ask = async (...replies) => {
+        class ApiError extends Error { constructor(code) { super(code); this.code = code; } }
+        const ctx = require('node:vm').createContext({ state: { question: 'Q', jury: { proposals: [] } }, ApiError, tr: k => k, showNotice() {}, decideModel: () => 'm',
+            SynnousEngine: { buildJuryVerdictMessages: () => [], juryRecord: () => '', VERDICT_SCHEMA: {}, parseVerdict: t => { if (t !== 'GOOD') throw new Error('unreadable'); return 'V'; } },
+            askTwice: async ({ parse, onFinish }) => { for (const [text, finish] of replies) { onFinish(finish); try { return parse(text); } catch { /* once more */ } } return null; } });
+        require('node:vm').runInContext('async ' + functionOf('debate.js', 'requestVerdict'), ctx);
+        return ctx.requestVerdict({}, 'EN').then(r => [r.verdict, r.text], e => e.code);
+    };
+    assert.equal(await ask(['', 'stop'], ['', 'stop']), 'format');
+    assert.equal(await ask(['', 'length'], [' \n', 'length']), 'truncated');
+    assert.deepEqual(await ask(['RAW', 'stop'], ['', 'stop']), [null, 'RAW']);
+    assert.deepEqual(await ask(['RAW', 'stop'], ['RAW 2', 'stop']), [null, 'RAW 2'], 'as before');
+    assert.deepEqual(await ask(['', 'stop'], ['GOOD', 'stop']), ['V', 'GOOD']);
+});
+test('change 125: cancelRun stops the run, the dialogue and the chat, and leaves the chat\'s text', () => {
+    const run = new AbortController(), socratic = new AbortController(), chat = new AbortController(), page = plainDocument();
+    page.get('chat-log').textContent = 'said';
+    const state = { run: { id: 1, controller: run }, socratic: { controller: socratic }, chat: { controller: chat } };
+    const ctx = require('node:vm').createContext({ state, runInFlight: () => true, getProvider: () => 'openai', document: page.document });
+    require('node:vm').runInContext(functionOf('app.js', 'cancelRun'), ctx);
+    ctx.cancelRun();
+    assert.deepEqual([run, socratic, chat].map(c => c.signal.aborted), [true, true, true]);
+    assert.equal(page.get('chat-log').textContent, 'said', 'it goes after the fade');
+    Object.assign(state, { run: { id: 2, controller: null }, socratic: { controller: null } });
+    ctx.cancelRun(); // idle
+});
+test('change 125: every button that leaves a result says where to, and one function asks', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const html = read('index.html'), leave = {};
+    for (const [tag] of html.matchAll(/<button[^>]*(?:class="btn-back"|class="logo-container"|id="[a-z-]*new-inquiry[a-z-]*")[^>]*>/g)) {
+        const where = /data-leave="(\w+)"/.exec(tag)?.[1];
+        assert.equal(where, tag.includes('btn-back') ? 'question' : 'new', tag);
+        leave[where] = (leave[where] || 0) + 1;
+    }
+    assert.deepEqual(leave, { new: 7, question: 5 });
+    for (const f of ['debate.js', 'sidebar.js', 'history.js']) assert.ok(!read(f).includes('confirmDiscard()'), f);
+    const log = [], ctx = require('node:vm').createContext({ confirmDiscard: () => ctx.yes, closeDrawer: () => log.push('drawer') });
+    require('node:vm').runInContext(functionOf('app.js', 'leaveTo'), ctx);
+    ctx.yes = false;
+    ctx.leaveTo(() => log.push('go'));
+    assert.deepEqual(log, []);
+    ctx.yes = true;
+    ctx.leaveTo(() => log.push('go'));
+    assert.deepEqual(log, ['drawer', 'go']);
+});
+
 test('chat: every way out of a result asks first and empties it; its cost counts (change 123)', () => {
     const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
     for (const f of ['beginRun', 'clearRun']) assert.match(functionOf('app.js', f), /cancelRun\(\);\n\s+resetChat\(\);/, f);
     assert.match(functionOf('app.js', 'confirmDiscard'), /chatInProgress\(\)/);
-    assert.match(functionOf('app.js', 'resetApp'), /state\.chat\.controller\.abort\(\)/);
-    assert.equal((read('debate.js').match(/if \(!confirmDiscard\(\)\) return;/g) || []).length, 3, 'both Back buttons and New Inquiry');
+    assert.match(functionOf('app.js', 'resetApp'), /cancelRun\(\);/, 'at once, not after the fade');
     assert.match(read('app.js'), /detail\.signal !== state\.chat\.controller\.signal/);
     assert.match(functionOf('history.js', 'showSaved'), /openChat\(inquiry\.mode, inquiry\.chat, inquiry\.lang\)/);
     const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });

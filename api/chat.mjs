@@ -186,6 +186,12 @@ export async function POST(request) {
         return fail(503, 'unavailable');
     }
 
+    // The page logs the id beside its own line, so a call can be followed from there to its row (changes/127_an-id-for-each-call).
+    const answer = (response) => {
+        response.headers.set('Synnous-Call', call);
+        return response;
+    };
+
     let upstream;
     try {
         upstream = await fetch(`${OPENROUTER}/chat/completions`, {
@@ -200,21 +206,21 @@ export async function POST(request) {
             signal: deadline,
         });
     } catch (error) {
-        console.error('openrouter', error.message);
+        console.error('openrouter', call, error.message);
         await settle(call, 0);
-        return fail(502, 'unavailable');
+        return answer(fail(502, 'unavailable'));
     }
-    if (upstream.ok && upstream.body) return relay(upstream, { call, held, key });
+    if (upstream.ok && upstream.body) return answer(relay(upstream, { call, held, key }));
 
     await settle(call, 0);
     const body = await upstream.json().catch(() => null);
     // Our key or our balance, not the person's: they see "try again later".
     if ([401, 402, 403].includes(upstream.status)) {
-        console.error('openrouter refused us', upstream.status, body?.error?.message);
-        return fail(503, 'unavailable');
+        console.error('openrouter refused us', call, upstream.status, body?.error?.message);
+        return answer(fail(503, 'unavailable'));
     }
     // OpenRouter's own words, so the page can drop a parameter a model rejects (withoutRejectedParam).
-    return body?.error
+    return answer(body?.error
         ? new Response(JSON.stringify({ error: body.error }), { status: upstream.status, headers: { 'Content-Type': 'application/json' } })
-        : fail(upstream.status, 'unavailable');
+        : fail(upstream.status, 'unavailable'));
 }

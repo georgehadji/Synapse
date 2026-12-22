@@ -3,7 +3,7 @@
    ============================================ */
 
 // A review-and-improve relay between two models (changes/42_models-answer-plainly).
-// Loaded after modals.js and before app.js (index.html): app.js builds RUNS from the start
+// Loaded after modals.js and before app.js (index.html): app.js builds MODES from the start
 // function below when it loads. Top-level code here runs before app.js, so it may use only the
 // scripts loaded earlier; the functions run after init() and may use anything app.js declares.
 
@@ -88,6 +88,10 @@ function clearCritiquePhase() {
     document.getElementById('critique-actions').hidden = true;
     document.querySelectorAll('#critique-phase .is-error').forEach(n => n.remove());
 }
+
+// What is saved of a run, and its result as text for the chat (MODES in app.js).
+const savedCritiqueRun = () => ({ critique: state.critique });
+const critiqueText = () => SynnousEngine.formatCritiqueText(state.critique, critiqueLabels(state.critique));
 
 // A turn card in the colour of the model that wrote it, headed by the seat's name when it has one (a proposal, an estimate).
 function critiqueTurn(seat, className = '', tag = 'div') {

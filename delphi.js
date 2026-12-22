@@ -5,7 +5,7 @@
 // Reasoner's Delphi method (changes/60_delphi): the council is the panel. Each member estimates alone,
 // then revises after seeing the others' estimates without their names, for up to three rounds; the
 // outlier of a panel that did not converge writes a minority report; one request writes the result.
-// Loaded before app.js (index.html): app.js builds RUNS
+// Loaded before app.js (index.html): app.js builds MODES
 // from the start function below when it loads. Top-level code here runs before app.js, so it may use
 // only the scripts loaded earlier; the functions run after init() and may use anything app.js declares.
 

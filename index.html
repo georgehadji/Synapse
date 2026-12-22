@@ -48,7 +48,7 @@
             <button type="button" id="sidebar-toggle" class="quiet-button sidebar-toggle" data-i18n-aria="sidebar_title" aria-expanded="false" aria-controls="history-panel">
                 <svg class="link-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
             </button>
-            <button type="button" id="logo-home" class="logo-container" data-i18n-aria="home_label">
+            <button type="button" id="logo-home" class="logo-container" data-leave="new" data-i18n-aria="home_label">
                 <img src="logo.svg" alt="" class="logo-img">
                 <span class="title">Synnous</span>
             </button>
@@ -90,7 +90,7 @@
                         </button>
                     </div>
                     <!-- The mode menu (changes/72_mode-menu): what the council does with the question, opened by the mode
-                         button in the composer (app.js applyMode, RUNS); applyModes() hides the modes the key cannot run.
+                         button in the composer (app.js applyMode, MODES); applyModes() hides the modes the key cannot run.
                          Cheapest first, by a usual run on Standard: number of requests, thinking and the models' prices -->
                     <div id="mode-menu" class="mode-menu" popover>
                         <fieldset class="mode-switch" data-i18n-aria="mode_label">
@@ -120,7 +120,7 @@
             <section id="debate-phase" class="phase">
                 <div class="debate-container">
                     <div class="debate-header">
-                        <button id="debate-back" class="btn-back" type="button" data-i18n="change_question"></button>
+                        <button id="debate-back" class="btn-back" data-leave="question" type="button" data-i18n="change_question"></button>
                         <div id="current-speaker" class="current-speaker" aria-live="polite"></div>
                     </div>
                     <h2 id="debate-question" class="phase-question" tabindex="-1"></h2>
@@ -188,7 +188,7 @@
                     <p id="verdict-saved" class="inquiry-status" role="status" tabindex="-1"></p>
                     <div class="verdict-actions" id="verdict-actions" hidden>
                         <button id="socratic-start" class="btn-secondary" data-i18n="socratic_start"></button>
-                        <button id="new-inquiry-btn" class="btn-secondary" data-i18n="new_inquiry"></button>
+                        <button id="new-inquiry-btn" class="btn-secondary" data-leave="new" data-i18n="new_inquiry"></button>
                     </div>
                 </div>
             </section>
@@ -197,7 +197,7 @@
                  the steps come first and the answer last; the steps fold when it is in (app.js endRun, change 100) -->
             <section id="brainstorm-phase" class="phase">
                 <div class="verdict-container brainstorm-container">
-                    <button id="brainstorm-back" class="btn-back" type="button" data-i18n="change_question"></button>
+                    <button id="brainstorm-back" class="btn-back" data-leave="question" type="button" data-i18n="change_question"></button>
                     <h2 class="phase-title" data-i18n="mode_brainstorm" tabindex="-1"></h2>
                     <p id="brainstorm-question" class="verdict-question"></p>
                     <details class="run-steps" open>
@@ -208,7 +208,7 @@
                     <div id="idea-map" class="idea-map"></div>
                     <p id="brainstorm-saved" class="inquiry-status" role="status" tabindex="-1"></p>
                     <div class="verdict-actions" id="brainstorm-actions" hidden>
-                        <button id="brainstorm-new-inquiry" class="btn-secondary" data-i18n="new_inquiry"></button>
+                        <button id="brainstorm-new-inquiry" class="btn-secondary" data-leave="new" data-i18n="new_inquiry"></button>
                     </div>
                 </div>
             </section>
@@ -216,7 +216,7 @@
             <!-- Critique: two models review and improve each other's answer in turn (critique.js startCritique) -->
             <section id="critique-phase" class="phase">
                 <div class="verdict-container critique-container">
-                    <button id="critique-back" class="btn-back" type="button" data-i18n="change_question"></button>
+                    <button id="critique-back" class="btn-back" data-leave="question" type="button" data-i18n="change_question"></button>
                     <h2 class="phase-title" data-i18n="mode_critique" tabindex="-1"></h2>
                     <p id="critique-question" class="verdict-question"></p>
                     <details class="run-steps" open>
@@ -228,7 +228,7 @@
                     <div id="critique-result" class="critique-result"></div>
                     <p id="critique-saved" class="inquiry-status" role="status" tabindex="-1"></p>
                     <div class="verdict-actions" id="critique-actions" hidden>
-                        <button id="critique-new-inquiry" class="btn-secondary" data-i18n="new_inquiry"></button>
+                        <button id="critique-new-inquiry" class="btn-secondary" data-leave="new" data-i18n="new_inquiry"></button>
                     </div>
                 </div>
             </section>
@@ -236,7 +236,7 @@
             <!-- Refine: one model answers and revises, a grade after each round (refine.js startRefine) -->
             <section id="delphi-phase" class="phase">
                 <div class="verdict-container critique-container">
-                    <button id="delphi-back" class="btn-back" type="button" data-i18n="change_question"></button>
+                    <button id="delphi-back" class="btn-back" data-leave="question" type="button" data-i18n="change_question"></button>
                     <h2 class="phase-title" data-i18n="delphi_title" tabindex="-1"></h2>
                     <p id="delphi-question" class="verdict-question"></p>
                     <details class="run-steps" open>
@@ -246,14 +246,14 @@
                     <p id="delphi-status" class="brainstorm-status run-banner" role="status"></p>
                     <div id="delphi-result" class="critique-result"></div>
                     <div class="verdict-actions" id="delphi-actions" hidden>
-                        <button id="delphi-new-inquiry" class="btn-secondary" data-i18n="new_inquiry"></button>
+                        <button id="delphi-new-inquiry" class="btn-secondary" data-leave="new" data-i18n="new_inquiry"></button>
                     </div>
                 </div>
             </section>
 
             <section id="refine-phase" class="phase">
                 <div class="verdict-container critique-container">
-                    <button id="refine-back" class="btn-back" type="button" data-i18n="change_question"></button>
+                    <button id="refine-back" class="btn-back" data-leave="question" type="button" data-i18n="change_question"></button>
                     <h2 class="phase-title" data-i18n="mode_refine" tabindex="-1"></h2>
                     <p id="refine-question" class="verdict-question"></p>
                     <details class="run-steps" open>
@@ -265,7 +265,7 @@
                     <div id="refine-result" class="critique-result"></div>
                     <p id="refine-saved" class="inquiry-status" role="status" tabindex="-1"></p>
                     <div class="verdict-actions" id="refine-actions" hidden>
-                        <button id="refine-new-inquiry" class="btn-secondary" data-i18n="new_inquiry"></button>
+                        <button id="refine-new-inquiry" class="btn-secondary" data-leave="new" data-i18n="new_inquiry"></button>
                     </div>
                 </div>
             </section>
@@ -472,7 +472,7 @@
     <dialog id="historyModal" class="settings-modal history-drawer" aria-labelledby="history-title">
         <div id="history-panel" class="history-panel">
             <div class="settings-head">
-                <button type="button" id="sidebar-home" class="logo-container" data-i18n-aria="home_label">
+                <button type="button" id="sidebar-home" class="logo-container" data-leave="new" data-i18n-aria="home_label">
                     <img src="logo.svg" alt="" class="logo-img">
                     <span class="title">Synnous</span>
                 </button>

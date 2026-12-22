@@ -76,7 +76,7 @@
 //   { open, balance, buy, settling }. /api/credits gives that balance and three packs; buying one leads to buy, by default this
 //   page with ?credits=done, and the pack arrives (kept in sessionStorage 'mock_paid') at the 2nd read after that.
 //   buy 'cancel' comes back unpaid, 'fail' is refused, 'stay' leads nowhere. settling n: the next n reads say that calls
-//   are still being charged. mode '402' is "not enough credits".
+//   are still being charged. mode '402' is "not enough credits". Replies carry the id of the call, as our server's do (change 127).
 // Every response honours AbortSignal like real fetch: an aborted signal rejects the call or
 // errors the body (error bodies stream slowly too, so a cancel can land mid-read).
 // Accounts (change 94): MockAuth is the account adapter auth.js picks when this file is loaded as a <script> before
@@ -254,7 +254,7 @@ window.MockInquiries ??= (() => {
 
     function sseParts(text, ending, model) {
         // Small deltas, including one that cuts a word in half. Every piece names the model that answers.
-        const data = (obj) => 'data: ' + JSON.stringify({ model, ...obj }) + '\n\n';
+        const data = (obj) => 'data: ' + JSON.stringify({ id: 'gen-mock-' + mock.calls.length, model, ...obj }) + '\n\n';
         const parts = (text.match(/[\s\S]{1,23}/g) || []).map(piece => data({ choices: [{ delta: { content: piece } }] }));
         const usage = data({ choices: [], usage: { prompt_tokens: 100, completion_tokens: Math.ceil(text.length / 4), total_tokens: 100 + Math.ceil(text.length / 4),
             ...(onOpenRouter ? { cost: 0.0012 } : {}) } });
@@ -449,6 +449,6 @@ window.MockInquiries ??= (() => {
         if (mock.mode === 'schemafail' && body.response_format) {
             parts.splice(0, parts.length - 2, 'data: ' + JSON.stringify({ choices: [{ delta: { content: text.slice(0, 5) }, finish_reason: ending, native_finish_reason: 'schema_enforcement_failed' }] }) + '\n\n');
         }
-        return new Response(slowBody(parts, signal), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+        return new Response(slowBody(parts, signal), { status: 200, headers: { 'Content-Type': 'text/event-stream', ...(String(url) === '/api/chat' ? { 'Synnous-Call': 'call-mock-' + mock.calls.length } : {}) } });
     };
 })();

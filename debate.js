@@ -3,8 +3,8 @@
    ============================================ */
 
 // Decide runs Reasoner's Jury (changes/62_jury), then the verdict and the Socratic dialogue that may
-// follow it. The mode's internal key is still `debate` (RUNS.debate, state.mode, the debate-phase ids).
-// Loaded after modals.js and before app.js (index.html): app.js builds RUNS from the start function
+// follow it. The mode's internal key is still `debate` (MODES.debate, state.mode, the debate-phase ids).
+// Loaded after modals.js and before app.js (index.html): app.js builds MODES from the start function
 // below when it loads. Top-level code here runs before app.js, so it may use only the scripts loaded
 // earlier; the functions run after init() and may use anything the other scripts declare (askTwice
 // from api.js, delphiCard from delphi.js).
@@ -317,11 +317,12 @@ async function requestVerdict(signal, lang) {
             }),
             temperature: 0.3, effort: 'medium', budget: lang === 'GR' ? 2500 : 1500,
             schema: { name: 'verdict', schema: SynnousEngine.VERDICT_SCHEMA },
-            parse: reply => { text = reply; return { verdict: SynnousEngine.parseVerdict(reply, thinkers), text, lang }; },
+            parse: reply => { text = reply.trim() ? reply : text; return { verdict: SynnousEngine.parseVerdict(reply, thinkers), text: reply, lang }; },
             onFinish: (reason) => { cutOff = reason === 'length'; },
             rethrow: true, last: true,
         }, { seat: { model: decideModel('verdict') }, lang }, signal);
         if (result) return result;
+        if (!text) throw new ApiError(cutOff ? 'truncated' : 'format'); // nothing to show: the jury's work stays on its screen
         if (cutOff) showNotice(tr('error_truncated', lang), true);
     } catch (error) {
         if (!text || !(error instanceof ApiError)) throw error; // a cancel, or nothing to show
@@ -329,25 +330,30 @@ async function requestVerdict(signal, lang) {
     return { verdict: null, text, lang };
 }
 
-function initDebatePhase() {
-    // The back button of every run: a run in flight is paid for, and so is a chat under its result, so ask before discarding either (changes 84, 123).
-    elements.debateBack.addEventListener('click', () => {
-        if (!confirmDiscard()) return;
-        cancelRun();
-        resetChat();
-        state.jury = null;
-        showPhase('question');
-    });
-    for (const id of ['brainstorm-back']) document.getElementById(id).addEventListener('click', () => elements.debateBack.click());
-    // Critique and Refine have no council (changes/44_premium-tier, 47_self-refine): their back button
-    // returns to the question.
-    for (const id of ['critique-back', 'refine-back', 'delphi-back']) document.getElementById(id).addEventListener('click', () => {
-        if (!confirmDiscard()) return;
-        cancelRun();
-        resetChat();
-        showPhase('question');
-    });
+// The jury's screen and the verdict's, with the dialogue.
+function clearDebatePhase() {
+    elements.verdictContent.innerHTML = '';
+    elements.arena.innerHTML = '';
+    document.getElementById('verdict-actions').hidden = true;
+    document.getElementById('socratic-log').textContent = '';
+    document.getElementById('socratic-input').value = '';
+    document.getElementById('socratic-dialogue').hidden = true;
+    document.getElementById('socratic-form').hidden = true;
+    document.getElementById('socratic-start').hidden = false;
+    document.getElementById('jury-steps').hidden = true;
+    document.getElementById('jury-steps-body').textContent = '';
+    document.querySelector('.analytical-dimensions').hidden = true;
+    updateConsensus(0);
+    dropInsightChart();
+    elements.currentSpeaker.textContent = '';
+}
 
+// What is saved of a run, and its result as text for the chat: also what came before and after the verdict (MODES in app.js).
+const savedDebateRun = () => ({ jury: state.jury, verdict: state.verdictResult, turns: state.socratic.turns });
+function debateText() {
+    const dialogue = state.socratic.turns.map(t => `${t.role === 'person' ? 'Person' : 'Question'}: ${t.text}`);
+    return [state.verdict, state.evidenceText, ...state.jury.proposals.map(p => `${p.name}:\n${p.answer}`),
+        dialogue.length && `The person was then asked questions about the verdict:\n${dialogue.join('\n')}`].filter(Boolean).join('\n\n');
 }
 
 // ============================================
@@ -755,23 +761,9 @@ function initVerdictPhase() {
         if (event.target.open && state.verdictData) createInsightChart(state.verdictData.dimensions);
         else dropInsightChart();
     });
-    // Use event delegation for dynamically created buttons
-    // This ensures the New Inquiry button works even if created after page load
     document.addEventListener('click', (e) => {
         const target = e.target;
-        
-        // Handle New Inquiry button (can be clicked directly or on child elements)
-        const isNewInquiryBtn = target.id === 'new-inquiry-btn' || 
-                                target.closest('#new-inquiry-btn, #brainstorm-new-inquiry, #critique-new-inquiry, #refine-new-inquiry, #delphi-new-inquiry') ||
-                                (target.closest('.btn-secondary') && target.closest('.btn-secondary').id === 'new-inquiry-btn');
-        
-        if (isNewInquiryBtn) {
-            e.preventDefault();
-            if (!confirmDiscard()) return;
-            resetApp();
-            return;
-        }
-        
+
         // Handle PDF export
         if (target.id === 'verdict-export' || target.closest('#verdict-export')) {
             e.preventDefault();

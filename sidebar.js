@@ -99,9 +99,7 @@ function initSidebar() {
             elements.questionInput.focus();
             return;
         }
-        if (!confirmDiscard()) return;
-        closeDrawer();
-        resetApp();
+        leaveTo(() => resetApp());
     });
     renderSidebar();
 }

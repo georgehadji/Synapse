@@ -153,6 +153,7 @@ async function* openaiStream({ messages, model: modelOverride, standIn, maxToken
     const started = Date.now();
     let outcome = 'stopped'; // a finish_reason, an error code, or 'stopped' if the reader quit early
     let usage = null;
+    let replyId = null; // the provider's own id of the reply (OpenRouter's record of it has the same)
     let answered = null; // the model that answers: a stand-in, or the asked one (often by its dated id)
 
     let request = {
@@ -169,6 +170,7 @@ async function* openaiStream({ messages, model: modelOverride, standIn, maxToken
         let transientRetried = false;
         for (let attempt = 0; ; attempt++) {
             arm();
+            response = null; // not the last try's: whether this one was charged is not known until it answers
             try {
                 response = await fetch(url, {
                     method: 'POST',
@@ -220,6 +222,7 @@ async function* openaiStream({ messages, model: modelOverride, standIn, maxToken
                 : sse.push(decoder.decode(chunk.value, { stream: true }));
             let done = false;
             for (const event of events) {
+                if (event.id) replyId = event.id;
                 if (event.error) {
                     const format = 'response_format' in request && /schema/i.test(event.error + ' ' + (event.raw || ''));
                     throw format ? formatFailure(event.error) : brokenReply(event);
@@ -254,14 +257,16 @@ async function* openaiStream({ messages, model: modelOverride, standIn, maxToken
         // One line per request: the only record of model, time and token use (and so cost).
         console.info('[synnous] api', {
             provider, model: request.model, answered, outcome, ms: Date.now() - started,
+            call: response?.headers.get('Synnous-Call') ?? null, // with credits: its row in credit_calls and in the server's log (change 127)
+            reply_id: replyId,
             prompt_tokens: usage ? usage.prompt_tokens : null,
             completion_tokens: usage ? usage.completion_tokens : null,
             cached_tokens: usage && usage.prompt_tokens_details ? usage.prompt_tokens_details.cached_tokens : null,
             cost: usage && usage.cost !== undefined ? usage.cost : null, // OpenRouter and credits only, in USD
         });
         if (paid && typeof usage?.cost === 'number') Credits.spend(usage.cost);
-        // Our server reads a reply to its end and charges it even when the page lost it: then no price came here
-        reportUsage(signal, usage !== null || (paid && Boolean(response?.ok)), usage && usage.cost, provider);
+        // Our server reads a reply to its end and charges it even when the page lost it, before its first word too: then no price came here
+        reportUsage(signal, usage !== null || (paid && response?.ok !== false), usage && usage.cost, provider);
     }
 }
 

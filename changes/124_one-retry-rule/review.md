@@ -9,7 +9,7 @@ Commit 14c5256. Checked while building; no separate review has run.
 
 ## Open
 - Step B needs the owner's two settings in the Vercel dashboard (plan, step B).
-- Step B's check (live files change only after `engine` ends) is for the next push.
+- Step B's check was not possible at the push of 7e75d06: Vercel reported ready 22 seconds before `engine` ended, so the setting was not on yet, or it does not show in that status. The live files were compared once, after both, and match. To repeat once the owner has set it.
 - `tests/credits-sql.sh` was not run here (CI runs it; no SQL changed).
 
 | # | Severity | Where | Finding | Outcome |

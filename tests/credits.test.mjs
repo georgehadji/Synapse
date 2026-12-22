@@ -236,6 +236,31 @@ test('chat: the deadline counts from the start of the request and leaves room to
     assert.ok(deadline.ms / 1000 + 13 + 17 < chat.config.maxDuration);
 });
 
+test('chat: every answer after the hold carries the id of the call, and so do its log lines (change 127)', async () => {
+    const real = console.error, lines = [];
+    console.error = (...words) => lines.push(words.join(' '));
+    const id = async (request = { body: ask() }) => {
+        const response = await chat.POST(call('/api/chat', request));
+        await response.text();
+        return [response.status, response.headers.get('Synnous-Call')];
+    };
+    try {
+        assert.deepEqual(await id(), [200, 'call-1']);
+        world.openrouter = () => { throw new Error('connection reset'); };
+        assert.deepEqual(await id(), [502, 'call-1']);
+        for (const [theirs, ours] of [[402, 503], [400, 400], [500, 500]]) {
+            world.openrouter = () => reply(theirs, { error: { message: 'no' } });
+            assert.deepEqual(await id(), [ours, 'call-1']);
+        }
+        world.openrouter = () => new Response('', { status: 520 });
+        assert.deepEqual(await id(), [520, 'call-1'], 'an answer with no words');
+        assert.deepEqual(await id({ token: 'bad', body: ask() }), [401, null], 'no call yet');
+        world.rpcError.credit_hold = 'SY402';
+        assert.deepEqual(await id(), [402, null], 'no credits, no call');
+    } finally { console.error = real; }
+    assert.deepEqual(lines, ['openrouter call-1 connection reset', 'openrouter refused us call-1 402 no'], 'and nothing of the question');
+});
+
 test('chat: a call we may have paid for is logged as MONEY:', async () => {
     const real = console.error, lines = [];
     console.error = (...words) => lines.push(words.join(' '));

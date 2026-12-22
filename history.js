@@ -22,8 +22,6 @@ const historyFind = { mode: null, text: '' }; // what the list is narrowed to
 let lastListed = null; // the last row listed: where the next page starts
 const HISTORY_PAGE = 20;
 
-const SAVE_LINES = { debate: 'verdict-saved', brainstorm: 'brainstorm-saved', critique: 'critique-saved', refine: 'refine-saved' };
-const MODE_NAMES = { debate: 'mode_decide', brainstorm: 'mode_brainstorm', critique: 'mode_critique', refine: 'mode_refine' };
 
 const historyEl = id => document.getElementById(id);
 const signedInId = () => (Auth.state.status === 'authenticated' ? Auth.state.user.id : null);
@@ -41,7 +39,7 @@ const inquirySaved = () => openInquiry?.runId === state.run.id && openInquiry.st
 
 // The line under a result. While a retry works, the failure and its button keep their place.
 function showSaveStatus(mode, status, reason) {
-    const line = historyEl(SAVE_LINES[mode]);
+    const line = historyEl(MODES[mode].savedLine);
     if (status === 'saving' && line.querySelector('button')) return;
     const key = { saving: 'inquiry_saving', saved: 'inquiry_saved', failed: 'inquiry_not_saved', changed: 'inquiry_changed', gone: 'inquiry_deleted', off: 'inquiry_note_off' }[status];
     sayParts(line, key, reason);
@@ -69,21 +67,13 @@ function inquiryEntry(mode, opened = {}) {
     return entry;
 }
 
-// The run's state as packInquiry() reads it.
-function runOf(mode) {
-    if (mode === 'debate') return { jury: state.jury, verdict: state.verdictResult, turns: state.socratic.turns };
-    if (mode === 'brainstorm') return { brainstorm: state.brainstorm };
-    if (mode === 'critique') return { critique: state.critique };
-    return { refine: state.refine, target: state.refine.target ?? CONFIG.REFINE.targetScore };
-}
-
 // Saves the result on screen: after a run ends, and after each reply of the dialogue or the chat under it.
 function saveResult(mode) {
     if (!signedInId()) return;
     if (openInquiry?.runId === state.run.id) openInquiry.status = null; // what is on screen is newer than the last save
     if (savingOn === false) { showSaveStatus(mode, 'off'); return; }
     let row;
-    try { row = SynnousEngine.packInquiry({ mode, question: state.question, chat: state.chat.turns, ...runOf(mode) }); }
+    try { row = SynnousEngine.packInquiry({ mode, question: state.question, chat: state.chat.turns, ...MODES[mode].saved() }); }
     catch (error) { showSaveStatus(mode, 'failed', 'inquiry_err_generic'); return; }
     if (openInquiry?.runId !== state.run.id) openInquiry = inquiryEntry(mode);
     saves.set(openInquiry.saver.id, openInquiry.saver.save(row));
@@ -161,7 +151,7 @@ function historyRow(row) {
     open.type = 'button';
     const meta = el('span', 'history-meta'), time = el('time');
     time.dateTime = row.created_at;
-    meta.append(i18nEl('span', '', MODE_NAMES[row.mode] || 'history_title'), ' · ', time);
+    meta.append(i18nEl('span', '', MODES[row.mode]?.name || 'history_title'), ' · ', time);
     open.append(el('span', 'history-question', row.question), meta);
     const remove = el('button', 'history-delete', '×');
     remove.type = 'button';
@@ -253,7 +243,7 @@ function showSaved(row, inquiry) {
     run.status = 'done';
     Object.assign(run, { draftMode, reopened: true }); // resetApp()
     run.createdAt = inquiry.createdAt; // the PDF carries the inquiry's date (pdf.js)
-    REOPEN[inquiry.mode](inquiry);
+    MODES[inquiry.mode].reopen(inquiry);
     openChat(inquiry.mode, inquiry.chat, inquiry.lang);
     openInquiry = inquiryEntry(inquiry.mode, { id: row.id, revision: row.revision });
     openInquiry.status = 'saved';
@@ -278,9 +268,7 @@ async function openSaved(id, button) {
             return;
         }
         const inquiry = SynnousEngine.unpackInquiry(row);
-        if (!confirmDiscard()) return; // asked last: a run or a dialogue may have begun meanwhile
-        closeDrawer();
-        showSaved(row, inquiry);
+        leaveTo(() => showSaved(row, inquiry)); // asked last: a run or a dialogue may have begun meanwhile
     } catch (error) {
         if (!stale()) historyMessage(error.name === 'InquiryFormatError' ? 'history_unreadable' : 'history_open_failed', error.key);
     } finally {

@@ -29,7 +29,7 @@ function resetChat() {
 // Shows the block under a finished result, with the turns of a saved one (history.js).
 function openChat(mode, turns = [], lang = currentLang) {
     Object.assign(state.chat, { mode, turns });
-    chatEl(SAVE_LINES[mode]).before(chatEl('chat'));
+    chatEl(MODES[mode].savedLine).before(chatEl('chat'));
     turns.forEach(turn => renderChatTurn(turn, lang));
     chatEl('chat').hidden = false;
     paintChatForm();
@@ -53,20 +53,6 @@ function renderChatTurn({ role, text }, lang) {
     return item;
 }
 
-// The result the chat is about, as Copy gives it; in Decide also what came before and after the verdict.
-function chatResult(mode) {
-    const { brainstorm, critique, refine, jury } = state;
-    if (mode === 'brainstorm') return SynnousEngine.formatIdeaMapText(brainstorm, ideaMapLabels(brainstorm.lang));
-    if (mode === 'critique') return SynnousEngine.formatCritiqueText(critique, critiqueLabels(critique));
-    if (mode === 'refine') {
-        const best = SynnousEngine.bestRound(refine.rounds);
-        return SynnousEngine.formatRefineText({ best }, refineLabels(refine, best));
-    }
-    const dialogue = state.socratic.turns.map(t => `${t.role === 'person' ? 'Person' : 'Question'}: ${t.text}`);
-    return [state.verdict, state.evidenceText, ...jury.proposals.map(p => `${p.name}:\n${p.answer}`),
-        dialogue.length && `The person was then asked questions about the verdict:\n${dialogue.join('\n')}`].filter(Boolean).join('\n\n');
-}
-
 async function askChat(event) {
     event.preventDefault();
     const c = state.chat, { signal } = c.controller, lang = currentLang;
@@ -87,7 +73,7 @@ async function askChat(event) {
         let cut = false;
         const text = (await openaiText({
             model: decideModel('dialogue'),
-            messages: SynnousEngine.buildFollowUpMessages({ question: state.question, result: chatResult(c.mode), turns: [...c.turns, question], lang }),
+            messages: SynnousEngine.buildFollowUpMessages({ question: state.question, result: MODES[c.mode].text(), turns: [...c.turns, question], lang }),
             temperature: 0.5,
             effort: 'low', // a chat: speed first
             maxTokens: lang === 'GR' ? 4000 : 2500,
