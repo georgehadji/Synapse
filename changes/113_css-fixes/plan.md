@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [92b8ebc]
 ---
 
 # Three style bugs, and the dead and repeated rules in style.css
