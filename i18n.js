@@ -6,7 +6,7 @@
 
 const translations = {
     EN: {
-        placeholder: "Describe your dilemma...",
+        placeholder: "Describe your dilemma…",
         magic_button: "Magic start",
         analyze_button: "Convene",
         skip_to_content: "Skip to content",
@@ -62,10 +62,10 @@ const translations = {
         mode_delphi: "Pythia",
         // The mode menu (changes/72_mode-menu): the button's hidden lead-in and one line per mode
         mode_menu_label: "Mode:",
-        mode_desc_debate: "Each model proposes an answer, they score each other, a verdict follows.",
-        mode_desc_brainstorm: "The council proposes ideas, grouped and scored into a map.",
-        mode_desc_critique: "One model answers, another reviews and improves it, in turns.",
-        mode_desc_refine: "One model answers, and revises until the grade is high enough.",
+        mode_desc_debate: "Three models answer and score each other, then a verdict follows.",
+        mode_desc_brainstorm: "Ideas from the council, grouped and scored on a map.",
+        mode_desc_critique: "Two models take turns: one answers, the other reviews and improves it.",
+        mode_desc_refine: "One answer, graded and revised round by round.",
         mode_desc_delphi: "The council estimates a number over rounds until it agrees.",
         questionLabel_delphi: "What should the panel estimate?",
         placeholder_delphi: "What should the panel estimate?",
@@ -154,7 +154,7 @@ const translations = {
         delphi_panel: "The panel",
         delphi_misses: "What the consensus misses",
         questionLabel_refine: "What should be answered and refined?",
-        placeholder_refine: "Ask a question to answer and improve",
+        placeholder_refine: "What question needs a careful answer?",
         questionSubmit_refine: "Start refining",
         refine_title: "Refine",
         refine_rounds_title: "The rounds",
@@ -186,7 +186,7 @@ const translations = {
         // Critique mode (changes/21_iterative-critique)
         mode_critique: "Critique",
         questionLabel_critique: "What should be answered and tested?",
-        placeholder_critique: "Ask a question to answer and review",
+        placeholder_critique: "What question needs a second opinion?",
         role_proposer: "Answers first",
         role_critic: "Reviews first",
         critique_title: "Iterative critique",
@@ -384,7 +384,7 @@ const translations = {
         provider_address_invalid: "Use the address of a server on this computer, starting with http://localhost or http://127.0.0.1, such as {address}."
     },
     GR: {
-        placeholder: "Περιγράψτε το δίλημμά σας...",
+        placeholder: "Περιγράψτε το δίλημμά σας…",
         magic_button: "Αυτόματη επιλογή",
         analyze_button: "Έναρξη συνεδρίασης",
         skip_to_content: "Μετάβαση στο περιεχόμενο",
@@ -440,10 +440,10 @@ const translations = {
         mode_delphi: "Πυθία",
         // The mode menu (changes/72_mode-menu): the button's hidden lead-in and one line per mode
         mode_menu_label: "Λειτουργία:",
-        mode_desc_debate: "Κάθε μοντέλο προτείνει, βαθμολογούν το ένα το άλλο, ακολουθεί ετυμηγορία.",
-        mode_desc_brainstorm: "Το συμβούλιο προτείνει ιδέες, ομαδοποιημένες και βαθμολογημένες σε χάρτη.",
-        mode_desc_critique: "Ένα μοντέλο απαντά, ένα άλλο το ελέγχει και το βελτιώνει, εναλλάξ.",
-        mode_desc_refine: "Ένα μοντέλο απαντά και διορθώνει, ώσπου ο βαθμός να είναι αρκετά υψηλός.",
+        mode_desc_debate: "Τρία μοντέλα απαντούν και βαθμολογούν το ένα το άλλο· ακολουθεί ετυμηγορία.",
+        mode_desc_brainstorm: "Ιδέες από το συμβούλιο, ομαδοποιημένες και βαθμολογημένες σε χάρτη.",
+        mode_desc_critique: "Δύο μοντέλα εναλλάσσονται: το ένα απαντά, το άλλο ελέγχει και βελτιώνει.",
+        mode_desc_refine: "Μία απάντηση, που βαθμολογείται και διορθώνεται γύρο με τον γύρο.",
         mode_desc_delphi: "Το συμβούλιο εκτιμά έναν αριθμό σε γύρους, μέχρι να συμφωνήσει.",
         questionLabel_delphi: "Τι να εκτιμήσει η ομάδα;",
         placeholder_delphi: "Τι να εκτιμήσει η ομάδα;",
@@ -532,7 +532,7 @@ const translations = {
         delphi_panel: "Η ομάδα",
         delphi_misses: "Τι παραβλέπει η πλειοψηφία",
         questionLabel_refine: "Τι πρέπει να απαντηθεί και να βελτιωθεί;",
-        placeholder_refine: "Ερώτηση για απάντηση και βελτίωση",
+        placeholder_refine: "Ποια ερώτηση θέλει προσεκτική απάντηση;",
         questionSubmit_refine: "Ξεκινήστε τη βελτίωση",
         refine_title: "Βελτίωση",
         refine_rounds_title: "Οι γύροι",
@@ -564,7 +564,7 @@ const translations = {
         // Critique mode (changes/21_iterative-critique)
         mode_critique: "Κριτική",
         questionLabel_critique: "Τι πρέπει να απαντηθεί και να ελεγχθεί;",
-        placeholder_critique: "Ερώτηση για απάντηση και έλεγχο",
+        placeholder_critique: "Ποια ερώτηση θέλει δεύτερη γνώμη;",
         role_proposer: "Απαντά πρώτο",
         role_critic: "Κρίνει πρώτο",
         critique_title: "Επαναληπτική κριτική",
