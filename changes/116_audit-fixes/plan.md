@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [ce73e8f, 8bca1cd, f784ab8]
 ---
 
 # The fixes of the code and performance audit
