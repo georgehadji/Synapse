@@ -153,7 +153,9 @@ function createSupabaseAdapter(deps) {
                     auth: { flowType: 'pkce', persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, storageKey: deps.storageKey },
                 });
                 client.auth.onAuthStateChange((type, session) => {
-                    emit({ type, session });
+                    // No session, yet one is still stored: the server could not be asked. Nobody signed out, so nothing is wiped.
+                    const unknown = type === 'INITIAL_SESSION' && !session && deps.hasStoredSession();
+                    emit(unknown ? { type: 'TIMEOUT' } : { type, session });
                     if (type === 'INITIAL_SESSION') deps.cleanAddress();
                 });
                 return client;

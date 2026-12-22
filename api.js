@@ -4,8 +4,12 @@
    Provider, key and model come from Settings (localStorage), then CONFIG.
    ============================================ */
 
+// A run keeps the provider and tier it began with: another tab may save others meanwhile. Null when none is in flight.
+const runSettings = () => (typeof runInFlight === 'function' && runInFlight() && state.run.provider ? state.run : null);
+
 // The provider id from Settings ('openai' unless another was chosen).
 function getProvider() {
+    if (runSettings()) return runSettings().provider;
     const id = UserStore.get(CONFIG.STORAGE.provider);
     return id && Object.prototype.hasOwnProperty.call(CONFIG.PROVIDERS, id) ? id : 'openai';
 }
@@ -19,7 +23,8 @@ function getModel(provider = getProvider()) {
 // 'premium' or 'standard' (changes/44_premium-tier). Only OpenRouter (and credits, which use it) reaches every lab, so
 // elsewhere the tier is always standard. Below, "on OpenRouter" means SynnousEngine.speaksOpenRouter().
 function getTier(provider = getProvider()) {
-    return SynnousEngine.speaksOpenRouter(provider) && UserStore.get(CONFIG.STORAGE.tier) === 'premium' ? 'premium' : 'standard';
+    const tier = runSettings()?.tier ?? UserStore.get(CONFIG.STORAGE.tier);
+    return SynnousEngine.speaksOpenRouter(provider) && tier === 'premium' ? 'premium' : 'standard';
 }
 
 // The model that judges and synthesises (verdict, Idea Map, idea development, Socratic dialogue):

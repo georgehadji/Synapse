@@ -741,7 +741,7 @@ async function answerSocrates(event) {
     if (!(await askSocrates()) && !s.controller.signal.aborted) {
         s.turns.pop(); // failed: give the answer back so it can be sent again
         node.remove();
-        input.value = answer;
+        input.value = [answer, input.value].filter(text => text.trim()).join('\n'); // and keep what was typed meanwhile
     }
 }
 

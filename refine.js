@@ -63,7 +63,8 @@ async function startRefine() {
         status.textContent = '';
         endRun('refine-result', 'refine-rounds', r.lang);
         document.getElementById('refine-result').before(errorBox(error, r.lang));
-        // Graded rounds stand (change 48): the error above, the best answer so far below.
+        // Answers already written stand (change 48): the error above, the best answer so far below.
+        if (r.rounds.length > list.children.length) list.appendChild(renderRefineRound(r.rounds.at(-1), r)); // the one that got no grade
         if (!r.rounds.length) document.getElementById('refine-actions').hidden = false;
         else {
             r.reason = 'error';
@@ -96,11 +97,15 @@ async function refineRound(r, signal, status) {
     }
     say('status_grading');
     const target = CONFIG.REFINE.targetScore;
+    const ungraded = { round: n, answer: draft.answer, score: null, flaws: [], degraded: true };
     const grade = await refineCall({
         messages: SynnousEngine.buildRefineEvalMessages({ question: state.question, answer: draft.answer, lang, target }),
         temperature: 0.2, effort: 'high', schema: { name: 'refine_eval', schema: SynnousEngine.REFINE_SCHEMA }, parse: SynnousEngine.parseRefineEval,
-    }, { seat: r.grader, lang }, signal);
-    if (!grade) return { round: n, answer: draft.answer, score: null, flaws: [], degraded: true };
+    }, { seat: r.grader, lang }, signal).catch(error => {
+        if (error.name !== 'AbortError' && !signal?.aborted) rounds.push(ungraded); // the run ends here, but the answer is written and paid for
+        throw error;
+    });
+    if (!grade) return ungraded;
     return { round: n, answer: draft.answer, score: SynnousEngine.effectiveScore(grade.score, grade.flaws, target), flaws: grade.flaws, rationale: grade.rationale, degraded: false };
 }
 

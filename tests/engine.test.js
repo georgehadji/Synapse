@@ -4061,5 +4061,85 @@ test('the mode headings use the names of the mode menu, and History lists the mo
     assert.deepEqual(order(/data-mode="(\w+)"/g), order(/name="mode" value="(\w+)"/g));
 });
 
+testAsync('accounts: a start without the sign-in service wipes nothing; a revoked session does (change 117)', async () => {
+    const key = 'synapse_openrouter_key__u_a';
+    const start = async () => {
+        const auth = loadAuth({ seed: { [key]: 'KEY' } }), page = { stored: true, reloads: 0, data: auth.data };
+        const t = adapterDeps({ deps: { hasStoredSession: () => page.stored } }), timers = fakeTimers();
+        auth.startAccounts(auth.createAuth(auth.createSupabaseAdapter(t.deps), timers), { cancelRun() {}, reload() { page.reloads++; }, refresh() {} });
+        await new Promise(r => setImmediate(r));
+        return Object.assign(page, { limit: timers.set[0].fn, say: (type, session = null) => t.fake.log.listener(type, session) });
+    };
+    const kept = page => JSON.stringify(page.data).includes('KEY') || Boolean(page.data.get?.(key));
+    for (const late of [true, false]) { // supabase-js gives up after 25 seconds and says "no session", which it still keeps
+        const page = await start();
+        if (late) page.limit();
+        page.say('INITIAL_SESSION');
+        assert.ok(kept(page), 'the keys stay');
+        page.say('TOKEN_REFRESHED', { user: { id: 'a', email: 'a@b.c' } });
+        assert.equal(page.reloads, 1, 'back in touch: the page starts over, signed in');
+    }
+    const revoked = await start();
+    revoked.stored = false; // the library drops it first
+    revoked.say('SIGNED_OUT');
+    revoked.say('INITIAL_SESSION');
+    assert.ok(!kept(revoked), 'nobody is signed in: the keys go');
+});
+
+testAsync('Refine: an answer already written stands when its grading ends the run (change 117)', async () => {
+    const engine = require('../engine.js');
+    for (const code of ['quota', 'invalid_key']) {
+        const list = { children: [], appendChild(c) { this.children.push(c); } };
+        const document = { getElementById: id => (id === 'refine-rounds' ? list : { before() {}, textContent: '', hidden: true }) };
+        const { ctx, get } = loadScripts(['i18n.js', 'api.js', 'refine.js'], { document, currentLang: 'EN', state: { question: 'q', run: {} }, AbortController,
+            CONFIG: { STORAGE: {}, PROVIDERS: { openai: { name: 'OpenAI', storage: {}, model: 'm' } }, CAST: { refine: [{ EN: 'X' }] }, REFINE: { targetScore: 8.5, maxRounds: 4, maxDegraded: 2, timeBudgetMs: 1e6 } } });
+        const shown = [], saved = [];
+        Object.assign(ctx, { beginRun: () => (ctx.state.run = { status: 'debating', controller: new AbortController() }), errorBox: () => ({}),
+            clearRefinePhase() {}, renderRefineSeat() {}, pendingFinal() {}, setRunStatus() {}, endRun() {}, renderRefineRound: round => round,
+            renderRefineResult: r => shown.push(engine.bestRound(r.rounds).answer),
+            announceInquiry: mode => saved.push(engine.packInquiry({ mode, question: 'q', refine: ctx.state.refine, target: 8.5 }).result.reason) });
+        let calls = 0;
+        ctx.openaiText = async () => { if (++calls === 1) return 'THE ANSWER'; throw apiError(get, code); };
+        await ctx.startRefine();
+        assert.deepEqual([shown, saved], [['THE ANSWER'], ['error']], code);
+        assert.deepEqual(list.children.map(r => r.answer), ['THE ANSWER'], 'its round is listed');
+    }
+});
+
+testAsync('a run keeps the provider and tier it began with when another tab changes them (change 117)', async () => {
+    const saved = { provider: 'openrouter', tier: 'standard', ka: 'A', kb: 'B' }, urls = [];
+    const { ctx, get } = loadScripts(['i18n.js', 'api.js'], { localStorage: { getItem: k => saved[k] ?? null }, location: { protocol: 'https:', origin: 'https://x' }, window: { dispatchEvent() {} }, CustomEvent: class {},
+        console: { info() {} }, AbortController, TextDecoder, setTimeout, clearTimeout, currentLang: 'EN',
+        CONFIG: { REQUEST_IDLE_TIMEOUT_MS: 1000, STORAGE: { provider: 'provider', tier: 'tier' }, TIERS: { standard: { standIns: {} }, premium: { standIns: {} } }, PROVIDERS: {
+            openrouter: { name: 'OpenRouter', url: 'https://openrouter.ai', storage: { key: 'ka' } }, openai: { name: 'OpenAI', url: 'https://api.openai.com', storage: { key: 'kb' } } } },
+        fetch: async url => { urls.push(url); return new Response('data: {"choices":[{"delta":{"content":"a"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'); },
+        state: { run: { status: 'idle' } } });
+    ctx.runInFlight = () => ctx.state.run.status === 'debating';
+    ctx.state.run = { status: 'debating', provider: ctx.getProvider(), tier: ctx.getTier() }; // beginRun()
+    saved.tier = 'premium';
+    assert.equal(ctx.getTier(), 'standard');
+    saved.provider = 'openai';
+    assert.equal(await ctx.openaiText({ model: 'anthropic/claude-sonnet-5.6', messages: [] }), 'a');
+    assert.deepEqual(urls, ['https://openrouter.ai']);
+    ctx.state.run.status = 'done';
+    assert.equal(ctx.getProvider(), 'openai');
+    assert.match(functionOf('app.js', 'beginRun'), /cancelRun\(\);[\s\S]*provider: getProvider\(\), tier: getTier\(\)/, 'read after the last run ended');
+});
+
+testAsync('Socratic dialogue: when a reply fails, the answer comes back before what was typed meanwhile (change 117)', async () => {
+    const vm = require('node:vm');
+    const input = { value: 'first' };
+    const ctx = vm.createContext({ document: { getElementById: () => input }, state: { socratic: { turns: [], controller: new AbortController() } },
+        renderSocraticTurn: () => ({ remove() {} }), askSocrates: async () => { input.value = ctx.typed; return false; } });
+    vm.runInContext('async ' + functionOf('debate.js', 'answerSocrates').replace(/^async /, ''), ctx);
+    for (const [typed, left] of [['second', 'first\nsecond'], ['', 'first']]) {
+        input.value = 'first';
+        ctx.typed = typed;
+        await ctx.answerSocrates({ preventDefault() {} });
+        assert.equal(input.value, left);
+        assert.equal(ctx.state.socratic.turns.length, 0);
+    }
+});
+
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');
