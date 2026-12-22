@@ -4171,5 +4171,16 @@ test('endRun: the step that became the answer is no "Earlier version" (change 11
     assert.match(functionOf('critique.js', 'renderCritiqueResult'), /endRun\([^)]*c\.steps\.indexOf\(last\)\)/);
 });
 
+testAsync('Refine: the status line says who grades, the model itself or a second one', async () => {
+    for (const [independent, line] of [[true, 'A second model is grading the answer (round 1)…'], [false, 'X is grading its answer (round 1)…']]) {
+        const { ctx } = loadScripts(['i18n.js', 'api.js', 'refine.js'], { currentLang: 'EN', state: { question: 'q', run: {} }, document: {}, CONFIG: { STORAGE: {}, PROVIDERS: {}, REFINE: { targetScore: 8.5 } } });
+        const said = [];
+        ctx.setRunStatus = (node, text) => said.push(text);
+        ctx.refineCall = async ({ schema }) => (schema ? null : { answer: 'A' });
+        await ctx.refineRound({ rounds: [], seat: { name: 'X' }, grader: {}, lang: 'EN', independent }, undefined, {});
+        assert.deepEqual(said, ['X is answering…', line]);
+    }
+});
+
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');

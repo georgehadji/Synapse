@@ -95,7 +95,7 @@ async function refineRound(r, signal, status) {
         if (last) return null;
         throw new Error(tr('error_refine_no_answer', lang));
     }
-    say('status_grading');
+    say(r.independent ? 'status_second_grading' : 'status_grading');
     const target = CONFIG.REFINE.targetScore;
     const ungraded = { round: n, answer: draft.answer, score: null, flaws: [], degraded: true };
     const grade = await refineCall({
