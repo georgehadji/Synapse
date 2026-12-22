@@ -81,8 +81,7 @@ async function startDebate() {
 
         if (elements.verdictContent) elements.verdictContent.innerHTML = '';
         // The Insight Map stays hidden until renderVerdict() has scores for it
-        const analyticalDimensions = document.querySelector('.analytical-dimensions');
-        if (analyticalDimensions) analyticalDimensions.style.display = 'none';
+        document.querySelector('.analytical-dimensions').hidden = true;
         elements.currentSpeaker.textContent = tr('status_verdict', lang);
         run.status = 'judging';
         const result = await requestVerdict(signal, lang);
@@ -250,6 +249,19 @@ function renderJuryRanking(jury) {
     return block;
 }
 
+// How the jury reached the verdict, folded above it (change 110): drawn from state.jury, so a run and a saved inquiry
+// show the same. Closed each time a verdict opens.
+function renderJurySteps(jury) {
+    const box = document.getElementById('jury-steps'), missing = jury?.missing || {};
+    box.open = false;
+    box.hidden = !jury?.proposals.length;
+    document.getElementById('jury-steps-body').replaceChildren(...(box.hidden ? [] : [
+        renderJuryProposals(jury, { missing: missing.proposals || [] }),
+        renderJuryCritiques(jury, { missing: missing.critiques || [] }),
+        renderJuryRanking(jury),
+    ]));
+}
+
 // The verdict's evidence (change 79): `head` is a note for each key claim of the winning proposal that the excerpts
 // contradict, shown before the recommendation; `foot` is the rest (no sources, claims not confirmed, the sources
 // as links, the limit of the check), shown after the terms.
@@ -365,10 +377,10 @@ function verdictLabels() {
     };
 }
 
-// Chart.js, fetched once, when the first verdict is drawn (CONFIG.CHART), so a visit that never
-// reaches a verdict downloads nothing from the CDN. Resolves false if it cannot load.
+// Chart.js, fetched once, when the dimensions are first opened (CONFIG.CHART), so a visit that never
+// opens them downloads nothing from the CDN. Resolves false if it cannot load.
 let chartLoad = null;
-let chartFor = null; // the dimensions the last verdict asked to draw
+let chartFor = null; // the dimensions whose chart waits for the file; null once their fold is closed
 function loadChart() {
     chartLoad ??= new Promise(resolve => {
         const script = document.createElement('script');
@@ -382,17 +394,24 @@ function loadChart() {
     return chartLoad;
 }
 
-// Radar chart of the verdict's own dimension scores (0-100 each, judged independently).
+function dropInsightChart() {
+    chartFor = null; // a file still on its way draws nothing for a closed fold or an old verdict (change 71)
+    window.insightChartInstance?.destroy();
+    window.insightChartInstance = null;
+}
+
+// Radar chart of the verdict's own dimension scores (0-100 each, judged independently). Only while its fold is open:
+// a closed one has no size to draw in.
 function createInsightChart(dimensions) {
     if (!elements.insightChart) return null;
     const box = elements.insightChart.closest('.chart-container');
     box.hidden = false;
     if (typeof Chart === 'undefined') {
-        // Drawn when the file arrives, unless another verdict or New Inquiry came first; without the
+        // Drawn when the file arrives, unless the fold closed, another verdict or New Inquiry came first; without the
         // file the kept space goes.
         chartFor = dimensions;
         loadChart().then(ok => {
-            if (chartFor !== dimensions || !document.getElementById('verdict-phase').classList.contains('active')) return;
+            if (chartFor !== dimensions) return;
             if (ok) createInsightChart(dimensions);
             else box.hidden = true;
         });
@@ -538,7 +557,10 @@ function renderVerdict(result) {
     const actionsBar = el('div', 'verdict-header-actions');
     const verdictCopy = copyButton(() => state.verdict + (state.evidenceText ? '\n\n' + state.evidenceText : ''), state.verdictLang);
     verdictCopy.id = 'copy-verdict';
-    actionsBar.appendChild(verdictCopy);
+    const pdf = el('button', 'btn-copy', tr('export_pdf', state.verdictLang));
+    pdf.type = 'button';
+    pdf.id = 'verdict-export';
+    actionsBar.append(verdictCopy, pdf);
     content.appendChild(actionsBar);
 
     const body = el('div', 'verdict-text');
@@ -583,7 +605,9 @@ function renderVerdict(result) {
     const verdictQuestion = document.getElementById('verdict-question');
     if (verdictQuestion) verdictQuestion.textContent = state.question;
 
-    // Show verdict actions (Export PDF and New Inquiry buttons)
+    renderJurySteps(state.jury);
+
+    // Show verdict actions (the dialogue and New Inquiry buttons)
     const verdictActions = document.getElementById('verdict-actions');
     if (verdictActions) {
         verdictActions.style.display = 'flex';
@@ -593,19 +617,11 @@ function renderVerdict(result) {
     content.style.height = 'auto';
     content.style.maxHeight = 'none';
 
-    const analyticalDimensions = document.querySelector('.analytical-dimensions');
-    if (!verdict) {
-        // No checked scores: no chart, rather than a chart of invented numbers.
-        if (analyticalDimensions) analyticalDimensions.style.display = 'none';
-        if (window.insightChartInstance) {
-            window.insightChartInstance.destroy();
-            window.insightChartInstance = null;
-        }
-        return;
-    }
-
-    if (analyticalDimensions) analyticalDimensions.style.display = '';
-    createInsightChart(verdict.dimensions);
+    const dimensions = document.querySelector('.analytical-dimensions');
+    dropInsightChart();
+    dimensions.open = false;
+    dimensions.hidden = !verdict; // no checked scores: no chart, rather than a chart of invented numbers
+    if (!verdict) return;
     renderDimensionLegend(verdict.dimensions);
     // The recommendation leads the page, so start the reader at the top.
     requestAnimationFrame(() => window.scrollTo({ top: 0, behavior: scrollBehavior() }));
@@ -738,6 +754,10 @@ function reopenDebate({ jury, verdict, turns, ended }) {
 
 function initVerdictPhase() {
     document.getElementById('socratic-form').addEventListener('submit', answerSocrates);
+    document.querySelector('.analytical-dimensions').addEventListener('toggle', event => {
+        if (event.target.open && state.verdictData) createInsightChart(state.verdictData.dimensions);
+        else dropInsightChart();
+    });
     // Use event delegation for dynamically created buttons
     // This ensures the New Inquiry button works even if created after page load
     document.addEventListener('click', (e) => {

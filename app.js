@@ -380,6 +380,8 @@ function initQuestionPhase() {
     elements.questionSubmit.addEventListener('click', () => {
         const question = elements.questionInput.value.trim();
         if (question && collectSources()) {
+            const provider = getProvider();
+            if (provider !== 'credits' && !getApiKey(provider)) return showStartError(errorMessage(new ApiError('no_key'))); // credits: the server asks for the sign-in
             state.question = question; // as typed: every sink escapes it (textContent, escapeHtml, fenceSafe)
             RUNS[state.mode](); // fixed models, no council to pick (change 84)
         }
@@ -584,6 +586,9 @@ function pendingFinal(boxId, lang, key = 'final_pending') {
     document.getElementById(boxId).appendChild(el('p', 'final-pending', tr(key, lang)));
     runSteps(boxId).open = true;
 }
+// Whether a run stopped because replies failed (Critique, Refine). The line that says so then stands before the answer it
+// warns about; any other reason to stop comes after it.
+const stoppedByFailure = reason => /error|unavailable$/.test(reason);
 // The steps fold so the answer is at once in view, but not under a reader who has scrolled, nor after an error,
 // when they may be all there is. An inquiry from History ('done' before it is drawn) opens folded.
 function endRun(boxId, listId, lang) {
@@ -759,21 +764,16 @@ function clearRun() {
     document.getElementById('socratic-form').hidden = true;
     document.getElementById('socratic-start').hidden = false;
 
-    // 7. Hide analytical dimensions
-    const analyticalDimensions = document.querySelector('.analytical-dimensions');
-    if (analyticalDimensions) {
-        analyticalDimensions.style.display = 'none';
-    }
+    // 7. Hide the jury's steps and the analytical dimensions
+    document.getElementById('jury-steps').hidden = true;
+    document.getElementById('jury-steps-body').textContent = '';
+    document.querySelector('.analytical-dimensions').hidden = true;
 
     // 13. Reset the progress bar (fill, status text, percentage)
     updateConsensus(0);
 
     // 14. Destroy chart if it exists
-    if (window.insightChartInstance) {
-        window.insightChartInstance.destroy();
-        window.insightChartInstance = null;
-    }
-    chartFor = null; // a Chart.js file still on its way draws nothing for the old verdict (change 71)
+    dropInsightChart();
 
     // 15. Reset current speaker display
     if (elements.currentSpeaker) {

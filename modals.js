@@ -74,7 +74,8 @@ function initSettingsModal() {
     refreshSettingsFields = loadProviderFields;
     function loadProviderFields() {
         const provider = getProvider();
-        renderCredits(); // before the value below: it may add credits to the list
+        renderCredits(); // before the value below: these may add to the list
+        renderFreeLlmApi();
         if (providerInput) providerInput.value = provider;
         const credits = provider === 'credits';
         document.getElementById('own-key-fields').hidden = credits;
@@ -186,6 +187,14 @@ function initSettingsModal() {
             }
         });
     }
+
+    document.getElementById('use-freellmapi').addEventListener('click', () => {
+        renderFreeLlmApi(true);
+        providerInput.value = 'freellmapi';
+        providerInput.dispatchEvent(new Event('change')); // refused during a run, as from the list
+        renderFreeLlmApi();
+        providerInput.focus(); // the button is gone
+    });
 
     // Model and critic model (Critique mode's second model): saved on change; empty means the default.
     const modelInput = document.getElementById('model-input');
@@ -551,6 +560,15 @@ function renderCredits() {
     const lost = !state?.open ? using && tr('credits_lost_unknown') : state.balance >= 1 && tr('credits_lost').replace('{n}', creditsText(state.balance));
     accountEl('account-delete-credits').hidden = !lost;
     accountEl('account-delete-credits').textContent = lost || '';
+}
+
+// FreeLLMAPI needs a server on the person's own computer (changes/110_simplicity): the provider list has it only for one who
+// chose it or has a key for it; to anyone else a button under Advanced offers it.
+function renderFreeLlmApi(offered = getProvider() === 'freellmapi' || Boolean(getApiKey('freellmapi'))) {
+    const list = document.getElementById('provider-input'), listed = list.querySelector('option[value="freellmapi"]');
+    if (offered && !listed) list.append(Object.assign(el('option', '', CONFIG.PROVIDERS.freellmapi.name), { value: 'freellmapi' }));
+    else if (!offered) listed?.remove();
+    document.getElementById('use-freellmapi').hidden = offered;
 }
 
 // Asks the server for the balance and the packs and, while Settings is open to say it, what became of a purchase.

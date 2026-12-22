@@ -1791,7 +1791,9 @@ test('resetApp, through clearRun (M): clears the pending chart so a late Chart.j
     const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
     const body = name => src.slice(src.indexOf('function ' + name), src.indexOf('\n}', src.indexOf('function ' + name)));
     assert.match(body('resetApp'), /clearRun\(\);/);
-    assert.match(body('clearRun'), /chartFor = null/);
+    assert.match(body('clearRun'), /dropInsightChart\(\);/);
+    const debate = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'debate.js'), 'utf8');
+    assert.match(debate, /function dropInsightChart\(\) \{\n\s+chartFor = null;/);
 });
 
 // ---------- change 72: the modes are chosen from a menu in the composer ----------
@@ -3690,6 +3692,129 @@ testAsync('exportUserData: the balance and its history in credits; a database wi
     const fail = code => async () => { throw Object.assign(new Error('x'), { code }); };
     assert.equal(await credits(fail('PGRST205')), null);
     await assert.rejects(credits(fail('42501')), 'a file without them is not made in silence');
+});
+
+// ---------- change 110: the simplicity audit ----------
+// A document of plain objects: enough for the functions below, which build nodes and read them back by id or class.
+function plainDocument() {
+    const nodes = {};
+    const make = tag => {
+        const n = { tag, kids: [], on: {}, dataset: {}, className: '', hidden: false, open: false, style: {}, classList: { contains: () => true },
+            append(...k) { n.kids.push(...k); }, appendChild(k) { n.kids.push(k); return k; }, replaceChildren(...k) { n.kids = k; }, prepend(k) { n.kids.unshift(k); },
+            setAttribute(k, v) { n[k] = v; }, addEventListener(type, fn) { n.on[type] = fn; }, focus() { nodes.focused = n; },
+            remove() { for (const o of Object.values(nodes)) if (o.kids) o.kids = o.kids.filter(k => k !== n); },
+            querySelector: sel => n.kids.find(k => sel.includes(`"${k.value}"`)) || null, closest: () => n };
+        let own = '';
+        return Object.defineProperty(n, 'textContent', { get: () => own + n.kids.map(k => k?.textContent ?? k).join(' '), set: v => { own = v; n.kids = []; } });
+    };
+    const get = key => (nodes[key] ??= make('div'));
+    return { nodes, get, document: { createElement: make, getElementById: get, querySelector: get, querySelectorAll: () => [], addEventListener() {} } };
+}
+// One top-level function of a script, by name
+const functionOf = (file, name) => {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', file), 'utf8'), at = src.indexOf('function ' + name + '(');
+    assert.ok(at >= 0, name);
+    return src.slice(at, src.indexOf('\n}', at) + 2);
+};
+const elSource = () => functionOf('app.js', 'el');
+
+test('Send without a key says so under the box and starts nothing; credits and a saved key start (change 110)', () => {
+    const vm = require('node:vm'), page = plainDocument(), said = [], started = [];
+    let provider, key;
+    const ctx = vm.createContext({ document: page.document, elements: { questionInput: Object.assign(page.get('q'), { value: ' Q ' }), questionSubmit: page.get('send') }, state: { mode: 'refine' },
+        collectSources: () => true, getProvider: () => provider, getApiKey: () => key, showStartError: m => said.push(m), errorMessage: e => e.code, ApiError: class { constructor(code) { this.code = code; } }, RUNS: { refine: () => started.push(provider) } });
+    const src = functionOf('app.js', 'initQuestionPhase'), at = src.indexOf("elements.questionSubmit.addEventListener('click'");
+    vm.runInContext(src.slice(at, src.indexOf('\n    });', at) + 8), ctx);
+    const send = (p, k) => { provider = p; key = k; page.get('send').on.click(); };
+    for (const p of ['openai', 'openrouter', 'freellmapi']) send(p, null);
+    assert.deepEqual([said, started], [['no_key', 'no_key', 'no_key'], []]);
+    send('openai', 'k');
+    send('credits', null);
+    assert.deepEqual([said.length, started], [3, ['openai', 'credits']]);
+});
+
+test('Decide: how the jury got here, the same after a run and from a saved inquiry, closed at first (change 110)', () => {
+    const vm = require('node:vm'), page = plainDocument(), E = require('../engine.js');
+    const ctx = vm.createContext({ document: page.document, SynnousEngine: E, ApiError: class {}, tr: k => k, delphiCard: m => { const n = page.document.createElement('article'); n.textContent = m.thinker.name; return n; } });
+    vm.runInContext([elSource(), ...['juryBlock', 'juryDropped', 'namedSummary', 'juryScoreText', 'renderJuryProposals', 'renderJuryCritiques', 'renderJuryRanking', 'renderJurySteps'].map(f => functionOf('debate.js', f))].join('\n'), ctx);
+    const member = (id, letter) => ({ letter, model: 'm' + id, thinker: { id, name: 'T' + id } });
+    const a = member(1, 'A'), b = member(2, 'B');
+    const scores = letter => [{ letter, factuality: 8, completeness: 7, reasoning: 9, helpfulness: 8, steelMan: 'good' }];
+    const jury = { lang: 'EN', sources: [], judge: null, missing: { proposals: ['T3'], critiques: [] },
+        proposals: [a, b].map(m => ({ member: m, letter: m.letter, name: m.thinker.name, approach: '', answer: 'answer ' + m.letter, confidence: 0.5, claims: ['c'] })),
+        critiques: [{ member: a, letter: 'A', name: 'T1', scores: scores('B'), note: '' }, { member: b, letter: 'B', name: 'T2', scores: scores('A'), note: '' }] };
+    jury.ranking = E.juryRanking(['A', 'B'], jury.critiques);
+    const box = page.get('jury-steps'), text = () => page.get('jury-steps-body').textContent;
+    box.open = true;
+    ctx.renderJurySteps(jury);
+    assert.deepEqual([box.hidden, box.open, page.get('jury-steps-body').kids.length], [false, false, 3]);
+    assert.match(text(), /answer A.*answer B/s);
+    assert.match(text(), /jury_no_proposal/, 'who gave no proposal');
+    const live = text();
+    ctx.renderJurySteps(JSON.parse(JSON.stringify(jury)));
+    assert.equal(text(), live);
+    ctx.renderJurySteps(null);
+    assert.deepEqual([box.hidden, text()], [true, '']);
+});
+
+test('the reason a run stopped comes after its answer, and before it only when replies failed (change 110)', () => {
+    const vm = require('node:vm'), page = plainDocument();
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'i18n.js'), 'utf8');
+    const app = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
+    const reasons = [...new Set([...src.matchAll(/ (?:refine_)?outcome_(\w+):/g)].map(m => m[1]))];
+    const ctx = vm.createContext({ document: page.document, SynnousEngine: { bestRound: r => r[0] }, endRun() {}, tr: k => k, copyButton: () => 'copy', runCostLine: () => 'cost',
+        critiqueTurn: () => page.document.createElement('answer'), markdownBlock: t => t, refineFlawList: () => 'flaws', critiqueLabels: () => ({ outcome: 'why' }), refineLabels: () => ({ outcome: 'why' }) });
+    vm.runInContext([elSource(), app.match(/const stoppedByFailure = .*/)[0], functionOf('critique.js', 'renderCritiqueResult'), functionOf('refine.js', 'renderRefineResult')].join('\n'), ctx);
+    const first = [];
+    for (const reason of reasons) for (const mode of ['critique', 'refine']) {
+        const box = page.get(mode + '-result');
+        box.kids = [];
+        if (mode === 'critique') ctx.renderCritiqueResult({ reason, steps: [{ answer: 'x', seat: {} }] });
+        else ctx.renderRefineResult({ reason, rounds: [{ answer: 'x', flaws: [] }] });
+        const order = box.kids.map(k => k.tag ?? k);
+        assert.equal(order.at(-1), 'cost');
+        assert.equal(order.length, 5, 'said once');
+        if (order.indexOf('p') < order.indexOf('answer')) first.push(reason);
+    }
+    assert.deepEqual([...new Set(first)].sort(), ['error', 'evaluator_unavailable', 'unavailable']);
+    assert.ok(reasons.includes('converged') && reasons.includes('target_reached') && reasons.includes('time_budget'));
+});
+
+testAsync('history: the mode filters show for more than one page of questions, and one in use stays (change 110)', async () => {
+    const waits = [], page = loadHistoryPage({ list: () => { const w = later(); waits.push(w); return w.promise; } }), { ctx, nodes } = page;
+    ctx.appendRows = rows => rows;
+    page.evaluate("historyEl('history-list')").children = [];
+    const load = async n => { ctx.loadHistory(); waits.at(-1).done(Array.from({ length: n }, (_, id) => ({ id }))); await settle(); return nodes['history-modes'].hidden; };
+    assert.equal(await load(3), true);
+    assert.equal(await load(20), false);
+    page.evaluate("historyFind.mode = 'refine'");
+    assert.equal(await load(2), false, 'pressed: it must stay, to be pressed again');
+    page.evaluate("historyFind.mode = null; historyFind.text = 'work'");
+    assert.equal(await load(1), false);
+    page.evaluate("historyFind.text = ''");
+    assert.equal(await load(3), true);
+});
+
+test('FreeLLMAPI is in the provider list only for one who uses it or has its key; else Advanced offers it (change 110)', () => {
+    const vm = require('node:vm'), page = plainDocument(), CONFIG = require('node:vm').runInNewContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'config.js'), 'utf8') + ';CONFIG', {});
+    let provider = 'openai', key = null;
+    const ctx = vm.createContext({ document: page.document, CONFIG, getProvider: () => provider, getApiKey: () => key });
+    vm.runInContext(elSource() + functionOf('modals.js', 'renderFreeLlmApi'), ctx);
+    const listed = (...args) => { ctx.renderFreeLlmApi(...args); return [page.get('provider-input').kids.map(k => k.value).join(), page.get('use-freellmapi').hidden]; };
+    assert.deepEqual(listed(), ['', false]);
+    assert.deepEqual(listed(true), ['freellmapi', true], 'the button adds it, to be chosen');
+    assert.deepEqual(listed(), ['', false], 'a choice refused during a run');
+    provider = 'freellmapi';
+    assert.deepEqual([listed(), listed()], [['freellmapi', true], ['freellmapi', true]], 'once');
+    provider = 'openai'; key = 'freellmapi-x';
+    assert.deepEqual(listed(), ['freellmapi', true]);
+});
+
+test('the mode headings use the names of the mode menu, and History lists the modes in its order (change 110)', () => {
+    const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8');
+    for (const mode of ['brainstorm', 'critique', 'refine']) assert.match(html, new RegExp(`<h2 class="phase-title" data-i18n="mode_${mode}"`));
+    const order = re => [...html.matchAll(re)].map(m => m[1]);
+    assert.deepEqual(order(/data-mode="(\w+)"/g), order(/name="mode" value="(\w+)"/g));
 });
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }

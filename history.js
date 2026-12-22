@@ -222,6 +222,8 @@ async function loadHistory(more = false) {
         const items = appendRows(rows);
         lastListed = rows.at(-1) ?? lastListed;
         button.hidden = rows.length < HISTORY_PAGE;
+        // The mode filters are for more questions than one page. Decided by the whole list, so a filter in use stays.
+        if (!more && !historyFind.mode && !historyFind.text) historyEl('history-modes').hidden = button.hidden;
         paintEmptyList(!list.children.length);
         if (more) items[0]?.querySelector('button').focus();
     } catch (error) {

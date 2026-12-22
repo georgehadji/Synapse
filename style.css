@@ -427,7 +427,7 @@ body {
     /* A short form: it sits in the middle of the screen, not on top of an empty one (change 55). Its top is what is set,
        half the window less half of the form and the header's row, so that what comes and goes under the chat box
        (Add sources, the saving line, a longer question) grows downwards and the box never moves. */
-    --above-middle: 11.25rem;
+    --above-middle: 14.5rem;
     align-items: center;
     justify-content: flex-start;
     padding-block: max(var(--space-6), calc(50dvh - var(--above-middle))) var(--space-6);
@@ -435,7 +435,7 @@ body {
 
 @media (width >= 840px) {
     #question-phase.active {
-        --above-middle: 9.5rem; /* the header takes no room there */
+        --above-middle: 13rem; /* the header takes no room there */
     }
 }
 
@@ -1195,9 +1195,10 @@ body {
     background: var(--surface);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
-    display: flex;
-    flex-direction: column;
-    align-items: center;
+}
+
+.analytical-dimensions:not([open]) {
+    padding-block: var(--space-2);
 }
 
 .dimensions-title {
@@ -1217,12 +1218,12 @@ body {
     display: none; /* no heading before the first step */
 }
 
-.run-steps > summary {
+:is(.run-steps, .analytical-dimensions) > summary {
     padding-block: var(--space-3);
     cursor: pointer;
 }
 
-.run-steps > summary > .dimensions-title {
+:is(.run-steps, .analytical-dimensions) > summary > .dimensions-title {
     display: inline;
     margin: 0;
 }
@@ -1296,6 +1297,7 @@ body {
 .verdict-header-actions {
     display: flex;
     justify-content: flex-end;
+    gap: var(--space-2);
     margin-bottom: 1rem;
 }
 
@@ -2116,7 +2118,21 @@ body:has(dialog[open]) {
     display: block;
     height: 2.5rem;
     width: auto;
-    margin: 0 auto var(--space-5);
+    margin: 0 auto;
+}
+
+/* What the page is, in one line; two on a narrow phone, whose room it keeps either way, so the box under it does not
+   depend on the language (--above-middle counts it) */
+.question-tagline {
+    display: grid;
+    align-content: center;
+    min-height: 3rem;
+    margin: 0 0 var(--space-3);
+    font-size: var(--fs-base);
+    line-height: 1.5rem;
+    color: var(--text-secondary);
+    text-align: center;
+    text-wrap: balance;
 }
 
 .about-title {
@@ -2160,42 +2176,6 @@ body:has(dialog[open]) {
     font-weight: 600;
     color: var(--text-primary);
     margin-bottom: var(--space-2);
-}
-
-.process-steps {
-    display: flex;
-    flex-direction: column;
-    gap: var(--space-4);
-    margin-top: var(--space-4);
-}
-
-.process-step {
-    display: grid;
-    grid-template-columns: 1.5rem minmax(0, 1fr);
-    column-gap: var(--space-3);
-    align-items: baseline;
-}
-
-.process-number {
-    grid-row: span 2;
-    font-size: var(--fs-base);
-    font-weight: 600;
-    color: var(--text-secondary);
-    font-variant-numeric: tabular-nums;
-}
-
-.process-step-title {
-    font-size: var(--fs-base);
-    font-weight: 600;
-    color: var(--text-primary);
-    margin: 0;
-}
-
-.process-step-text {
-    font-size: var(--fs-sm);
-    color: var(--text-secondary);
-    line-height: 1.6;
-    margin: 0;
 }
 
 /* The modes, in the words of the mode menu */
@@ -2581,7 +2561,7 @@ body:has(> .sidebar:not([hidden])) {
     min-height: var(--touch-target);
 }
 
-.history-modes {
+.history-modes:not([hidden]) {
     display: flex;
     flex-wrap: wrap;
 }
@@ -3064,14 +3044,6 @@ body:has(> .sidebar:not([hidden])) {
         margin-bottom: 1rem;
     }
 
-    .process-number {
-        min-width: 2rem;
-    }
-
-    .process-step-text {
-        line-height: 1.4;
-    }
-
     .settings-label {
         font-size: var(--fs-xs);
     }
@@ -3091,14 +3063,6 @@ body:has(> .sidebar:not([hidden])) {
     .about-body p {
         font-size: var(--fs-sm);
         line-height: 1.5;
-    }
-
-    .process-step-title {
-        font-size: var(--fs-sm);
-    }
-
-    .process-step-text {
-        font-size: var(--fs-xs);
     }
 
     .about-privacy {

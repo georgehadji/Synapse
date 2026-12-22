@@ -202,13 +202,14 @@ function renderRefineResult(r) {
     const box = document.getElementById('refine-result');
     const bar = el('div', 'verdict-header-actions');
     bar.appendChild(copyButton(() => SynnousEngine.formatRefineText({ best }, labels), r.lang));
-    box.append(bar, el('p', 'critique-outcome' + (r.reason === 'target_reached' ? ' is-accepted' : ''), labels.outcome));
+    const outcome = el('p', 'critique-outcome' + (r.reason === 'target_reached' ? ' is-accepted' : ''), labels.outcome);
     const final = critiqueTurn(r.seat, 'is-final');
     final.append(el('p', 'critique-note', labels.grade), markdownBlock(best.answer));
     if (r.reason !== 'target_reached' && best.flaws.length) {
         final.append(el('h4', 'critique-round-title', tr('open_flaws_title', r.lang)), refineFlawList(best.flaws, r.lang));
     }
-    box.append(el('h3', 'dimensions-title', labels.best_answer), final);
+    const answer = [el('h3', 'dimensions-title', labels.best_answer), final];
+    box.append(bar, ...(stoppedByFailure(r.reason) ? [outcome, ...answer] : [...answer, outcome]));
     box.appendChild(runCostLine(r.lang));
     document.getElementById('refine-actions').hidden = false;
 }

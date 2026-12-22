@@ -163,11 +163,12 @@ function renderCritiqueResult(c) {
     const box = document.getElementById('critique-result');
     const bar = el('div', 'verdict-header-actions');
     bar.appendChild(copyButton(() => SynnousEngine.formatCritiqueText(c, labels), c.lang));
-    box.append(bar, el('p', 'critique-outcome' + (c.reason === 'converged' ? ' is-accepted' : ''), labels.outcome));
+    const outcome = el('p', 'critique-outcome' + (c.reason === 'converged' ? ' is-accepted' : ''), labels.outcome);
     const last = c.steps.filter(s => s.answer).at(-1);
     const final = critiqueTurn(last.seat, 'is-final');
     final.appendChild(markdownBlock(last.answer));
-    box.append(el('h3', 'dimensions-title', labels.final_answer), final);
+    const answer = [el('h3', 'dimensions-title', labels.final_answer), final];
+    box.append(bar, ...(stoppedByFailure(c.reason) ? [outcome, ...answer] : [...answer, outcome]));
     box.appendChild(runCostLine(c.lang));
     document.getElementById('critique-actions').hidden = false;
 }

@@ -74,6 +74,7 @@
                          question (two on a phone, change 72); on the left the mode, on the right how it runs (Premium,
                          OpenRouter only: app.js applyTier) and the round send button, named by app.js applyMode -->
                     <img src="logo.svg" alt="" class="question-logo">
+                    <p class="question-tagline" data-i18n="tagline"></p>
                     <div class="composer">
                         <button id="mode-button" class="mode-button" type="button" popovertarget="mode-menu"><span class="visually-hidden" data-i18n="mode_menu_label"></span><span id="mode-button-text" data-i18n="mode_refine"></span><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
                         <textarea 
@@ -140,17 +141,22 @@
                 <div class="verdict-container">
                     <h2 class="phase-title" data-i18n="final_verdict" tabindex="-1"></h2>
                     <p id="verdict-question" class="verdict-question"></p>
+                    <!-- The jury's work, which led to the verdict (debate.js renderJurySteps); folded, as the other modes' steps are -->
+                    <details id="jury-steps" class="run-steps" hidden>
+                        <summary><h3 class="dimensions-title" data-i18n="jury_steps_title"></h3></summary>
+                        <div id="jury-steps-body" class="arena"></div>
+                    </details>
                     <div id="verdict-content" class="verdict-content"></div>
 
-                    <!-- Analytical Dimensions Section: after the answer, as supporting detail -->
-                    <div class="analytical-dimensions">
-                        <h3 class="dimensions-title" data-i18n="dimensions_title"></h3>
+                    <!-- Analytical dimensions: supporting detail, so folded; the chart is drawn when it opens (debate.js) -->
+                    <details class="analytical-dimensions">
+                        <summary><h3 class="dimensions-title" data-i18n="dimensions_title"></h3></summary>
                         <div class="chart-container">
                             <canvas id="insightChart"></canvas>
                         </div>
                         <!-- Filled by renderDimensionLegend() with the verdict's scores and reasons -->
                         <div class="dimension-legend"></div>
-                    </div>
+                    </details>
 
                     <!-- Socratic dialogue: Socrates questions the user until they reach their own conclusion (app.js startSocratic) -->
                     <div id="socratic-dialogue" class="socratic-dialogue" hidden>
@@ -165,7 +171,6 @@
 
                     <p id="verdict-saved" class="inquiry-status" role="status" tabindex="-1"></p>
                     <div class="verdict-actions" id="verdict-actions" style="display: none;">
-                        <button id="verdict-export" class="btn-primary" data-i18n="export_pdf"></button>
                         <button id="socratic-start" class="btn-secondary" data-i18n="socratic_start"></button>
                         <button id="new-inquiry-btn" class="btn-secondary" data-i18n="new_inquiry"></button>
                     </div>
@@ -177,7 +182,7 @@
             <section id="brainstorm-phase" class="phase">
                 <div class="verdict-container brainstorm-container">
                     <button id="brainstorm-back" class="btn-back" type="button" data-i18n="change_question"></button>
-                    <h2 class="phase-title" data-i18n="brainstorm_title" tabindex="-1"></h2>
+                    <h2 class="phase-title" data-i18n="mode_brainstorm" tabindex="-1"></h2>
                     <p id="brainstorm-question" class="verdict-question"></p>
                     <details class="run-steps" open>
                         <summary><h3 class="dimensions-title" data-i18n="all_ideas"></h3></summary>
@@ -196,7 +201,7 @@
             <section id="critique-phase" class="phase">
                 <div class="verdict-container critique-container">
                     <button id="critique-back" class="btn-back" type="button" data-i18n="change_question"></button>
-                    <h2 class="phase-title" data-i18n="critique_title" tabindex="-1"></h2>
+                    <h2 class="phase-title" data-i18n="mode_critique" tabindex="-1"></h2>
                     <p id="critique-question" class="verdict-question"></p>
                     <div id="critique-pair" class="critique-pair"></div>
                     <details class="run-steps" open>
@@ -233,7 +238,7 @@
             <section id="refine-phase" class="phase">
                 <div class="verdict-container critique-container">
                     <button id="refine-back" class="btn-back" type="button" data-i18n="change_question"></button>
-                    <h2 class="phase-title" data-i18n="refine_title" tabindex="-1"></h2>
+                    <h2 class="phase-title" data-i18n="mode_refine" tabindex="-1"></h2>
                     <p id="refine-question" class="verdict-question"></p>
                     <div id="refine-seat" class="critique-pair"></div>
                     <details class="run-steps" open>
@@ -277,27 +282,6 @@
             </div>
             
             <div class="about-divider"></div>
-            
-            <div class="about-process">
-                <h3 class="about-process-title" data-i18n="process_title"></h3>
-                <div class="process-steps">
-                    <div class="process-step">
-                        <div class="process-number">1</div>
-                        <h4 class="process-step-title" data-i18n="process_step1_title"></h4>
-                        <p class="process-step-text" data-i18n="process_step1_text"></p>
-                    </div>
-                    <div class="process-step">
-                        <div class="process-number">2</div>
-                        <h4 class="process-step-title" data-i18n="process_step2_title"></h4>
-                        <p class="process-step-text" data-i18n="process_step2_text"></p>
-                    </div>
-                    <div class="process-step">
-                        <div class="process-number">3</div>
-                        <h4 class="process-step-title" data-i18n="process_step3_title"></h4>
-                        <p class="process-step-text" data-i18n="process_step3_text"></p>
-                    </div>
-                </div>
-            </div>
             
             <div class="about-process">
                 <h3 class="about-process-title" data-i18n="about_modes_title"></h3>
@@ -400,10 +384,10 @@
                 <label for="provider-input" class="settings-label" data-i18n="provider_label"></label>
                 <div class="settings-input-row">
                     <select id="provider-input" class="settings-input">
-                        <!-- "Synnous credits" comes first when it is open to the person (modals.js renderCredits()) -->
+                        <!-- "Synnous credits" comes first when it is open to the person (modals.js renderCredits()), FreeLLMAPI last
+                             for one who uses it (renderFreeLlmApi()) -->
                         <option value="openai">OpenAI</option>
                         <option value="openrouter">OpenRouter</option>
-                        <option value="freellmapi">FreeLLMAPI</option>
                     </select>
                 </div>
                 <!-- In place of the key and the models while the provider is credits (changes/109_credit-packs) -->
@@ -460,6 +444,7 @@
                                 <input type="text" id="critic-model-input" class="settings-input" list="model-options" autocomplete="off" spellcheck="false" aria-describedby="critic-model-note">
                             </div>
                             <p class="settings-note" id="critic-model-note" data-i18n="critic_model_note"></p>
+                            <button type="button" id="use-freellmapi" class="btn-settings btn-settings-secondary" data-i18n="use_freellmapi"></button>
                         </div>
                     </details>
                 </div>
@@ -483,11 +468,12 @@
                 <button type="button" id="sidebar-new" class="btn-settings btn-settings-secondary" data-i18n="new_inquiry"></button>
                 <div id="history-find" class="history-find" hidden>
                     <input type="search" id="history-search" class="settings-input" data-i18n="history_search" data-i18n-aria="history_search" maxlength="200" autocomplete="off">
-                    <div class="history-modes" role="group" data-i18n-aria="mode_label">
-                        <button type="button" class="history-mode" data-mode="debate" data-i18n="mode_decide" aria-pressed="false"></button>
-                        <button type="button" class="history-mode" data-mode="brainstorm" data-i18n="mode_brainstorm" aria-pressed="false"></button>
+                    <!-- For a long list only (history.js); in the mode menu's order -->
+                    <div id="history-modes" class="history-modes" role="group" data-i18n-aria="mode_label" hidden>
                         <button type="button" class="history-mode" data-mode="critique" data-i18n="mode_critique" aria-pressed="false"></button>
                         <button type="button" class="history-mode" data-mode="refine" data-i18n="mode_refine" aria-pressed="false"></button>
+                        <button type="button" class="history-mode" data-mode="brainstorm" data-i18n="mode_brainstorm" aria-pressed="false"></button>
+                        <button type="button" class="history-mode" data-mode="debate" data-i18n="mode_decide" aria-pressed="false"></button>
                     </div>
                 </div>
                 <p id="history-message" class="settings-note" role="status"></p>
