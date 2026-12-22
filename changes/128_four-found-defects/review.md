@@ -1,6 +1,6 @@
 # Review: four defects found by a hunt
 
-Not committed yet. Checked while building; no separate review has run.
+Commit 5e56865. Checked while building; no separate review has run.
 
 ## Checks
 - Four new tests, run against the old code first: all four failed there.

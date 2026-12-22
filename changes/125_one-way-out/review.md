@@ -1,6 +1,6 @@
 # Review: one way out of a result
 
-Not committed yet. Checked while building; no separate review has run.
+Commit 5e56865. Checked while building; no separate review has run.
 
 ## Checks
 - The new tests were run against the old code first and failed there: `cancelRun()` stops all three, every button says where it leads, Pythia's wiring.

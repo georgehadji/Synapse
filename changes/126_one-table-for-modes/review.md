@@ -1,6 +1,6 @@
 # Review: one table for the modes
 
-Not committed yet. Checked while building; no separate review has run.
+Commit 5e56865. Checked while building; no separate review has run.
 
 ## Checks
 - The new tests were run against the old code first and failed there: every mode has a full row, the engine saves the same modes, no other script lists them, and `clearRun()` empties what every mode left.

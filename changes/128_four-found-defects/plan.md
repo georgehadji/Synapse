@@ -1,6 +1,6 @@
 ---
 status: done       # planned | approved | done
-commits: []
+commits: [5e56865]
 ---
 
 # Four defects found by a hunt
