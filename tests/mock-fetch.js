@@ -60,6 +60,7 @@
 //                              the answers so far stand)
 // OpenAI (api.openai.com) and OpenRouter (openrouter.ai) requests are both answered; a system
 // message sent with cache_control (content parts) is read as its text.
+//   mode 'droplastonce'       the first verdict or Idea Map request fails as a dropped connection, its retry is answered (change 116)
 //   mode '429once'             the first request of any kind gets a 429 with Retry-After: 1, later ones succeed
 //   mode 'stall'               the response headers arrive, then the body never sends anything
 //   Successful streams end with a usage chunk, as with stream_options.include_usage; on OpenRouter
@@ -352,6 +353,9 @@ window.MockInquiries ??= (() => {
         if (mock.mode === 'revise401' && (kind === 'revise' || kind === 'relay') && mock.calls.filter(c => c.kind === kind).length === 2) {
             const [status, json] = HTTP['401'];
             return new Response(slowBody([JSON.stringify(json)], signal), { status, headers: { 'Content-Type': 'application/json' } });
+        }
+        if (mock.mode === 'droplastonce' && (kind === 'verdict' || kind === 'converge') && mock.calls.filter(c => c.kind === kind).length === 1) {
+            throw new TypeError('Failed to fetch');
         }
         if (mock.mode === 'relay500' && kind === 'relay') {
             const text = JSON.stringify({ error: { message: 'The server had an error while processing your request.' } });

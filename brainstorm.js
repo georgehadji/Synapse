@@ -136,8 +136,9 @@ async function* generateIdeas({ signal, plan, lang, thinkers }) {
 }
 
 // The Idea Map request, checked by SynnousEngine.parseIdeaMap with one retry (a larger budget
-// if the reply was cut off). Resolves to the map, or null when both attempts failed or the request failed
-// on the API (kept in state.brainstorm.mapError, change 71): the UI then lists the ideas as proposed.
+// if the reply was cut off), also when the request fails in passing (SynnousEngine.critiqueSurvives, change 116).
+// Resolves to the map, or null when both attempts failed or the request failed on the API (kept in
+// state.brainstorm.mapError, change 71): the UI then lists the ideas as proposed.
 async function converge(signal, lang) {
     const ideas = state.brainstorm.ideas;
     const messages = SynnousEngine.buildConvergeMessages({ question: state.question, ideas, lang });
@@ -159,6 +160,7 @@ async function converge(signal, lang) {
             });
         } catch (error) {
             if (!(error instanceof ApiError)) throw error; // a cancel ends the run
+            if (attempt === 0 && SynnousEngine.critiqueSurvives(error)) continue;
             state.brainstorm.mapError = error;
             return null;
         }

@@ -2101,6 +2101,45 @@ testAsync('converge (E): an API error gives no map and keeps the error, so the i
     assert.equal(await ctx.converge(undefined, 'EN'), null);
     assert.equal(ctx.state.brainstorm.mapError.code, 'timeout');
 });
+testAsync('change 116: the last call of Decide and of Brainstorm is asked once more when it fails in passing', async () => {
+    const ideas = [{ id: '1-1', title: 't', description: 'd', thinker: 'Ada Lovelace' }];
+    const map = JSON.stringify({ themes: [{ name: 'T', idea_ids: ['1-1'] }], scores: [{ id: '1-1', feasibility: 5, novelty: 5, impact: 5 }], synthesis: 's' });
+    // `replies`: an ApiError's code, or a text; 'cancel' is the person leaving
+    const run = async (replies) => {
+        const jury = { lang: 'EN', sources: [], proposals: [{ letter: 'A', name: 'A', answer: 'a', approach: '', claims: [], member: { thinker: { name: 'A' } } }], critiques: [], ranking: [] };
+        const { ctx, get } = loadScripts(['i18n.js', 'api.js', 'refine.js', 'brainstorm.js', 'debate.js'], { CONFIG, state: { question: 'q', jury, brainstorm: { ideas } }, showNotice() {} });
+        const engine = get('SynnousEngine');
+        ctx.SynnousEngine = { ...engine, juryRecord: () => 'r', buildJuryVerdictMessages: () => [], parseVerdict: text => { if (text === 'bad') throw new engine.VerdictFormatError('x'); return 'read'; } };
+        const count = { asked: 0 };
+        ctx.openaiText = async () => {
+            const reply = replies[count.asked++];
+            if (reply === 'cancel') throw new DOMException('Aborted', 'AbortError');
+            if (['network', 'timeout', 'quota'].includes(reply)) throw apiError(get, reply);
+            return reply;
+        };
+        return { ctx, count };
+    };
+    const verdict = async (...replies) => {
+        const { ctx, count } = await run(replies);
+        const end = await ctx.requestVerdict(undefined, 'EN').then(r => [r.verdict, r.text], e => e.code && typeof e.code === 'string' ? e.code : e.name);
+        return [count.asked, end];
+    };
+    assert.deepEqual(await verdict('network', 'good'), [2, ['read', 'good']]);
+    assert.deepEqual(await verdict('timeout', 'network'), [2, 'network'], 'two tries, not more');
+    assert.deepEqual(await verdict('quota'), [1, 'quota'], 'no credits is not asked again');
+    assert.deepEqual(await verdict('cancel'), [1, 'AbortError']);
+    assert.deepEqual(await verdict('bad', 'network'), [2, [null, 'bad']], 'the first reply is shown as text');
+    assert.deepEqual(await verdict('bad', 'cancel'), [2, 'AbortError'], 'a cancel ends the run all the same');
+    const converge = async (...replies) => {
+        const { ctx, count } = await run(replies);
+        const end = await ctx.converge(undefined, 'EN').then(m => m && m.synthesis, e => e.name);
+        return [count.asked, end, ctx.state.brainstorm.mapError?.code];
+    };
+    assert.deepEqual(await converge('network', map), [2, 's', undefined]);
+    assert.deepEqual(await converge('timeout', 'network'), [2, null, 'network']);
+    assert.deepEqual(await converge('quota'), [1, null, 'quota']);
+    assert.deepEqual(await converge('cancel'), [1, 'AbortError', undefined]);
+});
 testAsync('errorMessage (G): in the run language passed, not the page language', async () => {
     const { get } = loadScripts(['i18n.js', 'api.js'], {});
     const e = apiError(get, 'rate_limit');
@@ -2138,6 +2177,18 @@ test('markdownToHtml: formats common markdown and escapes everything else (chang
     assert.equal(md(null), '');
     assert.equal(md('a\nb'), '<p>a<br>b</p>');
     assert.ok(md('- a\n  - nested\n- b').includes('<li>a<ul><li>nested</li></ul></li><li>b</li>'));
+});
+
+test('markdownToHtml: a heading loses its closing marks, and a long run of spaces in it costs no time (change 116)', () => {
+    const { markdownToHtml: md } = require('../engine.js');
+    for (const [line, title] of [['# a', 'a'], ['# a #', 'a'], ['# a ##  ', 'a'], ['# a#', 'a'], ['# C# and F# now', 'C# and F# now'], ['# a # #', 'a #'], ['#  a  b ', 'a  b'], ['# #', ''], ['# ', '']]) {
+        assert.equal(md(line), `<h4>${title}</h4>`, JSON.stringify(line));
+    }
+    assert.equal(md('### a ###'), '<h5>a</h5>');
+    const started = Date.now();
+    const out = md('# a' + ' '.repeat(20000) + 'b');
+    assert.ok(Date.now() - started < 100, 'drawn at once');
+    assert.ok(out.startsWith('<h4>a ') && out.endsWith(' b</h4>'));
 });
 
 test('markdownToHtml: a numbered list cut in two goes on counting (change 95)', () => {

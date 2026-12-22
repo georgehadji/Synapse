@@ -1935,8 +1935,17 @@ function markdownToHtml(text) {
             html.push(`<pre><code>${mdEscape(code.join('\n'))}</code></pre>`);
             continue;
         }
-        const heading = /^(#{1,4})\s+(.*?)\s*#*\s*$/.exec(line);
-        if (heading) { const tag = heading[1].length <= 2 ? 'h4' : 'h5'; html.push(`<${tag}>${mdInline(heading[2])}</${tag}>`); i++; continue; }
+        const heading = /^(#{1,4})\s+(.*)$/.exec(line);
+        if (heading) {
+            // The closing # marks go by hand: one pattern for both tries every split of a run of spaces (change 116)
+            let title = heading[2].trimEnd(), end = title.length;
+            while (title[end - 1] === '#') end--;
+            title = title.slice(0, end).trimEnd();
+            const tag = heading[1].length <= 2 ? 'h4' : 'h5';
+            html.push(`<${tag}>${mdInline(title)}</${tag}>`);
+            i++;
+            continue;
+        }
         if (MD_RULE.test(line)) { html.push('<hr>'); i++; continue; }
         if (line.includes('|') && i + 1 < lines.length && MD_TABLE_SEP.test(lines[i + 1])) {
             const head = mdCells(line);

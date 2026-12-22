@@ -300,7 +300,8 @@ function renderEvidence(jury, lang) {
     return { head, foot };
 }
 
-// Strict-JSON verdict from the jury's record, checked by SynnousEngine.parseVerdict, with one retry.
+// Strict-JSON verdict from the jury's record, checked by SynnousEngine.parseVerdict, with one retry, also when the
+// request fails in passing (SynnousEngine.critiqueSurvives): without it the whole run would be lost (change 116).
 // Resolves to { verdict, text, lang }: verdict is the checked object, or null when both attempts
 // failed, in which case text is the raw reply and the UI shows it without scores.
 async function requestVerdict(signal, lang) {
@@ -316,16 +317,23 @@ async function requestVerdict(signal, lang) {
         let truncated = false;
         // A model that rejects json_schema is retried without it by openaiStream; the prompt
         // still spells out the shape.
-        text = await openaiText({
-            model: decideModel('verdict'),
-            messages,
-            temperature: 0.3,
-            effort,
-            maxTokens,
-            schema: { name: 'verdict', schema: SynnousEngine.VERDICT_SCHEMA },
-            signal,
-            onFinish: (reason) => { truncated = reason === 'length'; },
-        });
+        try {
+            text = await openaiText({
+                model: decideModel('verdict'),
+                messages,
+                temperature: 0.3,
+                effort,
+                maxTokens,
+                schema: { name: 'verdict', schema: SynnousEngine.VERDICT_SCHEMA },
+                signal,
+                onFinish: (reason) => { truncated = reason === 'length'; },
+            });
+        } catch (error) {
+            if (!(error instanceof ApiError)) throw error; // a cancel ends the run
+            if (text) break; // the retry failed: the first reply stands, unread
+            if (attempt === 1 || !SynnousEngine.critiqueSurvives(error)) throw error;
+            continue;
+        }
         try {
             return { verdict: SynnousEngine.parseVerdict(text, thinkers), text, lang };
         } catch (error) {
