@@ -118,6 +118,7 @@
     /* Layout */
     --content-width: 720px;     /* reading column: verdict text and chart */
     --sidebar-width: 272px;     /* saved questions beside the page (sidebar.js SIDEBAR_WIDE) */
+    --rail-width: 3.75rem;      /* the icons while they are closed */
     --seat: 44px;               /* one seat at the council table */
 
     /* Motion: feedback only. Fast for press and hover, base for small state changes, screen for modals and screens */
@@ -231,7 +232,7 @@ body {
    ============================================ */
 
 /* No bar: while the sidebar is closed, its button and the name at the window's corner, where the sidebar has the same two.
-   Beside a wide page they take no room, so nothing moves up or down with the sidebar. */
+   From 840px they head a rail of icons (changes/107_icon-rail), which keeps the sidebar's side of the window. */
 .header {
     grid-row: 1;
     display: flex;
@@ -245,11 +246,92 @@ body {
     display: none;
 }
 
-@media (width > 1080px) {
+.rail-actions,
+.rail-foot {
+    display: none;
+}
+
+@media (width >= 840px) {
     .header {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 2;
+        flex-direction: column;
+        box-sizing: border-box;
+        width: var(--rail-width);
+        padding: calc((3.5rem - var(--touch-target)) / 2) 0 var(--space-2);
+        border-inline-end: 1px solid var(--border-color);
+        background: var(--bg-primary);
+    }
+
+    body:has(> .app-container > .header:not([hidden])) {
+        padding-inline-start: var(--rail-width);
+    }
+
+    .rail-actions,
+    .rail-foot {
+        display: flex;
+        flex-direction: column;
+        gap: var(--space-2);
+    }
+
+    .rail-foot {
+        margin-block-start: auto;
+    }
+
+    .header > .logo-container {
+        justify-content: center;
+    }
+
+    .header .title {
+        display: none; /* the button's name says it */
+    }
+
+    .rail-button {
+        padding: 0;
+    }
+
+    .rail-button[hidden] {
+        display: none;
+    }
+
+    .quiet-button.rail-new {
+        border-radius: 999px;
+        background: var(--raised);
+    }
+
+    /* Each icon names itself beside the rail, from the same aria-label a screen reader hears */
+    .header button {
+        position: relative;
+    }
+
+    .header button::after {
+        content: attr(aria-label);
         position: absolute;
-        inset: 0 auto auto 0;
-        z-index: 1;
+        inset-inline-start: 100%;
+        top: 50%;
+        translate: 0 -50%;
+        padding: 0.25rem var(--space-2);
+        border-inline-start: var(--space-2) solid transparent; /* bridges the gap, so the name can be hovered */
+        border-radius: var(--radius-sm);
+        background: var(--accent) padding-box;
+        color: var(--on-accent);
+        font-family: var(--font-sans);
+        font-size: var(--fs-xs);
+        font-weight: 500;
+        line-height: 1.4;
+        white-space: nowrap;
+        visibility: hidden;
+    }
+
+    .header button:focus-visible::after {
+        visibility: visible;
+    }
+
+    @media (hover: hover) {
+        .header button:hover::after {
+            visibility: visible;
+        }
     }
 }
 
@@ -2361,22 +2443,9 @@ body:has(> .sidebar:not([hidden])) {
     }
 }
 
-/* The button that opens the panel is where the panel's own button will be. Where there is room beside the reading column
-   it stays there while the page scrolls. */
+/* The button that opens the panel is where the panel's own button will be, or at the head of the rail. */
 .sidebar-toggle {
     flex: none;
-}
-
-@media (width >= 840px) {
-    .sidebar-toggle {
-        position: fixed;
-        z-index: 2;
-        inset: calc((3.5rem - var(--touch-target)) / 2) auto auto var(--space-3);
-    }
-
-    .sidebar-toggle + .logo-container {
-        margin-inline-start: calc(var(--touch-target) + var(--space-2));
-    }
 }
 
 /* The dialog is the full-screen frame, so its own ground is the dimming: --shown is how far the panel is out (0 to 1),

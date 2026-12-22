@@ -196,6 +196,7 @@ function appendRows(rows) {
 // What to say of a list with no rows. The search stays while it narrows the list, else there is nothing to search.
 function paintEmptyList(empty) {
     const narrowed = Boolean(historyFind.mode || historyFind.text);
+    if (empty && !narrowed && document.activeElement?.id === 'history-search') historyEl('history-title').focus(); // it is going
     historyEl('history-find').hidden = empty && !narrowed;
     if (empty) historyMessage(narrowed ? 'history_no_match' : 'history_empty');
 }

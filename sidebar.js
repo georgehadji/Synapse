@@ -43,6 +43,7 @@ function renderSidebar(moving = false) {
         sidebarEl('history-title').focus(); // else the browser focuses the scrolling panel and draws a ring around it
     }
     toggle.parentElement.hidden = wide && shown; // the panel has the same button and name in the same place
+    sidebarEl('rail-search').hidden = !signedInId(); // else there is nothing to find
     toggle.setAttribute('aria-expanded', String(shown));
     if (before) glideFrom(before);
 }
@@ -71,10 +72,19 @@ function initSidebar() {
     wireDialog(drawer); // a click beside the drawer closes it
     drawer.addEventListener('close', () => { if (!sidebarWide.matches && sidebarOpen) setSidebar(false); }); // Escape too
     makeDrawerDraggable(drawer, sidebarEl('history-panel'), setSidebar);
-    sidebarEl('sidebar-toggle').addEventListener('click', () => {
+    // The rail's icons (changes/107_icon-rail): each opens the sidebar or presses the button that already does the thing
+    const openAt = id => () => {
         setSidebar(true);
-        if (sidebarWide.matches) sidebarEl('history-close').focus();
+        if (id) sidebarEl(id).focus();
+    };
+    sidebarEl('sidebar-toggle').addEventListener('click', () => openAt(sidebarWide.matches && 'history-close')());
+    sidebarEl('rail-search').addEventListener('click', () => {
+        sidebarEl('history-find').hidden = false; // the list may still be on its way (history.js loadHistory)
+        openAt('history-search')();
     });
+    for (const [icon, button] of [['rail-new', 'sidebar-new'], ['rail-theme', 'theme-toggle'], ['rail-account', 'api-key-btn']]) {
+        sidebarEl(icon).addEventListener('click', () => sidebarEl(button).click());
+    }
     sidebarEl('history-close').addEventListener('click', () => { setSidebar(false); sidebarEl('sidebar-toggle').focus(); });
     // Settings and About open over the page, not over the drawer, and give the focus back to the button that is still
     // there. Before their own listeners (capture), so that button is the one the dialog remembers.

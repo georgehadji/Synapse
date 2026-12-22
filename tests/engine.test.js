@@ -2944,7 +2944,7 @@ function loadSidebar({ wide, saved = null, signedIn = true, confirmed = true, mo
     const vm = require('node:vm'), nodes = {}, log = [];
     const column = { left: 0, runs: [], getBoundingClientRect: () => ({ left: nodes.sidebar.hidden ? 360 : 496, width: 720 }), animate(frames, timing) { this.runs.push([frames.translate[0], timing.composite]); } };
     const node = id => (nodes[id] ??= { id, on: {}, hidden: false, open: false, attrs: {}, classList: { toggle(name, on) { nodes[id][name] = on; } }, append(kid) { kid.parentElement = this; }, focus() { log.push('focus ' + id); },
-        addEventListener(type, fn) { this.on[type] = fn; }, setAttribute(k, v) { this.attrs[k] = v; }, showModal() { this.open = true; }, close() { this.open = false; } });
+        click() { log.push('click ' + id); this.on.click?.({}); }, addEventListener(type, fn) { this.on[type] = fn; }, setAttribute(k, v) { this.attrs[k] = v; }, showModal() { this.open = true; }, close() { this.open = false; } });
     const query = { matches: wide, addEventListener(type, fn) { this.change = fn; } };
     const stored = { sidebar: saved };
     const ctx = vm.createContext({ document: { getElementById: node, querySelectorAll: () => [column] }, window: { matchMedia: () => query }, scrollBehavior: () => motion, cssVar: name => (name === '--dur-screen' ? '240ms' : 'ease'), makeDrawerDraggable() {}, CONFIG: { STORAGE: { sidebar: 'sidebar' } },
@@ -3009,6 +3009,37 @@ test('sidebar.js: Settings and About close the drawer first and leave the focus 
     page.press('sidebar-toggle');
     press(page, 'theme-toggle');
     assert.equal(page.seen().drawer, true, 'theme and language leave it open');
+});
+
+test('sidebar.js: the rail\'s icons open the sidebar or press its buttons; search only when signed in (change 107)', () => {
+    for (const wide of [true, false]) {
+        const page = loadSidebar({ wide, saved: 'closed' });
+        page.press('rail-new');
+        page.press('rail-theme');
+        page.press('rail-account');
+        assert.deepEqual(page.log.filter(l => l.startsWith('click ')), ['click sidebar-new', 'click theme-toggle', 'click api-key-btn']);
+        page.log.length = 0;
+        page.press('rail-search');
+        assert.deepEqual([page.seen().expanded, page.nodes['history-find'].hidden, page.log.at(-1)], ['true', false, 'focus history-search']);
+        assert.equal(page.nodes['rail-search'].hidden, false);
+    }
+    const out = loadSidebar({ wide: true, saved: 'closed', signedIn: false });
+    assert.equal(out.nodes['rail-search'].hidden, true);
+});
+
+test('the rail\'s icons are each named in both languages and shown from the width the style says (change 107)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), html = read('index.html');
+    const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
+    const header = html.slice(html.indexOf('<header class="header">'), html.indexOf('</header>'));
+    const buttons = [...header.matchAll(/<button [^>]*id="(rail-[a-z]+)"[^>]*>/g)];
+    assert.deepEqual(buttons.map(b => b[1]), ['rail-new', 'rail-search', 'rail-theme', 'rail-account']);
+    for (const [tag, id] of buttons) {
+        if (id === 'rail-theme') continue; // app.js names it by the theme it switches to
+        const key = /data-i18n-aria="([a-z_]+)"/.exec(tag)[1];
+        assert.ok(translations.EN[key] && translations.GR[key], id);
+    }
+    assert.match(read('app.js'), /querySelectorAll\('\.theme-toggle'\)/);
+    assert.match(read('style.css'), /\.rail-actions,\s*\.rail-foot \{\s*display: none;\s*\}\s*@media \(width >= 840px\)/);
 });
 
 test('the sidebar holds every control the header had, once each, for everyone (change 103)', () => {

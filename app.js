@@ -67,10 +67,11 @@ function currentTheme() {
 
 // The theme button: its name says what it switches to (the icon too, style.css .theme-toggle)
 function updateThemeToggle() {
-    const btn = document.getElementById('theme-toggle');
     const label = tr(currentTheme() === 'dark' ? 'theme_to_light' : 'theme_to_dark');
-    btn.setAttribute('aria-label', label);
-    btn.title = label;
+    document.querySelectorAll('.theme-toggle').forEach(btn => {
+        btn.setAttribute('aria-label', label);
+        if (!btn.classList.contains('rail-button')) btn.title = label; // the rail shows its own names (style.css)
+    });
 }
 
 function initThemeToggle() {
