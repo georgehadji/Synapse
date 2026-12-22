@@ -1,6 +1,6 @@
 ---
 status: done   # planned | approved | done
-commits: []
+commits: [c2142f7]
 ---
 
 # The fixes of the third defect audit
