@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [14a49f1]
 ---
 
 # Fields, focus and hover on touch, and what is left to clear in style.css
