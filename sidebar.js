@@ -42,7 +42,7 @@ function renderSidebar(moving = false) {
         drawer.showModal();
         sidebarEl('history-title').focus(); // else the browser focuses the scrolling panel and draws a ring around it
     }
-    toggle.parentElement.hidden = wide && shown; // the panel has the same button and name in the same place
+    toggle.parentElement.hidden = wide && shown; // the panel has its own button and name
     sidebarEl('rail-search').hidden = !signedInId(); // else there is nothing to find
     toggle.setAttribute('aria-expanded', String(shown));
     if (before) glideFrom(before);

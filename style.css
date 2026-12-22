@@ -2547,7 +2547,7 @@ body:has(> .sidebar:not([hidden])) {
     }
 }
 
-/* The panel's button and name, in the place of the header's (above) */
+/* The name at the panel's corner, its button at the right edge */
 .history-panel > .settings-head {
     flex: none;
     justify-content: flex-start;
@@ -2557,6 +2557,7 @@ body:has(> .sidebar:not([hidden])) {
 }
 
 .history-panel .settings-close-btn {
+    margin-inline-start: auto;
     width: var(--touch-target);
     height: var(--touch-target);
 }

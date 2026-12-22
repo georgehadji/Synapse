@@ -2965,7 +2965,7 @@ test('sidebar.js: a rail on a wide screen, remembered; a drawer on a narrow one,
     page = loadSidebar({ wide: true, saved: 'closed' });
     assert.deepEqual(page.seen(), { rail: false, drawer: false, panel: 'sidebar', button: true, expanded: 'false' });
     page.press('sidebar-toggle');
-    assert.deepEqual(page.seen(), { rail: true, drawer: false, panel: 'sidebar', button: false, expanded: 'true' }, 'the panel has its own button in that place');
+    assert.deepEqual(page.seen(), { rail: true, drawer: false, panel: 'sidebar', button: false, expanded: 'true' }, 'the panel has its own button');
     assert.equal(page.stored.sidebar, 'open');
     assert.deepEqual(page.log, ['load', 'focus history-close']);
     page.press('history-close');
@@ -3052,6 +3052,7 @@ test('the sidebar holds every control the header had, once each, for everyone (c
     }
     assert.equal((html.match(/<h1[ >]/g) || []).length, 1);
     assert.equal((html.match(/class="logo-container"/g) || []).length, 2);
+    assert.ok(html.indexOf('id="sidebar-home"') < html.indexOf('id="history-close"'), 'the open panel\'s button is at its right, after the name');
 });
 
 test('modals.js: the sidebar button says whose account it is, or what it opens (change 103)', () => {
