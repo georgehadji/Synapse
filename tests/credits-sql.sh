@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Run: bash tests/credits-sql.sh   (needs Docker running; downloads postgres:17-alpine the first time)
-# The money rules of supabase/migrations/004_credits.sql in a throwaway Postgres, set up like Supabase:
+# The money rules of supabase/migrations/004_credits.sql and the limits of 005_inquiry_size.sql in a throwaway Postgres, set up like Supabase:
 # the same roles and default rights, and tables owned by a role that is no superuser but may pass row rules.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -48,7 +48,7 @@ begin
 end $$;
 SQL
 
-for file in 001_accounts 004_credits; do
+for file in 001_accounts 002_inquiries 003_inquiry_search 004_credits 005_inquiry_size; do
     { echo 'set role owner_like_supabase;'; cat "supabase/migrations/$file.sql"; } | sql
 done
 
@@ -147,5 +147,33 @@ sql <<'SQL' | sed '/^$/d'
 select t.same(count(*), 1, 'two holds at once') from public.credit_calls where user_id = '00000000-0000-0000-0000-000000000004';
 select t.same(balance, 700, 'two purchases at once') from public.credit_accounts where user_id = '00000000-0000-0000-0000-000000000005';
 \echo ok at the same moment
+SQL
+
+# Saved inquiries, as the signed-in person writes them. A result of random text keeps its size: it cannot be packed.
+sql <<'SQL' | sed '/^$/d'
+create function t.result(kb int) returns jsonb language sql as $$ select jsonb_build_object('t', string_agg(md5(random()::text), '')) from generate_series(1, kb * 32) $$;
+create function t.save(n int, kb int) returns void language sql as $$
+    insert into public.inquiries (id, user_id, mode, lang, question, version, result, revision)
+    values (('10000000-0000-0000-0000-' || lpad(n::text, 12, '0'))::uuid, auth.uid(), 'debate', 'EN', 'q', 1, t.result(kb), gen_random_uuid())
+$$;
+select set_config('test.user', '00000000-0000-0000-0000-000000000002', false) as me \gset
+set role authenticated;
+select t.save(n, 1) from generate_series(1, 500) n;
+select t.fails('select t.save(501, 1)', 'SY501');
+select t.fails('select t.save(1, 1)', '23505'); -- a repeat is told it is there, not that the history is full
+update public.inquiries set result = t.result(2), revision = gen_random_uuid() where question = 'q' and id = '10000000-0000-0000-0000-000000000001';
+select t.same(count(*), 500, 'at most 500') from public.inquiries;
+\echo ok at most 500 inquiries
+
+select set_config('test.user', '00000000-0000-0000-0000-000000000003', false) as me \gset
+select t.save(1000 + n, 500) from generate_series(1, 39) n; -- 19.97 MB, and another person's 500 do not count
+select t.save(1100, 10);
+select t.fails('select t.save(1101, 100)', 'SY501');
+select t.fails($$update public.inquiries set result = t.result(100) where id = '10000000-0000-0000-0000-000000001100'$$, 'SY501');
+update public.inquiries set result = t.result(5) where id = '10000000-0000-0000-0000-000000001100';
+delete from public.inquiries where id = '10000000-0000-0000-0000-000000001001';
+select t.save(1101, 100);
+select t.same(count(*), 40, 'room again after a delete') from public.inquiries;
+\echo ok at most 20 MB
 SQL
 echo 'all passed'
