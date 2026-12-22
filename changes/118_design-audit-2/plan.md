@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [ca4c01b]
 ---
 
 # Second design audit: findings and a phased plan
