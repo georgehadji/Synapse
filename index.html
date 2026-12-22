@@ -62,18 +62,18 @@
                 <div class="question-container">
                     <label for="question-input" id="question-label" class="input-label visually-hidden" data-i18n="questionLabel" tabindex="-1"></label><!-- the box's name and a focus target, not shown (changes/57_hide-question-label) -->
                     <!-- The composer, shaped like Grok's (changes/54_grok-composer): one row that grows with the
-                         question (two on a phone, change 72); on the left the mode and how it runs (Premium, OpenRouter
-                         only: app.js applyTier), on the right the round send button, named by app.js applyMode -->
+                         question (two on a phone, change 72); on the left the mode, on the right how it runs (Premium,
+                         OpenRouter only: app.js applyTier) and the round send button, named by app.js applyMode -->
                     <img src="logo.svg" alt="" class="question-logo">
                     <div class="composer">
                         <button id="mode-button" class="mode-button" type="button" popovertarget="mode-menu"><span class="visually-hidden" data-i18n="mode_menu_label"></span><span id="mode-button-text" data-i18n="mode_refine"></span><svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true" focusable="false"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
-                        <button id="premium-toggle" class="premium-toggle" type="button" aria-pressed="false" aria-describedby="premium-note" data-i18n="premium_label" hidden></button>
                         <textarea 
                             id="question-input" 
                             class="question-input" 
                             data-i18n="placeholder"
                             rows="1"
                         ></textarea>
+                        <button id="premium-toggle" class="premium-toggle" type="button" aria-pressed="false" aria-describedby="premium-note" data-i18n="premium_label" hidden></button>
                         <button id="question-submit" class="composer-send" type="button" data-i18n-aria="questionSubmit">
                             <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M12 19V5M5 12l7-7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
                         </button>

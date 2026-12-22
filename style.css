@@ -513,13 +513,13 @@ body {
     color: var(--text-secondary);
 }
 
-/* The composer, shaped like Grok's (changes/54_grok-composer): one 58px pill row (Premium, the question,
-   the round send button) that grows with the text; the buttons sit at the bottom of their cells, so they
+/* The composer, shaped like Grok's (changes/54_grok-composer): one 58px pill row (the mode, the question,
+   Premium, the round send button) that grows with the text; the buttons sit at the bottom of their cells, so they
    end on the box's floor. Focus in the question darkens (in dark: lightens) the edge, as on Grok; the
    buttons keep their own rings. */
 .composer {
     display: grid;
-    grid-template-columns: auto auto 1fr auto; /* mode, Premium, the question, send */
+    grid-template-columns: auto 1fr auto auto; /* mode, the question, Premium, send */
     align-items: end;
     padding: var(--space-3);
     background: var(--surface);
@@ -537,13 +537,13 @@ body {
     grid-column: 1;
 }
 
-.composer > .premium-toggle {
+.composer > .question-input {
     grid-column: 2;
-    margin-inline-end: var(--space-2);
 }
 
-.composer > .question-input {
+.composer > .premium-toggle {
     grid-column: 3;
+    margin-inline-start: var(--space-2);
 }
 
 .composer > .composer-send {

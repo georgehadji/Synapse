@@ -967,7 +967,8 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         const send = composer.split('id="question-submit"')[1].split('</button>')[0];
         assert.match(send, /data-i18n-aria="questionSubmit"/, 'named, since it shows only an arrow');
         assert.ok(!/<span/.test(send), 'no visible text');
-        assert.ok(composer.indexOf('premium-toggle') < composer.indexOf('question-input'), 'Premium first: left, and first in Tab order');
+        assert.ok(composer.indexOf('question-input') < composer.indexOf('premium-toggle') && composer.indexOf('premium-toggle') < composer.indexOf('question-submit'),
+            'Premium by the send button: right, and in that Tab order');
         assert.match(read('app.js'), /questionSubmit\.setAttribute\('data-i18n-aria'/, 'applyMode renames it per mode');
         assert.match(read('app.js'), /toggle\('is-tall', elements\.questionInput\.value !== ''\s*&&/,
             'only with text: an empty box that counts as tall flips on every resize (change 56)');
