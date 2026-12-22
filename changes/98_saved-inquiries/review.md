@@ -25,3 +25,21 @@ Checked: `node tests/engine.test.js` (194 passed) and lint (0 FAIL, 9 WARN). In 
 After the second review: `node tests/engine.test.js` (197 passed), lint unchanged, and the new queries built with the pinned `vendor/supabase.js` against a fake network.
 
 Not checked: `002_inquiries.sql` has not run on any database, so its rules are only read by a test; no call was made to the real Supabase project.
+
+Step B (21 December 2026): `node tests/engine.test.js` (200 passed) and lint (0 FAIL, 9 WARN). In mock mode: all four modes saved and reopened with no model call; Socrates continued and reopened; changed elsewhere, failed save and retry, saving off, export, Show more, delete one and all, failed list and delete, an unreadable row, the PDF date, signed out; EN and GR, light and dark, 320px, 375px and desktop, opening History and closing it by keyboard. The retry button reads "Retry", since the reason before it already says "Try again".
+
+Review of step B, by `/code-review` before its commit. The owner asked for all seven to be fixed.
+
+| # | Severity | Where | Finding | Outcome |
+|---|---|---|---|---|
+| 9 | high | `index.html`, `style.css` | On touch screens the line under the question box was hidden, and with it the only way to History. | fixed: its own class, with a test |
+| 10 | medium | `app.js`, `resetApp()` | Opening an inquiry from History lost a question being typed and its sources. | fixed: both stay, with their mode, when a reopened inquiry is left |
+| 11 | high | `history.js`, Delete all history | A save on its way could land after the delete. | fixed: the delete waits for it, with a test |
+| 12 | medium | `history.js`, `showSaveStatus()` | "Saved" stayed while a newer reply was not saved yet. | fixed: "Saving…" until it is, with a test |
+| 13 | medium | `debate.js`, `socraticInProgress()` | Leaving a saved dialogue warned that it would be lost. | fixed: asked only while it is not saved, with a test |
+| 14 | medium | `history.js`, `loadSaving()` | A slow read could undo a change of the saving switch. | fixed: such a read is ignored, with a test |
+| 15 | medium | `history.js`, `openSaved()` | An inquiry reopened during its last save showed the older text and then stopped saving. | fixed: opening waits for that save, with a test |
+
+After these fixes (22 December 2026): `node tests/engine.test.js` (205 passed) and lint (0 FAIL, 9 WARN). In mock mode at 375px on an emulated touch screen: the line and History are shown; Delete all history during a held save; reopening during a held save, then answering Socrates; a draft with a source kept, also in Critique; the leave question only while a dialogue is not saved.
+
+Not checked: the real Supabase project (two accounts, saving off refused by the database, a second device, Delete account leaving no rows).

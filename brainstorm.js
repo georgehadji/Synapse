@@ -64,6 +64,7 @@ async function startBrainstorm() {
         status.textContent = '';
         renderIdeaMap(lang);
         run.status = 'done';
+        announceInquiry('brainstorm');
     } catch (error) {
         if (error.name === 'AbortError' || signal.aborted) return;
         run.status = 'error';
@@ -254,6 +255,17 @@ function renderIdeaMap(lang) {
     box.appendChild(runCostLine(lang, false));
     document.getElementById('brainstorm-all-ideas').hidden = false;
     document.getElementById('brainstorm-actions').hidden = false;
+}
+
+// Draws a saved brainstorm (history.js): the Idea Map and the ideas under it.
+function reopenBrainstorm({ brainstorm }) {
+    state.brainstorm = brainstorm;
+    const { ideas, lang } = brainstorm;
+    document.getElementById('brainstorm-question').textContent = state.question;
+    showPhase('brainstorm');
+    const plan = SynnousEngine.planBrainstorm(councilSeats('brainstorm').length, lang);
+    renderIdeas(document.getElementById('idea-grid'), ideas, plan, lang);
+    renderIdeaMap(lang);
 }
 
 function triggerBrainstormStart() {

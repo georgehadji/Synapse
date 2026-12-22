@@ -39,7 +39,7 @@ python -m http.server 8000
 ## Privacy and keys
 
 - There is no backend of our own. Your API key is stored in this browser's `localStorage` and is sent only to the provider you chose.
-- An account is optional. If you sign in (an emailed code, or Google), your email address (with Google, also your name and photo) is stored with Supabase (EU region); your key and settings stay on this device and are removed from it when you sign out. Without an account nothing changes. To run your own copy with accounts, create a Supabase project, enable Email and Google sign-in, put its address and publishable key in `CONFIG.AUTH` (`config.js`), add the project address to `connect-src` in `vercel.json`, and run `supabase/migrations/001_accounts.sql` once in the SQL editor (it lets a person delete their own account). A signed-in person can download their data or delete their account from Settings.
+- An account is optional. If you sign in (an emailed code, or Google), your email address (with Google, also your name and photo) is stored with Supabase (EU region); your key and settings stay on this device and are removed from it when you sign out. While you are signed in, your questions and the answers are saved to your account, where History opens them again; you can delete them or turn saving off. Without an account nothing changes. To run your own copy with accounts, create a Supabase project, enable Email and Google sign-in, put its address and publishable key in `CONFIG.AUTH` (`config.js`), add the project address to `connect-src` in `vercel.json`, and run `supabase/migrations/001_accounts.sql` (it lets a person delete their own account) and `002_inquiries.sql` (the saved inquiries) once in the SQL editor. A signed-in person can download their data or delete their account from Settings.
 - Because the key lives in the browser, use a key with a spend limit, never a shared or production key.
 - The Content-Security-Policy in `vercel.json` allows connections only to OpenAI, OpenRouter and `localhost`.
 
@@ -63,6 +63,7 @@ config.js                 settings every script reads (providers, tiers, storage
 engine.js                 pure logic: prompts, parsing, scoring (no DOM, no network)
 api.js                    chat client for the providers
 store.js, auth.js         per-user settings storage; accounts (optional sign-in)
+inquiries.js, history.js  saved inquiries: the database calls; History and saving on the page
 userdata.js               what Download my data and Delete account walk
 supabase/                 SQL to run once in your Supabase project (not deployed)
 vendor/                   the Supabase sign-in library, loaded only when someone signs in

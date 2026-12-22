@@ -49,6 +49,7 @@ async function startRefine() {
         status.textContent = '';
         renderRefineResult(r);
         run.status = 'done';
+        announceInquiry('refine');
     } catch (error) {
         if (error.name === 'AbortError' || signal.aborted) return;
         run.status = 'error';
@@ -60,6 +61,7 @@ async function startRefine() {
         else {
             r.reason = 'error';
             renderRefineResult(r);
+            announceInquiry('refine');
         }
     }
 }
@@ -181,7 +183,7 @@ function refineLabels(r, best) {
     return {
         best_answer: t('best_answer_title'),
         grade: `${refineGrade(best, r.lang)}, ${t('round_label').toLowerCase()} ${best.round}`,
-        outcome: t('refine_outcome_' + r.reason).replace('{n}', r.rounds.length).replace('{target}', CONFIG.REFINE.targetScore),
+        outcome: t('refine_outcome_' + r.reason).replace('{n}', r.rounds.length).replace('{target}', r.target ?? CONFIG.REFINE.targetScore), // a saved run names its own day's target
     };
 }
 
@@ -202,6 +204,19 @@ function renderRefineResult(r) {
     box.append(el('h3', 'dimensions-title', labels.best_answer), final);
     box.appendChild(runCostLine(r.lang));
     document.getElementById('refine-actions').hidden = false;
+}
+
+// Draws a saved Refine run (history.js): the best answer, then every round.
+function reopenRefine({ refine: r, target }) {
+    r.seat.color = 'var(--critique-first)';
+    r.target = target;
+    state.refine = r;
+    document.getElementById('refine-question').textContent = state.question;
+    showPhase('refine');
+    renderRefineSeat(r);
+    const list = document.getElementById('refine-rounds');
+    r.rounds.forEach(round => list.appendChild(renderRefineRound(round, r)));
+    renderRefineResult(r);
 }
 
 // Starts a run from the question phase (no council).

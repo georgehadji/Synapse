@@ -26,6 +26,17 @@ function apiKeySlots() {
     return Object.values(CONFIG.PROVIDERS).map(p => p.storage.key);
 }
 
+// Every saved inquiry, newest first, a page at a time, each page from the last row of the one before.
+async function allInquiries(repository) {
+    const items = [];
+    for (let after = null; ;) {
+        const page = await repository.list(after, 20, true);
+        items.push(...page);
+        if (page.length < 20) return items;
+        after = page[page.length - 1];
+    }
+}
+
 // { name, export(owner), erase(owner) }, in the order they are erased. Both may be async.
 const USER_DATA_STORES = [
     {
@@ -40,6 +51,11 @@ const USER_DATA_STORES = [
             return out;
         },
         erase: owner => UserStore.wipe(owner),
+    },
+    {
+        name: 'inquiries',
+        export: async () => ({ saving: await Inquiries.saving(), items: await allInquiries(Inquiries) }),
+        erase: owner => Inquiries.removeAll(owner),
     },
     {
         name: 'account',

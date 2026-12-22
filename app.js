@@ -125,6 +125,7 @@ function newSocratic() {
 // Starts a new run, cancelling any run still in flight.
 function beginRun() {
     cancelRun();
+    document.querySelectorAll('.inquiry-status').forEach(n => { n.textContent = ''; }); // the last result's "Saved"
     state.run = { id: state.run.id + 1, status: 'debating', controller: new AbortController(), cost: { usd: 0, priced: 0, unpriced: 0 } };
     return state.run;
 }
@@ -573,109 +574,126 @@ function showNotice(message) {
     }, 4000);
 }
 
+// A result is final (changes/98_saved-inquiries): history.js saves it for a signed-in person.
+function announceInquiry(mode) {
+    window.dispatchEvent(new CustomEvent('synnous:inquiry', { detail: { mode } }));
+}
+
+// A run in flight is paid for, and a dialogue in progress is the user's work: ask before discarding either.
+function confirmDiscard() {
+    const running = state.run.status === 'debating' || state.run.status === 'judging';
+    const ask = running ? leaveRunText() : socraticInProgress() ? 'confirm_leave_dialogue' : null;
+    return !ask || confirm(tr(ask));
+}
+
 // New Inquiry and the logo: cancel any run and restore every phase to its first-load state,
 // including what startDebate() and triggerDebateStart() hid.
 function resetApp() {
+    const appContainer = document.querySelector('.app-container');
+    if (appContainer?.classList.contains('is-leaving')) return; // a second click during the fade
+    // Leaving an inquiry opened from History: the question box, its sources and mode are from before it, so they stay.
+    const { draftMode } = state.run;
     cancelRun();
     if (state.socratic.controller) state.socratic.controller.abort(); // now, not after the fade
     // ============================================
     // Smooth Fade-Out Transition
     // ============================================
     // The page fades out (.is-leaving, --dur-screen in style.css); the question screen then fades in by itself
-    const appContainer = document.querySelector('.app-container');
     appContainer?.classList.add('is-leaving');
     
     setTimeout(() => {
-        // ============================================
-        // Clear Data
-        // ============================================
-        
         // 1. Clear userQuery textarea
-        if (elements.questionInput) {
-            elements.questionInput.value = '';
+        if (!draftMode) {
+            if (elements.questionInput) elements.questionInput.value = '';
+            clearSources();
         }
-        
-        // 3. Clear finalVerdict container's HTML
-        if (elements.verdictContent) {
-            elements.verdictContent.innerHTML = '';
-        }
-        
-        // 4. Clear arena content
-        if (elements.arena) {
-            elements.arena.innerHTML = '';
-        }
-        
-        // 5. Reset all state variables
-        state.question = '';
-        state.jury = null;
-        clearSources();
-        state.verdict = '';
-        state.verdictData = null;
-        state.evidenceText = '';
-        state.socratic = newSocratic();
-        state.brainstorm = null;
-        applyMode(shownModes()[0]); // Decide, unless the key reaches one LLM (change 65)
-        document.getElementById('idea-grid').textContent = '';
-        document.getElementById('idea-map').textContent = '';
-        document.getElementById('brainstorm-status').textContent = '';
-        document.getElementById('brainstorm-all-ideas').hidden = true;
-        document.getElementById('brainstorm-actions').hidden = true;
-        document.querySelectorAll('#brainstorm-phase .is-error').forEach(n => n.remove());
-        state.critique = null;
-        clearCritiquePhase();
-        state.refine = null;
-        clearRefinePhase();
-        state.delphi = null;
-        clearDelphiPhase();
-
-        // 6. Clear auto-start timeout if it exists
-        if (state.autoStartTimeout) {
-            clearTimeout(state.autoStartTimeout);
-            state.autoStartTimeout = null;
-        }
-        
-        // ============================================
-        // UI Restoration
-        // ============================================
-        
-        // 6. Hide verdict actions (Export PDF and New Inquiry buttons)
-        const verdictActions = document.getElementById('verdict-actions');
-        if (verdictActions) {
-            verdictActions.style.display = 'none';
-        }
-        document.getElementById('socratic-log').textContent = '';
-        document.getElementById('socratic-input').value = '';
-        document.getElementById('socratic-dialogue').hidden = true;
-        document.getElementById('socratic-form').hidden = true;
-        document.getElementById('socratic-start').hidden = false;
-        
-        // 7. Hide analytical dimensions
-        const analyticalDimensions = document.querySelector('.analytical-dimensions');
-        if (analyticalDimensions) {
-            analyticalDimensions.style.display = 'none';
-        }
-        
-        // 13. Reset the progress bar (fill, status text, percentage)
-        updateConsensus(0);
-        
-        // 14. Destroy chart if it exists
-        if (window.insightChartInstance) {
-            window.insightChartInstance.destroy();
-            window.insightChartInstance = null;
-        }
-        chartFor = null; // a Chart.js file still on its way draws nothing for the old verdict (change 71)
-        
-        // 15. Reset current speaker display
-        if (elements.currentSpeaker) {
-            elements.currentSpeaker.textContent = '';
-        }
-        
-        // 16. Show question phase
+        clearRun();
+        applyMode(shownModes().includes(draftMode) ? draftMode : shownModes()[0]); // Decide, unless the key reaches one LLM (change 65)
         showPhase('question');
         appContainer?.classList.remove('is-leaving');
         window.scrollTo({ top: 0, behavior: scrollBehavior() });
         elements.questionInput?.focus();
     }, 300); // shortcut: a little over --dur-screen (240ms); change both together
+}
+
+// Empties every result screen and its state: what resetApp() and opening a saved inquiry (history.js) start from.
+function clearRun() {
+    cancelRun();
+    if (state.socratic.controller) state.socratic.controller.abort();
+    document.querySelectorAll('.inquiry-status').forEach(n => { n.textContent = ''; });
+
+    // 3. Clear finalVerdict container's HTML
+    if (elements.verdictContent) {
+        elements.verdictContent.innerHTML = '';
+    }
+
+    // 4. Clear arena content
+    if (elements.arena) {
+        elements.arena.innerHTML = '';
+    }
+
+    // 5. Reset all state variables
+    state.question = '';
+    state.jury = null;
+    state.verdict = '';
+    state.verdictData = null;
+    state.evidenceText = '';
+    state.socratic = newSocratic();
+    state.brainstorm = null;
+    document.getElementById('idea-grid').textContent = '';
+    document.getElementById('idea-map').textContent = '';
+    document.getElementById('brainstorm-status').textContent = '';
+    document.getElementById('brainstorm-all-ideas').hidden = true;
+    document.getElementById('brainstorm-actions').hidden = true;
+    document.querySelectorAll('#brainstorm-phase .is-error').forEach(n => n.remove());
+    state.critique = null;
+    clearCritiquePhase();
+    state.refine = null;
+    clearRefinePhase();
+    state.delphi = null;
+    clearDelphiPhase();
+
+    // 6. Clear auto-start timeout if it exists
+    if (state.autoStartTimeout) {
+        clearTimeout(state.autoStartTimeout);
+        state.autoStartTimeout = null;
+    }
+
+    // ============================================
+    // UI Restoration
+    // ============================================
+
+    // 6. Hide verdict actions (Export PDF and New Inquiry buttons)
+    const verdictActions = document.getElementById('verdict-actions');
+    if (verdictActions) {
+        verdictActions.style.display = 'none';
+    }
+    document.getElementById('socratic-log').textContent = '';
+    document.getElementById('socratic-input').value = '';
+    document.getElementById('socratic-dialogue').hidden = true;
+    document.getElementById('socratic-form').hidden = true;
+    document.getElementById('socratic-start').hidden = false;
+
+    // 7. Hide analytical dimensions
+    const analyticalDimensions = document.querySelector('.analytical-dimensions');
+    if (analyticalDimensions) {
+        analyticalDimensions.style.display = 'none';
+    }
+
+    // 13. Reset the progress bar (fill, status text, percentage)
+    updateConsensus(0);
+
+    // 14. Destroy chart if it exists
+    if (window.insightChartInstance) {
+        window.insightChartInstance.destroy();
+        window.insightChartInstance = null;
+    }
+    chartFor = null; // a Chart.js file still on its way draws nothing for the old verdict (change 71)
+
+    // 15. Reset current speaker display
+    if (elements.currentSpeaker) {
+        elements.currentSpeaker.textContent = '';
+    }
 }
 
 // An element whose text follows the page language: setLanguage() relabels it via data-i18n.
@@ -697,6 +715,9 @@ function applyTier() {
 
 // What each mode starts: the question phase starts them all, on the tier's models (change 84).
 const RUNS = { debate: triggerDebateStart, brainstorm: triggerBrainstormStart, critique: triggerCritiqueStart, refine: triggerRefineStart, delphi: triggerDelphiStart };
+
+// What draws each saved mode again (changes/98_saved-inquiries; history.js). Pythia is not saved.
+const REOPEN = { debate: reopenDebate, brainstorm: reopenBrainstorm, critique: reopenCritique, refine: reopenRefine };
 
 // Modes that need more than one LLM (changes/65_modes-by-llms); the others run on one.
 const MODE_MIN_LLMS = { debate: 2, critique: 2, delphi: 2 };
@@ -754,6 +775,7 @@ function init() {
     // Initialize Settings modal
     initSettingsModal();
     initAccountSection();
+    initHistory();
     
     // ============================================
     // Language Switcher - Direct Event Listeners
@@ -783,11 +805,7 @@ function init() {
         elements.logoHome.addEventListener('click', (e) => {
             e.preventDefault();
             e.stopPropagation();
-            // A run in flight is paid for, and a dialogue in progress is the user's work: ask
-            // before discarding either, as Back does.
-            const running = state.run.status === 'debating' || state.run.status === 'judging';
-            const ask = running ? leaveRunText() : socraticInProgress() ? 'confirm_leave_dialogue' : null;
-            if (ask && !confirm(tr(ask))) return;
+            if (!confirmDiscard()) return;
             resetApp();
         });
     }
@@ -828,6 +846,7 @@ function init() {
             elements.questionSubmit.disabled = waiting;
             elements.apiKeyBtn.disabled = waiting;
             renderAccount(account);
+            renderHistoryAccess();
             applyTier();
             applyModes();
         },

@@ -1591,7 +1591,7 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
         assert.deepEqual(mins, ['debate', 'critique', 'delphi']);
         assert.ok(mins.every(m => runs.includes(m)));
         assert.match(read('modals.js'), /function updateApiKeyStatus\(\) \{\n\s+applyModes\(\);/);
-        assert.match(app, /applyMode\(shownModes\(\)\[0\]\)/, 'New Inquiry picks the first shown mode');
+        assert.match(app, /applyMode\(shownModes\(\)\.includes\(draftMode\) \? draftMode : shownModes\(\)\[0\]\)/, 'New Inquiry picks the first shown mode, or the mode of the question left for History (change 98)');
     });
 }
 
@@ -1691,10 +1691,11 @@ test('Pythia outcome (K): "by round {n}" in both languages, never "after {n} rou
     assert.equal(lines.length, 2);
     for (const l of lines) assert.match(l, /\{n\}\.",$/, l);
 });
-test('resetApp (M): clears the pending chart so a late Chart.js load draws nothing for an old verdict', () => {
+test('resetApp, through clearRun (M): clears the pending chart so a late Chart.js load draws nothing for an old verdict', () => {
     const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8');
-    const reset = src.slice(src.indexOf('function resetApp'), src.indexOf('\n}\n', src.indexOf('function resetApp')));
-    assert.match(reset, /chartFor = null/);
+    const body = name => src.slice(src.indexOf('function ' + name), src.indexOf('\n}', src.indexOf('function ' + name)));
+    assert.match(body('resetApp'), /clearRun\(\);/);
+    assert.match(body('clearRun'), /chartFor = null/);
 });
 
 // ---------- change 72: the modes are chosen from a menu in the composer ----------
@@ -1880,7 +1881,7 @@ test('every function the page scripts call as a statement exists', () => {
     for (const f of files) {
         for (const [, name] of src[f].matchAll(/^[ \t]+(?:await )?([A-Za-z_]\w*)\([^\n]*\);/gm)) {
             if (known.has(name) || name in globalThis) continue;
-            if (!new RegExp(`(?:function\\*? |const |let )${name}\\b|[({,] *${name} *[,)}]|\\b${name} *=>|\\b${name}\\(.*\\) \\{`).test(all)) missing.push(f + ': ' + name);
+            if (!new RegExp(`(?:function\\*? |const |let )${name}\\b|[({,] *${name} *(?:[,)}]|= *\\()|\\b${name} *=>|\\b${name}\\(.*\\) \\{`).test(all)) missing.push(f + ': ' + name);
         }
     }
     assert.deepEqual(missing, []);
@@ -2309,16 +2310,16 @@ test('Account section (static): its ids exist, its strings exist in EN and GR, a
 });
 
 // ---------- change 94, phase C: account control (userdata.js) ----------
-function loadUserData({ seed, account = {} } = {}) {
+function loadUserData({ seed, account = {}, inquiries = { saving: async () => true, list: async () => [], removeAll: async () => {} } } = {}) {
     const vm = require('node:vm'), localStorage = fakeStorage(seed);
-    const ctx = vm.createContext({ localStorage, CONFIG, Auth: account });
+    const ctx = vm.createContext({ localStorage, CONFIG, Auth: account, Inquiries: inquiries });
     for (const f of ['store.js', 'userdata.js']) vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), ctx);
     return { localStorage, data: localStorage.data, ...vm.runInContext('({ UserStore, savedSettingKeys, apiKeySlots, USER_DATA_STORES, exportUserData, eraseUserData })', ctx) };
 }
 
 test('userdata registry: the names and the order, identity last', () => {
     const { USER_DATA_STORES } = loadUserData();
-    assert.deepEqual([...USER_DATA_STORES.map(s => s.name)], ['settings', 'account']);
+    assert.deepEqual([...USER_DATA_STORES.map(s => s.name)], ['settings', 'inquiries', 'account']);
     assert.ok(USER_DATA_STORES.every(s => typeof s.export === 'function' && typeof s.erase === 'function'));
 });
 
@@ -2338,6 +2339,31 @@ testAsync('exportUserData: settings and account, never a provider key', async ()
     assert.deepEqual(JSON.parse(JSON.stringify(out.settings)), { provider: 'openrouter', 'openai.model': 'gpt-6.1-terra' }, 'plain names, not storage keys');
     assert.deepEqual(JSON.parse(JSON.stringify(out.account)), info);
     assert.ok(!Number.isNaN(Date.parse(out.exportedAt)));
+});
+
+testAsync('exportUserData: every saved inquiry, a page at a time, each from the last row of the one before (change 98)', async () => {
+    const rows = Array.from({ length: 41 }, (_, i) => ({ id: 'r' + i, created_at: '2026-01-01', result: {} }));
+    const asked = [];
+    const inquiries = {
+        saving: async () => false,
+        list: async (after, limit, full) => { asked.push([after?.id ?? null, limit, full]); const from = after ? rows.indexOf(after) + 1 : 0; return rows.slice(from, from + limit); },
+        removeAll: async () => {},
+    };
+    const { exportUserData } = loadUserData({ inquiries, account: { accountInfo: async () => null } });
+    const out = await exportUserData('a');
+    assert.equal(out.inquiries.saving, false);
+    assert.equal(out.inquiries.items.length, 41);
+    assert.deepEqual(asked, [[null, 20, true], ['r19', 20, true], ['r39', 20, true]]);
+});
+
+testAsync('eraseUserData: a failed history delete stops before the account (change 98)', async () => {
+    let deleted = false;
+    const t = loadUserData({
+        inquiries: { removeAll: async () => { throw Object.assign(new Error('x'), { key: 'inquiry_err_network' }); } },
+        account: { deleteAccount: async () => { deleted = true; } },
+    });
+    await assert.rejects(t.eraseUserData('a'), e => e.store === 'inquiries');
+    assert.equal(deleted, false);
 });
 
 testAsync('eraseUserData: stops at the first failing store and names it', async () => {
@@ -2701,6 +2727,128 @@ test('inquiries (static): the migration is locked down', () => {
     assert.equal(sql.match(/and not s\.saving/g).length, 2, 'saving off stops insert and update');
     assert.ok(sql.includes(">= 500") && sql.includes("errcode = 'SY501'"));
     assert.ok(!/security definer|service_role/.test(sql));
+});
+
+test('saved inquiries on the page (change 98, static): every menu mode reopens, the scripts are in order, the strings exist', () => {
+    const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
+    const read = f => fs.readFileSync(path.join(root, f), 'utf8');
+    const html = read('index.html'), app = read('app.js'), history = read('history.js');
+    const reopen = /const REOPEN = \{([^}]*)\}/.exec(app)[1];
+    const modes = [...html.matchAll(/name="mode" value="([a-z]+)"/g)].map(m => m[1]);
+    assert.equal(modes.length, 4);
+    for (const mode of modes) {
+        assert.ok(reopen.includes(mode + ':'), 'REOPEN has ' + mode);
+        assert.match(read(mode === 'debate' ? 'debate.js' : mode + '.js'), new RegExp(`announceInquiry\\('${mode}'\\)`), mode + ' announces its result');
+    }
+    const order = ['auth.js', 'inquiries.js', 'userdata.js', 'modals.js', 'app.js'].map(f => html.indexOf('<script src="' + f + '"></script>'));
+    assert.ok(order.every((at, i) => at >= 0 && (!i || at > order[i - 1])));
+    assert.ok(html.indexOf('<script src="history.js"></script>') > 0);
+    const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
+    const keys = new Set([...(history + html + read('engine.js')).matchAll(/['"]((?:history|inquiry)_[a-z_]+)['"]/g)].map(m => m[1]));
+    assert.ok(keys.size >= 20, 'the strings were found');
+    for (const k of keys) for (const lang of ['EN', 'GR']) assert.ok(translations[lang][k], lang + ' ' + k);
+    assert.ok(!/localStorage|innerHTML/.test(history), 'history.js keeps nothing in the browser and writes no markup');
+});
+
+test('the saved line and History are shown on touch screens; only the keyboard hint is hidden there (change 98)', () => {
+    const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
+    const own = /id="inquiry-note" class="([^"]+)"/.exec(fs.readFileSync(path.join(root, 'index.html'), 'utf8'))[1].split(' ');
+    const css = fs.readFileSync(path.join(root, 'style.css'), 'utf8');
+    const hidden = [...css.matchAll(/@media \(hover: none\) \{([\s\S]*?)\n\}/g)].map(m => m[1]).join('');
+    assert.match(hidden, /composer-hint/);
+    for (const c of own) assert.ok(!hidden.includes('.' + c), c);
+});
+
+// history.js with a page of empty elements: enough for saving, the switch and Delete all history.
+function loadHistoryPage(repository) {
+    const vm = require('node:vm'), read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const nodes = {};
+    const node = () => {
+        const n = { kids: [], on: {}, value: '', focus() {}, removeAttribute() {}, scrollIntoView() {}, append(...k) { n.kids.push(...k); }, appendChild(k) { n.kids.push(k); return k; },
+            addEventListener(type, fn) { n.on[type] = fn; }, querySelector: () => n.kids.find(k => k.button) || null };
+        return Object.defineProperty(n, 'textContent', { get: () => n.kids.map(k => k.key ?? '').join(''), set: () => { n.kids = []; } });
+    };
+    const said = [];
+    const state = { run: { id: 1 }, question: 'q', jury: {}, verdictResult: {}, socratic: { turns: [], ended: false, busy: false } };
+    const document = { getElementById: id => (nodes[id] ??= node()) };
+    const ctx = vm.createContext({ crypto: globalThis.crypto, MockInquiries: repository, state, document, elements: {}, window: { addEventListener() {} }, confirm: () => true, tr: k => k,
+        Auth: { state: { status: 'authenticated', user: { id: 'u' } } }, SynnousEngine: { packInquiry: () => ({ result: state.socratic.turns.length }) },
+        i18nEl: (tag, c, key) => Object.assign(node(), { key, button: tag === 'button' }), accountSay: key => said.push(key), wireDialog() {} });
+    const debate = read('debate.js');
+    const inProgress = debate.slice(debate.indexOf('function socraticInProgress'), debate.indexOf('\n}', debate.indexOf('function socraticInProgress')) + 2);
+    for (const src of [read('inquiries.js'), read('history.js'), inProgress]) vm.runInContext(src, ctx);
+    ctx.initHistorySettings();
+    return { ctx, nodes, state, said, line: () => nodes['verdict-saved'].textContent, evaluate: code => vm.runInContext(code, ctx) };
+}
+const later = () => { let done; const promise = new Promise(resolve => { done = resolve; }); return { promise, done }; };
+const settle = () => new Promise(resolve => setTimeout(resolve));
+
+testAsync('history.js: "Saved" gives way to "Saving" for a newer reply, and a saved dialogue is not called lost (change 98)', async () => {
+    const wait = later();
+    const page = loadHistoryPage({ insert: async () => {}, update: async () => { await wait.promise; return true; } });
+    page.ctx.saveResult('debate');
+    await settle();
+    assert.equal(page.line(), 'inquiry_saved');
+    page.state.socratic.turns.push({ role: 'socrates', close: 'no' });
+    page.ctx.saveResult('debate');
+    await settle();
+    assert.equal(page.line(), 'inquiry_saving');
+    assert.equal(page.ctx.socraticInProgress(), true, 'not saved yet');
+    wait.done();
+    await settle();
+    assert.equal(page.line(), 'inquiry_saved');
+    assert.equal(page.ctx.socraticInProgress(), false, 'saved');
+    page.nodes['socratic-input'].value = 'typed';
+    assert.equal(page.ctx.socraticInProgress(), true, 'a typed answer');
+    page.nodes['socratic-input'].value = '';
+    page.evaluate('savingOn = false');
+    page.ctx.saveResult('debate');
+    assert.equal(page.ctx.socraticInProgress(), true, 'saving is off: the newer turns are nowhere else');
+});
+
+testAsync('history.js: Delete all history waits for a save on its way (change 98)', async () => {
+    const wait = later(), rows = new Set(), log = [];
+    const page = loadHistoryPage({ insert: async row => { await wait.promise; rows.add(row.id); log.push('insert'); }, removeAll: async () => { rows.clear(); log.push('delete'); } });
+    page.ctx.saveResult('debate');
+    const deleted = page.nodes['account-history-delete'].on.click();
+    await settle();
+    assert.deepEqual(log, []);
+    wait.done();
+    await deleted;
+    assert.deepEqual(log, ['insert', 'delete']);
+    assert.equal(rows.size, 0);
+    assert.equal(page.said.at(-1), 'history_deleted_all');
+    assert.equal(page.line(), 'inquiry_deleted');
+});
+
+testAsync('history.js: a slow read does not undo a change of the saving switch (change 98)', async () => {
+    const reads = [later(), later()];
+    let n = 0;
+    const page = loadHistoryPage({ saving: async () => { await reads[n++].promise; return true; }, setSaving: async () => {} });
+    page.ctx.loadSaving();
+    const box = page.nodes['account-saving'];
+    box.checked = false;
+    const changed = box.on.change();
+    page.ctx.loadSaving(); // begun while the change is on its way
+    await changed;
+    reads.forEach(r => r.done());
+    await settle();
+    assert.equal(page.evaluate('savingOn'), false);
+    assert.equal(box.checked, false);
+});
+
+testAsync('history.js: opening an inquiry waits for its own last save (change 98)', async () => {
+    const wait = later(), log = [];
+    const page = loadHistoryPage({ insert: async () => { await wait.promise; log.push('insert'); }, read: async () => { log.push('read'); return null; } });
+    page.ctx.confirmDiscard = () => true;
+    page.ctx.saveResult('debate');
+    page.nodes.historyModal = { open: true };
+    const opened = page.ctx.openSaved(page.evaluate('openInquiry.saver.id'), { closest: () => ({ remove() {} }) });
+    await settle();
+    assert.deepEqual(log, []);
+    wait.done();
+    await opened;
+    assert.deepEqual(log, ['insert', 'read']);
 });
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }

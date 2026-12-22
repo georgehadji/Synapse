@@ -157,7 +157,7 @@ function exportToPDF(event) {
             lang,
             title: `${(state.question || 'Synnous').slice(0, 70)} – Synnous`,
             question: state.question || '',
-            date: new Date().toLocaleDateString(lang === 'GR' ? 'el-GR' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
+            date: new Date(state.run.createdAt || Date.now()).toLocaleDateString(lang === 'GR' ? 'el-GR' : 'en-US', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' }),
             sessionId: `SYN-${Date.now().toString(36).toUpperCase()}`,
             logoUrl: new URL('logo.svg', location.href).href, // logo.svg is the only copy of the logo; the print step waits for it
             year: new Date().getFullYear(),

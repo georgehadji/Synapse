@@ -693,12 +693,14 @@ body {
 
 /* Centred under the chat box (change 55) */
 .premium-note,
+.inquiry-note,
 .composer-hint {
     align-self: center;
     text-align: center;
 }
 
 .premium-note,
+.inquiry-note,
 .composer-hint {
     margin: 0;
     font-size: var(--fs-xs);
@@ -2347,6 +2349,88 @@ body:has(dialog[open]) {
 /* The address error stays rendered for screen readers (change 52); empty, it takes no space */
 .settings-error:empty {
     margin-top: 0;
+}
+
+/* A button that reads as a link: History, Try again (change 98) */
+.link-button {
+    padding: 0.25rem;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+    cursor: pointer;
+}
+
+/* "Saved", or why not, under a result; empty it takes no space but stays a live region */
+.inquiry-status {
+    text-align: center;
+    font-size: var(--fs-xs);
+    color: var(--text-muted);
+}
+
+.settings-check {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    font-size: var(--fs-sm);
+    cursor: pointer;
+}
+
+.history-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+/* On a narrow screen Delete wraps under its inquiry */
+.history-item {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.history-open {
+    display: flex;
+    flex: 1 1 14rem;
+    flex-direction: column;
+    gap: 0.25rem;
+    min-width: 0;
+    min-height: 44px;
+    padding: 0.5rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: none;
+    color: var(--text);
+    font: inherit;
+    font-size: var(--fs-sm);
+    text-align: start;
+    cursor: pointer;
+}
+
+.history-question {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    line-clamp: 2;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+}
+
+.history-meta {
+    font-size: var(--fs-xs);
+    color: var(--text-muted);
+}
+
+.history-item .history-delete {
+    flex: 0 0 auto;
+    margin-inline-start: auto;
 }
 
 /* A block of fields, or a button with its note: the spacing of .settings-content, one level down */

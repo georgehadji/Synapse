@@ -109,6 +109,8 @@
                         </fieldset>
                     </div>
                     <p class="composer-hint" data-i18n="composer_hint"></p>
+                    <!-- Saved inquiries (changes/98_saved-inquiries), signed in only (history.js) -->
+                    <p id="inquiry-note" class="inquiry-note" hidden><span id="inquiry-note-text"></span> <button type="button" id="history-open" class="link-button" data-i18n="history_title"></button></p>
                     <!-- Source excerpts, Decide only (changes/79_evidence-grounded-answers): rows are built by app.js initSources -->
                     <details id="sources-box" class="sources">
                         <summary data-i18n="sources_summary"></summary>
@@ -170,6 +172,7 @@
                         </form>
                     </div>
 
+                    <p id="verdict-saved" class="inquiry-status" role="status" tabindex="-1"></p>
                     <div class="verdict-actions" id="verdict-actions" style="display: none;">
                         <button id="verdict-export" class="btn-primary" data-i18n="export_pdf"></button>
                         <button id="socratic-start" class="btn-secondary" data-i18n="socratic_start"></button>
@@ -188,6 +191,7 @@
                     <div id="idea-map" class="idea-map"></div>
                     <h3 id="brainstorm-all-ideas" class="dimensions-title" data-i18n="all_ideas" hidden></h3>
                     <div id="idea-grid" class="idea-grid"></div>
+                    <p id="brainstorm-saved" class="inquiry-status" role="status" tabindex="-1"></p>
                     <div class="verdict-actions" id="brainstorm-actions" hidden>
                         <button id="brainstorm-new-inquiry" class="btn-secondary" data-i18n="new_inquiry"></button>
                     </div>
@@ -205,6 +209,7 @@
                     <div id="critique-result" class="critique-result"></div>
                     <h3 class="dimensions-title" data-i18n="critique_rounds_title"></h3>
                     <ol id="critique-rounds" class="critique-rounds"></ol>
+                    <p id="critique-saved" class="inquiry-status" role="status" tabindex="-1"></p>
                     <div class="verdict-actions" id="critique-actions" hidden>
                         <button id="critique-new-inquiry" class="btn-secondary" data-i18n="new_inquiry"></button>
                     </div>
@@ -237,6 +242,7 @@
                     <div id="refine-result" class="critique-result"></div>
                     <h3 class="dimensions-title" data-i18n="refine_rounds_title"></h3>
                     <ol id="refine-rounds" class="critique-rounds"></ol>
+                    <p id="refine-saved" class="inquiry-status" role="status" tabindex="-1"></p>
                     <div class="verdict-actions" id="refine-actions" hidden>
                         <button id="refine-new-inquiry" class="btn-secondary" data-i18n="new_inquiry"></button>
                     </div>
@@ -368,6 +374,10 @@
                                     <button type="button" id="account-download" class="btn-settings btn-settings-secondary" data-i18n="account_download"></button>
                                 </div>
                                 <p class="settings-note" data-i18n="account_data_note"></p>
+                                <label class="settings-check"><input type="checkbox" id="account-saving" disabled> <span data-i18n="inquiry_saving_label"></span></label>
+                                <div class="settings-actions">
+                                    <button type="button" id="account-history-delete" class="btn-settings btn-settings-secondary btn-settings-danger" data-i18n="history_delete_all"></button>
+                                </div>
                                 <div class="settings-actions">
                                     <button type="button" id="account-delete" class="btn-settings btn-settings-secondary btn-settings-danger" data-i18n="account_delete"></button>
                                 </div>
@@ -442,10 +452,28 @@
         </div>
     </dialog>
 
+    <!-- Saved inquiries (changes/98_saved-inquiries; history.js) -->
+    <dialog id="historyModal" class="settings-modal" aria-labelledby="history-title">
+        <div class="settings-modal-content">
+            <div class="settings-head">
+                <h2 id="history-title" class="settings-modal-title" data-i18n="history_title" tabindex="-1"></h2>
+                <button type="button" id="history-close" class="settings-close-btn" data-i18n-aria="close_label">×</button>
+            </div>
+            <div class="settings-content">
+                <p id="history-message" class="settings-note" role="status"></p>
+                <ul id="history-list" class="history-list"></ul>
+                <div class="settings-actions">
+                    <button type="button" id="history-more" class="btn-settings btn-settings-secondary" data-i18n="history_more" hidden></button>
+                </div>
+            </div>
+        </div>
+    </dialog>
+
     <script src="personas.js"></script>
     <script src="engine.js"></script>
     <script src="store.js"></script>
     <script src="auth.js"></script>
+    <script src="inquiries.js"></script>
     <script src="userdata.js"></script>
     <script src="i18n.js"></script>
     <script src="api.js"></script>
@@ -456,6 +484,7 @@
     <script src="critique.js"></script>
     <script src="refine.js"></script>
     <script src="delphi.js"></script>
+    <script src="history.js"></script>
     <script src="app.js"></script>
 </body>
 </html>

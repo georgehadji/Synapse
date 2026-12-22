@@ -19,8 +19,9 @@ function createInquiryRepository(request) {
         revision: async id => (await request(db => inquiries(db).select('revision').eq('id', id).maybeSingle()))?.revision ?? null,
         // Newest first, without the results. `after` is the last row already listed ({ id, created_at }, as it came), not a
         // count, so a row saved or deleted meanwhile does not shift the next page.
-        list: (after = null, limit = 20) => request(db => {
-            const rows = inquiries(db).select('id, mode, lang, question, created_at');
+        // With `full`, the rows come with their results (Download my data).
+        list: (after = null, limit = 20, full = false) => request(db => {
+            const rows = inquiries(db).select('id, mode, lang, question, created_at' + (full ? ', version, result' : ''));
             return (after ? rows.or(`created_at.lt."${after.created_at}",and(created_at.eq."${after.created_at}",id.gt.${after.id})`) : rows)
                 .order('created_at', { ascending: false }).order('id').limit(limit);
         }),
@@ -98,3 +99,6 @@ function createInquirySaver({ repository, owner, id = crypto.randomUUID(), revis
         stop() { stopped = true; latest = null; return chain; },
     };
 }
+
+// The page's repository. MockInquiries exists only where tests/mock-fetch.js was loaded (tests/ is not deployed).
+const Inquiries = typeof MockInquiries !== 'undefined' ? MockInquiries : typeof Auth !== 'undefined' ? createInquiryRepository(Auth.request) : null;

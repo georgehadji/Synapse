@@ -92,12 +92,8 @@ async function startDebate() {
 
         showPhase('verdict');
         renderVerdict(result);
-        // Set data attribute for print footer
-        if (elements.mainContent) {
-            elements.mainContent.setAttribute('data-year', new Date().getFullYear().toString());
-            elements.mainContent.setAttribute('data-credit', CONFIG.CREDIT.name);
-        }
         run.status = 'done';
+        announceInquiry('debate');
     } catch (error) {
         // A cancelled run (Back, Change Council, New Inquiry) ends silently.
         if (error.name === 'AbortError' || signal.aborted) return;
@@ -513,9 +509,14 @@ function renderDimensionLegend(dimensions) {
 // Writes the verdict phase from requestVerdict()'s result. With a checked verdict: sections,
 // safety callout, agreement meter and Insight Map. Without one: the raw reply and a note,
 // and no scores at all (nothing is shown that the model did not produce).
-function renderVerdict({ verdict, text, lang }) {
+function renderVerdict(result) {
+    const { verdict, text, lang } = result;
     const content = elements.verdictContent;
     if (!content) return;
+    state.verdictResult = result; // what a saved inquiry keeps (history.js)
+    // Set data attribute for print footer
+    elements.mainContent?.setAttribute('data-year', new Date().getFullYear().toString());
+    elements.mainContent?.setAttribute('data-credit', CONFIG.CREDIT.name);
     state.verdictLang = lang || currentLang;
     const labels = verdictLabels();
     state.verdictData = verdict;
@@ -618,12 +619,12 @@ function renderSocraticTurn(turn) {
     return item;
 }
 
-// Waiting on Socrates, on an answer to his question, or holding a typed answer: leaving would
-// lose it, so the logo and New Inquiry ask first.
+// Waiting on Socrates, on an answer to his question (unless the dialogue so far is saved, history.js), or holding a
+// typed answer: leaving would lose it, so the logo and New Inquiry ask first.
 function socraticInProgress() {
     const s = state.socratic;
     const last = s.turns[s.turns.length - 1];
-    return s.busy || (!s.ended && !!last && last.close === 'no')
+    return s.busy || (!s.ended && !!last && last.close === 'no' && !inquirySaved())
         || !!document.getElementById('socratic-input').value.trim();
 }
 
@@ -664,6 +665,7 @@ async function askSocrates() {
         s.turns.push(turn);
         s.ended = ended;
         renderSocraticTurn(turn);
+        announceInquiry('debate');
         return true;
     } catch (error) {
         if (error.name !== 'AbortError') showNotice(errorMessage(error));
@@ -710,6 +712,20 @@ async function answerSocrates(event) {
         node.remove();
         input.value = answer;
     }
+}
+
+// Draws a saved Decide inquiry (history.js): the verdict screen and the dialogue that followed it.
+function reopenDebate({ jury, verdict, turns, ended }) {
+    for (const { member } of [...jury.proposals, ...jury.critiques]) member.color = thinkerColor(member.thinker);
+    state.jury = jury;
+    showPhase('verdict');
+    renderVerdict(verdict);
+    Object.assign(state.socratic, { turns, ended, controller: new AbortController() });
+    if (!turns.length) return;
+    turns.forEach(renderSocraticTurn);
+    document.getElementById('socratic-start').hidden = true;
+    document.getElementById('socratic-dialogue').hidden = false;
+    document.getElementById('socratic-form').hidden = ended;
 }
 
 function initVerdictPhase() {

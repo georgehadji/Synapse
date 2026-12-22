@@ -96,6 +96,45 @@ window.MockAuth ??= {
         this.send('SIGNED_OUT', null);
     },
 };
+// Saved inquiries (change 98): the repository inquiries.js picks when this file is loaded, as MockAuth is. Rows live in
+// this page only. MockInquiries.fail = true makes every call fail as with no connection.
+window.MockInquiries ??= (() => {
+    const rows = new Map();
+    let on = true, clock = Date.now();
+    const copy = v => JSON.parse(JSON.stringify(v));
+    const newest = () => [...rows.values()].sort((a, b) => b.created_at.localeCompare(a.created_at) || a.id.localeCompare(b.id));
+    const call = fn => async (...args) => {
+        if (window.MockInquiries.fail) throw Object.assign(new Error('offline'), { key: 'inquiry_err_network' });
+        return fn(...args);
+    };
+    const refuseIfOff = () => { if (!on) throw Object.assign(new Error('off'), { key: 'inquiry_err_refused', code: '42501' }); };
+    return {
+        rows, fail: false,
+        insert: call(row => {
+            refuseIfOff();
+            if (rows.has(row.id)) throw Object.assign(new Error('duplicate'), { code: '23505' });
+            rows.set(row.id, { ...copy(row), created_at: new Date(clock++).toISOString() });
+        }),
+        update: call((id, result, seen, next) => {
+            refuseIfOff();
+            const row = rows.get(id);
+            if (row?.revision !== seen) return false;
+            Object.assign(row, { result: copy(result), revision: next });
+            return true;
+        }),
+        revision: call(id => rows.get(id)?.revision ?? null),
+        list: call((after = null, limit = 20) => {
+            const all = newest();
+            const from = after ? all.findIndex(r => r.created_at < after.created_at || (r.created_at === after.created_at && r.id > after.id)) : 0;
+            return from < 0 ? [] : copy(all.slice(from, from + limit));
+        }),
+        read: call(id => (rows.has(id) ? copy(rows.get(id)) : null)),
+        remove: call(id => { rows.delete(id); }),
+        removeAll: call(() => { rows.clear(); }),
+        saving: call(() => on),
+        setSaving: call((owner, saving) => { on = saving; }),
+    };
+})();
 (() => {
     if (window.__mockInstalled) return;
     window.__mockInstalled = true;

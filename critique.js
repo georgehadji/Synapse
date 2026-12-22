@@ -45,6 +45,7 @@ async function startCritique(pair) {
         status.textContent = '';
         renderCritiqueResult(c);
         run.status = 'done';
+        announceInquiry('critique');
     } catch (error) {
         if (error.name === 'AbortError' || signal.aborted) return;
         run.status = 'error';
@@ -56,6 +57,7 @@ async function startCritique(pair) {
         else {
             c.reason = 'error';
             renderCritiqueResult(c);
+            announceInquiry('critique');
         }
     }
 }
@@ -177,6 +179,20 @@ function critiqueSeats(provider) {
         : [getModel(provider), getCriticModel(provider)];
     const seat = (model, color, i) => ({ model, name: castName('critique', i), color });
     return { proposer: seat(first, 'var(--critique-first)', 0), critic: seat(second, 'var(--critique-second)', 1) };
+}
+
+// Draws a saved critique (history.js): the final answer, then every step.
+function reopenCritique({ critique: c }) {
+    c.proposer.color = 'var(--critique-first)';
+    c.critic.color = 'var(--critique-second)';
+    state.critique = c;
+    document.getElementById('critique-question').textContent = state.question;
+    showPhase('critique');
+    renderCritiquePair(c);
+    const list = document.getElementById('critique-rounds');
+    // renderCritiqueStep() numbers a step by how many there are so far
+    c.steps.forEach((step, i) => list.appendChild(renderCritiqueStep(step, { ...c, steps: c.steps.slice(0, i + 1) })));
+    renderCritiqueResult(c);
 }
 
 // Starts a critique from the question phase (no council) only with two models that may form a

@@ -387,12 +387,6 @@ function initAccountSection() {
     const email = accountEl('account-email'), code = accountEl('account-code');
     const sendBtn = accountEl('account-send-code'), verifyBtn = accountEl('account-verify');
     if (!email) return;
-    // A new account state starts the page over, so a council or a dialogue in progress would be lost: ask first, as Back does.
-    const confirmLeave = () => {
-        const running = state.run.status === 'debating' || state.run.status === 'judging';
-        const ask = running ? leaveRunText() : socraticInProgress() ? 'confirm_leave_dialogue' : null;
-        return !ask || confirm(tr(ask));
-    };
     const showEmailStep = on => {
         accountEl('account-step-email').hidden = !on;
         accountEl('account-step-code').hidden = on;
@@ -424,19 +418,19 @@ function initAccountSection() {
     verifyBtn.addEventListener('click', async () => {
         const token = code.value.trim();
         if (!token) { accountSay('auth_err_code'); code.focus(); return; }
-        if (!confirmLeave()) return;
+        if (!confirmDiscard()) return;
         // On success the session arrives and the page starts over; nothing more to do here.
         await attempt(verifyBtn, 'account_signing_in', () => Auth.verifyCode(email.value.trim(), token));
     });
     accountEl('account-change-email').addEventListener('click', () => { code.value = ''; accountSay(null); showEmailStep(true); });
     accountEl('account-google').addEventListener('click', () => {
-        if (confirmLeave()) attempt(accountEl('account-google'), 'account_signing_in', () => Auth.signInWithGoogle());
+        if (confirmDiscard()) attempt(accountEl('account-google'), 'account_signing_in', () => Auth.signInWithGoogle());
     });
     accountEl('account-sign-out').addEventListener('click', () => {
-        if (confirmLeave()) attempt(accountEl('account-sign-out'), null, () => Auth.signOut());
+        if (confirmDiscard()) attempt(accountEl('account-sign-out'), null, () => Auth.signOut());
     });
     accountEl('account-import-btn').addEventListener('click', () => {
-        if (!confirmLeave()) return;
+        if (!confirmDiscard()) return;
         try {
             for (const key of savedSettingKeys()) {
                 const value = UserStore.anonymous.get(key);
@@ -449,7 +443,7 @@ function initAccountSection() {
         location.reload(); // the fields, the tier and the modes all show the copied settings
     });
     accountEl('account-sign-out-all').addEventListener('click', () => {
-        if (confirmLeave()) attempt(accountEl('account-sign-out-all'), null, () => Auth.signOutEverywhere());
+        if (confirmDiscard()) attempt(accountEl('account-sign-out-all'), null, () => Auth.signOutEverywhere());
     });
     // The file is built here from the registry in userdata.js: nothing is sent anywhere, and it holds no API key.
     accountEl('account-download').addEventListener('click', async () => {
@@ -476,7 +470,7 @@ function initAccountSection() {
         deleteConfirm.disabled = !mine || deleteEmail.value.trim().toLowerCase() !== mine;
     });
     deleteConfirm.addEventListener('click', async () => {
-        if (!confirmLeave()) return;
+        if (!confirmDiscard()) return;
         deleteConfirm.disabled = true;
         accountSay('account_deleting');
         try { await eraseUserData(Auth.state.user.id); }
