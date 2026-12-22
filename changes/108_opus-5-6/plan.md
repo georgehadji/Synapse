@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [30bdab3]
 ---
 
 # Switch Claude Opus 5.5 to Claude Opus 5.6 in Premium
