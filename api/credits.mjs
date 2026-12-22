@@ -2,8 +2,14 @@
 // (changes/109_credit-packs).
 import { PACKS, MICRO_PER_CREDIT, APP, creditsOpen, json, fail, person, account, settling, stripe } from './_lib.mjs';
 
+// Before opening, and in a copy of the site without the secrets, there is nothing to offer: the page then says nothing
+// of credits. Once open, a missing secret is a failure like any other.
+const SECRETS = ['OPENROUTER_API_KEY', 'SUPABASE_SECRET_KEY', 'STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'];
+const notSetUp = () => !creditsOpen() && !SECRETS.every((name) => process.env[name]);
+
 export async function GET(request) {
     try {
+        if (notSetUp()) return json(200, { open: false });
         const user = await person(request);
         if (!user) return fail(401, 'sign_in');
         const row = await account(user.id);

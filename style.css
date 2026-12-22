@@ -2499,6 +2499,20 @@ body:has(> .sidebar:not([hidden])) {
     text-overflow: ellipsis;
 }
 
+/* As wide as the icon it replaces, for the layout; 2px larger all round to the eye */
+.account-photo {
+    display: block;
+    width: 24px;
+    height: 24px;
+    margin: -2px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.account-photo + svg {
+    display: none;
+}
+
 .quiet-button.account-button:hover {
     background: var(--raised);
 }
@@ -3736,5 +3750,17 @@ a:focus-visible,
         opacity: 0.5;
     }
 }
+
+/* privacy.html and terms.html: two pages of plain text */
+.policy { max-width: 42rem; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+.policy nav { display: flex; justify-content: space-between; gap: 1rem; }
+.policy nav a { display: inline-flex; align-items: center; min-height: var(--touch-target); }
+.policy a { color: var(--now); overflow-wrap: anywhere; }
+.policy h1 { font-size: 1.75rem; line-height: 1.25; margin: 1.5rem 0 0.5rem; }
+.policy h2 { font-size: 1.125rem; margin: 1.75rem 0 0.5rem; }
+.policy p, .policy li { margin-bottom: 0.5rem; }
+.policy ul { padding-left: 1.25rem; }
+.policy .date { color: var(--muted); }
+.policy article + article { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
 
 } /* end @layer app */

@@ -381,6 +381,18 @@ function accountSay(key) {
     line.textContent = tr(key);
 }
 
+// Puts the person's photo in place of the icon in `box`; '' brings the icon back. The icon stays until the photo has
+// loaded, and for good when it does not. Google is not told which page asked.
+function renderPhoto(box, url) {
+    if ((box.dataset.photo || '') === url) return;
+    box.dataset.photo = url;
+    box.querySelector('.account-photo')?.remove();
+    if (!url) return;
+    const photo = Object.assign(el('img', 'account-photo'), { alt: '', referrerPolicy: 'no-referrer' });
+    photo.addEventListener('load', () => { if (box.dataset.photo === url) box.prepend(photo); });
+    photo.src = url;
+}
+
 // Shows the block that fits the account state: nothing while accounts are off, the sign-in form, or the signed-in
 // address. Also the name on the sidebar's button, which opens Settings. Called by app.js when the state is known, and after a key is saved.
 function renderAccount(account = Auth.state) {
@@ -391,6 +403,7 @@ function renderAccount(account = Auth.state) {
     if (key) name.dataset.i18n = key; // it follows the language
     else name.removeAttribute('data-i18n');
     name.textContent = signedIn ? account.user.email : key ? tr(key) : ''; // nothing while the session is confirmed
+    for (const id of ['account-person', 'rail-account']) renderPhoto(accountEl(id), signedIn ? account.user.photo : '');
     accountEl('account-person').hidden = accountEl('account-settings').hidden = off; // the name says Settings already
     if (off) return;
     accountEl('account-signed-out').hidden = signedIn;
@@ -557,7 +570,9 @@ function renderCredits() {
     accountEl('credits-buy-label').hidden = box.hidden = !packs.length;
     for (const button of box.children) button.setAttribute('aria-disabled', String(buying));
 
-    const lost = !state?.open ? using && tr('credits_lost_unknown') : state.balance >= 1 && tr('credits_lost').replace('{n}', creditsText(state.balance));
+    accountEl('account-data-credits').hidden = !using && !state?.open;
+    // Not read (yet, or at all): said to everyone, since anyone may have bought. Read and closed: only to one who uses them.
+    const lost = !state?.open ? (using || !state) && tr('credits_lost_unknown') : state.balance >= 1 && tr('credits_lost').replace('{n}', creditsText(state.balance));
     accountEl('account-delete-credits').hidden = !lost;
     accountEl('account-delete-credits').textContent = lost || '';
 }

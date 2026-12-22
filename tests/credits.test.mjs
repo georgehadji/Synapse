@@ -242,6 +242,17 @@ test('chat: a missing secret stops the call before any spending', async () => {
     assert.equal(seen.length, 0);
 });
 
+test('credits: without its secrets nothing is offered before opening; after it that is a failure', async () => {
+    delete process.env.STRIPE_WEBHOOK_SECRET;
+    const get = () => credits.GET(call('/api/credits', { method: 'GET' }));
+    world.account = { balance: 1000, tester: true };
+    assert.deepEqual(await (await get()).json(), { open: false });
+    assert.equal(seen.length, 0);
+    process.env.CREDITS_OPEN = 'true';
+    delete process.env.SUPABASE_SECRET_KEY;
+    assert.equal((await get()).status, 503, 'the page then warns that unused credits may be lost');
+});
+
 test('credits: closed to everyone but testers', async () => {
     const get = () => credits.GET(call('/api/credits', { method: 'GET' }));
     assert.deepEqual(await (await get()).json(), { open: false });

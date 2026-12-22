@@ -263,6 +263,8 @@
                 <span data-i18n="footer_credit"></span> <a data-credit target="_blank" rel="noopener noreferrer" class="footer-name-link"></a>
                 <span class="footer-separator">|</span>
                 <a href="privacy.html" target="_blank" class="footer-name-link" data-i18n="footer_privacy"></a>
+                <span class="footer-separator">|</span>
+                <a href="terms.html" target="_blank" class="footer-name-link" data-i18n="footer_terms"></a>
             </p>
         </footer>
     </div>
@@ -357,7 +359,7 @@
                                 <div class="settings-actions">
                                     <button type="button" id="account-download" class="btn-settings btn-settings-secondary" data-i18n="account_download"></button>
                                 </div>
-                                <p class="settings-note" data-i18n="account_data_note"></p>
+                                <p class="settings-note"><span data-i18n="account_data_note"></span> <span id="account-data-credits" data-i18n="account_data_credits" hidden></span></p>
                                 <label class="settings-check"><input type="checkbox" id="account-saving" disabled> <span data-i18n="inquiry_saving_label"></span></label>
                                 <div class="settings-actions">
                                     <button type="button" id="account-history-delete" class="btn-settings btn-settings-secondary btn-settings-danger" data-i18n="history_delete_all"></button>
@@ -399,7 +401,7 @@
                     <p id="credits-message" class="settings-note" role="status"></p><!-- text set by modals.js; empty = nothing to say -->
                     <span id="credits-buy-label" class="settings-label" data-i18n="credits_buy_label"></span>
                     <div id="credits-packs" class="credit-packs" role="group" aria-labelledby="credits-buy-label"></div>
-                    <p class="settings-note"><span data-i18n="credits_note"></span> <a href="privacy.html" target="_blank" class="about-signature-link" data-i18n="about_privacy_link"></a></p>
+                    <p class="settings-note"><span data-i18n="credits_note"></span> <a href="terms.html" target="_blank" class="about-signature-link" data-i18n="credits_terms_link"></a> · <a href="privacy.html" target="_blank" class="about-signature-link" data-i18n="about_privacy_link"></a></p>
                 </div>
                 <!-- Only for a server on this computer (CONFIG.PROVIDERS[id].storage.address); modals.js shows it -->
                 <div id="address-field" class="settings-group" hidden>

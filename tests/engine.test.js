@@ -2109,14 +2109,40 @@ test('About describes every mode of the menu, in the same words', () => {
     assert.deepEqual([...about.matchAll(/<dd data-i18n="mode_desc_(\w+)"/g)].map(m => m[1]), modes);
 });
 
-test('privacy page: linked from the footer, both languages with the same sections, one contact (change 96)', () => {
+test('privacy and terms pages: linked from the footer, both languages with the same sections, one contact each (changes 96, 109)', () => {
     const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
-    const page = read('privacy.html');
-    assert.match(read('index.html'), /<a href="privacy\.html" target="_blank"/);
-    const [en, el] = page.split('<article').slice(1);
-    const shape = s => (s.match(/<(h1|h2|p|li)\b/g) || []).join();
-    assert.ok(shape(en).includes('h2') && shape(en) === shape(el), 'EN and GR say the same things in the same order');
-    assert.deepEqual([...new Set(page.match(/mailto:[^"]+/g))], ['mailto:privacy@polytonik.co']);
+    const html = read('index.html'), footer = html.slice(html.indexOf('<footer'), html.indexOf('</footer>'));
+    for (const [file, contact] of [['privacy.html', 'privacy@polytonik.co'], ['terms.html', 'hello@polytonik.co']]) {
+        const page = read(file);
+        assert.ok(footer.includes(`<a href="${file}" target="_blank"`), file);
+        const [en, el] = page.split('<article').slice(1);
+        const shape = s => (s.match(/<(h1|h2|p|li)\b/g) || []).join();
+        assert.ok(shape(en).includes('h2') && shape(en) === shape(el), file + ': EN and GR say the same things in the same order');
+        assert.deepEqual([...new Set(page.match(/mailto:[^"]+/g))], ['mailto:' + contact]);
+        assert.ok(!/<script(?![^>]*\bsrc=)|<style|\son[a-z]+="/.test(page), file);
+    }
+});
+
+test('terms page: what a credit is worth is what the code charges; the packs name both pages (change 109)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const worth = String(1 / CONFIG.PROVIDERS.credits.perDollar), terms = read('terms.html');
+    assert.ok(terms.includes(`$${worth} `) && terms.includes(`$${worth.replace('.', ',')} `));
+    const html = read('index.html'), field = html.slice(html.indexOf('id="credits-field"'), html.indexOf('id="address-field"'));
+    assert.ok(field.includes('href="terms.html"') && field.includes('href="privacy.html"'));
+});
+
+test('credits in Manage account: named only where offered, and a balance that was not read is a warning for anyone (change 109)', () => {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'modals.js'), 'utf8'), nodes = {};
+    const node = id => (nodes[id] ??= { hidden: false, textContent: '', dataset: {}, children: [], querySelector: () => null, prepend() {}, replaceChildren() {} });
+    let using = false;
+    const ctx = { accountEl: node, tr: k => k, Credits: { state: null }, Auth: { state: { status: 'authenticated' } }, getProvider: () => (using ? 'credits' : 'openai'), creditsText: String, creditsNote: null, currentLang: 'EN', buying: false, i18nEl: () => ({}), el: () => ({}) };
+    require('node:vm').runInNewContext(src.slice(src.indexOf('function renderCredits('), src.indexOf('\n}', src.indexOf('function renderCredits(')) + 2), ctx);
+    const seen = (state, uses = false) => { ctx.Credits.state = state; using = uses; ctx.renderCredits(); return [nodes['account-data-credits'].hidden, nodes['account-delete-credits'].textContent]; };
+    assert.deepEqual(seen(null), [true, 'credits_lost_unknown'], 'another provider, not read');
+    assert.deepEqual(seen({ open: false }), [true, ''], 'not offered: nothing is said');
+    assert.deepEqual(seen({ open: false }, true), [false, 'credits_lost_unknown']);
+    assert.deepEqual(seen({ open: true, balance: 0, packs: [] }), [false, '']);
+    assert.deepEqual(seen({ open: true, balance: 7, packs: [] }), [false, 'credits_lost']);
 });
 
 // A classic script that calls a function deleted elsewhere fails only when that line runs (change 95: renderThinkers).
@@ -3147,13 +3173,38 @@ test('the sidebar holds every control the header had, once each, for everyone (c
 test('modals.js: the sidebar button says whose account it is, or what it opens (change 103)', () => {
     const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'modals.js'), 'utf8'), nodes = {};
     const node = id => (nodes[id] ??= { hidden: false, textContent: '', dataset: {}, removeAttribute() { delete this.dataset.i18n; } });
-    const ctx = { accountEl: node, tr: k => k, CONFIG: { PROVIDERS: {} }, Auth: {}, UserStore: {}, accountSay() {} };
+    const ctx = { accountEl: node, tr: k => k, CONFIG: { PROVIDERS: {} }, Auth: {}, UserStore: {}, accountSay() {}, renderPhoto: (box, url) => { box.photo = url; } };
     require('node:vm').runInNewContext(src.slice(src.indexOf('function renderAccount('), src.indexOf('\n}', src.indexOf('function renderAccount(')) + 2), ctx);
     const seen = account => { ctx.renderAccount(account); return [nodes['account-name'].textContent, nodes['account-name'].dataset.i18n, nodes['account-settings'].hidden, nodes['account-person'].hidden]; };
     assert.deepEqual(seen({ status: 'loading' }), ['', undefined, false, false]);
     assert.deepEqual(seen({ status: 'anonymous' }), ['account_sign_in', 'account_sign_in', false, false]);
-    assert.deepEqual(seen({ status: 'authenticated', user: { email: 'a@b.c' } }), ['a@b.c', undefined, false, false]);
+    assert.deepEqual(seen({ status: 'authenticated', user: { email: 'a@b.c', photo: 'p' } }), ['a@b.c', undefined, false, false]);
+    assert.deepEqual([nodes['account-person'].photo, nodes['rail-account'].photo], ['p', 'p'], 'on the sidebar\'s button and the rail\'s');
     assert.deepEqual(seen({ status: 'off' }), ['settings_title', 'settings_title', true, true], 'said once');
+});
+
+test('the Google photo: only from Google\'s image host, in place of the icon once it has loaded (change 112)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const { nextAuthState } = loadAuth(), host = 'https://lh3.googleusercontent.com';
+    const photo = user_metadata => nextAuthState({ status: 'loading', user: null }, { type: 'INITIAL_SESSION', session: { user: { id: 'a', email: 'a@b.c', user_metadata } } }).state.user.photo;
+    assert.equal(photo({ avatar_url: host + '/a/x=s96-c' }), host + '/a/x=s96-c');
+    for (const none of [undefined, {}, { avatar_url: null }, { avatar_url: 'https://evil.example/x' }, { avatar_url: host + '.evil.example/x' }, { avatar_url: 'javascript:1' }]) assert.equal(photo(none), '');
+    const csp = JSON.parse(read('vercel.json')).headers[0].headers.find(h => h.key === 'Content-Security-Policy').value;
+    assert.ok(csp.includes(`img-src 'self' data: blob: ${host};`), 'the page policy allows that host and no other');
+
+    const src = read('modals.js'), made = [];
+    const el = () => { const img = { addEventListener(type, fn) { this[type] = fn; }, remove() { box.kids = box.kids.filter(k => k !== img); } }; made.push(img); return img; };
+    const box = { dataset: {}, kids: [], prepend(k) { this.kids.unshift(k); }, querySelector() { return this.kids[0]; } };
+    const renderPhoto = require('node:vm').runInNewContext(src.slice(src.indexOf('function renderPhoto('), src.indexOf('\n}', src.indexOf('function renderPhoto(')) + 2) + '\n(renderPhoto)', { el });
+    renderPhoto(box, 'one');
+    assert.equal(box.kids.length, 0, 'the icon stays while it loads, and when it never does');
+    made[0].load();
+    renderPhoto(box, 'one');
+    assert.ok(made.length === 1 && box.kids[0] === made[0] && made[0].alt === '' && made[0].referrerPolicy === 'no-referrer');
+    renderPhoto(box, 'two');
+    renderPhoto(box, '');
+    made[1].load();
+    assert.equal(box.kids.length, 0, 'a photo that arrives after the sign-out is not shown');
 });
 
 test('an error that names Settings has a button for it, in both languages (change 103)', () => {

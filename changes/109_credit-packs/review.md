@@ -114,3 +114,33 @@ Settings, the question screen, a result and an error, measured in the browser in
 
 ## To try live, as a tester
 - That sessionStorage survives the trip to Stripe's page and back: the purchase messages rest on it.
+
+# Review: step C, the part before opening
+
+## What was built
+- `terms.html`: terms and refund policy, English and Greek, linked from the footer and beside the packs. Buying says it accepts them.
+- `privacy.html`: a section on credits (the way through our server, what is stored, what Stripe gets, the question that waits in the tab), and what stays after an account is deleted. The promise "never through a server of ours" now holds for a key of one's own.
+- Manage account: the note on Download my data names credits only to a person who is offered them. Delete account warns anyone whose balance was not read.
+- `GET /api/credits`: before opening, a site without all four secrets answers that nothing is offered. Without this, the warning above would show to every signed-in person today.
+- `README.md`: credits as a provider, what the server keeps, how to set them up on another copy.
+
+The texts say "where your account is offered them", so they are true before opening and after it. They can go live first, and must: Stripe looks for terms, a refund policy and a contact on the site before it approves an account.
+
+## Choices in the terms for the owner to confirm
+| Choice | Written as |
+|---|---|
+| Refunds | Within 14 days, for any reason, for the unused part of a pack. The EU gives this right for services. Stripe may still refund in full within 60 days by its own rules. |
+| Credits taken by our fault | Given back or refunded at any time |
+| If credits are ever ended | Notice first, and a refund of what was bought and not used |
+| Age to buy | 18 |
+| Law | Greek |
+| Contact | hello@polytonik.co, the address on polytonik.co |
+
+## Missing before opening
+- The seller's legal name, address and tax number in `terms.html`: polytonik.co does not publish them.
+- A lawyer's reading. These are plain drafts, not legal advice.
+- Stripe approved and live, the four live secrets, a tester's run with a real purchase and refund, then `CREDITS_OPEN`.
+- In Stripe, Checkout settings: the addresses of `terms.html` and `privacy.html`.
+
+## Checked
+- Both test suites. Browser, mock mode, 375px and 1100px: the notes with the balance unread, closed and open; the packs with their links; both pages without sideways scroll.

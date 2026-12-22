@@ -9,9 +9,16 @@
 //   off            accounts are not available (no setup, or the page is a file); nobody can sign in
 //   loading        an adapter is working out whether a session is stored; Run and Settings wait
 //   anonymous      nobody is signed in
-//   authenticated  user = { id, email }
+//   authenticated  user = { id, email, photo }: the photo's address, '' for one who did not sign in with Google
 const ANONYMOUS = Object.freeze({ status: 'anonymous', user: null });
 const SESSION_EVENTS = ['INITIAL_SESSION', 'SIGNED_IN', 'TOKEN_REFRESHED', 'USER_UPDATED'];
+
+// Google's profile photo of a supabase-js user, or ''. A person can write anything in their own metadata, so only
+// Google's image host counts; the page policy (vercel.json) allows no other.
+function googlePhoto(user) {
+    const url = String(user.user_metadata?.avatar_url || '');
+    return url.startsWith('https://lh3.googleusercontent.com/') ? url : '';
+}
 
 // The pure part. `event` is { type, session }: the types supabase-js sends, plus TIMEOUT (the load limit ran out).
 // Returns the new state and what the page must do about it:
@@ -28,7 +35,7 @@ function nextAuthState(state, event) {
     if (event.type === 'TIMEOUT') return state.status === 'loading' ? { ...same, state: ANONYMOUS } : same;
     const loading = state.status === 'loading';
     const was = state.user ? state.user.id : null;
-    const user = event.session && event.session.user ? { id: event.session.user.id, email: event.session.user.email || '' } : null;
+    const user = event.session && event.session.user ? { id: event.session.user.id, email: event.session.user.email || '', photo: googlePhoto(event.session.user) } : null;
     if (event.type === 'SIGNED_OUT' || (event.type === 'INITIAL_SESSION' && !user)) {
         return { state: ANONYMOUS, ownerChanged: was !== null, leaving: was, wipeAll: loading || (event.type === 'INITIAL_SESSION' && was === null) };
     }
