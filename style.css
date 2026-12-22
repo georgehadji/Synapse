@@ -81,6 +81,8 @@
     --overlay-faint: color-mix(in srgb, var(--text) 4%, transparent);
     --backdrop: light-dark(color-mix(in srgb, black 30%, transparent), color-mix(in srgb, black 60%, transparent)); /* behind both modals */
     --modal-shadow: 0 24px 64px color-mix(in srgb, black 16%, transparent);
+    --float-shadow: 0 8px 24px color-mix(in srgb, black 10%, transparent); /* what floats over the page: the mode menu, the composer (change 75; taste-skill-ignore: the owner asked for it), the notice */
+    accent-color: var(--accent); /* native checkboxes */
     --scrollbar-thumb: color-mix(in srgb, var(--muted) 35%, transparent);
     --scrollbar-thumb-hover: color-mix(in srgb, var(--muted) 60%, transparent);
     --scrollbar-track: transparent;
@@ -142,6 +144,7 @@
         --border: light-dark(#767676, #8a8a8a);
         --rule: light-dark(#949494, #6b6b6b);
         --muted: light-dark(#3d3d3d, #c4c4c4);
+        --control: light-dark(#3d3d3d, #c4c4c4);
     }
 }
 
@@ -202,11 +205,6 @@ body {
     overflow: hidden;
     clip-path: inset(50%);
     white-space: nowrap;
-}
-
-.skip-link:focus-visible {
-    /* shown only while focused */
-    clip-path: none;
 }
 
 /* The skip link's target takes focus without a ring: it is a region, not a control */
@@ -342,8 +340,10 @@ body {
     -webkit-tap-highlight-color: transparent;
 }
 
-.logo-container:hover {
-    opacity: 0.7;
+@media (hover: hover) {
+    .logo-container:hover {
+        opacity: 0.7;
+    }
 }
 
 .logo-container:active {
@@ -398,16 +398,6 @@ body {
     min-height: 100%;
     padding: 1.5rem 1rem;
     overflow: visible;
-    scrollbar-width: thin;
-}
-
-#verdict-phase {
-    overflow-y: auto;
-    overflow-x: hidden;
-}
-
-.phase::-webkit-scrollbar {
-    display: none;
 }
 
 .phase.active {
@@ -443,6 +433,12 @@ body {
     }
 }
 
+/* Decide's two screens clip nothing (change 114), so a long unbroken word has to wrap */
+#debate-phase,
+#verdict-phase {
+    overflow-wrap: anywhere;
+}
+
 #debate-phase.active {
     align-items: center;
     justify-content: flex-start;
@@ -451,8 +447,6 @@ body {
 #verdict-phase.active {
     align-items: center;
     justify-content: flex-start;
-    overflow-y: auto;
-    overflow-x: hidden;
 }
 
 /* ============================================
@@ -483,7 +477,7 @@ body {
     color: var(--text-primary);
     border: 1px solid var(--control);
     border-radius: var(--radius-md);
-    box-shadow: 0 8px 24px color-mix(in srgb, black 10%, transparent); /* it floats */
+    box-shadow: var(--float-shadow);
 }
 
 @supports (anchor-name: --a) {
@@ -522,8 +516,10 @@ body {
     transition: var(--transition-magic);
 }
 
-.mode-option:hover {
-    background: color-mix(in oklch, var(--raised) 50%, transparent);
+@media (hover: hover) {
+    .mode-option:hover {
+        background: color-mix(in oklch, var(--raised) 50%, transparent);
+    }
 }
 
 .mode-option input {
@@ -585,9 +581,14 @@ body {
     transition: var(--transition-magic);
 }
 
-.mode-button:hover,
 :root:has(#mode-menu:popover-open) .mode-button {
     background: color-mix(in oklch, var(--raised) 50%, transparent);
+}
+
+@media (hover: hover) {
+    .mode-button:hover {
+        background: color-mix(in oklch, var(--raised) 50%, transparent);
+    }
 }
 
 .mode-button svg {
@@ -606,7 +607,7 @@ body {
     background: var(--surface);
     border: 1px solid var(--control);
     border-radius: var(--radius-composer);
-    box-shadow: 0 8px 24px color-mix(in srgb, black 10%, transparent); /* it floats (change 75); taste-skill-ignore: the owner asked for it */
+    box-shadow: var(--float-shadow);
     transition: var(--transition-magic);
 }
 
@@ -693,9 +694,11 @@ body {
 }
 
 /* Hover takes half the tint, so it never looks like on (changes/46_composer-fixes) */
-.premium-toggle:hover {
-    background: color-mix(in oklch, var(--raised) 50%, transparent);
-    color: var(--text-primary);
+@media (hover: hover) {
+    .premium-toggle:hover {
+        background: color-mix(in oklch, var(--raised) 50%, transparent);
+        color: var(--text-primary);
+    }
 }
 
 .premium-toggle[aria-pressed="true"] {
@@ -728,8 +731,10 @@ body {
     transition: var(--transition-magic);
 }
 
-.composer-send:hover {
-    background: var(--accent-secondary);
+@media (hover: hover) {
+    .composer-send:hover {
+        background: var(--accent-secondary);
+    }
 }
 
 .composer:has(.question-input:placeholder-shown) .composer-send {
@@ -914,7 +919,6 @@ body {
     display: flex;
     flex-direction: column;
     gap: var(--space-3);
-    overflow: hidden;
     margin: 0 auto;
 }
 
@@ -940,8 +944,10 @@ body {
     white-space: nowrap;
 }
 
-.btn-back:hover {
-    color: var(--text-primary);
+@media (hover: hover) {
+    .btn-back:hover {
+        color: var(--text-primary);
+    }
 }
 
 /* The question under debate / judged, so the screen says what it is about */
@@ -1032,29 +1038,8 @@ body {
 .arena {
     flex: 1;
     padding: var(--space-2) var(--space-5) var(--space-5);
-    overflow-y: auto;
-    overflow-x: hidden;
     font-size: var(--fs-base);
     line-height: 1.6;
-    scrollbar-width: thin;
-    scrollbar-color: var(--control) transparent;
-}
-
-.arena::-webkit-scrollbar {
-    width: 8px;
-}
-
-.arena::-webkit-scrollbar-track {
-    background: transparent;
-}
-
-.arena::-webkit-scrollbar-thumb {
-    background: var(--border-color);
-    border-radius: var(--radius-sm);
-}
-
-.arena::-webkit-scrollbar-thumb:hover {
-    background: var(--text-muted);
 }
 
 .debate-message {
@@ -1240,9 +1225,11 @@ body {
     gap: 0.5rem;
 }
 
-.btn-copy:hover {
-    border-color: var(--accent);
-    color: var(--accent);
+@media (hover: hover) {
+    .btn-copy:hover {
+        border-color: var(--accent);
+        color: var(--accent);
+    }
 }
 
 .btn-copy.copied {
@@ -1680,9 +1667,11 @@ body {
     color: var(--on-accent);
 }
 
-.btn-primary:hover:not(:disabled) {
-    background: var(--accent-secondary);
-    border-color: var(--accent-secondary);
+@media (hover: hover) {
+    .btn-primary:hover:not(:disabled) {
+        background: var(--accent-secondary);
+        border-color: var(--accent-secondary);
+    }
 }
 
 .btn-primary:disabled {
@@ -1698,8 +1687,10 @@ body {
     color: var(--text-primary);
 }
 
-.btn-secondary:hover {
-    background: var(--overlay-faint);
+@media (hover: hover) {
+    .btn-secondary:hover:where(:not(:disabled, [aria-disabled="true"])) {
+        background: var(--overlay-faint);
+    }
 }
 
 /* ============================================
@@ -1739,8 +1730,10 @@ body {
     transition: var(--transition-magic);
 }
 
-.footer-name-link:hover {
-    color: var(--accent);
+@media (hover: hover) {
+    .footer-name-link:hover {
+        color: var(--accent);
+    }
 }
 
 .quiet-button {
@@ -1800,8 +1793,10 @@ body {
     }
 }
 
-.quiet-button:hover {
-    color: var(--accent);
+@media (hover: hover) {
+    .quiet-button:hover {
+        color: var(--accent);
+    }
 }
 
 .lang-toggle {
@@ -1831,9 +1826,11 @@ body {
     font-weight: 700;
 }
 
-.lang-btn:hover {
-    color: var(--accent);
-    background: var(--accent-tint);
+@media (hover: hover) {
+    .lang-btn:hover {
+        color: var(--accent);
+        background: var(--accent-tint);
+    }
 }
 
 /* Responsive Header */
@@ -1876,18 +1873,14 @@ body {
     background: var(--backdrop);
 }
 
-.about-modal-content {
+/* The sheet of About and of Settings */
+.about-modal-content,
+.settings-modal-content {
     position: relative;
     background: var(--bg-glass);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-lg);
-    padding: 1.5rem;
-    max-width: 90%;
-    width: 90%;
-    max-height: 85vh;
-    max-height: 85dvh;
     overflow-y: auto;
-    overflow-x: hidden;
     text-align: start;
     box-shadow: var(--modal-shadow);
     translate: 0 8px;
@@ -1898,6 +1891,14 @@ body {
     font-family: var(--font-sans);
     display: flex;
     flex-direction: column;
+}
+
+.about-modal-content {
+    padding: 1.5rem;
+    max-width: 90%;
+    width: 90%;
+    max-height: 85dvh;
+    overflow-x: hidden;
     justify-content: flex-start;
 }
 
@@ -1955,9 +1956,11 @@ body {
     flex-shrink: 0;
 }
 
-.about-close-btn:hover {
-    color: var(--accent);
-    background: var(--overlay-faint);
+@media (hover: hover) {
+    .about-close-btn:hover {
+        color: var(--accent);
+        background: var(--overlay-faint);
+    }
 }
 
 .about-logo {
@@ -2119,11 +2122,6 @@ body {
     transition: var(--transition-magic);
 }
 
-.settings-input:focus {
-    outline: 2px solid transparent; /* forced-colour modes draw it */
-    border-color: var(--accent);
-}
-
 .settings-input::placeholder {
     color: var(--text-muted);
 }
@@ -2150,9 +2148,11 @@ body {
     flex: 1;
 }
 
-.btn-settings:hover {
-    background: var(--accent-secondary);
-    border-color: var(--accent-secondary);
+@media (hover: hover) {
+    .btn-settings:hover:where(:not(:disabled, [aria-disabled="true"])) {
+        background: var(--accent-secondary);
+        border-color: var(--accent-secondary);
+    }
 }
 
 .btn-settings.btn-success {
@@ -2167,9 +2167,11 @@ body {
     color: var(--text-primary);
 }
 
-.btn-settings-secondary:hover {
-    background: var(--overlay-faint);
-    border-color: var(--text-primary);
+@media (hover: hover) {
+    .btn-settings-secondary:hover:where(:not(:disabled, [aria-disabled="true"])) {
+        background: var(--overlay-faint);
+        border-color: var(--text-primary);
+    }
 }
 
 .status-value {
@@ -2361,8 +2363,10 @@ body:has(> .sidebar:not([hidden])) {
     display: none;
 }
 
-.quiet-button.account-button:hover {
-    background: var(--raised);
+@media (hover: hover) {
+    .quiet-button.account-button:hover {
+        background: var(--raised);
+    }
 }
 
 .history-drawer > .history-panel {
@@ -2442,10 +2446,16 @@ body:has(> .sidebar:not([hidden])) {
     transition: var(--transition-magic);
 }
 
-.history-mode:hover,
 .history-mode[aria-pressed="true"] {
     background: var(--raised);
     color: var(--text);
+}
+
+@media (hover: hover) {
+    .history-mode:hover {
+        background: var(--raised);
+        color: var(--text);
+    }
 }
 
 .history-mode[aria-pressed="true"] {
@@ -2534,9 +2544,14 @@ body:has(> .sidebar:not([hidden])) {
     transition: var(--transition-magic);
 }
 
-.history-item:hover,
 .history-item:has(.history-open:active, [aria-busy="true"], [aria-current]) {
     background: var(--raised); /* also while pressed, and while the question is read from the account */
+}
+
+@media (hover: hover) {
+    .history-item:hover {
+        background: var(--raised);
+    }
 }
 
 .history-open {
@@ -2590,8 +2605,10 @@ body:has(> .sidebar:not([hidden])) {
     transition: var(--transition-magic);
 }
 
-.history-delete:hover {
-    color: var(--negative);
+@media (hover: hover) {
+    .history-delete:hover:where(:not(:disabled, [aria-disabled="true"])) {
+        color: var(--negative);
+    }
 }
 
 /* A block of fields, or a button with its note: the spacing of .settings-content, one level down */
@@ -2650,10 +2667,16 @@ body:has(> .sidebar:not([hidden])) {
     font-variant-numeric: tabular-nums;
 }
 
-.btn-settings-danger,
-.btn-settings-danger:hover {
+.btn-settings-danger {
     color: var(--negative);
     border-color: var(--negative);
+}
+
+@media (hover: hover) {
+    .btn-settings-danger:hover {
+        color: var(--negative);
+        border-color: var(--negative);
+    }
 }
 
 .btn-settings:is(:disabled, [aria-disabled="true"]) {
@@ -2666,28 +2689,12 @@ body:has(> .sidebar:not([hidden])) {
    ============================================ */
 
 .settings-modal-content {
-    position: relative;
-    background: var(--bg-glass);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-lg);
     --settings-pad: 1.5rem;
     scroll-padding-top: 5rem; /* a focused field stops below the sticky title */
     padding: 0 var(--settings-pad) var(--settings-pad);
     max-width: 95%;
     width: 90%;
-    max-height: 90vh;
     max-height: 90dvh;
-    overflow-y: auto;
-    text-align: start;
-    box-shadow: var(--modal-shadow);
-    translate: 0 8px;
-    scale: 0.98;
-    transform-origin: bottom left; /* grows from the sidebar's foot, which opens it */
-    opacity: 0;
-    transition: opacity var(--dur-screen) var(--ease-out), translate var(--dur-screen) var(--ease-out), scale var(--dur-screen) var(--ease-out);
-    font-family: var(--font-sans);
-    display: flex;
-    flex-direction: column;
 }
 
 /* Hide scrollbar but keep functionality */
@@ -2750,9 +2757,11 @@ body:has(> .sidebar:not([hidden])) {
     transition: var(--transition-magic);
 }
 
-.settings-close-btn:hover {
-    color: var(--accent);
-    background: var(--overlay-faint);
+@media (hover: hover) {
+    .settings-close-btn:hover {
+        color: var(--accent);
+        background: var(--overlay-faint);
+    }
 }
 
 .settings-modal-title {
@@ -2778,8 +2787,10 @@ body:has(> .sidebar:not([hidden])) {
     text-decoration: underline; /* inside a sentence, color alone does not show a link */
 }
 
-.about-signature-link:hover {
-    color: var(--text-primary);
+@media (hover: hover) {
+    .about-signature-link:hover {
+        color: var(--text-primary);
+    }
 }
 
 /* ============================================
@@ -2891,6 +2902,20 @@ body:has(> .sidebar:not([hidden])) {
         font-size: var(--fs-base);
         margin-bottom: 1rem;
     }
+}
+
+/* Short desktop screens also shrink the About text; phones keep it at reading size. */
+@media (width > 768px) and (height <= 700px) {
+    .about-body p {
+        font-size: var(--fs-sm);
+        line-height: 1.5;
+    }
+
+    .about-privacy {
+        font-size: var(--fs-xs);
+        margin-top: 1rem;
+        padding-top: 1rem;
+    }
 
     .settings-label {
         font-size: var(--fs-xs);
@@ -2906,17 +2931,13 @@ body:has(> .sidebar:not([hidden])) {
     }
 }
 
-/* Short desktop screens also shrink the About text; phones keep it at reading size. */
-@media (width > 768px) and (height <= 700px) {
-    .about-body p {
-        font-size: var(--fs-sm);
-        line-height: 1.5;
-    }
-
-    .about-privacy {
-        font-size: var(--fs-xs);
-        margin-top: 1rem;
-        padding-top: 1rem;
+/* Touch: iPhones zoom the page in when a field under 16px takes the focus */
+@media (pointer: coarse) {
+    .composer .question-input,
+    .settings-input,
+    .sources-field input,
+    .sources-field textarea {
+        font-size: var(--fs-base);
     }
 }
 
@@ -2996,8 +3017,6 @@ h1, h2, h3, h4 {
     }
     
     body {
-        background: #ffffff;
-        color: #000000;
         padding-inline-start: 0; /* the sidebar's place */
     }
     
@@ -3026,43 +3045,28 @@ h1, h2, h3, h4 {
     .arena {
         height: auto;
         max-height: none;
-        overflow: visible;
-        background: #ffffff;
         border: none;
         padding: 0;
     }
     
     /* Style debate messages for print */
     .debate-message {
-        background: #ffffff;
         border-left: 3px solid #000000;
-        color: #000000;
         break-inside: avoid;
         margin-bottom: 15px;
         padding: 10px;
     }
     
     .debate-speaker {
-        color: #000000;
         font-weight: bold;
-    }
-    
-    .debate-text {
-        color: #000000;
     }
     
     /* Style verdict for print */
     .verdict-content {
-        background: #ffffff;
         border: 2px solid #000000;
-        color: #000000;
         padding: 20px;
         margin-top: 30px;
         break-inside: avoid;
-    }
-    
-    .verdict-text {
-        color: #000000;
     }
 
     /* The agreement is a filled part of a track: both must show on white */
@@ -3102,13 +3106,17 @@ h1, h2, h3, h4 {
 
 button:focus-visible,
 a:focus-visible,
-[tabindex]:focus-visible {
+[tabindex]:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+summary:focus-visible {
     outline: var(--focus-outline);
     outline-offset: var(--focus-offset);
 }
 
 /* --transition-magic names outline-color: from a transparent outline the ring fades in, not from the text colour */
-:where(button, a, [tabindex]) {
+:where(button, a, [tabindex], input, select, textarea, summary) {
     outline-color: transparent;
 }
 
@@ -3129,7 +3137,7 @@ a:focus-visible,
     background: var(--bg-elevated);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
-    box-shadow: 0 8px 24px color-mix(in srgb, black 50%, transparent);
+    box-shadow: var(--float-shadow);
     color: var(--text-primary);
     font-size: var(--fs-sm);
     line-height: 1.5;
@@ -3175,11 +3183,6 @@ a:focus-visible,
 
 .debate-message.is-error .debate-speaker {
     color: var(--error);
-}
-
-.status-message.is-done {
-    animation: none;
-    opacity: 1;
 }
 
 /* Critique phase (changes/21_iterative-critique): who plays which role, the result, the rounds */
@@ -3405,7 +3408,7 @@ a:focus-visible,
     border-top: 1px solid var(--border-color);
 }
 
-.md-answer .md-table { overflow-x: auto; }
+.md-answer .md-table { overflow-x: auto; overflow-wrap: normal; } /* a table scrolls, its words stay whole */
 
 .md-answer table {
     border-collapse: collapse;

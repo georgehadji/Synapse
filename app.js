@@ -274,7 +274,6 @@ function updateConsensus(progress) {
     // This bar is the jury's progress, not agreement; the verdict reports agreement separately.
     if (elements.statusMessage) {
         elements.statusMessage.textContent = tr(clampedProgress < 100 ? 'status_debating' : 'status_complete');
-        elements.statusMessage.classList.toggle('is-done', clampedProgress >= 100);
     }
     
     if (elements.consensusPercentage) {

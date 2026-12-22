@@ -1137,6 +1137,31 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.ok(!/box-shadow:\s*var\(--focus/.test(css), 'forced-colour modes drop box-shadows');
     });
 
+    test('style.css: hover styles only where something hovers (change 114)', () => {
+        const open = [], bare = [];
+        for (let i = 0, start = 0; i < css.length; i++) {
+            if (!'{};'.includes(css[i])) continue;
+            const head = css.slice(start, i).trim();
+            start = i + 1;
+            if (css[i] === '}') open.pop();
+            if (css[i] !== '{') continue;
+            if (/:hover/.test(head) && !head.includes('scrollbar') && !open.includes('@media (hover: hover)')) bare.push(head);
+            open.push(head);
+        }
+        assert.deepEqual(bare, []);
+    });
+
+    test('style.css: fields, the keyboard ring and higher contrast (change 114)', () => {
+        const text = css.replace(/\r/g, '');
+        const touch = /@media \(pointer: coarse\) \{\s*\.composer \.question-input,\s*\.settings-input,\s*\.sources-field input,\s*\.sources-field textarea \{\s*font-size: var\(--fs-base\);/.exec(text);
+        assert.ok(touch, 'fields are 16px on touch, so iPhones do not zoom');
+        assert.ok(touch.index > text.search(/\.settings-input \{\s*padding: 0\.5rem 0\.75rem;/), 'after the short desktop window block');
+        for (const s of ['input', 'select', 'textarea', 'summary']) assert.match(text, new RegExp(`\\n${s}:focus-visible[, ]`), s);
+        assert.match(text, /:where\(button, a, \[tabindex\], input, select, textarea, summary\) \{\s*outline-color: transparent;/);
+        assert.match(text, /#debate-phase,\s*#verdict-phase \{\s*overflow-wrap: anywhere;/, 'nothing there clips, so long words wrap');
+        assert.match(text, /@media \(prefers-contrast: more\) \{\s*:root \{[^}]*--control:/);
+    });
+
     test('style.css: top layer, forced colours and range media queries', () => {
         assert.ok(!/@media[^{]*\((min|max)-(width|height)/.test(css), 'range syntax: (width > 480px)');
         assert.match(css, /@media \(forced-colors: active\)/, 'states shown only by a background need a system colour');
