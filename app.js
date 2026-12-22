@@ -37,6 +37,7 @@ function setLanguage(lang) {
     });
     document.documentElement.lang = lang === 'GR' ? 'el' : 'en';
 
+    showStartError(null); // written in the other language
     updateThemeToggle();
     labelHistory(); // its dates and Delete names are not single strings
 }
@@ -370,6 +371,7 @@ function initQuestionPhase() {
     });
     
     // Enter starts the run in every mode; Shift+Enter is a new line, and so is Enter while an IME is composing.
+    elements.questionInput.addEventListener('input', () => showStartError(null));
     elements.questionInput.addEventListener('keydown', (e) => {
         if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
             e.preventDefault();
@@ -568,29 +570,50 @@ function errorBox(error, lang = currentLang) {
     box.append(el('div', 'debate-speaker', tr('error_label', lang)), el('div', 'debate-text', errorMessage(error, lang)));
     // A message that sends one to Settings brings it along (change 103); its texts call it by its title
     if (errorMessage(error, lang).includes(tr('settings_title', lang))) {
-        const open = el('button', 'btn-settings btn-settings-secondary', tr('settings_title', lang));
-        open.type = 'button';
-        open.addEventListener('click', () => elements.apiKeyBtn.click());
-        box.append(open);
+        box.append(settingsButton(lang));
     }
     return box;
 }
 
+function settingsButton(lang = currentLang) {
+    const open = el('button', 'btn-settings btn-settings-secondary', tr('settings_title', lang));
+    open.type = 'button';
+    open.addEventListener('click', () => elements.apiKeyBtn.click());
+    return open;
+}
+
 // A manual popover, so the top layer shows it above an open Settings or About dialog; placed inside
 // that dialog, since a modal dialog makes the rest of the page inert (not clickable, not announced).
-function showNotice(message) {
-    const toast = document.createElement('div');
-    toast.className = 'notice-toast';
-    toast.setAttribute('role', 'alert');
+// One at a time. It stays until closed or replaced, so there is time to do what it asks; `leaves`: it asks nothing.
+function showNotice(message, leaves = false) {
+    document.querySelectorAll('.notice-toast').forEach(old => old.remove());
+    const toast = el('div', 'notice-toast'), text = el('span', '', message), host = document.querySelector('dialog[open]'), before = document.activeElement;
+    text.setAttribute('role', 'alert');
     toast.popover = 'manual';
-    toast.textContent = message;
-    (document.querySelector('dialog[open]') || document.body).appendChild(toast);
-    toast.showPopover();
-    requestAnimationFrame(() => toast.classList.add('show'));
-    setTimeout(() => {
+    const close = () => {
+        if (toast.contains(document.activeElement)) before?.focus();
         toast.classList.remove('show');
         setTimeout(() => toast.remove(), 300);
-    }, 4000);
+    };
+    const button = el('button', 'notice-close', '×');
+    button.type = 'button';
+    button.setAttribute('aria-label', tr('close_label'));
+    button.addEventListener('click', close);
+    toast.append(text, button);
+    (host || document.body).appendChild(toast);
+    host?.addEventListener('close', () => toast.remove(), { once: true }); // else it is there when the dialog opens again
+    toast.showPopover();
+    requestAnimationFrame(() => toast.classList.add('show'));
+    if (leaves) setTimeout(close, 4000);
+}
+
+// Under the chat box: why Send started nothing, with the way to Settings. null clears it.
+function showStartError(message) {
+    const line = document.getElementById('start-error');
+    if (line.contains(document.activeElement)) elements.questionSubmit.focus(); // its button goes: Send is the next step
+    line.hidden = !message;
+    line.textContent = message || '';
+    if (message) line.append(settingsButton());
 }
 
 // A result is final (changes/98_saved-inquiries): history.js saves it for a signed-in person.
@@ -761,6 +784,7 @@ function applyModes() {
 // which have no council, name their own start on the submit button.
 function applyMode(mode) {
     state.mode = Object.hasOwn(RUNS, mode) ? mode : DEFAULT_MODE;
+    showStartError(null);
     const suffix = state.mode === 'debate' ? '' : '_' + state.mode;
     document.querySelector('label[for="question-input"]').setAttribute('data-i18n', 'questionLabel' + suffix);
     elements.questionInput.setAttribute('data-i18n', 'placeholder' + suffix);

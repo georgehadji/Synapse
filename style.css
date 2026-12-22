@@ -342,11 +342,19 @@ body {
 }
 
 #question-phase.active {
-    /* A short form: it sits in the middle of the screen, not on top of an empty one; the same room above and
-       below, so it is the true middle (change 55) */
+    /* A short form: it sits in the middle of the screen, not on top of an empty one (change 55). Its top is what is set,
+       half the window less half of the form and the header's row, so that what comes and goes under the chat box
+       (Add sources, the saving line, a longer question) grows downwards and the box never moves. */
+    --above-middle: 11.25rem;
     align-items: center;
-    justify-content: safe center;
-    padding-block: var(--space-6);
+    justify-content: flex-start;
+    padding-block: max(var(--space-6), calc(50dvh - var(--above-middle))) var(--space-6);
+}
+
+@media (width > 1080px) {
+    #question-phase.active {
+        --above-middle: 9.5rem; /* the header takes no room there */
+    }
 }
 
 #debate-phase.active {
@@ -1361,6 +1369,21 @@ body {
 .sources-error {
     margin: var(--space-3) 0 0;
     color: var(--error);
+}
+
+#start-error:not([hidden]) {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: var(--space-2);
+    margin: 0;
+    font-size: var(--fs-sm);
+    text-align: center;
+    text-wrap: balance;
+}
+
+#start-error > .btn-settings {
+    flex: none;
 }
 
 /* What the supplied excerpts say about the winning proposal's claims (changes/79) */
@@ -2537,8 +2560,62 @@ body:has(> .sidebar:not([hidden])) {
     list-style: none;
 }
 
+/* While the list is read for the first time: rows without words, breathing (changes/104_feedback) */
+.history-wait {
+    pointer-events: none;
+    animation: history-wait 1.2s ease-in-out infinite alternate;
+}
+
+.history-wait > .history-date,
+.history-wait > .history-open > span {
+    width: 80%;
+    background: var(--raised);
+    clip-path: inset(0.1875rem 0 round var(--radius-sm)); /* a bar as high as the letters, in a line as high as theirs */
+}
+
+.history-wait > .history-date {
+    margin-inline-start: var(--space-2);
+}
+
+.history-wait > .history-date,
+.history-wait > .history-open > .history-meta {
+    width: 40%;
+}
+
+@keyframes history-wait {
+    to {
+        opacity: 0.5;
+    }
+}
+
+/* Deleted, with Undo, over the row it replaces, so nothing under the pointer moves until the row closes */
+.history-item.is-deleted {
+    background: var(--raised);
+}
+
+.history-item.is-deleted > :is(.history-open, .history-delete) {
+    visibility: hidden;
+}
+
+.history-deleted {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-inline: var(--space-2);
+    font-size: var(--fs-sm);
+    color: var(--text-secondary);
+}
+
+.history-undo {
+    padding-inline: var(--space-2);
+    color: var(--text);
+}
+
 /* The row is one tinted block; the question fills it and Delete sits at its end */
 .history-item {
+    position: relative;
     display: flex;
     align-items: center;
     border-radius: var(--radius-sm);
@@ -2803,7 +2880,7 @@ body:has(> .sidebar:not([hidden])) {
     }
 
     #question-phase.active {
-        padding-block: var(--space-8);
+        padding-block-end: var(--space-8);
     }
 
     .question-container {
@@ -3131,7 +3208,7 @@ a:focus-visible,
 }
 
 /* Press: every control answers the tap at once, also where there is no hover */
-:where(.btn-primary, .btn-secondary, .btn-copy, .btn-settings, .btn-back, .quiet-button, .mode-button, .settings-close-btn, .history-open, .history-mode, .history-delete):active:not(:disabled) {
+:where(.btn-primary, .btn-secondary, .btn-copy, .btn-settings, .btn-back, .quiet-button, .mode-button, .settings-close-btn, .history-open, .history-mode, .history-delete, .notice-close):active:not(:disabled) {
     scale: 0.98;
 }
 
@@ -3154,7 +3231,26 @@ a:focus-visible,
     opacity: 0;
     transform: translate(-50%, 0.5rem);
     transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
-    pointer-events: none;
+}
+
+.notice-toast:popover-open {
+    display: flex;
+    align-items: center;
+    gap: var(--space-2);
+}
+
+.notice-close {
+    flex: none;
+    width: var(--touch-target);
+    margin: -0.5rem -0.75rem -0.5rem auto;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: var(--text-secondary);
+    font: inherit;
+    font-size: var(--fs-lg);
+    line-height: 1;
+    cursor: pointer;
 }
 
 .notice-toast.show {

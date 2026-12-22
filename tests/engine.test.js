@@ -1105,6 +1105,14 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.match(css, /\.socratic-closing \{\s*border-inline-start: 0;/, 'its line comes from .socratic-turn');
     });
 
+    test('style.css: the question screen is placed by its top, so Decide\'s Add sources does not lift the chat box', () => {
+        const rules = [...css.matchAll(/#question-phase\.active \{([^}]*)\}/g)].map(m => m[1]).join('');
+        assert.match(rules, /justify-content: flex-start;/);
+        assert.match(rules, /padding-block: max\(/);
+        assert.ok(!/justify-content: (safe )?center/.test(rules));
+        assert.equal((rules.match(/padding-block:/g) || []).length, 1, 'no wider rule puts the old room above back');
+    });
+
     test('style.css: the theme toggle always shows an icon (change 49)', () => {
         assert.match(css, /\n\.link-icon \{\s*display: block;/);
         assert.equal((css.match(/\.link-icon[^{},]*\{[^}]*display: none/g) || []).length, 0, 'no rule hides the icons by width');
@@ -2887,7 +2895,7 @@ test('an error that names Settings has a button for it, in both languages (chang
     let opened = 0;
     const ctx = { currentLang: 'EN', elements: { apiKeyBtn: { click() { opened++; } } }, tr: (key, lang) => translations[lang][key], errorMessage: (key, lang) => translations[lang][key],
         el: (tag, c, text) => ({ tag, text, kids: [], append(...k) { this.kids.push(...k); }, setAttribute() {}, addEventListener(type, fn) { this.press = fn; } }) };
-    require('node:vm').runInNewContext(app.slice(app.indexOf('function errorBox('), app.indexOf('\n}', app.indexOf('function errorBox(')) + 2), ctx);
+    require('node:vm').runInNewContext(app.slice(app.indexOf('function errorBox('), app.indexOf('\n}', app.indexOf('function settingsButton(')) + 2), ctx);
     for (const lang of ['EN', 'GR']) {
         for (const key of ['error_no_key', 'error_invalid_key', 'error_no_address', 'error_refine_no_answer', 'error_critique_no_answer']) {
             const button = ctx.errorBox(key, lang).kids[2];
@@ -3061,14 +3069,14 @@ function loadHistoryPage(repository) {
     const vm = require('node:vm'), read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
     const nodes = {};
     const node = () => {
-        const n = { kids: [], on: {}, value: '', focus() {}, removeAttribute() {}, scrollIntoView() {}, append(...k) { n.kids.push(...k); }, appendChild(k) { n.kids.push(k); return k; },
+        const n = { kids: [], on: {}, value: '', classList: { toggle() {} }, focus() {}, removeAttribute() {}, scrollIntoView() {}, append(...k) { n.kids.push(...k); }, appendChild(k) { n.kids.push(k); return k; },
             addEventListener(type, fn) { n.on[type] = fn; }, querySelector: () => n.kids.find(k => k.button) || null };
         return Object.defineProperty(n, 'textContent', { configurable: true, get: () => n.kids.map(k => k.key ?? '').join(''), set: () => { n.kids = []; } });
     };
     const said = [];
     const state = { run: { id: 1 }, question: 'q', jury: {}, verdictResult: {}, socratic: { turns: [], ended: false, busy: false } };
     const document = { getElementById: id => (nodes[id] ??= node()) };
-    const ctx = vm.createContext({ crypto: globalThis.crypto, sidebarShown: () => false, closeDrawer() {}, MockInquiries: repository, state, document, elements: {}, window: { addEventListener() {} }, confirm: () => true, tr: k => k,
+    const ctx = vm.createContext({ setTimeout: () => 0, clearTimeout() {}, crypto: globalThis.crypto, sidebarShown: () => false, closeDrawer() {}, MockInquiries: repository, state, document, elements: {}, window: { addEventListener() {} }, confirm: () => true, tr: k => k,
         Auth: { state: { status: 'authenticated', user: { id: 'u' } } }, SynnousEngine: { packInquiry: () => ({ result: state.socratic.turns.length }) },
         i18nEl: (tag, c, key) => Object.assign(node(), { key, button: tag === 'button' }), accountSay: key => said.push(key), wireDialog() {} });
     const debate = read('debate.js');
@@ -3079,6 +3087,119 @@ function loadHistoryPage(repository) {
 }
 const later = () => { let done; const promise = new Promise(resolve => { done = resolve; }); return { promise, done }; };
 const settle = () => new Promise(resolve => setTimeout(resolve));
+
+// Rows of saved questions as plain objects, with a clock the test turns: enough for delete and Undo.
+function loadDeletes(repository) {
+    const page = loadHistoryPage(repository), { ctx } = page, timers = new Map();
+    let n = 0;
+    const flat = node => node.kids.flatMap(k => [k, ...flat(k)]);
+    const make = (tag, cls = '', text = '') => {
+        const node = { tag, kids: [], attrs: {}, on: {}, dataset: {}, disabled: false, isConnected: true, hover: false, keyboard: false, textContent: text, classes: new Set(cls.split(' ').filter(Boolean)),
+            classList: { add: c => node.classes.add(c), remove: c => node.classes.delete(c), toggle: (c, on) => node.classes[on ? 'add' : 'delete'](c) },
+            append(...kids) { for (const k of kids) { node.kids.push(k); k.parent = node; } }, remove() { node.parent.kids = node.parent.kids.filter(k => k !== node); node.isConnected = false; },
+            querySelector: q => (q === ':focus-visible' ? (node.keyboard ? node : null) : q === 'time' ? make('time') : flat(node).find(k => k.classes.has(q.slice(1))) || null),
+            matches: () => node.hover, setAttribute(k, v) { node.attrs[k] = v; }, addEventListener(type, fn) { node.on[type] = fn; }, focus() { ctx.focused = ctx.document.activeElement = node; }, contains: other => other === node || flat(node).includes(other) };
+        return node;
+    };
+    Object.assign(ctx, { el: make, i18nEl: (tag, cls, key) => make(tag, cls, key), currentLang: 'EN', MODE_NAMES: {}, matchMedia: () => ({ matches: true }), closeRow: item => { page.closed.push(item.id); }, labelHistory() {}, historyMessage: key => page.said.push(key),
+        setTimeout: fn => { timers.set(++n, fn); return n; }, clearTimeout: id => timers.delete(id) });
+    const row = id => { const item = make('li', 'history-item'); item.id = id; item.append(make('button', 'history-open'), make('button', 'history-delete')); return item; };
+    return Object.assign(page, { closed: [], row, press: (id, item) => ctx.deleteSaved(id, item), undo: item => item.querySelector('.history-undo').on.click(),
+        async timeUp() { const due = [...timers.values()]; timers.clear(); due.forEach(fn => fn()); await settle(); } });
+}
+
+testAsync('history.js: a deleted row waits for Undo; the question goes only when the time is up (change 104)', async () => {
+    const gone = [], page = loadDeletes({ remove: async id => { gone.push(id); } });
+    const [a, b] = ['a', 'b'].map(page.row);
+    page.press('a', a);
+    page.press('b', b);
+    assert.deepEqual([a.classes.has('is-deleted'), gone], [true, []]);
+    assert.ok(page.ctx.focused === b.querySelector('.history-undo'));
+    page.undo(a);
+    assert.deepEqual([a.classes.has('is-deleted'), a.querySelector('.history-undo')], [false, null]);
+    assert.ok(page.ctx.focused === a.querySelector('.history-delete'));
+    b.hover = true;
+    await page.timeUp();
+    assert.deepEqual(gone, [], 'the time stands still under the pointer');
+    b.hover = false;
+    b.querySelector('.history-deleted').on.pointerleave();
+    b.keyboard = true;
+    await page.timeUp();
+    assert.deepEqual(gone, [], 'and with the keyboard on it');
+    b.keyboard = false;
+    b.querySelector('.history-deleted').on.focusout();
+    await page.timeUp();
+    assert.deepEqual([gone, page.closed], [['b'], ['b']]);
+    b.querySelector('.history-deleted').on.pointerleave(); // while it closes
+    await page.timeUp();
+    assert.deepEqual(gone, ['b']);
+});
+
+testAsync('history.js: a delete that fails brings the row back; leaving deletes what waits, after a save on its way, once (change 104)', async () => {
+    let fail = true;
+    const log = [], save = later(), page = loadDeletes({ remove: async id => { if (fail) throw Object.assign(new Error('x'), { key: 'inquiry_err_network' }); log.push(id); } });
+    const a = page.row('a');
+    page.press('a', a);
+    await page.timeUp();
+    assert.deepEqual([a.classes.has('is-deleted'), page.said.at(-1), page.closed], [false, 'history_delete_failed', []]);
+    assert.ok(page.ctx.focused === a.querySelector('.history-delete'), 'the focus is not lost with the disabled Undo');
+    fail = false;
+    page.press('a', a);
+    page.ctx.saving = save.promise;
+    page.evaluate("saves.set('a', saving)");
+    const left = page.evaluate('finishDeletes()'), again = page.evaluate('finishDeletes()');
+    assert.equal(a.querySelector('.history-undo').disabled, true, 'too late to undo');
+    const redrawn = page.row('a'); // the list is read again meanwhile
+    page.ctx.showDeleted('a', redrawn);
+    assert.equal(redrawn.querySelector('.history-undo').disabled, true);
+    await settle();
+    assert.deepEqual(log, []);
+    save.done();
+    await Promise.all([left, again]);
+    assert.deepEqual([log, page.closed], [['a'], ['a']]);
+    await page.timeUp();
+    assert.deepEqual(log, ['a']);
+    assert.equal(page.evaluate('waitingDeletes.size'), 0);
+    const modals = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'modals.js'), 'utf8');
+    assert.equal((modals.match(/finishDeletes\(\)\.then\(\(\) => Auth\.signOut/g) || []).length, 2, 'signing out too');
+});
+
+testAsync('history.js: empty rows hold the place only on a first, slow read (change 104)', async () => {
+    const waits = [], page = loadHistoryPage({ list: () => { const w = later(); waits.push(w); return w.promise; } }), { ctx, nodes } = page, timers = [];
+    const list = page.evaluate("historyEl('history-list')"), wait = page.evaluate("historyEl('history-wait')");
+    let rows = 0;
+    list.children = { get length() { return rows; } };
+    wait.hidden = true;
+    Object.assign(ctx, { appendRows: got => { rows += got.length; return []; }, historyMessage() {}, setTimeout: fn => timers.push(fn) });
+    ctx.loadHistory();
+    timers[0]();
+    assert.deepEqual([wait.hidden, nodes['history-find'].hidden], [false, false], 'the search is there too, so the rows do not move down');
+    waits[0].done([{ id: 'a' }]);
+    await settle();
+    assert.equal(wait.hidden, true);
+    ctx.loadHistory();
+    assert.equal(timers.length, 1, 'the old rows stay');
+    waits[1].done([]);
+    rows = 0;
+    await settle();
+    ctx.loadHistory();
+    waits[2].done([]);
+    await settle();
+    timers[1]();
+    assert.equal(wait.hidden, true, 'a quick answer shows none');
+});
+
+test('messages: a problem stays until closed, a note leaves; Critique says why under the chat box (change 104)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const leaving = ['debate.js', 'modals.js', 'pdf.js', 'critique.js', 'app.js'].flatMap(f => [...read(f).matchAll(/showNotice\(tr\('([a-z_]+)'.*, true\);/g)].map(m => m[1]));
+    assert.deepEqual(leaving.sort(), ['error_truncated', 'notice_switched_provider', 'notice_wait_verdict']);
+    assert.match(read('critique.js'), /showStartError\(tr\('critique_pair_'/);
+    const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
+    for (const lang of ['EN', 'GR']) for (const [key, text] of Object.entries(translations[lang])) if (key.startsWith('critique_pair_')) assert.ok(text.includes(translations[lang].settings_title), key);
+    const html = read('index.html');
+    assert.ok(html.indexOf('id="start-error"') > html.indexOf('id="question-submit"') && html.indexOf('id="start-error"') < html.indexOf('id="sources-box"'));
+});
+
 
 testAsync('history.js: "Saved" gives way to "Saving" for a newer reply, and a saved dialogue is not called lost (change 98)', async () => {
     const wait = later();

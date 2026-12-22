@@ -88,6 +88,7 @@
                             <label class="mode-option"><input type="radio" name="mode" value="refine" checked><span class="mode-option-name" data-i18n="mode_refine"></span><span class="mode-option-desc" data-i18n="mode_desc_refine"></span></label>
                         </fieldset>
                     </div>
+                    <p id="start-error" class="sources-error" role="alert" hidden></p><!-- why the press started nothing (app.js showStartError) -->
                     <p class="composer-hint" data-i18n="composer_hint"></p>
                     <!-- Saved inquiries (changes/98_saved-inquiries), signed in only (history.js) -->
                     <p id="inquiry-note" class="inquiry-note" hidden><span id="inquiry-note-text"></span></p>
@@ -465,6 +466,7 @@
                     </div>
                 </div>
                 <p id="history-message" class="settings-note" role="status"></p>
+                <div id="history-wait" class="history-wait" aria-hidden="true" hidden></div>
                 <div id="history-list" class="history-groups"></div>
                 <button type="button" id="history-more" class="btn-settings btn-settings-secondary" data-i18n="history_more" hidden></button>
             </div>

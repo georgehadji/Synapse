@@ -15,6 +15,9 @@ let savingChanges = 0; // counts changes of the switch, so a read that began bef
 let listTurn = 0; // counts first pages asked for, so a slow answer does not land in a later list
 let openTurn = 0; // counts rows pressed: only the last one opens
 const deletedRows = new Set(); // ids deleted here, which a list read before the delete may still hold
+const waitingDeletes = new Map(); // id -> { item, timer, done }: rows that say Deleted and can still be undone
+const UNDO_TIME = 6000;
+const LOADING_SHOWN_AFTER = 200; // a quick answer needs no placeholder
 const historyFind = { mode: null, text: '' }; // what the list is narrowed to
 let lastListed = null; // the last row listed: where the next page starts
 const HISTORY_PAGE = 20;
@@ -124,6 +127,7 @@ function renderHistoryAccess() {
 function historyMessage(key, reason) {
     const line = historyEl('history-message');
     sayParts(line, key, reason);
+    line.classList.toggle('visually-hidden', key === 'history_loading'); // for the eyes there are the empty rows
     if (key) line.scrollIntoView({ block: 'nearest' });
 }
 
@@ -144,6 +148,8 @@ function labelHistory() {
         time.textContent = new Date(time.dateTime).toLocaleDateString(currentLang === 'GR' ? 'el-GR' : 'en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
         remove.title = tr('history_delete');
         remove.setAttribute('aria-label', `${tr('history_delete')}: ${item.querySelector('.history-question').textContent.slice(0, 80)}`);
+        const undo = item.querySelector('.history-undo');
+        undo?.setAttribute('aria-label', `${tr('history_undo')}. ${tr('history_deleted')}: ${item.querySelector('.history-question').textContent.slice(0, 80)}`);
     });
 }
 
@@ -159,8 +165,9 @@ function historyRow(row) {
     const remove = el('button', 'history-delete', '×');
     remove.type = 'button';
     open.addEventListener('click', () => openSaved(row.id, open));
-    remove.addEventListener('click', () => deleteSaved(row.id, item, remove));
+    remove.addEventListener('click', () => deleteSaved(row.id, item));
     item.append(open, remove);
+    if (waitingDeletes.has(row.id)) showDeleted(row.id, item); // the list was read again meanwhile
     return item;
 }
 
@@ -200,6 +207,10 @@ async function loadHistory(more = false) {
     if (!more) {
         lastListed = null;
         historyMessage(list.children.length ? null : 'history_loading');
+        if (!list.children.length) setTimeout(() => {
+            if (turn !== listTurn || !button.disabled) return;
+            historyEl('history-find').hidden = historyEl('history-wait').hidden = false;
+        }, LOADING_SHOWN_AFTER);
     }
     try {
         const rows = await Inquiries.list({ after: lastListed, limit: HISTORY_PAGE, ...historyFind });
@@ -219,7 +230,10 @@ async function loadHistory(more = false) {
         }
         historyMessage('history_load_failed', error.key);
     } finally {
-        if (turn === listTurn) button.disabled = false;
+        if (turn === listTurn) {
+            button.disabled = false;
+            historyEl('history-wait').hidden = true;
+        }
     }
 }
 
@@ -277,24 +291,86 @@ function dropRow(item) {
     if (!group.querySelector('.history-item')) group.remove();
 }
 
-async function deleteSaved(id, item, button) {
-    if (!confirm(tr('history_delete_confirm'))) return;
-    button.disabled = true;
+// Delete waits: the row says Deleted in its own place, with Undo, and the question goes from the account when the time is
+// up. Not at once and put back on Undo, because a put-back can fail and then the question is lost (changes/104_feedback).
+function deleteSaved(id, item) {
     historyMessage(null);
-    try {
-        await Inquiries.remove(id);
-    } catch (error) {
-        historyMessage('history_delete_failed', error.key);
-        button.disabled = false;
-        return;
+    waitingDeletes.set(id, {});
+    showDeleted(id, item).focus();
+}
+
+// Draws a waiting row and starts its time, again from the start whenever the pointer or the focus leaves the row. Returns Undo.
+function showDeleted(id, item) {
+    const wait = waitingDeletes.get(id), line = el('div', 'history-deleted'), undo = i18nEl('button', 'link-button history-undo', 'history_undo');
+    undo.type = 'button';
+    undo.disabled = Boolean(wait.done);
+    undo.addEventListener('click', () => { keepSaved(id); item.querySelector('.history-delete').focus(); });
+    line.append(i18nEl('span', '', 'history_deleted'), undo);
+    item.classList.add('is-deleted');
+    item.append(line);
+    wait.item = item;
+    const start = () => {
+        clearTimeout(wait.timer);
+        // Held by the mouse or by the keyboard: leaving the row starts it. A tap leaves both behind on a touch screen, so
+        // neither counts there.
+        const held = () => item.querySelector(':focus-visible') || (matchMedia('(hover: hover)').matches && item.matches(':hover'));
+        wait.timer = setTimeout(() => { if (waitingDeletes.get(id) === wait && (!item.isConnected || !held())) finishDelete(id); }, UNDO_TIME);
+    };
+    for (const type of ['pointerleave', 'focusout']) line.addEventListener(type, () => { if (wait.item === item) start(); });
+    start();
+    labelHistory();
+    return undo;
+}
+
+// Undo, or a delete that failed: the row is as it was.
+function keepSaved(id) {
+    const { item, timer } = waitingDeletes.get(id);
+    clearTimeout(timer);
+    waitingDeletes.delete(id);
+    item.classList.remove('is-deleted');
+    item.querySelector('.history-deleted').remove();
+}
+
+// Deletes a waiting question for good. Never rejects; asked twice, it is one delete.
+function finishDelete(id) {
+    const wait = waitingDeletes.get(id);
+    clearTimeout(wait.timer);
+    return wait.done ??= (async () => {
+        // A disabled button drops the focus: remember it, and give it back unless it went somewhere else meanwhile
+        const held = wait.item.contains(document.activeElement);
+        const focusLost = () => held && (document.activeElement === document.body || wait.item.contains(document.activeElement));
+        wait.item.querySelector('.history-undo').disabled = true;
+        try {
+            await saves.get(id); // a save on its way would land after the delete
+            await Inquiries.remove(id);
+        } catch (error) {
+            const back = focusLost();
+            keepSaved(id);
+            if (back) wait.item.querySelector('.history-delete').focus();
+            historyMessage('history_delete_failed', error.key);
+            return;
+        }
+        deletedRows.add(id);
+        waitingDeletes.delete(id);
+        if (openInquiry?.saver.id === id) forgetOpenInquiry();
+        closeRow(wait.item, focusLost);
+    })();
+}
+
+// All that wait, now: the page is left, or its person signs out.
+const finishDeletes = () => Promise.all([...waitingDeletes.keys()].map(finishDelete));
+
+// The row closes up, then leaves the list. The focus moves on only if it was in the row.
+async function closeRow(item, focusLost) {
+    if (scrollBehavior() === 'smooth') {
+        await item.animate({ height: [`${item.offsetHeight}px`, '0px'], opacity: [1, 0], overflow: ['clip', 'clip'] },
+            { duration: parseFloat(cssVar('--dur-base')), easing: cssVar('--ease-out') }).finished;
     }
-    deletedRows.add(id);
-    if (openInquiry?.saver.id === id) forgetOpenInquiry();
     const list = historyEl('history-list');
     if (!list.contains(item)) return; // the list was read again meanwhile
-    const items = [...list.querySelectorAll('.history-item')], at = items.indexOf(item);
+    const items = [...list.querySelectorAll('.history-item')], at = items.indexOf(item), focused = focusLost();
     dropRow(item);
-    ((items[at + 1] || items[at - 1])?.querySelector('button') || historyEl('history-title')).focus();
+    if (focused) ((items[at + 1] || items[at - 1])?.querySelector('button:not(:disabled)') || historyEl('history-title')).focus();
     if (list.children.length) return;
     if (historyEl('history-more').hidden) paintEmptyList(true);
     else loadHistory(true);
@@ -343,6 +419,14 @@ function initHistorySettings() {
 }
 
 function initHistory() {
+    // Empty rows in the size of real ones: the same boxes and lines, without words
+    historyEl('history-wait').append(el('div', 'history-date', '\u00a0'), ...Array.from({ length: 4 }, () => {
+        const row = el('div', 'history-open');
+        row.append(el('span', 'history-question', '\u00a0'), el('span', 'history-meta', '\u00a0'));
+        return row;
+    }));
+    // Hidden, not pagehide: a phone may never say more than that, and here the request still has time to go out
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') finishDeletes(); });
     historyEl('history-more').addEventListener('click', () => loadHistory(true));
     let typing = null;
     historyEl('history-search').addEventListener('input', event => {

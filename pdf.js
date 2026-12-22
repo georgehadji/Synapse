@@ -125,7 +125,7 @@ function buildReportHtml(d, escape) {
 function exportToPDF(event) {
     // Ensure verdict is rendered before printing
     if (!state.verdict) {
-        showNotice(tr('notice_wait_verdict'));
+        showNotice(tr('notice_wait_verdict'), true);
         return;
     }
 

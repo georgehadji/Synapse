@@ -271,6 +271,7 @@ function initSettingsModal() {
     // A refused address would vanish with the dialog: say so outside it.
     elements.settingsModal?.addEventListener('close', () => {
         saveModel();
+        showStartError(null); // it may be right now
         if (saveAddress() === false) showNotice(addressInvalidText());
     });
 
@@ -297,7 +298,7 @@ function initSettingsModal() {
                 saveModel();
                 saveAddress();
                 if (!setProvider(owner)) return;
-                showNotice(tr('notice_switched_provider').replaceAll('{provider}', CONFIG.PROVIDERS[owner].name));
+                showNotice(tr('notice_switched_provider').replaceAll('{provider}', CONFIG.PROVIDERS[owner].name), true);
             }
             
             try {
@@ -431,7 +432,7 @@ function initAccountSection() {
         if (confirmDiscard()) attempt(accountEl('account-google'), 'account_signing_in', () => Auth.signInWithGoogle());
     });
     accountEl('account-sign-out').addEventListener('click', () => {
-        if (confirmDiscard()) attempt(accountEl('account-sign-out'), null, () => Auth.signOut());
+        if (confirmDiscard()) attempt(accountEl('account-sign-out'), null, () => finishDeletes().then(() => Auth.signOut()));
     });
     accountEl('account-import-btn').addEventListener('click', () => {
         if (!confirmDiscard()) return;
@@ -447,7 +448,7 @@ function initAccountSection() {
         location.reload(); // the fields, the tier and the modes all show the copied settings
     });
     accountEl('account-sign-out-all').addEventListener('click', () => {
-        if (confirmDiscard()) attempt(accountEl('account-sign-out-all'), null, () => Auth.signOutEverywhere());
+        if (confirmDiscard()) attempt(accountEl('account-sign-out-all'), null, () => finishDeletes().then(() => Auth.signOutEverywhere()));
     });
     // The file is built here from the registry in userdata.js: nothing is sent anywhere, and it holds no API key.
     accountEl('account-download').addEventListener('click', async () => {

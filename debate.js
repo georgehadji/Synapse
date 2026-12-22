@@ -311,7 +311,7 @@ async function requestVerdict(signal, lang) {
         } catch (error) {
             if (!(error instanceof SynnousEngine.VerdictFormatError)) throw error;
             if (truncated) {
-                if (attempt === 1) showNotice(tr('error_truncated', lang));
+                if (attempt === 1) showNotice(tr('error_truncated', lang), true);
                 maxTokens = Math.round(maxTokens * 1.5); // the same budget would cut it off again
             }
         }

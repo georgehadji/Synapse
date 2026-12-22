@@ -202,7 +202,7 @@ function triggerCritiqueStart() {
     const { proposer, critic } = critiqueSeats(provider);
     const pair = SynnousEngine.critiquePair(provider, proposer.model, critic.model);
     if (!pair.ok) {
-        showNotice(tr('critique_pair_' + pair.reason).replace('{vendor}', pair.vendor || ''));
+        showStartError(tr('critique_pair_' + pair.reason).replace('{vendor}', pair.vendor || ''));
         return;
     }
     document.getElementById('critique-question').textContent = state.question;
