@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [0ae4361]
 ---
 
 # Delete with undo, a list that does not jump, messages that wait
