@@ -40,7 +40,7 @@ function paintChatForm() {
     const { turns, busy } = state.chat, full = turns.length >= 2 * SynnousEngine.CHAT_MAX_QUESTIONS;
     chatEl('chat-form').hidden = chatEl('chat-send').hidden = full;
     chatEl('chat-limit').hidden = !full;
-    chatEl('chat-send').disabled = busy;
+    chatEl('chat-send').disabled = chatEl('chat-rerun').disabled = busy; // the question on its way is not in turns yet
     chatEl('chat-rerun').hidden = chatEl('chat-rerun-note').hidden = !turns.length;
 }
 
@@ -123,7 +123,9 @@ async function askChat(event) {
 // with a changed question asked whole than in pieces. The old one stays in History.
 function runAgain() {
     const { mode, turns } = state.chat;
-    if (!inquirySaved() && !confirm(tr('confirm_leave_dialogue'))) return;
+    if ((!inquirySaved() || socraticInProgress()) && !confirm(tr('confirm_leave_dialogue'))) return;
+    // Opened from History over a question that was being written: that one waits in the box (history.js showSaved)
+    if (state.run.draftMode && (elements.questionInput.value.trim() || sourceRows().length) && !confirm(tr('confirm_replace_draft'))) return;
     const added = [...turns, { role: 'person', text: chatEl('chat-input').value.trim() }].filter(t => t.role === 'person' && t.text).map(t => t.text);
     resetApp({ mode, question: SynnousEngine.questionAgain(state.question, added, tr('chat_rerun_label')) });
 }

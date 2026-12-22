@@ -191,7 +191,7 @@ const runInFlight = () => state.run.status === 'debating' || state.run.status ==
 
 // Aborts the in-flight run (fetch, typewriter, sleeps). Safe to call when idle.
 function cancelRun() {
-    if (runInFlight() && getProvider() === 'credits') readCreditsLater(); // the calls under way are charged to their end
+    if ((runInFlight() || state.socratic.busy || state.chat.busy) && getProvider() === 'credits') readCreditsLater(); // the calls under way are charged to their end
     if (state.run.controller) state.run.controller.abort();
     state.run = { id: state.run.id, status: 'idle', controller: null };
     document.getElementById('run-ready').textContent = '';
@@ -700,7 +700,7 @@ function resetApp(again) {
     const appContainer = document.querySelector('.app-container');
     if (appContainer?.classList.contains('is-leaving')) return; // a second click during the fade
     // Leaving an inquiry opened from History: the question box, its sources and mode are from before it, so they stay.
-    const { draftMode } = state.run;
+    const { draftMode, reopened } = state.run;
     cancelRun();
     if (state.socratic.controller) state.socratic.controller.abort(); // now, not after the fade
     state.chat.controller.abort();
@@ -714,7 +714,7 @@ function resetApp(again) {
         // 1. Clear userQuery textarea
         if (!draftMode || again) {
             if (elements.questionInput) elements.questionInput.value = again?.question ?? '';
-            if (!again || draftMode) clearSources(); // a run asked again keeps its own; a saved one has none, and the draft's are not its
+            if (!again || reopened) clearSources(); // a run asked again keeps its own; a saved one has none, and those in the box are another question's
         }
         clearRun();
         const mode = again?.mode ?? draftMode;

@@ -4304,7 +4304,7 @@ function loadChat(reply) {
     const state = { question: 'Q', run: { id: 1 }, refine: { rounds: [{ answer: 'BEST', score: 9 }], lang: 'EN' } };
     const ctx = vm.createContext({ document: page.document, state, SynnousEngine: require('../engine.js'), AbortController, ApiError: class extends Error {}, currentLang: 'EN', saved: true, SAVE_LINES: { refine: 'refine-saved' },
         tr: k => k, langTag: () => 'en', decideModel: () => 'm', refineLabels: () => ({ best_answer: 'Best', outcome: 'Done' }), scrollBehavior: () => 'auto', matchMedia: () => ({ matches: false }), requestAnimationFrame: () => 0, cancelAnimationFrame() {},
-        window: { addEventListener() {} }, showNotice: t => log.push('notice ' + t), errorMessage: e => e.message, announceInquiry: m => log.push('saved ' + m), inquirySaved: () => ctx.saved, confirm: () => { log.push('confirm'); return ctx.agrees; }, resetApp: again => log.push(again),
+        window: { addEventListener() {} }, showNotice: t => log.push('notice ' + t), errorMessage: e => e.message, announceInquiry: m => log.push('saved ' + m), inquirySaved: () => ctx.saved, socraticInProgress: () => ctx.dialogue, dialogue: false, elements: { questionInput: { value: '' } }, sourceRows: () => [], confirm: t => { log.push('confirm ' + t); return ctx.agrees; }, resetApp: again => log.push(again),
         openaiText: async request => { ctx.sent = request; return reply(request); } });
     vm.runInContext([elSource(), functionOf('app.js', 'i18nEl'), functionOf('app.js', 'markdownBlock'), require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'chat.js'), 'utf8')].join('\n'), ctx);
     page.get('refine-saved').before = node => { log.push('moved'); node.moved = true; };
@@ -4329,7 +4329,17 @@ testAsync('chat: a question gets its reply, both are kept and saved; "Run again"
     assert.deepEqual({ ...t.log.at(-1) }, { mode: 'refine', question: 'Q\n\nchat_rerun_label\n- Why?\n- typed' });
     t.ctx.saved = false; t.ctx.agrees = false;
     t.ctx.runAgain();
-    assert.equal(t.log.at(-1), 'confirm', 'an unsaved chat is not dropped unasked');
+    assert.equal(t.log.at(-1), 'confirm confirm_leave_dialogue', 'an unsaved chat is not dropped unasked');
+    Object.assign(t.ctx, { saved: true, dialogue: true });
+    t.ctx.runAgain();
+    assert.equal(t.log.at(-1), 'confirm confirm_leave_dialogue', 'nor an answer typed in the dialogue');
+    t.ctx.dialogue = false;
+    t.state.run.draftMode = 'debate';
+    t.ctx.runAgain();
+    assert.equal(typeof t.log.at(-1), 'object', 'no draft, no question');
+    t.ctx.elements.questionInput.value = 'a draft';
+    t.ctx.runAgain();
+    assert.equal(t.log.at(-1), 'confirm confirm_replace_draft', 'nor a question that waits on the start screen');
 });
 
 testAsync('chat: a failed reply gives the question back; a reset during a reply leaves nothing; the limit closes the box (change 123)', async () => {
@@ -4349,6 +4359,44 @@ testAsync('chat: a failed reply gives the question back; a reset during a reply 
         await t.ask('More?');
     }
     assert.deepEqual([t.page.get('chat-form').hidden, t.page.get('chat-limit').hidden, t.page.get('chat-rerun').hidden], [true, false, false]);
+});
+
+testAsync('chat: "Run again" waits for the reply on its way; leaving meanwhile reads the credits again (change 123)', async () => {
+    let end;
+    const t = loadChat(() => new Promise(done => { end = done; }));
+    const asked = t.ask('Why?');
+    assert.equal(t.page.get('chat-rerun').disabled, true, 'the question is in no turn yet');
+    end('So.');
+    await asked;
+    assert.equal(t.page.get('chat-rerun').disabled, false);
+    const read = (provider, busy) => {
+        let reads = 0;
+        const state = { run: { id: 1, controller: null }, socratic: { busy: busy === 'socratic' }, chat: { busy: busy === 'chat' } };
+        const ctx = require('node:vm').createContext({ state, runInFlight: () => false, getProvider: () => provider, readCreditsLater: () => { reads++; }, document: plainDocument().document });
+        require('node:vm').runInContext(functionOf('app.js', 'cancelRun') + '\ncancelRun()', ctx);
+        return reads;
+    };
+    assert.deepEqual([read('credits', 'chat'), read('credits', 'socratic'), read('credits', ''), read('openrouter', 'chat')], [1, 1, 0, 0]);
+});
+
+test('resetApp: a run asked again keeps its sources, a reopened one never takes those in the box (change 123)', () => {
+    const left = (run, again) => {
+        let cleared = 0;
+        const noop = () => {}, page = plainDocument(), elements = { questionInput: { value: 'old', focus: noop } };
+        const ctx = require('node:vm').createContext({ state: { run, socratic: {}, chat: { controller: new AbortController() }, mode: 'debate' }, elements, document: page.document, DEFAULT_MODE: 'refine', setTimeout: fn => fn(),
+            cancelRun: noop, clearRun: noop, clearSources: () => { cleared++; }, shownModes: () => ['debate', 'refine'], applyMode: noop, showPhase: noop, scrollBehavior: noop, window: { scrollTo: noop } });
+        page.get('.app-container').classList = { contains: () => false, add: noop, remove: noop };
+        require('node:vm').runInContext(functionOf('app.js', 'resetApp'), ctx);
+        ctx.resetApp(again);
+        return [cleared, elements.questionInput.value];
+    };
+    const again = { mode: 'debate', question: 'new' };
+    assert.deepEqual(left({}, again), [0, 'new']);
+    assert.deepEqual(left({ reopened: true }, again), [1, 'new'], 'opened from a fresh result, whose sources are still in the box');
+    assert.deepEqual(left({ reopened: true, draftMode: 'debate' }, again), [1, 'new']);
+    assert.deepEqual(left({ reopened: true, draftMode: 'debate' }), [0, 'old'], 'New Inquiry gives the draft back');
+    assert.deepEqual(left({}), [1, '']);
+    assert.match(functionOf('history.js', 'showSaved'), /reopened: true/);
 });
 
 test('chat: every way out of a result asks first and empties it; its cost counts (change 123)', () => {

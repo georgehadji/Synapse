@@ -251,7 +251,7 @@ function showSaved(row, inquiry) {
     state.question = inquiry.question;
     const run = beginRun();
     run.status = 'done';
-    run.draftMode = draftMode; // resetApp()
+    Object.assign(run, { draftMode, reopened: true }); // resetApp()
     run.createdAt = inquiry.createdAt; // the PDF carries the inquiry's date (pdf.js)
     REOPEN[inquiry.mode](inquiry);
     openChat(inquiry.mode, inquiry.chat, inquiry.lang);
