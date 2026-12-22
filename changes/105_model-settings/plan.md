@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [df94a8f]
 ---
 
 # Model settings: thinking per step, fair grading, one model swapped

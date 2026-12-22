@@ -1,6 +1,6 @@
 # Review: Model settings
 
-Review of the working tree on 2026-12-22, before the commit. Checked with the tests, the lint and the mock in the browser: every mode in Standard, every mode and Pythia in Premium, Refine on OpenAI, a cut-off answer, a refused schema, the new texts in both languages at 320 and 1280px. Nothing here was run against a real model.
+Review of commit df94a8f, done on 2026-12-22 before the commit. Checked with the tests, the lint and the mock in the browser: every mode in Standard, every mode and Pythia in Premium, Refine on OpenAI, a cut-off answer, a refused schema, the new texts in both languages at 320 and 1280px. Nothing here was run against a real model.
 
 | # | Severity | Where | Finding | Outcome |
 |---|---|---|---|---|
