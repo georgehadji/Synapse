@@ -13,6 +13,8 @@
 //   mode 'juryhighscore'       every critique gives factuality 15 (read as 10)
 //   mode 'jurysrcbadid'        with source excerpts, every judged claim cites only the invented id S9 (read as could not assess)
 //                              (in 'ok' with excerpts, sound and wrong claims cite S1 and doubtful ones cite none)
+//   Chat after the answer (change 123): "Follow-up chat" requests get a short Markdown reply that counts the questions
+//   mode 'chatfail'            the 2nd chat request answers HTTP 401 (the question goes back in the box)
 //   mode 'socraticnoclose'     Socrates never closes (the answer limit ends the dialogue)
 //   mode 'socraticcutonce'     the first Socratic reply is cut off with finish_reason 'length'
 //   mode 'truncatedverdict'    verdict ends with finish_reason 'length'
@@ -305,7 +307,7 @@ window.MockInquiries ??= (() => {
         const system = typeof first === 'string' ? first : first.map(part => part.text).join('');
         const kind = system.startsWith('Propose your own answer') ? 'juryproposal' : system.startsWith('Score the anonymous proposals') ? 'jurycritique'
             : system.startsWith('Check a jury\'s work') ? 'juryjudge'
-            : system.startsWith('Socratic dialogue') ? 'socratic'
+            : system.startsWith('Socratic dialogue') ? 'socratic' : system.startsWith('Follow-up chat') ? 'chat'
             : system.startsWith('Generate ideas') ? 'ideas' : system.startsWith('Converge the ideas') ? 'converge'
             : system.startsWith('Develop the ideas') ? 'develop'
             : system.startsWith('Answer the user\'s question') ? 'answer' : system.startsWith('Review and improve') ? 'relay'
@@ -346,6 +348,7 @@ window.MockInquiries ??= (() => {
         }
         if ((mock.mode === 'delphisummary401' && kind === 'delphisummary')
             || (mock.mode === 'jury401late' && kind === 'jurycritique' && mock.calls.filter(c => c.kind === kind).length === 2)
+            || (mock.mode === 'chatfail' && kind === 'chat' && mock.calls.filter(c => c.kind === kind).length === 2)
             || (mock.mode === 'delphi401late' && kind === 'delphirevise' && mock.calls.filter(c => c.kind === kind).length === 2)) {
             const [status, json] = HTTP['401'];
             return new Response(slowBody([JSON.stringify(json)], signal), { status, headers: { 'Content-Type': 'application/json' } });
@@ -421,6 +424,7 @@ window.MockInquiries ??= (() => {
             text = JSON.stringify({ estimate: 'Mock panel estimate: about 112 units.', confidence: 'medium', reasoning: 'Mock panel reasoning.', agreement: 'Mock agreement.', would_change: 'Mock change.', safety_note: null });
         }
         else if (kind === 'revise') text = `Mock revised answer ${mock.calls.filter(c => c.kind === 'revise').length} from ${body.model}. It covers the edge case.`;
+        else if (kind === 'chat') text = `Mock reply ${body.messages.filter(m => m.role === 'user').length}.\n\n- **First** point\n- Second point`;
         else if (kind === 'socratic') {
             const answers = body.messages.filter(m => m.role === 'user').length - 1;
             text = JSON.stringify(answers >= 2 && mock.mode !== 'socraticnoclose'

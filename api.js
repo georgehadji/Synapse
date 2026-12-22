@@ -277,7 +277,10 @@ function reportUsage(signal, billed, cost, provider) {
 async function openaiText(request) {
     const read = async (sent) => {
         let text = '';
-        for await (const delta of openaiStream(sent)) text += delta;
+        for await (const delta of openaiStream(sent)) {
+            text += delta;
+            sent.onText?.(text);
+        }
         return text;
     };
     try {

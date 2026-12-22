@@ -116,6 +116,7 @@ const state = {
     // Current run of any mode. status: idle | debating | judging | done | error
     run: { id: 0, status: 'idle', controller: null },
     socratic: newSocratic(), // the Socratic dialogue after the verdict
+    chat: newChat(), // the questions about the result on screen (chat.js)
     mode: DEFAULT_MODE, // 'debate' (Decide, which runs the jury) | 'brainstorm' | 'critique' | 'refine' | 'delphi', from the question phase's switch
     brainstorm: null, // { ideas, map, lang } of the last brainstorm (startBrainstorm)
     critique: null, // { steps, reason, lang, proposer, critic, sameLab } of the last critique (startCritique); proposer and critic are { model, name, color }
@@ -134,6 +135,7 @@ function newSocratic() {
 // Starts a new run, cancelling any run still in flight.
 function beginRun() {
     cancelRun();
+    resetChat();
     document.querySelectorAll('.inquiry-status').forEach(n => { n.textContent = ''; }); // the last result's "Saved"
     state.run = { id: state.run.id + 1, status: 'debating', controller: new AbortController(), cost: { usd: 0, priced: 0, unpriced: 0 },
         provider: getProvider(), tier: getTier() }; // kept to its end (api.js runSettings)
@@ -141,10 +143,10 @@ function beginRun() {
 }
 
 // What the current run's requests cost (reportUsage() in api.js), the dialogue after the verdict
-// included. A request from an earlier, cancelled run carries that run's signal and is not counted.
+// and the chat included. A request from an earlier, cancelled run carries that run's signal and is not counted.
 window.addEventListener('synnous:usage', ({ detail }) => {
     const run = state.run;
-    if (!run.cost || (detail.signal !== run.controller.signal && detail.signal !== state.socratic.controller?.signal)) return;
+    if (!run.cost || (detail.signal !== run.controller.signal && detail.signal !== state.socratic.controller?.signal && detail.signal !== state.chat.controller.signal)) return;
     if (detail.cost === null && detail.provider === 'credits') readCreditsLater(); // charged all the same: the server knows how much
     if (detail.provider !== run.provider) return; // the dialogue goes on with another provider: the line names the run's
     if (detail.cost === null) run.cost.unpriced++;
@@ -686,21 +688,22 @@ function announceInquiry(mode) {
     window.dispatchEvent(new CustomEvent('synnous:inquiry', { detail: { mode } }));
 }
 
-// A run in flight is paid for, and a dialogue in progress is the user's work: ask before discarding either.
+// A run in flight is paid for, and a dialogue or chat in progress is the user's work: ask before discarding either.
 function confirmDiscard() {
-    const ask = runInFlight() ? leaveRunText() : socraticInProgress() ? 'confirm_leave_dialogue' : null;
+    const ask = runInFlight() ? leaveRunText() : socraticInProgress() || chatInProgress() ? 'confirm_leave_dialogue' : null;
     return !ask || confirm(tr(ask));
 }
 
 // New Inquiry and the logo: cancel any run and restore every phase to its first-load state,
-// including what startDebate() and triggerDebateStart() hid.
-function resetApp() {
+// including what startDebate() and triggerDebateStart() hid. `again` ({ mode, question }): what the question box then holds (chat.js runAgain).
+function resetApp(again) {
     const appContainer = document.querySelector('.app-container');
     if (appContainer?.classList.contains('is-leaving')) return; // a second click during the fade
     // Leaving an inquiry opened from History: the question box, its sources and mode are from before it, so they stay.
     const { draftMode } = state.run;
     cancelRun();
     if (state.socratic.controller) state.socratic.controller.abort(); // now, not after the fade
+    state.chat.controller.abort();
     // ============================================
     // Smooth Fade-Out Transition
     // ============================================
@@ -709,12 +712,13 @@ function resetApp() {
     
     setTimeout(() => {
         // 1. Clear userQuery textarea
-        if (!draftMode) {
-            if (elements.questionInput) elements.questionInput.value = '';
-            clearSources();
+        if (!draftMode || again) {
+            if (elements.questionInput) elements.questionInput.value = again?.question ?? '';
+            if (!again || draftMode) clearSources(); // a run asked again keeps its own; a saved one has none, and the draft's are not its
         }
         clearRun();
-        applyMode(shownModes().includes(draftMode) ? draftMode : DEFAULT_MODE);
+        const mode = again?.mode ?? draftMode;
+        applyMode(shownModes().includes(mode) ? mode : DEFAULT_MODE);
         showPhase('question');
         appContainer?.classList.remove('is-leaving');
         window.scrollTo({ top: 0, behavior: scrollBehavior() });
@@ -725,6 +729,7 @@ function resetApp() {
 // Empties every result screen and its state: what resetApp() and opening a saved inquiry (history.js) start from.
 function clearRun() {
     cancelRun();
+    resetChat();
     if (state.socratic.controller) state.socratic.controller.abort();
     document.querySelectorAll('.inquiry-status').forEach(n => { n.textContent = ''; });
 
@@ -869,6 +874,7 @@ function init() {
     initQuestionPhase();
     initDebatePhase();
     initVerdictPhase();
+    initChat();
     
     initThemeToggle();
 

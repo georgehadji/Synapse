@@ -15,6 +15,7 @@ One job: answer "what is X" and "what else changes if I change X" for Synnous. T
 | Decide's jury: prompts, parsers, ranking | Decide: the jury, Verdict |
 | Verdict, scores, Insight Map | Verdict, Export |
 | Socratic dialogue | Socratic dialogue, Reset |
+| Chat after the answer, running a question again | Chat after the answer, Saved inquiries, Reset |
 | Brainstorm mode, idea prompts, Idea Map | Phase flow, Brainstorm, Reset |
 | Paid credits: Settings, balance, buying, the line under a result | Credit packs, page |
 | Paid credits: server functions, Stripe | Credit packs, server |

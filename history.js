@@ -36,7 +36,7 @@ function sayParts(line, key, reason) {
     if (reason) line.append(' ', i18nEl('span', '', reason));
 }
 
-// Whether everything on screen is in the account: leaving it then loses nothing (socraticInProgress() in debate.js).
+// Whether everything on screen is in the account: leaving it then loses nothing (socraticInProgress() in debate.js, chatInProgress() in chat.js).
 const inquirySaved = () => openInquiry?.runId === state.run.id && openInquiry.status === 'saved';
 
 // The line under a result. While a retry works, the failure and its button keep their place.
@@ -77,13 +77,13 @@ function runOf(mode) {
     return { refine: state.refine, target: state.refine.target ?? CONFIG.REFINE.targetScore };
 }
 
-// Saves the result on screen: after a run ends, and after each of Socrates' replies.
+// Saves the result on screen: after a run ends, and after each reply of the dialogue or the chat under it.
 function saveResult(mode) {
     if (!signedInId()) return;
     if (openInquiry?.runId === state.run.id) openInquiry.status = null; // what is on screen is newer than the last save
     if (savingOn === false) { showSaveStatus(mode, 'off'); return; }
     let row;
-    try { row = SynnousEngine.packInquiry({ mode, question: state.question, ...runOf(mode) }); }
+    try { row = SynnousEngine.packInquiry({ mode, question: state.question, chat: state.chat.turns, ...runOf(mode) }); }
     catch (error) { showSaveStatus(mode, 'failed', 'inquiry_err_generic'); return; }
     if (openInquiry?.runId !== state.run.id) openInquiry = inquiryEntry(mode);
     saves.set(openInquiry.saver.id, openInquiry.saver.save(row));
@@ -254,6 +254,7 @@ function showSaved(row, inquiry) {
     run.draftMode = draftMode; // resetApp()
     run.createdAt = inquiry.createdAt; // the PDF carries the inquiry's date (pdf.js)
     REOPEN[inquiry.mode](inquiry);
+    openChat(inquiry.mode, inquiry.chat, inquiry.lang);
     openInquiry = inquiryEntry(inquiry.mode, { id: row.id, revision: row.revision });
     openInquiry.status = 'saved';
     showSaveStatus(inquiry.mode, savingOn === false ? 'off' : 'saved');

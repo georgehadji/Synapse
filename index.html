@@ -169,6 +169,22 @@
                         </form>
                     </div>
 
+                    <!-- The chat about the result, in every mode: openChat() (chat.js) moves it above the "Saved" line of the one on screen -->
+                    <div id="chat" class="socratic-dialogue chat" hidden>
+                        <h3 id="chat-title" class="dimensions-title" data-i18n="chat_title"></h3>
+                        <div id="chat-log" class="socratic-log"></div>
+                        <p id="chat-ready" class="visually-hidden" role="status"></p>
+                        <form id="chat-form" class="socratic-form">
+                            <textarea id="chat-input" class="question-input chat-input" rows="2" aria-labelledby="chat-title" data-i18n="chat_placeholder"></textarea>
+                        </form>
+                        <p id="chat-limit" class="socratic-note" data-i18n="chat_limit" tabindex="-1" hidden></p>
+                        <div class="chat-actions">
+                            <button type="submit" form="chat-form" id="chat-send" class="btn-primary" data-i18n="chat_send"></button>
+                            <button type="button" id="chat-rerun" class="btn-secondary" data-i18n="chat_rerun" aria-describedby="chat-rerun-note" hidden></button>
+                        </div>
+                        <p id="chat-rerun-note" class="socratic-note" data-i18n="chat_rerun_note" hidden></p>
+                    </div>
+
                     <p id="verdict-saved" class="inquiry-status" role="status" tabindex="-1"></p>
                     <div class="verdict-actions" id="verdict-actions" hidden>
                         <button id="socratic-start" class="btn-secondary" data-i18n="socratic_start"></button>
@@ -520,6 +536,7 @@
     <script src="critique.js"></script>
     <script src="refine.js"></script>
     <script src="delphi.js"></script>
+    <script src="chat.js"></script>
     <script src="drag.js"></script>
     <script src="sidebar.js"></script>
     <script src="history.js"></script>

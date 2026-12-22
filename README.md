@@ -106,6 +106,12 @@ It stops at 9, after 5 rounds of grading, when the grades no longer improve, aft
 
 On OpenAI and FreeLLMAPI the same model writes and grades. A full run is at most 10 model calls, plus retries.
 
+### After the answer
+
+Under every result you can ask about it, up to 10 questions. One model answers, not the council: Claude Sonnet 5.6 in Standard, Claude Opus 5.6 in Premium, elsewhere the model chosen in Settings. It gets your question, the result (in Decide also the proposals and the dialogue) and the chat so far, and is told to keep the result unless you bring a new fact or show a mistake. Each question is one model call.
+
+**Run again with this** puts your question and what you wrote into one text in the question box, for you to edit and send as a new run.
+
 ### Stand-in models
 
 When a model is down, rate-limited or refuses, OpenRouter asks a second one instead.
@@ -124,7 +130,7 @@ When a model is down, rate-limited or refuses, OpenRouter asks a second one inst
 
 ### Thinking level
 
-Models that think before they answer are given a level per step: low for the Socratic dialogue, medium for writing (proposals, ideas, answers, revisions, the verdict), high for judging (critiques, the judge, the Idea Map, reviews, grades). A retry after a cut-off reply goes one level lower, with more room.
+Models that think before they answer are given a level per step: low for the Socratic dialogue and the chat after an answer, medium for writing (proposals, ideas, answers, revisions, the verdict), high for judging (critiques, the judge, the Idea Map, reviews, grades). A retry after a cut-off reply goes one level lower, with more room.
 
 ## Providers
 
@@ -190,6 +196,7 @@ supabase/                 SQL to run once in your Supabase project (not deployed
 vendor/                   the Supabase sign-in library, loaded only when someone signs in
 app.js                    start-up, modes, shared state
 debate.js, brainstorm.js, critique.js, refine.js    one file per mode
+chat.js                   questions about a finished result, and running it again with them
 delphi.js                 the Pythia mode, hidden from the mode menu
 i18n.js                   English and Greek strings
 modals.js                 the About and Settings windows

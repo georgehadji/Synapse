@@ -349,11 +349,11 @@ async function requestVerdict(signal, lang) {
 }
 
 function initDebatePhase() {
-    // The back button of every run: a run in flight is paid for, so ask before discarding it (change 84).
+    // The back button of every run: a run in flight is paid for, and so is a chat under its result, so ask before discarding either (changes 84, 123).
     elements.debateBack.addEventListener('click', () => {
-        const running = state.run.status === 'debating' || state.run.status === 'judging';
-        if (running && !confirm(tr(leaveRunText()))) return;
+        if (!confirmDiscard()) return;
         cancelRun();
+        resetChat();
         state.jury = null;
         showPhase('question');
     });
@@ -361,9 +361,9 @@ function initDebatePhase() {
     // Critique and Refine have no council (changes/44_premium-tier, 47_self-refine): their back button
     // returns to the question.
     for (const id of ['critique-back', 'refine-back', 'delphi-back']) document.getElementById(id).addEventListener('click', () => {
-        const running = state.run.status === 'debating' || state.run.status === 'judging'; // Pythia writes its result as 'judging'
-        if (running && !confirm(tr(leaveRunText()))) return;
+        if (!confirmDiscard()) return;
         cancelRun();
+        resetChat();
         showPhase('question');
     });
 
@@ -786,7 +786,7 @@ function initVerdictPhase() {
         
         if (isNewInquiryBtn) {
             e.preventDefault();
-            if (socraticInProgress() && !confirm(tr('confirm_leave_dialogue'))) return;
+            if (!confirmDiscard()) return;
             resetApp();
             return;
         }

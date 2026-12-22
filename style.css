@@ -1470,6 +1470,34 @@ body {
     min-height: 7rem; /* an answer, not the opening question */
 }
 
+/* Chat after the answer (chat.js): the dialogue's sheet and turns, a smaller box that grows with the text */
+.socratic-log:empty {
+    display: none;
+}
+
+.chat-model {
+    border-inline-start-color: var(--text-primary);
+}
+
+.chat-input {
+    padding: var(--space-3);
+    font-size: var(--fs-base);
+    min-height: 0;
+    max-height: 50dvh;
+    field-sizing: content;
+}
+
+.chat > .socratic-form {
+    margin-top: var(--space-3);
+}
+
+.chat-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--space-3);
+    margin-top: var(--space-3);
+}
+
 /* Brainstorm phase: idea cards while the council answers, then the Idea Map. */
 .brainstorm-status {
     font-size: var(--fs-sm);
@@ -3073,6 +3101,7 @@ summary:focus-visible {
 /* Not controls: a script puts the focus there for screen readers, or the browser does on opening a window (change 118) */
 .phase-title:focus-visible,
 #socratic-title:focus-visible,
+#chat-limit:focus-visible,
 :is(.about-modal, .settings-modal):focus-visible,
 :is(.about-modal-content, .settings-modal-content):focus-visible {
     outline: none;
