@@ -23,13 +23,13 @@ The models below are those of `CONFIG.TIERS` in `config.js`; if the two differ, 
 
 ### The council
 
-Every mode starts from a fixed council; you do not choose it. On OpenRouter and with Synnous credits there are two tiers, switched by the **Premium** button.
+Every mode starts from a fixed council; you do not choose it. On OpenRouter and with Synnous credits there are two tiers, switched by the **Premium** button. No step uses the same model in both.
 
 | Seat | Standard | Premium |
 |---|---|---|
 | 1 | Claude Sonnet 5.6 | Claude Opus 5.6 |
-| 2 | Gemini 4 Neon | Gemini 4 Neon |
-| 3 | GPT-6.2 Sol | GPT-6.2 Sol |
+| 2 | Gemini 4 Hydrogen | Gemini 4 Neon |
+| 3 | GPT-6.2 Sol | GPT-6.3 Astra |
 
 On OpenAI every seat is the model chosen in Settings (default `gpt-6.1-terra`), on FreeLLMAPI it is `auto` or the model chosen there.
 
@@ -71,7 +71,7 @@ A full run is 8 model calls before the dialogue, plus retries.
 | Step | Standard | Premium |
 |---|---|---|
 | Ideas | the council | the council |
-| Idea Map | Gemini 4 Neon | Gemini 4 Neon |
+| Idea Map | Gemini 4 Hydrogen | Gemini 4 Neon |
 | Development | Claude Sonnet 5.6 | Claude Opus 5.6 |
 
 A full run is 5 model calls, plus retries.
@@ -114,14 +114,13 @@ When a model is down, rate-limited or refuses, OpenRouter asks a second one inst
 |---|---|---|
 | Standard | Claude Sonnet 5.6, as a council seat | Claude Sonnet 5.5 |
 | Standard | Claude Sonnet 5.6, in other steps | Gemini 4 Neon |
-| Standard | Gemini 4 Neon, as a council seat | Gemini 4 Hydrogen |
-| Standard | Gemini 4 Neon, in other steps | Claude Sonnet 5.6 |
-| Standard | Gemini 4 Hydrogen | Claude Sonnet 5.6 |
+| Standard | Gemini 4 Hydrogen, as a council seat | Gemini 4 Neon |
+| Standard | Gemini 4 Hydrogen, in other steps | Claude Sonnet 5.6 |
+| Standard | GPT-6.2 Sol | GPT-6.1 Sol |
 | Premium | Claude Opus 5.6 | Claude Sonnet 5.6 |
 | Premium | Gemini 4 Neon, as a council seat | Gemini 4 Hydrogen |
 | Premium | Gemini 4 Neon, in other steps | Claude Opus 5.6 |
 | Premium | GPT-6.3 Astra | GPT-6.2 Sol |
-| Both | GPT-6.2 Sol | GPT-6.1 Sol |
 
 ### Thinking level
 

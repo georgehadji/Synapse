@@ -132,7 +132,7 @@ const CONFIG = {
         maxDegraded: 2, // grades in a row that could not be read before the run stops
         timeBudgetMs: 300000, // no round starts that, as slow as the slowest so far, would end later
     },
-    // Standard and Premium (changes/44_premium-tier), on OpenRouter only: the Critique pair (two labs,
+    // Standard and Premium (changes/44_premium-tier; never one model for the same task, changes/115), on OpenRouter only: the Critique pair (two labs,
     // answers first, reviews first), the Refine model (changes/47_self-refine) and its grader, and for Premium the judge model (verdict, Idea Map, idea
     // development, Socratic dialogue) and the model each company's thinkers move to, with its cost tier.
     // Picked from the Artificial Analysis leaderboard on 2026-12-17; `decide` (a model per Decide stage) and
@@ -152,19 +152,18 @@ const CONFIG = {
     // its own `standIn`, from its own lab, so the council keeps three labs. Tests hold the rules.
     TIERS: {
         standard: { critique: [TIER_MODELS.sol.model, TIER_MODELS.hydrogen.model], refine: TIER_MODELS.sol.model, grader: TIER_MODELS.hydrogen.model,
-            brainstorm: { converge: TIER_MODELS.neon.model, develop: TIER_MODELS.sonnet.model }, // changes/83_brainstorm-models
+            brainstorm: { converge: TIER_MODELS.hydrogen.model, develop: TIER_MODELS.sonnet.model }, // changes/83_brainstorm-models
             council: [
                 { ...TIER_MODELS.sonnet, standIn: TIER_MODELS.sonnetBefore.model },
-                { ...TIER_MODELS.neon, standIn: TIER_MODELS.hydrogen.model },
+                { ...TIER_MODELS.hydrogen, standIn: TIER_MODELS.neon.model },
                 { ...TIER_MODELS.sol, standIn: TIER_MODELS.solBefore.model },
             ],
             standIns: {
                 [TIER_MODELS.sol.model]: TIER_MODELS.solBefore.model,
                 [TIER_MODELS.hydrogen.model]: TIER_MODELS.sonnet.model,
                 [TIER_MODELS.sonnet.model]: TIER_MODELS.neon.model,
-                [TIER_MODELS.neon.model]: TIER_MODELS.sonnet.model,
             },
-            pythia: { judge: TIER_MODELS.neon.model },
+            pythia: { judge: TIER_MODELS.hydrogen.model },
             decide: { judge: TIER_MODELS.hydrogen.model, verdict: TIER_MODELS.sonnet.model, dialogue: TIER_MODELS.sonnet.model } },
         premium: {
             critique: [TIER_MODELS.astra.model, TIER_MODELS.neon.model],
@@ -175,7 +174,7 @@ const CONFIG = {
             council: [
                 { ...TIER_MODELS.opus, standIn: TIER_MODELS.sonnet.model },
                 { ...TIER_MODELS.neon, standIn: TIER_MODELS.hydrogen.model },
-                { ...TIER_MODELS.sol, standIn: TIER_MODELS.solBefore.model },
+                { ...TIER_MODELS.astra, standIn: TIER_MODELS.sol.model },
             ],
             standIns: {
                 [TIER_MODELS.astra.model]: TIER_MODELS.sol.model,

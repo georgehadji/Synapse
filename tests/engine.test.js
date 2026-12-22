@@ -1249,6 +1249,13 @@ test('tiers: Critique pairs from two labs, every model on the curated list, prem
     }
 });
 
+test('tiers (change 115): no task has the same model in Standard and in Premium', () => {
+    const tasks = (t) => ({ 'seat 1': t.council[0].model, 'seat 2': t.council[1].model, 'seat 3': t.council[2].model, first: t.critique[0], reviewer: t.critique[1], refine: t.refine, grader: t.grader,
+        converge: t.brainstorm.converge, develop: t.brainstorm.develop, judge: t.decide.judge, verdict: t.decide.verdict, dialogue: t.decide.dialogue, pythia: t.pythia.judge });
+    const premium = tasks(CONFIG.TIERS.premium);
+    assert.deepEqual(Object.entries(tasks(CONFIG.TIERS.standard)).filter(([task, model]) => model === premium[task]), []);
+});
+
 // ---------- change 111: stand-in models ----------
 
 test('stand-ins (change 111): each stage has the one the plan names, and both take the same request', () => {
@@ -1258,9 +1265,9 @@ test('stand-ins (change 111): each stage has the one the plan names, and both ta
     const [sol, sol61, astra] = ['openai/gpt-6.2-sol', 'openai/gpt-6.1-sol', 'openai/gpt-6.3-astra'];
     const plan = {
         standard: { critique: [[sol, sol61], [hydrogen, sonnet]], refine: [sol, sol61], grader: [hydrogen, sonnet], judge: [hydrogen, sonnet], verdict: [sonnet, neon], dialogue: [sonnet, neon],
-            converge: [neon, sonnet], develop: [sonnet, neon], council: [[sonnet, sonnet55], [neon, hydrogen], [sol, sol61]] },
+            converge: [hydrogen, sonnet], develop: [sonnet, neon], council: [[sonnet, sonnet55], [hydrogen, neon], [sol, sol61]] },
         premium: { critique: [[astra, sol], [neon, opus]], refine: [astra, sol], grader: [neon, opus], judge: [neon, opus], verdict: [opus, sonnet], dialogue: [opus, sonnet],
-            converge: [neon, opus], develop: [opus, sonnet], council: [[opus, sonnet], [neon, hydrogen], [sol, sol61]] },
+            converge: [neon, opus], develop: [opus, sonnet], council: [[opus, sonnet], [neon, hydrogen], [astra, sol]] },
     };
     const lab = (model) => model.split('/')[0];
     for (const [tier, t] of Object.entries(CONFIG.TIERS)) {
