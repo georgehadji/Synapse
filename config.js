@@ -7,7 +7,7 @@
 // The tier models, named once: the ids repeat across stages in CONFIG.TIERS, and `name` is what a council seat shows.
 const TIER_MODELS = {
     sonnet: { model: 'anthropic/claude-sonnet-5.6', name: 'Claude Sonnet 5.6' },
-    opus: { model: 'anthropic/claude-opus-5.5', name: 'Claude Opus 5.5' },
+    opus: { model: 'anthropic/claude-opus-5.6', name: 'Claude Opus 5.6' },
     hydrogen: { model: 'google/gemini-4-hydrogen', name: 'Gemini 4 Hydrogen' },
     neon: { model: 'google/gemini-4-neon', name: 'Gemini 4 Neon' },
     sol: { model: 'openai/gpt-6.2-sol', name: 'GPT-6.2 Sol' },
@@ -43,7 +43,7 @@ const CONFIG = {
         // catalogue adds the rest (listModels).
         listModels: true, // Settings adds the provider's own /models list to the suggestions (modals.js)
         models: [
-            'anthropic/claude-opus-5.5', 'anthropic/claude-sonnet-5.6', 'anthropic/claude-haiku-5.5', // the owner's choice: the newest Claude of each line
+            'anthropic/claude-opus-5.6', 'anthropic/claude-sonnet-5.6', 'anthropic/claude-haiku-5.5', // the owner's choice: the newest Claude of each line
             'openai/gpt-6.3-astra', 'openai/gpt-6.2-astra', 'openai/gpt-6.2-astra-pro', 'openai/gpt-6.2-sol', 'openai/gpt-6.2-sol-pro',
             'openai/gpt-6.1-terra', 'openai/gpt-6.1-terra-pro', 'openai/gpt-6.1-sol', 'openai/gpt-6.1-sol-pro', // GPT above 6 only
             'google/gemini-4-neon', 'google/gemini-4-hydrogen', 'google/gemini-4-carbon', 'google/gemini-4-argon', // Gemini 4 and on only

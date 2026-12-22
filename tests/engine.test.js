@@ -1240,7 +1240,7 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
     store[CONFIG.STORAGE.tier] = 'premium';
     assert.equal(ctx.getTier(), 'premium');
     assert.equal(ctx.judgeModel(), 'openai/gpt-6.3-astra', 'Brainstorm and Pythia keep Premium\'s judge');
-    assert.deepEqual(['judge', 'verdict', 'dialogue'].map(s => ctx.decideModel(s)), ['google/gemini-4-neon', 'anthropic/claude-opus-5.5', 'anthropic/claude-opus-5.5'], 'change 73: Premium');
+    assert.deepEqual(['judge', 'verdict', 'dialogue'].map(s => ctx.decideModel(s)), ['google/gemini-4-neon', 'anthropic/claude-opus-5.6', 'anthropic/claude-opus-5.6'], 'change 73: Premium');
 });
 
 // ---------- change 47: Refine (Reasoner's Self-Refine) ----------
