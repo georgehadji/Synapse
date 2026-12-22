@@ -39,22 +39,15 @@ function brainstormModel(stage, provider = getProvider()) {
     return SynnousEngine.speaksOpenRouter(provider) ? CONFIG.TIERS[getTier(provider)].brainstorm[stage] : judgeModel(provider);
 }
 
-// The council every mode runs (Decide's jury, Brainstorm, Pythia; changes/82, 84): three seats { id, letter, name, model, standIn, label }.
-// On OpenRouter the tier's models, one lab a seat; elsewhere three seats on the Model from Settings. A seat is shown by
-// the thinker CONFIG.CAST names for that mode (change 93), never by its model (change 91); the letter is the seat's jury
-// letter (DELPHI_LETTERS).
-function councilSeats(mode, provider = getProvider()) {
+// The council of a mode: three seats, one lab each on OpenRouter (the tier's models), else three on the Settings Model
+// (change 84). A seat is called by the letter of its answer, never by its model or a person (changes 91, 122); the letter
+// is the seat's jury letter (DELPHI_LETTERS).
+function councilSeats(provider = getProvider()) {
     const seats = SynnousEngine.speaksOpenRouter(provider) ? CONFIG.TIERS[getTier(provider)].council : Array(3).fill({ model: getModel(provider) });
     return seats.map(({ model, standIn }, i) => {
-        const name = castName(mode, i);
+        const name = SynnousEngine.proposalName('ABC'[i], currentLang);
         return { id: i + 1, letter: 'ABC'[i], model, standIn, name, label: name };
     });
-}
-
-// The name of a mode's seat i in the interface language (CONFIG.CAST).
-function castName(mode, i, lang = currentLang) {
-    const person = CONFIG.CAST[mode][i];
-    return person[lang] || person.EN;
 }
 
 // The model that summarises a round and writes Pythia's result: the tier's on OpenRouter, else judgeModel().

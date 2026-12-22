@@ -35,13 +35,16 @@ function setLanguage(lang) {
         el.setAttribute('aria-label', text);
         if (el.tagName === 'BUTTON') el.title = text; // not the mode fieldset: its name is not shown (change 67)
     });
-    document.documentElement.lang = lang === 'GR' ? 'el' : 'en';
+    document.documentElement.lang = langTag(lang);
 
     showStartError(null); // written in the other language
     updateThemeToggle();
     labelHistory(); // its dates and Delete names are not single strings
     renderCredits(); // nor are its numbers
 }
+
+// The page language as a lang attribute writes it
+const langTag = lang => (lang === 'GR' ? 'el' : 'en');
 
 // A council seat's colour: ids 1-3 have a --color-<id> in style.css.
 function thinkerColor(thinker) {
@@ -112,7 +115,7 @@ const state = {
     autoStartTimeout: null, // Track auto-start timeout for cancellation
     // Current run of any mode. status: idle | debating | judging | done | error
     run: { id: 0, status: 'idle', controller: null },
-    socratic: newSocratic(), // dialogue with Socrates after the verdict
+    socratic: newSocratic(), // the Socratic dialogue after the verdict
     mode: DEFAULT_MODE, // 'debate' (Decide, which runs the jury) | 'brainstorm' | 'critique' | 'refine' | 'delphi', from the question phase's switch
     brainstorm: null, // { ideas, map, lang } of the last brainstorm (startBrainstorm)
     critique: null, // { steps, reason, lang, proposer, critic, sameLab } of the last critique (startCritique); proposer and critic are { model, name, color }
@@ -149,17 +152,15 @@ window.addEventListener('synnous:usage', ({ detail }) => {
     document.querySelectorAll(`.run-cost[data-run="${run.id}"]`).forEach(updateRunCost);
 });
 
-// The lines under a result: that AI models answered under the thinkers' names (change 93; not in Brainstorm, whose
-// ideas carry no name), then what the run cost.
+// The lines under a result: that AI models wrote it, then what the run cost.
 // The cost line, in dollars or in credits, stays hidden until a request reports a price (OpenRouter does; OpenAI reports tokens only), and says
 // "at least" when some request reported none.
-function runCostLine(lang, castNote = true) {
+function runCostLine(lang) {
     const line = el('p', 'ai-disclaimer run-cost');
     Object.assign(line.dataset, { run: state.run.id, lang, provider: getProvider() });
     updateRunCost(line);
     const notes = document.createDocumentFragment();
-    if (castNote) notes.append(el('p', 'ai-disclaimer', tr('cast_note', lang)));
-    notes.append(line);
+    notes.append(el('p', 'ai-disclaimer', tr('ai_note', lang)), line);
     return notes;
 }
 
@@ -191,6 +192,7 @@ function cancelRun() {
     if (runInFlight() && getProvider() === 'credits') readCreditsLater(); // the calls under way are charged to their end
     if (state.run.controller) state.run.controller.abort();
     state.run = { id: state.run.id, status: 'idle', controller: null };
+    document.getElementById('run-ready').textContent = '';
 }
 
 // ============================================
@@ -427,7 +429,7 @@ function initSources() {
         remove.className = 'btn-secondary sources-remove';
         remove.setAttribute('data-i18n', 'sources_remove');
         remove.textContent = tr('sources_remove');
-        remove.addEventListener('click', () => { row.remove(); add.hidden = false; (list.lastElementChild ? list.lastElementChild.querySelector('input') : add).focus(); });
+        remove.addEventListener('click', () => { row.remove(); clearSourcesError(); add.hidden = false; (list.lastElementChild ? list.lastElementChild.querySelector('input') : add).focus(); });
         row.append(field('sources_title', title), field('sources_url', url, 2048),
             field('sources_excerpt', excerpt), remove);
         list.appendChild(row);
@@ -435,6 +437,7 @@ function initSources() {
         title.focus();
     };
     add.addEventListener('click', addRow);
+    list.addEventListener('input', e => { if (e.target.hasAttribute('aria-invalid')) clearSourcesError(); });
     document.getElementById('sources-box').addEventListener('toggle', (e) => { if (e.target.open && !list.children.length) addRow(); });
 }
 
@@ -476,10 +479,10 @@ function restoreDraft() {
 }
 
 // Takes the rows into state.sources (none outside Decide). A broken limit shows its message, opens the box and
-// returns false, so the question does not go on.
+// returns false, so the question does not go on. The field that broke it is marked and takes the focus.
 function collectSources() {
     const error = document.getElementById('sources-error');
-    error.hidden = true;
+    clearSourcesError();
     if (state.mode !== 'debate') { state.sources = []; return true; }
     const result = SynnousEngine.normalizeSources(sourceRows(), CONFIG.SOURCES);
     if (!result.error) { state.sources = result.sources; return true; }
@@ -487,8 +490,23 @@ function collectSources() {
     error.textContent = tr('sources_err_' + result.error).replace('{n}', limit);
     error.hidden = false;
     document.getElementById('sources-box').open = true;
+    const field = { title_long: '.sources-title', excerpt_long: '.sources-excerpt', bad_url: '.sources-url' }[result.error]; // the others are about all rows
+    if (field) {
+        const input = document.querySelectorAll('#sources-list .sources-row')[result.row].querySelector(field);
+        input.setAttribute('aria-invalid', 'true');
+        input.setAttribute('aria-describedby', 'sources-error');
+        input.focus();
+    }
     error.scrollIntoView({ behavior: scrollBehavior(), block: 'nearest' }); // on a phone the line sits below the fold
     return false;
+}
+
+function clearSourcesError() {
+    document.getElementById('sources-error').hidden = true;
+    document.querySelectorAll('#sources-list [aria-invalid]').forEach(input => {
+        input.removeAttribute('aria-invalid');
+        input.removeAttribute('aria-describedby');
+    });
 }
 
 // New Inquiry: no excerpt carries over to the next question.
@@ -498,23 +516,6 @@ function clearSources() {
     document.getElementById('sources-add').hidden = false;
     document.getElementById('sources-error').hidden = true;
     document.getElementById('sources-box').open = false;
-}
-
-// ============================================
-// Council seats
-// ============================================
-
-// The council table of the debate phase: one seat per member of the council (councilSeats('debate')).
-function renderSeats(members) {
-    const box = document.getElementById('debate-seats');
-    box.textContent = '';
-    for (const member of members) {
-        const seat = el('span', 'seat');
-        seat.style.setProperty('--thinker-color', thinkerColor(member));
-        const disc = el('span', 'seat-disc', member.letter);
-        seat.append(disc, el('span', 'seat-name', member.name));
-        box.appendChild(seat);
-    }
 }
 
 // Consolidated function to trigger debate start (used by both Magic Start and manual button)
@@ -572,6 +573,7 @@ function copyButton(getText, lang) {
 function setRunStatus(node, text, lang = currentLang) {
     if (!text) { node.textContent = ''; return; }
     if (node.children.length !== 2) node.replaceChildren(el('span', 'run-line'), ' ', el('span', 'run-note-text'));
+    node.lang = langTag(lang);
     const [line, note] = node.children;
     line.textContent = text;
     const noteText = tr('progress_note', lang);
@@ -580,7 +582,12 @@ function setRunStatus(node, text, lang = currentLang) {
 function draftTag(lang) { return el('span', 'draft-tag', tr('draft_label', lang)); }
 // The steps of the run whose answer goes in `boxId`: a <details> above it (index.html).
 const runSteps = boxId => document.getElementById(boxId).closest('.phase').querySelector('.run-steps');
+// The steps and the answer stay in the run's language when the page changes its own: a screen reader needs to know which (change 121).
+function markRunLang(boxId, lang) {
+    for (const node of [document.getElementById(boxId), ...runSteps(boxId).querySelectorAll(':scope > :not(summary)')]) node.lang = langTag(lang);
+}
 function pendingFinal(boxId, lang, key = 'final_pending') {
+    markRunLang(boxId, lang);
     document.getElementById(boxId).appendChild(el('p', 'final-pending', tr(key, lang)));
     runSteps(boxId).open = true;
 }
@@ -590,8 +597,15 @@ const stoppedByFailure = reason => /error|unavailable$/.test(reason);
 // The steps fold so the answer is at once in view, but not under a reader who has scrolled, nor after an error,
 // when they may be all there is. An inquiry from History ('done' before it is drawn) opens folded.
 // `finalStep` is the place in the list of the step that became the answer: it is no "Earlier version" (change 118).
+// A run that ends with a result says so to a screen reader; an error has its own alert, and Decide moves the focus instead.
 function endRun(boxId, listId, lang, finalStep = -1) {
     const { status } = state.run;
+    markRunLang(boxId, lang);
+    if (runInFlight()) {
+        const ready = document.getElementById('run-ready');
+        ready.lang = langTag(lang);
+        ready.textContent = tr('run_ready', lang);
+    }
     runSteps(boxId).open = status === 'error' || (status !== 'done' && window.scrollY > 0);
     document.querySelectorAll(`#${boxId} .final-pending`).forEach(n => n.remove());
     if (finalStep >= 0) document.getElementById(listId).children[finalStep]?.querySelector('.draft-tag')?.remove();
@@ -617,6 +631,7 @@ function el(tag, className, text) {
 function errorBox(error, lang = currentLang) {
     const box = el('div', 'debate-message is-error');
     box.setAttribute('role', 'alert');
+    box.lang = langTag(lang);
     box.append(el('div', 'debate-speaker', tr('error_label', lang)), el('div', 'debate-text', errorMessage(error, lang)));
     // A message that sends one to Settings brings it along (change 103); its texts call it by its title
     if (errorMessage(error, lang).includes(tr('settings_title', lang))) {

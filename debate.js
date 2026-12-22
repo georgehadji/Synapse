@@ -22,7 +22,7 @@ async function startDebate() {
     const signal = run.controller.signal;
     const lang = currentLang;
     const plan = SynnousEngine.planJury();
-    const jurors = councilSeats('debate').map((thinker, i) => ({
+    const jurors = councilSeats().map((thinker, i) => ({
         thinker, letter: SynnousEngine.DELPHI_LETTERS[i], model: thinker.model, standIn: thinker.standIn, color: thinkerColor(thinker), label: thinker.label,
     }));
     const jury = state.jury = { proposals: [], critiques: [], judge: null, ranking: [], sources: state.sources.slice(), lang };
@@ -33,10 +33,10 @@ async function startDebate() {
         elements.currentSpeaker.textContent = tr(key, lang).replace('{done}', count).replace('{total}', of);
     };
     elements.arena.textContent = '';
+    elements.arena.lang = elements.currentSpeaker.lang = langTag(lang);
     document.getElementById('debate-note').hidden = false;
     updateConsensus(0);
     setWaiting(true);
-    renderSeats(jurors.map(j => j.thinker));
 
     try {
         let answered = 0;
@@ -151,13 +151,13 @@ function juryScoreText(n, lang) {
     return n.toLocaleString(lang === 'GR' ? 'el' : 'en', { maximumFractionDigits: 1 });
 }
 
-// "No scores from Marie Curie, Sun Tzu." plus the first API error, when there was one.
+// "No answer for Proposal B, Proposal C." plus the first API error, when there was one.
 function juryDropped(round, key, lang) {
     const reason = round.firstError instanceof ApiError ? ' ' + errorMessage(round.firstError, lang) : '';
     return tr(key, lang).replace('{n}', round.missing.join(', ')) + reason;
 }
 
-// One per juror, so the spoken name says whose ("Key claims: Marcus Aurelius"); it starts with the visible text (WCAG 2.5.3).
+// One per juror, so the spoken name says whose ("Key claims: Proposal A"); it starts with the visible text (WCAG 2.5.3).
 function namedSummary(text, name) {
     const summary = el('summary', '', text);
     summary.setAttribute('aria-label', `${text}: ${name}`);
@@ -192,12 +192,12 @@ function renderJuryProposals(jury, round) {
     return block;
 }
 
-// Each critic's score for each proposal it read (named for the user), with its steel man.
+// Each critic's score for each proposal it read, with its steel man. A critic is known by the proposal it wrote.
 function renderJuryCritiques(jury, round) {
     const block = juryBlock('jury_critiques', jury.lang);
     const nameOf = (letter) => jury.proposals.find(p => p.letter === letter).name;
     for (const c of jury.critiques) {
-        const card = delphiCard(c.member, '', 'h4');
+        const card = delphiCard({ ...c.member, label: tr('jury_scores_from', jury.lang).replace('{name}', c.name) }, '', 'h4');
         const list = el('ul', 'refine-flaws');
         for (const s of c.scores) {
             const item = el('li', '');
@@ -552,6 +552,7 @@ function renderVerdict(result) {
     if (!content) return;
     state.verdictResult = result; // what a saved inquiry keeps (history.js)
     state.verdictLang = lang || currentLang;
+    for (const node of [content, document.getElementById('jury-steps-body'), document.querySelector('.dimension-legend')]) node.lang = langTag(state.verdictLang);
     const labels = verdictLabels();
     state.verdictData = verdict;
     state.verdict = verdict
@@ -582,10 +583,10 @@ function renderVerdict(result) {
         if (evidence) body.appendChild(evidence.head);
         const sections = [
             ['recommendation', verdict.recommendation],
+            ['disagreement', verdict.disagreement], // next to the answer: a split is what a reader must not miss (change 122)
             ['reasoning', verdict.reasoning],
-            ['strongest_for', `${verdict.strongest_for.thinker}: ${verdict.strongest_for.point}`],
-            ['strongest_against', `${verdict.strongest_against.thinker}: ${verdict.strongest_against.point}`],
-            ['disagreement', verdict.disagreement],
+            ['strongest_for', SynnousEngine.argumentText(verdict.strongest_for)],
+            ['strongest_against', SynnousEngine.argumentText(verdict.strongest_against)],
             ['next_step', verdict.next_step],
             ['would_change', verdict.would_change],
         ];
@@ -639,12 +640,15 @@ function renderVerdict(result) {
 // Socratic dialogue (after the verdict)
 // ============================================
 
-// Closing replies are boxed; only a conclusion is labelled as the user's.
-function renderSocraticTurn(turn) {
-    const key = turn.role === 'person' ? 'socratic_you' : turn.close === 'conclusion' ? 'socratic_conclusion' : 'socratic_name';
+// Closing replies are boxed; only a conclusion is labelled as the user's. `lang`: what the turn is written in; its label
+// follows the page.
+function renderSocraticTurn(turn, lang = currentLang) {
+    const key = turn.role === 'person' ? 'socratic_you' : turn.close === 'conclusion' ? 'socratic_conclusion' : ['open', 'safety'].includes(turn.close) ? 'socratic_closing' : 'socratic_question';
     const closing = ['conclusion', 'open', 'safety'].includes(turn.close);
     const item = el('div', `socratic-turn socratic-${turn.role}${closing ? ' socratic-closing' : ''}`);
-    item.append(i18nEl('span', 'socratic-speaker', key), el('p', 'socratic-text', turn.text));
+    const text = el('p', 'socratic-text', turn.text);
+    text.lang = langTag(lang);
+    item.append(i18nEl('span', 'socratic-speaker', key), text);
     if (turn.close === 'limit') item.append(i18nEl('p', 'socratic-note', 'socratic_limit'));
     document.getElementById('socratic-log').appendChild(item);
     return item;
@@ -721,10 +725,14 @@ async function startSocratic() {
     const box = document.getElementById('socratic-dialogue');
     start.hidden = true;
     box.hidden = false;
+    const title = document.getElementById('socratic-title');
+    title.focus({ preventScroll: true }); // the pressed button is gone (change 121)
     box.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     if (!(await askSocrates()) && !s.controller.signal.aborted) {
+        const focused = document.activeElement === title;
         box.hidden = true; // the opening question failed: offer the button again
         start.hidden = false;
+        if (focused) start.focus();
     }
 }
 
@@ -754,7 +762,7 @@ function reopenDebate({ jury, verdict, turns, ended }) {
     renderVerdict(verdict);
     Object.assign(state.socratic, { turns, ended, controller: new AbortController() });
     if (!turns.length) return;
-    turns.forEach(renderSocraticTurn);
+    turns.forEach(turn => renderSocraticTurn(turn, state.verdictLang));
     document.getElementById('socratic-start').hidden = true;
     document.getElementById('socratic-dialogue').hidden = false;
     document.getElementById('socratic-form').hidden = ended;

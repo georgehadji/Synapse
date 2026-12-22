@@ -430,24 +430,35 @@ function initAccountSection() {
         accountEl('account-step-code').hidden = on;
         (on ? email : code).focus();
     };
+    // The field a message is about is marked and takes the focus; typing in it takes both back.
+    const refuse = (field, key) => {
+        field.setAttribute('aria-invalid', 'true');
+        accountSay(key);
+        field.focus();
+    };
+    const accept = field => {
+        if (!field.hasAttribute('aria-invalid')) return;
+        field.removeAttribute('aria-invalid');
+        accountSay(null);
+    };
+    for (const field of [email, code]) field.addEventListener('input', () => accept(field));
     // One action at a time: the button is off while it runs, and a failure says why, in the shown language.
     async function attempt(button, doing, action) {
         button.disabled = true;
         accountSay(doing);
         try { await action(); return true; }
-        catch (err) { accountSay(err.key || 'auth_err_generic'); return false; }
-        finally { button.disabled = false; }
+        catch (err) {
+            const field = { auth_err_code: button === verifyBtn && code, auth_err_email: button === sendBtn && email }[err.key];
+            if (field) refuse(field, err.key);
+            else accountSay(err.key || 'auth_err_generic');
+            return false;
+        } finally { button.disabled = false; }
     }
 
     sendBtn.addEventListener('click', async () => {
         const address = email.value.trim();
-        if (!address || !email.checkValidity()) {
-            email.setAttribute('aria-invalid', 'true');
-            accountSay('auth_err_email');
-            email.focus();
-            return;
-        }
-        email.removeAttribute('aria-invalid');
+        if (!address || !email.checkValidity()) { refuse(email, 'auth_err_email'); return; }
+        accept(email);
         if (await attempt(sendBtn, 'account_sending', () => Auth.requestCode(address))) {
             showEmailStep(false);
             accountSay('account_code_sent');
@@ -455,12 +466,13 @@ function initAccountSection() {
     });
     verifyBtn.addEventListener('click', async () => {
         const token = code.value.trim();
-        if (!token) { accountSay('auth_err_code'); code.focus(); return; }
+        if (!token) { refuse(code, 'auth_err_code'); return; }
         if (!confirmDiscard()) return;
+        accept(code);
         // On success the session arrives and the page starts over; nothing more to do here.
         await attempt(verifyBtn, 'account_signing_in', () => Auth.verifyCode(email.value.trim(), token));
     });
-    accountEl('account-change-email').addEventListener('click', () => { code.value = ''; accountSay(null); showEmailStep(true); });
+    accountEl('account-change-email').addEventListener('click', () => { code.value = ''; accept(code); accountSay(null); showEmailStep(true); });
     accountEl('account-google').addEventListener('click', () => {
         if (confirmDiscard()) attempt(accountEl('account-google'), 'account_signing_in', () => Auth.signInWithGoogle());
     });

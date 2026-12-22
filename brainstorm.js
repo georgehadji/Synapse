@@ -18,7 +18,7 @@ async function startBrainstorm() {
     const run = beginRun();
     const signal = run.controller.signal;
     const lang = currentLang;
-    const thinkers = councilSeats('brainstorm');
+    const thinkers = councilSeats();
     const plan = SynnousEngine.planBrainstorm(thinkers.length, lang);
     state.brainstorm = newBrainstorm(lang);
     const grid = document.getElementById('idea-grid');
@@ -44,7 +44,7 @@ async function startBrainstorm() {
                 renderIdeas(grid, event.ideas, plan, lang);
             } else {
                 firstError = firstError || event.error;
-                grid.appendChild(el('p', 'idea-failed', tr('thinker_failed', lang).replace('{name}', event.thinker.name)));
+                grid.appendChild(el('p', 'idea-failed', tr('thinker_failed', lang)));
             }
         }
         // Every thinker failed on the API (no key, no credit): say that, not "too few ideas".
@@ -269,7 +269,7 @@ function renderIdeaMap(lang) {
             box.appendChild(group);
         }
     }
-    box.appendChild(runCostLine(lang, false));
+    box.appendChild(runCostLine(lang));
     document.getElementById('brainstorm-actions').hidden = false;
 }
 
@@ -279,7 +279,7 @@ function reopenBrainstorm({ brainstorm }) {
     const { ideas, lang } = brainstorm;
     document.getElementById('brainstorm-question').textContent = state.question;
     showPhase('brainstorm');
-    const plan = SynnousEngine.planBrainstorm(councilSeats('brainstorm').length, lang);
+    const plan = SynnousEngine.planBrainstorm(councilSeats().length, lang);
     renderIdeas(document.getElementById('idea-grid'), ideas, plan, lang);
     renderIdeaMap(lang);
 }

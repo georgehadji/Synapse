@@ -186,7 +186,7 @@ window.MockInquiries ??= (() => {
             reasoning: 'Mock reasoning that ties the jury\'s work together.',
             strongest_for: { thinker: names[0], point: 'Mock argument for.' },
             strongest_against: { thinker: names[names.length - 1], point: 'Mock argument against.' },
-            disagreement: 'Mock split between the thinkers.',
+            disagreement: 'Mock split between the proposals.',
             next_step: 'Mock next step.',
             would_change: 'Mock fact that would change it.',
             dimensions: { logic: dim(80, 'logic'), ethics: dim(55, 'ethics'), empathy: dim(140, 'empathy'), action: dim(35, 'action') },

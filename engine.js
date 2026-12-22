@@ -218,62 +218,21 @@ function createSseDecoder() {
     };
 }
 
-// ---------- Speaker resolution ----------
+// ---------- What a council answer is called ----------
 
-// Lower-case, accent-free, without markdown marks, a list marker or "(...)" asides, so
-// "- **Μάρκος Αυρήλιος** (Round 2)" and "μαρκος αυρηλιος" compare equal.
-function normalizeLabel(raw) {
-    return String(raw)
-        .normalize('NFD').replace(/[̀-ͯ]/g, '')
-        .replace(/\([^)]*\)/g, ' ')
-        .replace(/[\[\]*_#>]/g, ' ')
-        .replace(/^\s*(?:[-•–—]|\d+[.)])\s+/, '')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .toLowerCase()
-        .replace(/ς/g, 'σ');
+// By its letter, on the page and in the prompts, never by a model's or a person's name (changes 91, 122).
+const proposalName = (letter, lang) => `${lang === 'GR' ? 'Πρόταση' : 'Proposal'} ${letter}`;
+
+// The juror (one of `jurors`: { name, letter }) whose proposal a model names: "Proposal B", "B", "[Proposal B]", also with
+// a Greek capital in the letter's place ("Πρόταση Β"). null when it names none of them.
+function resolveProposal(raw, jurors) {
+    const last = String(raw).split(/[^\p{L}]+/u).filter(word => /^[ABCΑΒΓ]$/.test(word)).at(-1);
+    const letter = last && 'ABC'['ABCΑΒΓ'.indexOf(last) % 3];
+    return jurors.find(j => j.letter === letter) || null;
 }
 
-// Names a model may use for one thinker, from its name and its `aliases` (e.g. the Greek
-// spelling): the full form, the form without spaces ("SunTzu"), each capitalized word
-// (particles like "da" are not names on their own) and a trailing pair ("da Vinci").
-function aliasesOf(thinker) {
-    const out = new Set();
-    for (const name of [thinker.name, ...(thinker.aliases || [])]) {
-        const words = name.split(/\s+/);
-        const full = normalizeLabel(name);
-        out.add(full);
-        out.add(full.replace(/ /g, ''));
-        words.forEach(w => { if (w[0] !== w[0].toLowerCase()) out.add(normalizeLabel(w)); });
-        if (words.length > 2) out.add(normalizeLabel(words.slice(-2).join(' ')));
-    }
-    return out;
-}
-
-// Name words that are also everyday words. A bare "Jobs:" at a line start is more likely
-// speech than a speaker, so these count only in a marked label ("[Jobs]:", "**Jobs:**").
-// shortcut: hand-picked for the old thinker names (gone since change 84); extend if a seat name is an everyday word.
-const COMMON_WORDS = new Set(['jobs', 'sun', 'naval']);
-
-// A role or round tag after a name ("Marcus Aurelius — Round 2", "… – Devil's Advocate").
-// (?=…) instead of \b: JavaScript's \b sees only ASCII word characters, so it fails after Greek.
-const ROLE_SUFFIX = / [-–—] (?:round|γυροσ|devil|rebuttal|response|reply|opening|closing|final)(?=[\s\d'’]|$).*$/;
-
-// Maps a speaker label from the model ("**[Marcus Aurelius] (Round 2)**", "Aurelius",
-// "Μάρκος Αυρήλιος") to one of `thinkers`, or null. Whole-label matching only: "Round 2" or
-// "Note" never resolve. A word shared by two thinkers (both "Marcus") resolves to null.
-function resolveSpeaker(raw, thinkers) {
-    const base = normalizeLabel(raw);
-    const marked = /[\[*]/.test(raw);
-    for (const label of new Set([base, base.replace(ROLE_SUFFIX, '')])) {
-        if (!label || (COMMON_WORDS.has(label) && !marked)) continue;
-        const full = thinkers.filter(t => normalizeLabel(t.name) === label);
-        if (full.length === 1) return full[0];
-        const hits = thinkers.filter(t => aliasesOf(t).has(label));
-        if (hits.length === 1) return hits[0];
-    }
-    return null;
-}
+// An argument of the verdict with the proposal it came from. A saved one may not say which.
+const argumentText = ({ thinker, point }) => (thinker ? `${point} (${thinker})` : point);
 
 // ---------- Eras and shared prompt pieces ----------
 
@@ -368,22 +327,22 @@ const VERDICT_SCHEMA = {
 // see the schema through this line.
 const VERDICT_SHAPE = JSON.stringify({
     recommendation: '...', reasoning: '...',
-    strongest_for: { thinker: 'Exact Name', point: '...' },
-    strongest_against: { thinker: 'Exact Name', point: '...' },
+    strongest_for: { thinker: 'Proposal X', point: '...' },
+    strongest_against: { thinker: 'Proposal X', point: '...' },
     disagreement: '...', next_step: '...', would_change: '...',
     dimensions: Object.fromEntries(DIMENSIONS.map(d => [d, { score: 50, reason: '...' }])),
     agreement: 50, safety_note: null,
 });
 
 // The verdict request (changes/62_jury): written from the jury's record (juryRecord()). `thinkers`
-// are the jurors whose proposal was read; strongest_for/against must name one of them.
+// are the jurors whose proposal was read ({ name, letter }); strongest_for/against must name one of their proposals.
 function buildJuryVerdictMessages({ question, thinkers, record, lang }) {
     const names = thinkers.map(t => t.name);
     const language = lang === 'GR'
-        ? 'Write every string value in Greek (Ελληνικά). JSON keys stay in English; thinker names stay exactly as listed.'
-        : 'Write every string value in English. Thinker names stay exactly as listed.';
+        ? 'Write every string value in Greek (Ελληνικά). JSON keys stay in English; proposal names stay exactly as listed.'
+        : 'Write every string value in English. Proposal names stay exactly as listed.';
     const system = [
-        'You write the verdict of a jury of AI models on the user\'s question, and return one JSON object. Each model is named by a label (the thinker names below); a thinker is that model. Each thinker proposed an answer on its own and scored the others\' proposals without knowing who wrote them; a judge checked the key claims and rated each critic\'s reliability; the proposals were ranked by score weighted by that reliability.',
+        'You write the verdict of a jury of AI models on the user\'s question, and return one JSON object. Each model proposed an answer on its own and scored the others\' proposals without knowing who wrote them; a model is known only by the name of its proposal, so a critique under "Proposal A" is by the model that wrote Proposal A; a judge checked the key claims and rated each critic\'s reliability; the proposals were ranked by score weighted by that reliability.',
         '',
         'LANGUAGE',
         language,
@@ -391,8 +350,8 @@ function buildJuryVerdictMessages({ question, thinkers, record, lang }) {
         'FIELDS',
         '- recommendation: the answer to the question, in two or three sentences. Follow the top-ranked proposal; take a lower one only if the claim checks show the top one rests on a wrong claim, and then say so in reasoning.',
         '- reasoning: why, in one short paragraph.',
-        '- strongest_for: the best argument for the recommendation that a thinker actually made in its proposal or its critique. thinker is their name, point is the argument in one or two sentences.',
-        '- strongest_against: the best argument against the recommendation that a thinker actually made, in the same shape. Never invent one.',
+        '- strongest_for: the best argument for the recommendation that a model actually made in its proposal or its critique. thinker is the name of its proposal, point is the argument in one or two sentences, without that name.',
+        '- strongest_against: the best argument against the recommendation that a model actually made, in the same shape. Never invent one.',
         '- disagreement: where the jury split and why: what the runner-up proposals would do instead.',
         '- next_step: one concrete action the person can take.',
         '- would_change: what new fact would change this verdict.',
@@ -405,6 +364,7 @@ function buildJuryVerdictMessages({ question, thinkers, record, lang }) {
         '',
         'RULES',
         `- thinker fields use one of these names exactly: ${names.join('; ')}`,
+        '- Never name a model or a person as the author of a proposal.',
         '- Base everything on the record. Do not invent quotations or facts.',
         '- Give no specific medical, legal or financial instructions.',
         '- Return only the JSON object: no markdown, no code fences, no text before or after it.',
@@ -427,7 +387,7 @@ class VerdictFormatError extends Error {
 // Parse, don't validate: returns a fresh object with exactly the schema's fields, checked and
 // with scores clamped to 0-100, or throws VerdictFormatError. Tolerates code fences and stray
 // text around the object, which models without strict output sometimes add. With `thinkers`,
-// strongest_for/against must name a council member (resolved to the exact name).
+// strongest_for/against must name one of their proposals (resolved to the exact name).
 function parseVerdict(text, thinkers) {
     const raw = String(text || '');
     const start = raw.indexOf('{');
@@ -455,8 +415,8 @@ function parseVerdict(text, thinkers) {
         if (!value || typeof value !== 'object') throw new VerdictFormatError(field + ' must be an object');
         let thinker = text_(value.thinker, field + '.thinker');
         if (thinkers) {
-            const t = resolveSpeaker(thinker, thinkers);
-            if (!t) throw new VerdictFormatError(field + '.thinker is not on the council: ' + thinker);
+            const t = resolveProposal(thinker, thinkers);
+            if (!t) throw new VerdictFormatError(field + '.thinker names no proposal: ' + thinker);
             thinker = t.name;
         }
         return { thinker, point: text_(value.point, field + '.point') };
@@ -488,10 +448,10 @@ function formatVerdictText(v, labels) {
     if (v.safety_note) sections.push([labels.safety, v.safety_note]);
     sections.push(
         [labels.recommendation, v.recommendation],
-        [labels.reasoning, v.reasoning],
-        [labels.strongest_for, `${v.strongest_for.thinker}: ${v.strongest_for.point}`],
-        [labels.strongest_against, `${v.strongest_against.thinker}: ${v.strongest_against.point}`],
         [labels.disagreement, v.disagreement],
+        [labels.reasoning, v.reasoning],
+        [labels.strongest_for, argumentText(v.strongest_for)],
+        [labels.strongest_against, argumentText(v.strongest_against)],
         [labels.next_step, v.next_step],
         [labels.would_change, v.would_change],
     );
@@ -510,10 +470,10 @@ function fallbackVerdictText(text, labels) {
     }
     if (!data || typeof data !== 'object') return raw;
     const parts = [];
-    for (const key of ['safety_note', 'recommendation', 'reasoning', 'strongest_for', 'strongest_against',
-        'disagreement', 'next_step', 'would_change']) {
+    for (const key of ['safety_note', 'recommendation', 'disagreement', 'reasoning', 'strongest_for', 'strongest_against',
+        'next_step', 'would_change']) {
         let value = data[key];
-        if (value && typeof value === 'object') value = [value.thinker, value.point].filter(v => typeof v === 'string').join(': ');
+        if (value && typeof value === 'object') value = typeof value.point === 'string' ? argumentText({ thinker: typeof value.thinker === 'string' && value.thinker, point: value.point }) : value.thinker;
         if (typeof value === 'string' && value.trim()) parts.push(`${labels[key === 'safety_note' ? 'safety' : key]}\n${value.trim()}`);
     }
     return parts.length ? parts.join('\n\n') : raw;
@@ -554,6 +514,7 @@ function buildSocraticMessages({ question, verdict, dialogue, thinker, persona, 
         '- Each question reply asks exactly one question, in at most three sentences, with close "no". You may first restate the person\'s last answer in a few words.',
         '- Your first question asks what the person thinks, or what they mean by a key word of their question.',
         '- Later questions examine the person\'s answers: the assumption an answer rests on, the meaning of a word it uses, or a conflict with an earlier answer.',
+        '- Never call yourself by a name: the person sees only your questions.',
         '- Never give your own answer, recommendation or advice. If the person asks for one, turn it back into a question.',
         '- The council\'s verdict is background. The person may accept or reject it; do not argue for it.',
         '- When the person states a conclusion that agrees with their earlier answers and survived your last question, close with close "conclusion": restate their conclusion and the reasons they gave, in two or three sentences, with no question and no advice.',
@@ -742,7 +703,6 @@ function parseIdeas(text, thinker, limit = 6) {
         ideas.push({
             id: `${thinker.id}-${ideas.length + 1}`,
             thinkerId: thinker.id,
-            thinker: thinker.name,
             title,
             description,
             probability: Math.min(1, Math.max(0, share)),
@@ -1101,11 +1061,11 @@ function critiquePair(provider, proposer, critic) {
     return { ok: true, reason: '', sameLab: provider === 'openai' };
 }
 
-// Plain text for Copy: the last answer, who wrote it, and the outcome line.
-// `steps`: [{ thinker, answer, done }]; `labels`: { final_answer, outcome }.
+// Plain text for Copy: the last answer and the outcome line.
+// `steps`: [{ answer, done }]; `labels`: { final_answer, outcome }.
 function formatCritiqueText({ steps }, labels) {
     const last = steps.filter(s => s.answer).at(-1);
-    return [`${labels.final_answer} (${last.seat.name})`, last.answer, '', labels.outcome].join('\n');
+    return [labels.final_answer, last.answer, '', labels.outcome].join('\n');
 }
 
 // ---- Refine mode (changes/47_self-refine): Reasoner's Self-Refine. One model answers (the draft
@@ -1747,15 +1707,16 @@ function isHttpsUrl(text) {
     try { return new URL(text).protocol === 'https:'; } catch { return false; }
 }
 function normalizeSources(rows, limits) {
-    const kept = (Array.isArray(rows) ? rows : []).map(r => ({
-        title: String(r && r.title || '').trim(), url: String(r && r.url || '').trim(), excerpt: String(r && r.excerpt || '').trim(),
+    const kept = (Array.isArray(rows) ? rows : []).map((r, row) => ({
+        row, title: String(r && r.title || '').trim(), url: String(r && r.url || '').trim(), excerpt: String(r && r.excerpt || '').trim(),
     })).filter(r => r.excerpt);
-    const fail = (error) => ({ sources: [], error });
+    const fail = (error, bad) => ({ sources: [], error, row: bad?.row }); // `row`: the place in `rows` of the one that broke the limit
+    let bad;
     if (kept.length > limits.max) return fail('too_many');
-    if (kept.some(r => r.title.length > limits.titleChars)) return fail('title_long');
-    if (kept.some(r => r.excerpt.length > limits.excerptChars)) return fail('excerpt_long');
+    if ((bad = kept.find(r => r.title.length > limits.titleChars))) return fail('title_long', bad);
+    if ((bad = kept.find(r => r.excerpt.length > limits.excerptChars))) return fail('excerpt_long', bad);
     if (kept.reduce((n, r) => n + r.excerpt.length, 0) > limits.totalChars) return fail('total_long');
-    if (kept.some(r => r.url && !isHttpsUrl(r.url))) return fail('bad_url');
+    if ((bad = kept.find(r => r.url && !isHttpsUrl(r.url)))) return fail('bad_url', bad);
     return { error: null, sources: kept.map((r, i) => ({ id: `S${i + 1}`, title: r.title || `Source ${i + 1}`, url: r.url, excerpt: r.excerpt })) };
 }
 
@@ -1837,7 +1798,7 @@ function withoutOwnLab(judge, judgeModel, critics) {
     return { ...judge, reliability: Object.fromEntries(Object.entries(judge.reliability).filter(([letter]) => !own.includes(letter))) };
 }
 
-// The record the verdict is written from, with each juror's name: the ranking, the proposals with their
+// The record the verdict is written from, with each proposal's name: the ranking, the proposals with their
 // claim labels, and the critiques with each critic's reliability. `jury`: { proposals: [{ letter, name,
 // approach, answer, confidence, claims }], critiques: [{ letter, name, scores, note }], judge, ranking }.
 function juryRecord({ proposals, critiques, judge, ranking, sources }) {
@@ -2034,7 +1995,7 @@ const savedDecide = suchThat(recordOf({
 });
 
 const savedBrainstorm = suchThat(recordOf({
-    ideas: listOf(recordOf({ id: aString, thinkerId: aNumber, thinker: aString, title: aString, description: aString, probability: aNumber }), 1),
+    ideas: listOf(recordOf({ id: aString, thinkerId: aNumber, title: aString, description: aString, probability: aNumber }), 1),
     map: orNull(recordOf({
         themes: listOf(recordOf({ name: orNull(aString), ids: listOf(aString) })),
         scores: mapOf(recordOf({ feasibility: aNumber, novelty: aNumber, impact: aNumber })),
@@ -2047,12 +2008,12 @@ const savedBrainstorm = suchThat(recordOf({
 });
 
 const savedCritique = suchThat(recordOf({
-    proposer: aString, critic: aString, sameLab: aBoolean, reason: oneOf(...CRITIQUE_REASONS),
+    sameLab: aBoolean, reason: oneOf(...CRITIQUE_REASONS),
     steps: listOf(recordOf({ seat: oneOf(1, 2), done: aBoolean, review: aString, answer: aString }), 1),
 }), c => c.steps.some(s => s.answer));
 
 const savedRefine = recordOf({
-    name: aString, reason: oneOf(...REFINE_REASONS), target: aNumber,
+    reason: oneOf(...REFINE_REASONS), target: aNumber,
     independent: orNull(aBoolean), // a second model graded; null in rows from before change 105, which graded themselves
     rounds: listOf(recordOf({ round: aNumber, answer: aString, score: orNull(aNumber), degraded: aBoolean,
         flaws: listOf(recordOf({ flaw: aString, severity: v => oneOf(...REFINE_SEVERITIES)(v), fix: aString })) }), 1),
@@ -2078,9 +2039,9 @@ const PACK = {
     brainstorm: ({ brainstorm }) => ({ lang: brainstorm.lang, result: brainstorm }),
     critique: ({ critique: c }) => ({
         lang: c.lang,
-        result: { ...c, proposer: c.proposer.name, critic: c.critic.name, steps: c.steps.map(s => ({ ...s, seat: s.seat === c.critic ? 2 : 1 })) },
+        result: { ...c, steps: c.steps.map(s => ({ ...s, seat: s.seat === c.critic ? 2 : 1 })) },
     }),
-    refine: ({ refine: r, target }) => ({ lang: r.lang, result: { ...r, name: r.seat.name, target } }),
+    refine: ({ refine: r, target }) => ({ lang: r.lang, result: { ...r, target } }),
 };
 
 // The row for one run, less its id and owner: { mode, lang, question, version, result }. `run` holds the mode, the
@@ -2094,26 +2055,43 @@ function packInquiry({ mode, question, ...run }) {
 }
 
 // A Decide member as the jury's render functions read one; the page adds the colour from the seat.
-const savedMember = ({ seat, letter, name }) => ({ letter, label: name, thinker: { id: seat, name } });
+const savedMember = ({ seat, letter, name }) => ({ letter, label: name, thinker: { id: seat, letter, name } });
+
+// A saved Decide run with every answer called by its letter: a row from before change 122 holds thinkers' names, and
+// lists who gave no answer by those names only, so the letters that are not there stand for them.
+function lettered({ verdict, proposals, critiques, missing, ...rest }, lang) {
+    const named = x => ({ ...x, name: proposalName(x.letter, lang) });
+    const absent = (names, all, present) => all.filter(l => !present.some(x => x.letter === l)).slice(0, names.length).map(l => proposalName(l, lang));
+    const argument = ({ thinker, point }) => {
+        const from = proposals.find(p => p.name === thinker);
+        return { thinker: from ? proposalName(from.letter, lang) : '', point };
+    };
+    return { ...rest, proposals: proposals.map(named), critiques: critiques.map(named),
+        missing: { proposals: absent(missing.proposals, ['A', 'B', 'C'], proposals), critiques: absent(missing.critiques, proposals.map(p => p.letter), critiques) },
+        verdict: verdict && { ...verdict, strongest_for: argument(verdict.strongest_for), strongest_against: argument(verdict.strongest_against) } };
+}
 
 // Saved fields back to the state each mode draws from. Seats carry no model and no colour.
 const UNPACK = {
-    debate: ({ verdict, raw, turns, proposals, critiques, ...rest }, lang) => ({
-        jury: {
-            ...rest, lang,
-            proposals: proposals.map(({ seat, ...p }) => ({ ...p, member: savedMember({ ...p, seat }) })),
-            critiques: critiques.map(({ seat, ...c }) => ({ ...c, member: savedMember({ ...c, seat }) })),
-        },
-        verdict: { verdict, text: raw, lang },
-        turns,
-        ended: turns.filter(t => t.role === 'person').length >= SOCRATIC_MAX_ANSWERS,
-    }),
+    debate: (saved, lang) => {
+        const { verdict, raw, turns, proposals, critiques, ...rest } = lettered(saved, lang);
+        return {
+            jury: {
+                ...rest, lang,
+                proposals: proposals.map(({ seat, ...p }) => ({ ...p, member: savedMember({ ...p, seat }) })),
+                critiques: critiques.map(({ seat, ...c }) => ({ ...c, member: savedMember({ ...c, seat }) })),
+            },
+            verdict: { verdict, text: raw, lang },
+            turns,
+            ended: turns.filter(t => t.role === 'person').length >= SOCRATIC_MAX_ANSWERS,
+        };
+    },
     brainstorm: (b, lang) => ({ brainstorm: { ...b, lang } }),
-    critique: ({ proposer, critic, steps, ...rest }, lang) => {
-        const seats = [{ name: proposer }, { name: critic }];
+    critique: ({ steps, ...rest }, lang) => {
+        const seats = [{}, {}];
         return { critique: { ...rest, lang, proposer: seats[0], critic: seats[1], steps: steps.map(s => ({ ...s, seat: seats[s.seat - 1] })) } };
     },
-    refine: ({ name, target, ...rest }, lang) => ({ refine: { ...rest, lang, seat: { name } }, target }),
+    refine: ({ target, ...rest }, lang) => ({ refine: { ...rest, lang, seat: {} }, target }),
 };
 
 // A saved row back: { mode, lang, question, createdAt, ...the mode's state }. Throws InquiryFormatError for a row
@@ -2141,7 +2119,7 @@ function foldText(text) {
     return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ς/g, 'σ');
 }
 
-const SynnousEngine = { markdownToHtml, modelParams, lowerEffort, supportsJsonSchema, withCacheControl, requestBody, localEndpoint, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
+const SynnousEngine = { markdownToHtml, modelParams, lowerEffort, supportsJsonSchema, withCacheControl, requestBody, localEndpoint, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, proposalName, resolveProposal, argumentText,
     eraFacts, DIMENSIONS, VERDICT_SCHEMA,
     buildJuryVerdictMessages, VerdictFormatError, parseVerdict, formatVerdictText, fallbackVerdictText,
     SOCRATIC_MAX_ANSWERS, SOCRATIC_CLOSES, SOCRATIC_SCHEMA, buildSocraticMessages, parseSocraticReply, socraticTurn, fenceSafe,

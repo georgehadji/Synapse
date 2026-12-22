@@ -11,7 +11,7 @@ One job: answer "what is X" and "what else changes if I change X" for Synnous. T
 |---|---|
 | Model, token budgets, request parameters | `CONFIG`, API client |
 | UI text, language switch | `translations` |
-| Changing the council's models or seat names | `CONFIG.TIERS[tier].council` (`councilSeats()` in `api.js`; Socrates is `personas.js`) |
+| Changing the council's models, or what a proposal is called | The council (`councilSeats()` in `api.js`, `proposalName()` in `engine.js`; the dialogue's persona is `personas.js`) |
 | Decide's jury: prompts, parsers, ranking | Decide: the jury, Verdict |
 | Verdict, scores, Insight Map | Verdict, Export |
 | Socratic dialogue | Socratic dialogue, Reset |

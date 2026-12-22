@@ -19,7 +19,7 @@ async function startCritique(pair) {
     const list = document.getElementById('critique-rounds');
     const status = document.getElementById('critique-status');
     clearCritiquePhase();
-    renderCritiquePair(c);
+    renderCritiqueNote(c);
     pendingFinal('critique-result', c.lang);
 
     const started = Date.now();
@@ -71,7 +71,7 @@ async function critiqueStep(c, signal, status) {
     const n = steps.length;
     const seat = n % 2 === 0 ? proposer : critic;
     const previous = steps.filter(s => s.answer).at(-1);
-    setRunStatus(status, tr(n ? 'status_reviewing' : 'status_answering', lang).replace('{name}', seat.name).replace('{n}', n + 1), lang);
+    setRunStatus(status, tr(n ? 'status_reviewing' : 'status_answering', lang).replace('{n}', n), lang);
     const messages = n
         ? SynnousEngine.buildCritiqueRelayMessages({ question: state.question, answer: previous.answer, lang })
         : SynnousEngine.buildCritiqueAnswerMessages({ question: state.question, lang });
@@ -102,23 +102,24 @@ async function critiqueStep(c, signal, status) {
 }
 
 function clearCritiquePhase() {
-    for (const id of ['critique-pair', 'critique-status', 'critique-result', 'critique-rounds']) document.getElementById(id).textContent = '';
+    for (const id of ['critique-note', 'critique-status', 'critique-result', 'critique-rounds']) document.getElementById(id).textContent = '';
     document.getElementById('critique-actions').hidden = true;
     document.querySelectorAll('#critique-phase .is-error').forEach(n => n.remove());
 }
 
-// A turn card headed by the model that wrote it.
+// A turn card in the colour of the model that wrote it, headed by the seat's name when it has one (a proposal, an estimate).
 function critiqueTurn(seat, className = '', tag = 'div') {
     const turn = el('article', ('critique-turn ' + className).trim());
     turn.style.setProperty('--thinker-color', seat.color);
-    turn.appendChild(el(tag, 'debate-speaker', seat.name)); // 'h4' where the card sits under an h3 (the Jury)
+    if (seat.name) turn.appendChild(el(tag, 'debate-speaker', seat.name)); // 'h4' where the card sits under an h3 (the Jury)
     return turn;
 }
 
 // One step in the list: its review (relay steps), and the answer, or a note that nothing changed.
 function renderCritiqueStep(step, c) {
     const item = el('li', 'critique-round');
-    item.appendChild(el('h4', 'critique-round-title', `${tr('step_label', c.lang)} ${c.steps.length}`));
+    const reviews = c.steps.length - 1;
+    item.appendChild(el('h4', 'critique-round-title', reviews ? tr('review_step', c.lang).replace('{n}', reviews) : tr('first_answer', c.lang)));
     if (!step.done) item.lastChild.append(' ', draftTag(c.lang)); // "nothing to improve" is no version
     const turn = critiqueTurn(step.seat);
     if (step.done) {
@@ -135,28 +136,20 @@ function renderCritiqueStep(step, c) {
     return item;
 }
 
-// Which model answers first and which reviews first.
-function renderCritiquePair(c) {
-    const box = document.getElementById('critique-pair');
-    for (const [role, seat] of [['role_proposer', c.proposer], ['role_critic', c.critic]]) {
-        const item = el('span', 'critique-role');
-        item.style.setProperty('--thinker-color', seat.color);
-        item.append(el('span', 'critique-role-label', tr(role, c.lang)), el('strong', '', seat.name));
-        box.appendChild(item);
-    }
-    if (c.sameLab) box.appendChild(el('p', 'critique-note', tr('same_lab_note', c.lang)));
+// Above the steps: that both models come from one lab, when they do.
+function renderCritiqueNote(c) {
+    if (c.sameLab) document.getElementById('critique-note').append(el('p', 'critique-note', tr('same_lab_note', c.lang)));
 }
 
 function critiqueLabels(c) {
     const t = (key) => tr(key, c.lang);
-    const last = c.steps.at(-1);
     return {
         final_answer: t('final_answer_title'),
-        outcome: t('outcome_' + c.reason).replace('{n}', c.steps.length).replace('{name}', last ? last.seat.name : ''),
+        outcome: t('outcome_' + c.reason).replace('{n}', c.steps.length - 1),
     };
 }
 
-// The last answer, who wrote it, and why the relay stopped.
+// The last answer, and why the relay stopped.
 function renderCritiqueResult(c) {
     const last = c.steps.filter(s => s.answer).at(-1);
     endRun('critique-result', 'critique-rounds', c.lang, c.steps.indexOf(last));
@@ -175,13 +168,12 @@ function renderCritiqueResult(c) {
 }
 
 // The two models of a critique (changes/44_premium-tier): on OpenRouter the tier's pair, elsewhere
-// the Model and the Critic model from Settings. Each seat is shown by its CONFIG.CAST name, never by model (changes 91, 93).
+// the Model and the Critic model from Settings. They are never named (changes 91, 122): a step says what it is.
 function critiqueSeats(provider) {
     const [first, second] = SynnousEngine.speaksOpenRouter(provider)
         ? CONFIG.TIERS[getTier(provider)].critique
         : [getModel(provider), getCriticModel(provider)];
-    const seat = (model, color, i) => ({ model, name: castName('critique', i), color });
-    return { proposer: seat(first, 'var(--critique-first)', 0), critic: seat(second, 'var(--critique-second)', 1) };
+    return { proposer: { model: first, color: 'var(--critique-first)' }, critic: { model: second, color: 'var(--critique-second)' } };
 }
 
 // Draws a saved critique (history.js): the final answer, then every step.
@@ -191,7 +183,7 @@ function reopenCritique({ critique: c }) {
     state.critique = c;
     document.getElementById('critique-question').textContent = state.question;
     showPhase('critique');
-    renderCritiquePair(c);
+    renderCritiqueNote(c);
     const list = document.getElementById('critique-rounds');
     // renderCritiqueStep() numbers a step by how many there are so far
     c.steps.forEach((step, i) => list.appendChild(renderCritiqueStep(step, { ...c, steps: c.steps.slice(0, i + 1) })));

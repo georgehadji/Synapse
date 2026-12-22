@@ -10,7 +10,7 @@ Live: <https://synapse-beryl-nine.vercel.app>
 
 | Mode | What it does | Models needed |
 |---|---|---|
-| **Decide** | Each model proposes an answer, the models score each other's proposals as a jury, and a verdict follows. An optional Socratic dialogue helps you test it. The verdict exports to PDF. | 2 or more |
+| **Decide** | Each model proposes an answer, the models score each other's proposals as a jury, and a verdict follows. An optional dialogue of questions helps you test it. The verdict exports to PDF. | 2 or more |
 | **Brainstorm** | The council proposes ideas, which are grouped and scored into an idea map. | 1 or more |
 | **Critique** | One model answers, another reviews and improves it, in turns. | 2 or more |
 | **Refine** | One model answers and revises, a grade after each round, up to five rounds. On OpenRouter a second model from another lab gives the grade. | 1 or more |
@@ -33,14 +33,14 @@ Every mode starts from a fixed council; you do not choose it. On OpenRouter and 
 
 On OpenAI every seat is the model chosen in Settings (default `gpt-6.1-terra`), on FreeLLMAPI it is `auto` or the model chosen there.
 
-Each seat is shown under the name of a thinker who has died, never under its model's name. The name is only a label: no model is asked to imitate the person (Socrates, in the dialogue, is the one exception).
+No seat is ever shown under a name: not its model's, not a person's. A result says what each text is instead.
 
-| Mode | Names, in seat order |
+| Mode | What you see |
 |---|---|
-| Decide | Aristotle, Hannah Arendt, Daniel Kahneman |
-| Brainstorm | Leonardo da Vinci, Ada Lovelace, Richard Feynman |
-| Critique | Charles Darwin, Karl Popper |
-| Refine | Benjamin Franklin |
+| Decide | Proposal A, B and C, one per seat |
+| Brainstorm | the ideas, without their authors |
+| Critique | the first answer, then Review 1, 2 and so on |
+| Refine | rounds |
 
 ### Decide
 
@@ -49,7 +49,7 @@ Each seat is shown under the name of a thinker who has died, never under its mod
 3. **Judge.** One model labels every key claim as sound, doubtful, wrong or unknown, and rates how reliable each critic was. A critic from the judge's own lab is not rated by it.
 4. **Ranking.** The app's code, not a model, ranks the proposals by score, weighted by each critic's reliability.
 5. **Verdict.** One model writes it from the whole record: recommendation, reasons, the strongest case for and against, where the council split, the next step, what would change the verdict, and the analytical dimensions.
-6. **Socratic dialogue** (optional). Socrates asks one question per turn and never gives an answer of its own, until you state your conclusion (at most 8 of your answers).
+6. **Questions on the verdict** (optional, a Socratic dialogue). The model asks one question per turn and never gives an answer of its own, until you state your conclusion (at most 8 of your answers).
 
 You may add up to 5 source excerpts to a question. Only the judge reads them, and it marks the claims they support or contradict.
 
@@ -193,7 +193,7 @@ debate.js, brainstorm.js, critique.js, refine.js    one file per mode
 delphi.js                 the Pythia mode, hidden from the mode menu
 i18n.js                   English and Greek strings
 modals.js                 the About and Settings windows
-personas.js               Socrates, the one persona, for the dialogue
+personas.js               the one persona (Socrates), for the dialogue's prompt only
 pdf.js                    verdict export
 fonts/                    the self-hosted font
 tests/, evals/            automated tests; paid prompt evals

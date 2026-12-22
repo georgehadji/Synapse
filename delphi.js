@@ -16,7 +16,10 @@ async function startDelphi() {
     const signal = run.controller.signal;
     const lang = currentLang;
     const plan = SynnousEngine.planDelphi();
-    const panel = councilSeats('delphi').map((seat, i) => ({ ...seat, letter: SynnousEngine.DELPHI_LETTERS[i], color: thinkerColor(seat) }));
+    const panel = councilSeats().map(seat => {
+        const name = tr('delphi_estimate', lang).replace('{letter}', seat.letter);
+        return { ...seat, name, label: name, color: thinkerColor(seat) };
+    });
     const d = state.delphi = { rounds: [], dissent: null, result: null, converged: false, lang };
     const status = document.getElementById('delphi-status');
     clearDelphiPhase();
@@ -120,7 +123,7 @@ async function summariseRound(round, first, signal, status, lang) {
 async function delphiDissent(d, signal, status) {
     const last = d.rounds.at(-1);
     if (!last.outlier) return null;
-    setRunStatus(status, tr('status_delphi_dissent', d.lang).replace('{name}', last.outlier.member.name), d.lang);
+    setRunStatus(status, tr('status_delphi_dissent', d.lang), d.lang);
     try {
         const dissent = await refineCall({
             messages: SynnousEngine.buildDelphiDissentMessages({ question: state.question, own: last.outlier, centre: SynnousEngine.delphiCentre(last).centre, lang: d.lang }),
@@ -149,7 +152,7 @@ function clearDelphiPhase() {
     document.querySelectorAll('#delphi-phase .is-error').forEach(n => n.remove());
 }
 
-// A card headed by the thinker and the model it spoke through.
+// A card headed by its member's name: the letter of its answer.
 function delphiCard(member, className = '', tag = 'div') {
     return critiqueTurn({ name: member.label, color: member.color }, className, tag);
 }
@@ -192,7 +195,7 @@ function renderDelphiRound(round, d) {
     return item;
 }
 
-// "(No estimate from Sun Tzu.)", with the first API error's text when a request failed ("…: OpenRouter rejected the API key.").
+// "(Missing: Estimate B.)", with the first API error's text when a request failed ("…: OpenRouter rejected the API key.").
 // "Round 2 stopped: fewer than two models gave an estimate.", with the first API error's text when a request failed.
 function delphiStopped(round, lang) {
     const reason = round.firstError instanceof ApiError ? errorMessage(round.firstError, lang) : '';

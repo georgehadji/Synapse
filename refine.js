@@ -9,11 +9,11 @@
 // function below when it loads. Top-level code here runs before app.js, so it may use only the
 // scripts loaded earlier; the functions run after init() and may use anything app.js declares.
 
-// The model that answers and revises: on OpenRouter the tier's, elsewhere the Model from Settings. Shown by its
-// CONFIG.CAST name, never by model (changes 91, 93).
+// The model that answers and revises: on OpenRouter the tier's, elsewhere the Model from Settings. Never
+// named (changes 91, 122).
 function refineSeat(provider = getProvider()) {
     const model = SynnousEngine.speaksOpenRouter(provider) ? CONFIG.TIERS[getTier(provider)].refine : getModel(provider);
-    return { model, name: castName('refine', 0), color: 'var(--critique-first)' };
+    return { model, color: 'var(--critique-first)' };
 }
 
 // The model that grades: on OpenRouter the tier's grader, elsewhere the model that answers.
@@ -32,7 +32,7 @@ async function startRefine() {
     const list = document.getElementById('refine-rounds');
     const status = document.getElementById('refine-status');
     clearRefinePhase();
-    renderRefineSeat(r);
+    renderRefineNote(r);
     pendingFinal('refine-result', r.lang);
 
     const started = Date.now();
@@ -80,7 +80,7 @@ async function startRefine() {
 async function refineRound(r, signal, status) {
     const { rounds, seat, lang } = r;
     const n = rounds.length + 1;
-    const say = (key) => { setRunStatus(status, tr(key, lang).replace('{name}', seat.name).replace('{n}', n), lang); };
+    const say = (key) => { setRunStatus(status, tr(key, lang).replace('{n}', n), lang); };
     const last = rounds.at(-1);
     say(last ? 'status_revising' : 'status_answering');
     const messages = last
@@ -144,7 +144,7 @@ async function refineCall({ messages, temperature, effort, schema, parse, rethro
 }
 
 function clearRefinePhase() {
-    for (const id of ['refine-seat', 'refine-status', 'refine-result', 'refine-rounds']) document.getElementById(id).textContent = '';
+    for (const id of ['refine-note', 'refine-status', 'refine-result', 'refine-rounds']) document.getElementById(id).textContent = '';
     document.getElementById('refine-actions').hidden = true;
     document.querySelectorAll('#refine-phase .is-error').forEach(n => n.remove());
 }
@@ -182,13 +182,9 @@ function renderRefineRound(round, r) {
     return item;
 }
 
-// Who answers, and whether the grade is its own or a second model's (never named, change 91).
-function renderRefineSeat(r) {
-    const box = document.getElementById('refine-seat');
-    const item = el('span', 'critique-role');
-    item.style.setProperty('--thinker-color', r.seat.color);
-    item.append(el('span', 'critique-role-label', tr(r.independent ? 'role_refiner_only' : 'role_refiner', r.lang)), el('strong', '', r.seat.name));
-    box.append(item, el('p', 'critique-note', tr(r.independent ? 'refine_second_note' : 'refine_self_note', r.lang)));
+// Whether the grade is the model's own or a second model's (never named, change 91).
+function renderRefineNote(r) {
+    document.getElementById('refine-note').append(el('p', 'critique-note', tr(r.independent ? 'refine_second_note' : 'refine_self_note', r.lang)));
 }
 
 function refineLabels(r, best) {
@@ -228,7 +224,7 @@ function reopenRefine({ refine: r, target }) {
     state.refine = r;
     document.getElementById('refine-question').textContent = state.question;
     showPhase('refine');
-    renderRefineSeat(r);
+    renderRefineNote(r);
     const list = document.getElementById('refine-rounds');
     r.rounds.forEach(round => list.appendChild(renderRefineRound(round, r)));
     renderRefineResult(r);

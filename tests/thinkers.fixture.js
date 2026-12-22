@@ -1,5 +1,5 @@
 // Cast entries for the tests: names, Greek aliases and eras of historical and living thinkers, as input to the
-// engine's name matching and era rules (resolveSpeaker, eraFacts, buildJuryVerdictMessages). Not app data:
+// engine's era rules and prompts (eraFacts, buildJuryVerdictMessages). Not app data:
 // the app's council seats are models (CONFIG.TIERS[tier].council); Socrates' entry is personas.js.
 module.exports = [
     { id: 1, name: 'Marcus Aurelius', aliases: ['Μάρκος Αυρήλιος'], era: '121-180 CE', field: 'Stoic Philosophy' },

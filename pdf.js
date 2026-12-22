@@ -22,10 +22,10 @@ function buildReportHtml(d, escape) {
         ? [v.safety_note ? `<p class="safety"><strong>${esc(L.safety)}.</strong> ${esc(v.safety_note)}</p>` : '',
             `<section class="recommendation"><h2>${esc(L.recommendation)}</h2>${para(v.recommendation)}</section>`,
             d.notes.map(n => `<p class="evidence-alert">${esc(n)}</p>`).join(''),
-            term(L.reasoning, v.reasoning),
-            term(L.strongest_for, `${v.strongest_for.thinker}: ${v.strongest_for.point}`),
-            term(L.strongest_against, `${v.strongest_against.thinker}: ${v.strongest_against.point}`),
             term(L.disagreement, v.disagreement),
+            term(L.reasoning, v.reasoning),
+            term(L.strongest_for, SynnousEngine.argumentText(v.strongest_for)),
+            term(L.strongest_against, SynnousEngine.argumentText(v.strongest_against)),
             term(L.next_step, v.next_step),
             term(L.would_change, v.would_change)].join('')
         : `<p class="muted">${esc(L.fallback)}</p><p class="raw">${esc(d.fallbackText)}</p>${d.notes.map(n => `<p class="evidence-alert">${esc(n)}</p>`).join('')}`;
@@ -134,7 +134,7 @@ function exportToPDF(event) {
         const t = (key) => trVerdict(key);
         const jury = state.jury;
 
-        // The jury's proposals in ranked order, each juror with its year and weighted score (changes/62_jury)
+        // The jury's proposals in ranked order, each with its weighted score (changes/62_jury)
         const juryRows = (jury ? jury.ranking : []).map(({ letter, score }) => {
             const p = jury.proposals.find(x => x.letter === letter);
             const name = p.name;

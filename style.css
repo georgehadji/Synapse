@@ -118,7 +118,6 @@
     --content-width: 720px;     /* reading column: verdict text and chart */
     --sidebar-width: 272px;     /* saved questions beside the page (sidebar.js SIDEBAR_WIDE) */
     --rail-width: 3.75rem;      /* the icons while they are closed */
-    --seat: 44px;               /* one seat of the council */
 
     /* Motion: feedback only. Fast for press and hover, base for small state changes, screen for modals and screens */
     --dur-fast: 120ms;
@@ -379,7 +378,6 @@ body {
 }
 
 /* The white sheets: each thing to read or to work on. A sheet's own rule sets only its room and layout */
-.seats,
 .arena,
 .analytical-dimensions,
 .verdict-content,
@@ -860,47 +858,6 @@ body {
     color: var(--text-primary);
 }
 
-/* The council at work: its three seats in a row (renderSeats) */
-.seats {
-    display: flex;
-    justify-content: center;
-    align-items: flex-start;
-    gap: var(--space-1);
-    padding: var(--space-3) var(--space-4);
-}
-
-.seat {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: var(--space-2);
-    width: var(--seat);
-}
-
-/* identity, not decoration: a pale tint of the thinker's hue, the initial in ink */
-.seat-disc {
-    display: grid;
-    place-items: center;
-    width: var(--seat);
-    height: var(--seat);
-    border: 1px solid var(--thinker-color);
-    border-radius: 50%;
-    background: color-mix(in oklch, var(--thinker-color) 22%, var(--surface));
-    font-size: var(--fs-base);
-    font-weight: 600;
-    line-height: 1;
-    color: var(--text);
-}
-
-/* Names where three fit side by side (769px up); phones show the initials */
-.seat-name {
-    display: none;
-    font-size: var(--fs-xs);
-    line-height: 1.2;
-    text-align: center;
-    color: var(--text-secondary);
-}
-
 /* ============================================
    Debate Phase
    ============================================ */
@@ -1122,10 +1079,10 @@ body {
     width: 100%;
 }
 
-/* No heading before the first step; who takes part (Critique, Refine) shows at once */
+/* No heading before the first step; the note on how it runs (Critique, Refine) shows at once */
 .run-steps:has(> .idea-grid:empty),
-.run-steps:has(> .critique-rounds:empty):not(:has(> .critique-pair)),
-.run-steps:has(> .critique-pair):has(> .critique-rounds:empty) > summary {
+.run-steps:has(> .critique-rounds:empty):not(:has(> .run-method)),
+.run-steps:has(> .run-method):has(> .critique-rounds:empty) > summary {
     display: none;
 }
 
@@ -1443,7 +1400,7 @@ body {
     margin: 1rem 0 0;
 }
 
-/* Socratic dialogue after the verdict: Socrates' turns carry his colour, closing replies are boxed */
+/* Socratic dialogue after the verdict: the questions carry their own colour, closing replies are boxed */
 .socratic-dialogue {
     width: 100%;
     padding: var(--space-5);
@@ -2830,14 +2787,6 @@ body:has(> .sidebar:not([hidden])) {
         gap: 1.5rem;
     }
 
-    .seat {
-        width: 6rem;
-    }
-
-    .seat-name {
-        display: block;
-    }
-
     .verdict-terms {
         grid-template-columns: 10rem minmax(0, 1fr);
         gap: var(--space-4) var(--space-5);
@@ -3123,6 +3072,7 @@ summary:focus-visible {
 
 /* Not controls: a script puts the focus there for screen readers, or the browser does on opening a window (change 118) */
 .phase-title:focus-visible,
+#socratic-title:focus-visible,
 :is(.about-modal, .settings-modal):focus-visible,
 :is(.about-modal-content, .settings-modal-content):focus-visible {
     outline: none;
@@ -3198,49 +3148,21 @@ summary:focus-visible {
     color: var(--error);
 }
 
-/* Critique phase (changes/21_iterative-critique): who plays which role, the result, the rounds */
+/* Critique phase (changes/21_iterative-critique): the note on how it runs, the result, the rounds */
 .critique-container > .btn-back {
     align-self: flex-start;
 }
 
-.critique-pair {
-    display: flex;
-    flex-wrap: wrap;
-    gap: var(--space-2) var(--space-5);
+.run-method {
     margin-bottom: var(--space-4);
     font-size: var(--fs-sm);
 }
 
-.critique-pair:empty {
+.run-method:empty {
     display: none;
 }
 
-.critique-role {
-    display: inline-flex;
-    flex-wrap: wrap;
-    align-items: baseline;
-    gap: var(--space-2);
-}
-
-.critique-role strong::before {
-    content: '';
-    display: inline-block;
-    width: 0.5rem;
-    height: 0.5rem;
-    margin-inline-end: var(--space-2);
-    border-radius: 50%;
-    background: var(--thinker-color, var(--muted));
-}
-
-.critique-role-label {
-    font-size: var(--fs-xs);
-    font-weight: 400;
-    color: var(--text-muted);
-    overflow-wrap: anywhere;
-}
-
-.critique-pair > .critique-note {
-    flex-basis: 100%;
+.run-method > .critique-note {
     margin: 0;
 }
 

@@ -137,16 +137,6 @@ const CONFIG = {
     // development, Socratic dialogue) and the model each company's thinkers move to, with its cost tier.
     // Picked from the Artificial Analysis leaderboard on 2026-12-17; `decide` (a model per Decide stage) and
     // Premium's OpenAI thinkers on 2026-12-18, without Fable 5.2 or GPT-6.3 Astra (changes/73_decide-judge/plan.md).
-    // The thinker each seat is named after, per mode and in seat order (change 93): a name only, never a persona in
-    // the prompt; chosen for a method that fits the seat's job (changes/93_thinker-names/plan.md). `died` keeps
-    // living people out (a test checks it): an AI's words are never put in a living person's mouth.
-    CAST: {
-        debate: [{ EN: 'Aristotle', GR: 'Αριστοτέλης', died: -322 }, { EN: 'Hannah Arendt', GR: 'Χάνα Άρεντ', died: 1975 }, { EN: 'Daniel Kahneman', GR: 'Ντάνιελ Κάνεμαν', died: 2024 }],
-        brainstorm: [{ EN: 'Leonardo da Vinci', GR: 'Λεονάρντο ντα Βίντσι', died: 1519 }, { EN: 'Ada Lovelace', GR: 'Έιντα Λάβλεϊς', died: 1852 }, { EN: 'Richard Feynman', GR: 'Ρίτσαρντ Φάινμαν', died: 1988 }],
-        critique: [{ EN: 'Charles Darwin', GR: 'Κάρολος Δαρβίνος', died: 1882 }, { EN: 'Karl Popper', GR: 'Καρλ Πόπερ', died: 1994 }],
-        refine: [{ EN: 'Benjamin Franklin', GR: 'Βενιαμίν Φραγκλίνος', died: 1790 }],
-        delphi: [{ EN: 'Enrico Fermi', GR: 'Ενρίκο Φέρμι', died: 1954 }, { EN: 'Thomas Bayes', GR: 'Τόμας Μπέιζ', died: 1761 }, { EN: 'Florence Nightingale', GR: 'Φλόρενς Νάιτινγκεϊλ', died: 1910 }],
-    },
 
     // `standIns` (changes/111_stand-in-models): the model OpenRouter asks when a stage's own cannot answer. A council seat has
     // its own `standIn`, from its own lab, so the council keeps three labs. Tests hold the rules.

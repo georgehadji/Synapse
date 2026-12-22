@@ -66,6 +66,7 @@
         <!-- Main Content -->
         <main id="main" class="main-content" tabindex="-1">
             <h1 class="visually-hidden">Synnous</h1><!-- the name one sees is a button, in the header or the sidebar -->
+            <p id="run-ready" class="visually-hidden" role="status"></p><!-- says that a run has its result (app.js endRun) -->
             <!-- Phase 1: Question Input -->
             <section id="question-phase" class="phase active">
                 <div class="question-container">
@@ -122,7 +123,6 @@
                         <button id="debate-back" class="btn-back" type="button" data-i18n="change_question"></button>
                         <div id="current-speaker" class="current-speaker" aria-live="polite"></div>
                     </div>
-                    <div id="debate-seats" class="seats" aria-hidden="true"></div>
                     <h2 id="debate-question" class="phase-question" tabindex="-1"></h2>
                     <div class="consensus-container">
                         <div class="consensus-bar-wrapper">
@@ -152,15 +152,15 @@
                     <details class="analytical-dimensions">
                         <summary><h3 class="dimensions-title" data-i18n="dimensions_title"></h3></summary>
                         <div class="chart-container">
-                            <canvas id="insightChart"></canvas>
+                            <canvas id="insightChart" aria-hidden="true"></canvas><!-- the legend below says the same in words -->
                         </div>
                         <!-- Filled by renderDimensionLegend() with the verdict's scores and reasons -->
                         <div class="dimension-legend"></div>
                     </details>
 
-                    <!-- Socratic dialogue: Socrates questions the user until they reach their own conclusion (app.js startSocratic) -->
+                    <!-- Socratic dialogue: a model questions the user until they reach their own conclusion (app.js startSocratic) -->
                     <div id="socratic-dialogue" class="socratic-dialogue" hidden>
-                        <h3 class="dimensions-title" data-i18n="socratic_title"></h3>
+                        <h3 id="socratic-title" class="dimensions-title" data-i18n="socratic_title" tabindex="-1"></h3>
                         <div id="socratic-log" class="socratic-log" aria-live="polite"></div>
                         <form id="socratic-form" class="socratic-form" hidden>
                             <label for="socratic-input" class="input-label" data-i18n="socratic_answer_label"></label>
@@ -205,7 +205,7 @@
                     <p id="critique-question" class="verdict-question"></p>
                     <details class="run-steps" open>
                         <summary><h3 class="dimensions-title" data-i18n="critique_rounds_title"></h3></summary>
-                        <div id="critique-pair" class="critique-pair"></div>
+                        <div id="critique-note" class="run-method"></div>
                         <ol id="critique-rounds" class="critique-rounds"></ol>
                     </details>
                     <p id="critique-status" class="brainstorm-status run-banner" role="status"></p>
@@ -242,7 +242,7 @@
                     <p id="refine-question" class="verdict-question"></p>
                     <details class="run-steps" open>
                         <summary><h3 class="dimensions-title" data-i18n="refine_rounds_title"></h3></summary>
-                        <div id="refine-seat" class="critique-pair"></div>
+                        <div id="refine-note" class="run-method"></div>
                         <ol id="refine-rounds" class="critique-rounds"></ol>
                     </details>
                     <p id="refine-status" class="brainstorm-status run-banner" role="status"></p>
@@ -313,7 +313,7 @@
                         <div id="account-step-email" class="settings-group">
                             <label for="account-email" class="settings-label" data-i18n="account_email_label"></label>
                             <div class="settings-input-row">
-                                <input type="email" id="account-email" class="settings-input" autocomplete="email" inputmode="email" spellcheck="false">
+                                <input type="email" id="account-email" class="settings-input" aria-describedby="account-message" autocomplete="email" inputmode="email" spellcheck="false">
                                 <div class="settings-actions">
                                     <button type="button" id="account-send-code" class="btn-settings" data-i18n="account_send_code"></button>
                                 </div>
@@ -322,7 +322,7 @@
                         <div id="account-step-code" class="settings-group" hidden>
                             <label for="account-code" class="settings-label" data-i18n="account_code_label"></label>
                             <div class="settings-input-row">
-                                <input type="text" id="account-code" class="settings-input" inputmode="numeric" autocomplete="one-time-code" maxlength="10" spellcheck="false">
+                                <input type="text" id="account-code" class="settings-input" aria-describedby="account-message" inputmode="numeric" autocomplete="one-time-code" maxlength="10" spellcheck="false">
                                 <div class="settings-actions">
                                     <button type="button" id="account-verify" class="btn-settings" data-i18n="account_verify"></button>
                                     <button type="button" id="account-change-email" class="btn-settings btn-settings-secondary" data-i18n="account_change_email"></button>

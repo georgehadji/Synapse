@@ -1,6 +1,6 @@
 // Run: node tests/engine.test.js
 const assert = require('node:assert/strict');
-const { modelParams, classifyHttpError, createSseDecoder, resolveSpeaker } = require('../engine.js');
+const { modelParams, classifyHttpError, createSseDecoder } = require('../engine.js');
 
 let failed = 0;
 function test(name, fn) {
@@ -93,49 +93,19 @@ test('sse: Greek text survives intact', () => {
     assert.deepEqual(d.push(delta('Καλημέρα κόσμε')), [{ delta: 'Καλημέρα κόσμε' }]);
 });
 
-// ---------- speaker resolution (the verdict's thinker names) ----------
+// ---------- what a proposal is called (change 122) ----------
 
-const COUNCIL = [
-    { name: 'Marcus Aurelius' }, { name: 'Leonardo da Vinci' },
-    { name: 'Nassim Taleb' }, { name: 'Sun Tzu' },
-];
-
-test('resolveSpeaker: full names, surnames, particles and decorations', () => {
-    const r = (s) => (resolveSpeaker(s, COUNCIL) || {}).name;
-    assert.equal(r('Marcus Aurelius'), 'Marcus Aurelius');
-    assert.equal(r('[Marcus Aurelius]'), 'Marcus Aurelius');
-    assert.equal(r('**Marcus Aurelius**'), 'Marcus Aurelius');
-    assert.equal(r('Marcus Aurelius (Round 2)'), 'Marcus Aurelius');
-    assert.equal(r('aurelius'), 'Marcus Aurelius');
-    assert.equal(r('da Vinci'), 'Leonardo da Vinci');
-    assert.equal(r('Leonardo'), 'Leonardo da Vinci');
-    assert.equal(r('TALEB'), 'Nassim Taleb');
-    assert.equal(r('Sun Tzu'), 'Sun Tzu');
-});
-
-test('resolveSpeaker: non-speakers and ambiguous labels resolve to null', () => {
-    for (const s of ['Round 2', 'Note', 'Question', '', '[ ]', 'Marcus Aurelius and Taleb']) {
-        assert.equal(resolveSpeaker(s, COUNCIL), null, JSON.stringify(s));
-    }
-    const twins = [{ name: 'Marcus Aurelius' }, { name: 'Marcus Tullius Cicero' }];
-    assert.equal(resolveSpeaker('Marcus', twins), null);
-    assert.equal(resolveSpeaker('Aurelius', twins).name, 'Marcus Aurelius');
-});
-
-test('resolveSpeaker: list markers, role suffixes, joined names and Greek spellings', () => {
-    const council = [...COUNCIL.slice(0, 3), { name: 'Sun Tzu', aliases: ['Σουν Τζου'] }, { name: 'Marie Curie', aliases: ['Μαρί Κιουρί', 'Μαρία Κιουρί'] }];
-    const r = (s) => (resolveSpeaker(s, council) || {}).name;
-    assert.equal(r('- Marcus Aurelius'), 'Marcus Aurelius');
-    assert.equal(r('2. **Nassim Taleb**'), 'Nassim Taleb');
-    assert.equal(r('Marcus Aurelius — Round 2'), 'Marcus Aurelius');
-    assert.equal(r('Taleb - Devil\'s Advocate'), 'Nassim Taleb');
-    assert.equal(r('SunTzu'), 'Sun Tzu');
-    assert.equal(r('Σουν Τζου'), 'Sun Tzu');
-    assert.equal(r('ΣΟΥΝ ΤΖΟΥ'), 'Sun Tzu');
-    assert.equal(r('Μαρία Κιουρι'), 'Marie Curie');
-    assert.equal(r('Κιουρί'), 'Marie Curie');
-    assert.equal(r('da'), undefined);
-    assert.equal(r('Marcus Aurelius - I disagree'), undefined);
+test('proposals are called by letter, and a letter is found however the model writes it', () => {
+    const { proposalName, resolveProposal, argumentText } = require('../engine.js');
+    assert.deepEqual([proposalName('B', 'EN'), proposalName('B', 'GR')], ['Proposal B', 'Πρόταση B']);
+    const jurors = ['A', 'B', 'C'].map(letter => ({ letter, name: proposalName(letter, 'GR') }));
+    const r = s => resolveProposal(s, jurors)?.letter;
+    for (const s of ['Proposal B', 'B', '[Proposal B]', '**Πρόταση B**', 'Πρόταση Β', 'A Proposal B', '- Proposal B (round 1)']) assert.equal(r(s), 'B', s);
+    assert.equal(r('Πρόταση Γ'), 'C', 'a Greek gamma is the third');
+    for (const s of ['', 'Aristotle', 'Proposal D', 'Proposal', 'b']) assert.equal(r(s), undefined, s);
+    assert.equal(resolveProposal('Proposal C', jurors.slice(0, 2)), null, 'a proposal that was never read');
+    assert.equal(argumentText({ thinker: 'Proposal A', point: 'Speed.' }), 'Speed. (Proposal A)');
+    assert.equal(argumentText({ thinker: '', point: 'Speed.' }), 'Speed.');
 });
 
 // ---------- personas and the cast fixture ----------
@@ -181,10 +151,6 @@ test('eraFacts: living and knowledge limit from every era string', () => {
         assert.ok(f.isLiving || /^\d+( B?CE)?$/.test(f.knowledgeLimit), t.name + ': ' + JSON.stringify(f));
     }
     assert.deepEqual(ROSTER.filter(t => eraFacts(t.era).isLiving).map(t => t.name).sort(), ['David Deutsch', 'Elon Musk', 'Nassim Taleb', 'Naval Ravikant']);
-});
-
-test('resolveSpeaker: a Greek round suffix is stripped', () => {
-    assert.equal(resolveSpeaker('Marcus Aurelius — Γύρος 2', COUNCIL).name, 'Marcus Aurelius');
 });
 
 // ---------- Verdict contract ----------
@@ -247,7 +213,7 @@ test('formatVerdictText: translated headings, safety first only when present', (
     const labels = { safety: 'S', recommendation: 'R', reasoning: 'W', strongest_for: 'F', strongest_against: 'A', disagreement: 'D', next_step: 'N', would_change: 'C' };
     const plain = formatVerdictText(validVerdict(), labels);
     assert.ok(plain.startsWith('R\nDo it.'));
-    assert.ok(plain.includes('F\nSun Tzu: Speed wins.'));
+    assert.ok(plain.includes('F\nSpeed wins. (Sun Tzu)'));
     assert.ok(!plain.includes('S\n'));
     assert.ok(formatVerdictText({ ...validVerdict(), safety_note: 'Careful.' }, labels).startsWith('S\nCareful.\n\nR'));
 });
@@ -281,13 +247,14 @@ test('supportsJsonSchema: plain gpt-4 falls back to prompt-only JSON', () => {
     for (const m of ['gpt-4o', 'gpt-4o-mini', 'gpt-4.1', 'gpt-5', 'o3', 'gpt-6.1-terra', 'gpt-6-luna']) assert.equal(supportsJsonSchema(m), true, m);
 });
 
-test('parseVerdict: with thinkers, argument names resolve to the council or throw', () => {
-    const council = ROSTER.filter(t => ['Sun Tzu', 'Hypatia'].includes(t.name));
-    const v = validVerdict(); v.strongest_for.thinker = '[sun tzu]';
-    assert.equal(parseVerdict(JSON.stringify(v), council).strongest_for.thinker, 'Sun Tzu');
-    const outsider = validVerdict(); outsider.strongest_against.thinker = 'Socrates';
-    assert.throws(() => parseVerdict(JSON.stringify(outsider), council), VerdictFormatError);
-    assert.equal(parseVerdict(JSON.stringify(outsider)).strongest_against.thinker, 'Socrates');
+test('parseVerdict: with jurors, an argument names one of their proposals or throws', () => {
+    const jurors = [{ letter: 'A', name: 'Proposal A' }, { letter: 'B', name: 'Proposal B' }];
+    const v = validVerdict(); v.strongest_for.thinker = '[proposal B]'; v.strongest_against.thinker = 'A';
+    const read = parseVerdict(JSON.stringify(v), jurors);
+    assert.deepEqual([read.strongest_for.thinker, read.strongest_against.thinker], ['Proposal B', 'Proposal A']);
+    v.strongest_against.thinker = 'Socrates';
+    assert.throws(() => parseVerdict(JSON.stringify(v), jurors), VerdictFormatError);
+    assert.equal(parseVerdict(JSON.stringify(v)).strongest_against.thinker, 'Socrates');
 });
 
 test('buildJuryVerdictMessages: the prompt spells out the exact JSON shape', () => {
@@ -301,7 +268,7 @@ test('buildJuryVerdictMessages: the prompt spells out the exact JSON shape', () 
 test('fallbackVerdictText: keeps the string fields of a partial JSON reply, raw text otherwise', () => {
     const labels = { safety: 'S', recommendation: 'R', reasoning: 'W', strongest_for: 'F', strongest_against: 'A', disagreement: 'D', next_step: 'N', would_change: 'C' };
     const partial = { recommendation: 'Do it.', strongest_for: { thinker: 'Sun Tzu', point: 'Speed.' }, dimensions: { logic: 70 } };
-    assert.equal(fallbackVerdictText(JSON.stringify(partial), labels), 'R\nDo it.\n\nF\nSun Tzu: Speed.');
+    assert.equal(fallbackVerdictText(JSON.stringify(partial), labels), 'R\nDo it.\n\nF\nSpeed. (Sun Tzu)');
     assert.equal(fallbackVerdictText('  Plain prose verdict. ', labels), 'Plain prose verdict.');
     assert.equal(fallbackVerdictText('{"x": 1}', labels), '{"x": 1}');
     assert.equal(fallbackVerdictText('{"recommendation": "cut', labels), '{"recommendation": "cut');
@@ -674,7 +641,6 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.deepEqual(out.map(i => i.probability), [1, 0, 0.05]);
         // "5" is 5%, so it counts as rare; 1 stays 1
         assert.deepEqual(E.parseIdeas(JSON.stringify({ ideas: [idea('P', 5), idea('Q', 1)] }), a).map(i => i.probability), [0.05, 1]);
-        assert.equal(out[0].thinker, a.name);
         assert.equal(out[0].thinkerId, a.id);
     });
 
@@ -1100,10 +1066,10 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.equal(E.critiqueStop(Array.from({ length: R.maxRounds + 1 }, () => step()), R), 'max_rounds');
     });
 
-    test('formatCritiqueText: the last answer, its writer, the outcome', () => {
+    test('formatCritiqueText: the last answer, the outcome', () => {
         const [sa, sb] = [{ name: 'gpt-6.2-sol' }, { name: 'gemini-4-hydrogen' }];
         const steps = [{ seat: sa, answer: 'A1', done: false }, { seat: sb, answer: 'B1', done: false }, { seat: sa, answer: '', done: true }];
-        assert.equal(E.formatCritiqueText({ steps }, { final_answer: 'Final', outcome: 'Stopped.' }), ['Final (gemini-4-hydrogen)', 'B1', '', 'Stopped.'].join('\n'));
+        assert.equal(E.formatCritiqueText({ steps }, { final_answer: 'Final', outcome: 'Stopped.' }), ['Final', 'B1', '', 'Stopped.'].join('\n'));
     });
 }
 
@@ -1211,14 +1177,14 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
 // ---------- change 40: each thinker speaks through its own model ----------
 
 
-test('councilSeats: the tier\'s three seats on OpenRouter, three seats on the Settings Model elsewhere, named by CONFIG.CAST (changes 84, 91, 93)', () => {
+test('councilSeats: the tier\'s three seats on OpenRouter, three seats on the Settings Model elsewhere, called by letter (changes 84, 91, 122)', () => {
     const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
     const store = {};
-    const names = CONFIG.CAST.debate.map(p => p.EN);
+    const names = ['Proposal A', 'Proposal B', 'Proposal C'];
     const ctx = { SynnousEngine: require('../engine.js'), CONFIG, currentLang: 'EN', localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } };
     vm.createContext(ctx);
     for (const f of ['store.js', 'api.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
-    const rows = (f) => JSON.stringify(ctx.councilSeats('debate').map(f));
+    const rows = (f) => JSON.stringify(ctx.councilSeats().map(f));
     assert.equal(rows(s => [s.id, s.letter, s.name, s.model]), JSON.stringify(names.map((n, i) => [i + 1, 'ABC'[i], n, CONFIG.PROVIDERS.openai.model])), 'OpenAI: one model, three seats');
     store[CONFIG.STORAGE.provider] = 'openrouter';
     assert.equal(rows(s => s.model), JSON.stringify(CONFIG.TIERS.standard.council.map(s => s.model)));
@@ -1226,20 +1192,17 @@ test('councilSeats: the tier\'s three seats on OpenRouter, three seats on the Se
     assert.equal(rows(s => [s.id, s.name, s.label, s.model]), JSON.stringify(CONFIG.TIERS.premium.council.map((s, i) => [i + 1, names[i], names[i], s.model])));
     assert.ok(!rows(s => s.name + s.label).match(new RegExp(CONFIG.TIERS.premium.council.map(s => s.name).join('|'))), 'no model name is shown');
     ctx.currentLang = 'GR';
-    assert.equal(rows(s => s.name), JSON.stringify(CONFIG.CAST.debate.map(p => p.GR)), 'Greek names in Greek');
+    assert.equal(rows(s => s.name), JSON.stringify(['Πρόταση A', 'Πρόταση B', 'Πρόταση C']), 'in Greek');
 });
 
-test('CONFIG.CAST (change 93): every seat of every mode named, EN and GR, no living person', () => {
-    const seats = { debate: 3, brainstorm: 3, critique: 2, refine: 1, delphi: 3 };
-    for (const [mode, n] of Object.entries(seats)) {
-        assert.equal(CONFIG.CAST[mode].length, n, mode);
-        for (const p of CONFIG.CAST[mode]) {
-            assert.ok(p.EN && p.GR, mode + ': both languages');
-            assert.ok(Number.isInteger(p.died) && p.died <= new Date().getFullYear(), p.EN + ': has died');
-        }
+test('no thinker is named on the page, in a prompt or in the docs (change 122)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const cast = /Aristotle|Arendt|Kahneman|da Vinci|Lovelace|Feynman|Darwin|Popper|Franklin|Fermi|Bayes|Nightingale|Αριστοτέλης|Άρεντ|Κάνεμαν|ντα Βίντσι|Λάβλεϊς|Φάινμαν|Δαρβίνος|Πόπερ|Φραγκλίνος|Φέρμι|Μπέιζ|Νάιτινγκεϊλ/i;
+    for (const f of ['index.html', 'i18n.js', 'config.js', 'api.js', 'engine.js', 'debate.js', 'brainstorm.js', 'critique.js', 'refine.js', 'delphi.js', 'pdf.js', 'privacy.html', 'terms.html', 'README.md']) {
+        assert.ok(!cast.test(read(f)), f + ': ' + (read(f).match(cast) || [''])[0]);
     }
-    const all = Object.values(CONFIG.CAST).flat().map(p => p.EN);
-    assert.equal(new Set(all).size, all.length, 'one seat a thinker');
+    for (const f of ['i18n.js', 'index.html', 'privacy.html', 'terms.html']) assert.ok(!/(?<![\w-])Socrates|Σωκράτη/.test(read(f).replace(/<!--[\s\S]*?-->|\/\/.*$/gm, '')), f + ': Socrates');
+    assert.match(require('../engine.js').buildSocraticMessages.toString(), /Never call yourself by a name/);
 });
 
 // ---------- change 44: Standard and Premium ----------
@@ -1609,6 +1572,7 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
         assert.equal(err([{ excerpt: 'x'.repeat(9) }, { excerpt: 'y'.repeat(9) }]), 'total_long');
         for (const url of ['http://a.example', 'javascript:alert(1)', 'ftp://a.example', 'not a url']) assert.equal(err([{ url, excerpt: 'a' }]), 'bad_url', url);
         assert.deepEqual(E.normalizeSources(null, L), { error: null, sources: [] });
+        assert.equal(E.normalizeSources([{ excerpt: '' }, { excerpt: 'a' }, { url: 'http://a.example', excerpt: 'b' }], L).row, 2, 'the row on the page, empty ones counted (change 121)');
         assert.equal(E.isHttpsUrl('https://a.example'), true);
     });
 
@@ -1720,7 +1684,7 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
         // change 63: the progress bar exposes its value; jurors are headings; each disclosure says whose
         assert.match(html, /id="consensus-bar"[^>]*role="progressbar"[^>]*aria-labelledby="status-message"/);
         assert.match(readFile('app.js'), /consensusBar\.setAttribute\('aria-valuenow'/);
-        assert.equal((debate.match(/delphiCard\([a-z]\.member, '', 'h4'\)/g) || []).length, 2);
+        assert.equal((debate.match(/delphiCard\(.*\.member.*, '', 'h4'\)/g) || []).length, 2);
         assert.equal((debate.match(/namedSummary\(t\('jury_(claims|checks)'\), p\.name\)/g) || []).length, 2);
         assert.match(debate, /updateConsensus\(100\);\n\s+elements\.currentSpeaker\.textContent = '';/);
         for (const gone of ['deeper_label', 'status_speaking', 'pause', 'resume', 'era_current', 'pdf_debate']) {
@@ -2048,7 +2012,7 @@ testAsync('change 111: the stand-in is sent on OpenRouter and credits only, a co
         assert.deepEqual([stage.model, stage.models], [sonnet, [sonnet, neon]], provider + ': the tier\'s stand-in');
         assert.deepEqual(stage.told, [model], 'told once, not with every piece');
         assert.deepEqual([stage.log.model, stage.log.answered], [sonnet, model]);
-        const [seat] = ctx.councilSeats('debate');
+        const [seat] = ctx.councilSeats();
         assert.deepEqual((await ask(provider, { model: seat.model, standIn: seat.standIn })).models, [sonnet, 'anthropic/claude-sonnet-5.5'], provider + ': the council seat\'s own');
     }
     assert.equal((await ask('openrouter', { model: 'mistralai/mistral-5-flash' })).models, undefined, 'a model outside the tiers has none');
@@ -2061,9 +2025,9 @@ testAsync('change 111: every council request carries its seat\'s stand-in', asyn
     const { ctx } = loadScripts(['i18n.js', 'api.js', 'refine.js', 'brainstorm.js'], { CONFIG, state: { question: 'q' }, localStorage: { getItem: k => ({ [CONFIG.STORAGE.provider]: 'openrouter' })[k] ?? null } });
     ctx.openaiText = async (request) => { asked.push([request.model, request.standIn]); return '{"ideas":[]}'; };
     const council = [...CONFIG.TIERS.standard.council].map(s => [s.model, s.standIn]); // spread: CONFIG comes from another realm
-    for (const seat of ctx.councilSeats('debate')) await ctx.refineCall({ messages: [], parse: t => t }, { seat, lang: 'EN' });
+    for (const seat of ctx.councilSeats()) await ctx.refineCall({ messages: [], parse: t => t }, { seat, lang: 'EN' });
     assert.deepEqual(asked.splice(0), council);
-    for await (const event of ctx.generateIdeas({ plan: ENGINE.planBrainstorm(3, 'EN'), lang: 'EN', thinkers: ctx.councilSeats('brainstorm'), signal: new AbortController().signal })) assert.ok(event);
+    for await (const event of ctx.generateIdeas({ plan: ENGINE.planBrainstorm(3, 'EN'), lang: 'EN', thinkers: ctx.councilSeats(), signal: new AbortController().signal })) assert.ok(event);
     assert.deepEqual([...new Set(asked.map(String))].sort(), council.map(String).sort());
     assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'debate.js'), 'utf8'), /model: thinker\.model, standIn: thinker\.standIn/, 'a juror is a copy of its seat');
 });
@@ -2309,6 +2273,7 @@ test('buildReportHtml: every model or user string is escaped; verdict, dimension
     const vm = require('node:vm');
     const fs = require('node:fs');
     const escapeHtml = vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8').match(/function escapeHtml[\s\S]*?\n}\n/)[0] + '; escapeHtml');
+    global.SynnousEngine = require('../engine.js'); // a global script on the page
     const { buildReportHtml } = require('../pdf.js');
     const x = '<script>alert(1)</script> $& "q"';
     const verdict = { recommendation: x, reasoning: 'r', strongest_for: { thinker: 'A', point: 'p' }, strongest_against: { thinker: 'B', point: 'q' },
@@ -2856,13 +2821,19 @@ function copyText(E, run) {
     return E.formatRefineText({ best }, labels) + run.refine.reason + run.target;
 }
 
+// What is saved now of the fixture's rows, which are from before change 122: the same without the thinkers' names.
+function unnamed({ mode, result }) {
+    const { proposer, critic, name, ...r } = JSON.parse(JSON.stringify(result).replaceAll('Aristotle', 'Proposal A').replaceAll('Hannah Arendt', 'Proposal B').replaceAll('Daniel Kahneman', 'Proposal C'));
+    return mode === 'brainstorm' ? { ...r, ideas: r.ideas.map(({ thinker, ...idea }) => idea) } : r;
+}
+
 test('inquiries: each mode packs to the saved version-1 row, drops the rest, and copies the same', () => {
     const E = require('../engine.js');
     assert.deepEqual(savedRows.map(r => r.mode), ['debate', 'brainstorm', 'critique', 'refine']);
     for (const { mode, question, result, created_at } of savedRows) {
         const live = liveRun(E, mode);
         const packed = E.packInquiry(live);
-        assert.deepEqual(packed, { mode, lang: 'EN', question, version: 1, result }, mode);
+        assert.deepEqual(packed, { mode, lang: 'EN', question, version: 1, result: unnamed({ mode, result }) }, mode);
         assert.ok(!JSON.stringify(packed).includes('SECRET'), mode + ': no model, colour, key, excerpt or error');
         const back = E.unpackInquiry({ ...JSON.parse(JSON.stringify(packed)), created_at });
         assert.equal(back.createdAt, created_at);
@@ -2873,8 +2844,13 @@ test('inquiries: each mode packs to the saved version-1 row, drops the rest, and
 test('inquiries: unpack rebuilds what the render functions read', () => {
     const E = require('../engine.js');
     const d = E.unpackInquiry(savedRow('debate'));
-    assert.deepEqual(d.jury.proposals[1].member, { letter: 'B', label: 'Hannah Arendt', thinker: { id: 2, name: 'Hannah Arendt' } });
-    assert.deepEqual(d.jury.missing, { proposals: ['Daniel Kahneman'], critiques: ['Hannah Arendt'] });
+    assert.deepEqual(d.jury.proposals[1].member, { letter: 'B', label: 'Proposal B', thinker: { id: 2, letter: 'B', name: 'Proposal B' } });
+    assert.deepEqual(d.jury.missing, { proposals: ['Proposal C'], critiques: ['Proposal B'] });
+    assert.equal(d.verdict.verdict.strongest_against.thinker, 'Proposal B');
+    const greek = E.unpackInquiry({ ...savedRow('debate'), lang: 'GR' });
+    assert.deepEqual([greek.jury.proposals[0].name, greek.jury.missing.proposals], ['Πρόταση A', ['Πρόταση C']]);
+    const stranger = savedRow('debate'); stranger.result.verdict.strongest_for.thinker = 'Someone else';
+    assert.equal(E.unpackInquiry(stranger).verdict.verdict.strongest_for.thinker, '', 'a name no proposal carries is not shown');
     assert.equal(d.ended, false);
     const c = E.unpackInquiry(savedRow('critique')).critique;
     assert.equal(c.steps[1].seat, c.critic, 'a step shares its seat object, so one colour paints both');
@@ -3329,7 +3305,7 @@ test('an error that names Settings has a button for it, in both languages (chang
     const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), app = read('app.js');
     const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
     let opened = 0;
-    const ctx = { currentLang: 'EN', elements: { apiKeyBtn: { click() { opened++; } } }, tr: (key, lang) => translations[lang][key], errorMessage: (key, lang) => translations[lang][key],
+    const ctx = { currentLang: 'EN', langTag: () => 'en', elements: { apiKeyBtn: { click() { opened++; } } }, tr: (key, lang) => translations[lang][key], errorMessage: (key, lang) => translations[lang][key],
         el: (tag, c, text) => ({ tag, text, kids: [], append(...k) { this.kids.push(...k); }, setAttribute() {}, addEventListener(type, fn) { this.press = fn; } }) };
     require('node:vm').runInNewContext(app.slice(app.indexOf('function errorBox('), app.indexOf('\n}', app.indexOf('function settingsButton(')) + 2), ctx);
     for (const lang of ['EN', 'GR']) {
@@ -3476,8 +3452,8 @@ test('a run is read downwards: steps, banner, answer; the steps fold only for a 
         const at = ['<details class="run-steps" open>', `id="${steps}"`, '</details>', `id="${mode}-status"`, `id="${box}"`].map(t => phase.indexOf(t));
         assert.ok(at.every((n, i) => n > (at[i - 1] ?? 0)), mode + ': ' + at);
     }
-    const details = { open: true }, node = { closest: () => ({ querySelector: () => details }), appendChild() {} };
-    const ctx = { state: { run: {} }, window: { scrollY: 0 }, tr: k => k, el: () => ({}), document: { getElementById: () => node, querySelectorAll: () => [] } };
+    const details = { open: true, querySelectorAll: () => [] }, node = { closest: () => ({ querySelector: () => details }), appendChild() {} };
+    const ctx = { runInFlight: () => /debating|judging/.test(ctx.state.run.status), langTag: () => 'en', state: { run: {} }, window: { scrollY: 0 }, tr: k => k, el: () => ({}), document: { getElementById: () => node, querySelectorAll: () => [] } };
     const from = app.indexOf('const runSteps ='), to = app.indexOf('\n}', app.indexOf('function endRun(')) + 2;
     require('node:vm').runInNewContext(app.slice(from, to), ctx);
     const after = (status, scrollY) => { details.open = false; ctx.pendingFinal('b', 'EN'); assert.equal(details.open, true); ctx.state.run.status = status; ctx.window.scrollY = scrollY; ctx.endRun('b', 'l', 'EN'); return details.open; };
@@ -3808,7 +3784,7 @@ test('credits speak OpenRouter: the same tiers, the same request, no headers or 
     for (const f of ['store.js', 'api.js', 'critique.js', 'refine.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
     for (const tier of ['standard', 'premium']) {
         store[CONFIG.STORAGE.tier] = tier;
-        const models = p => JSON.stringify([ctx.getTier(p), ctx.councilSeats('debate', p), ctx.pythiaJudge(p), ctx.brainstormModel('converge', p), ctx.brainstormModel('develop', p),
+        const models = p => JSON.stringify([ctx.getTier(p), ctx.councilSeats(p), ctx.pythiaJudge(p), ctx.brainstormModel('converge', p), ctx.brainstormModel('develop', p),
             ...['judge', 'verdict', 'dialogue'].map(s => ctx.decideModel(s, p)), ctx.critiqueSeats(p), ctx.refineSeat(p), ctx.refineGrader(p)]);
         assert.equal(models('credits'), models('openrouter'), tier);
         assert.ok(models('credits').includes(CONFIG.TIERS[tier].refine));
@@ -4102,10 +4078,10 @@ testAsync('Refine: an answer already written stands when its grading ends the ru
         const list = { children: [], appendChild(c) { this.children.push(c); } };
         const document = { getElementById: id => (id === 'refine-rounds' ? list : { before() {}, textContent: '', hidden: true }) };
         const { ctx, get } = loadScripts(['i18n.js', 'api.js', 'refine.js'], { document, currentLang: 'EN', state: { question: 'q', run: {} }, AbortController,
-            CONFIG: { STORAGE: {}, PROVIDERS: { openai: { name: 'OpenAI', storage: {}, model: 'm' } }, CAST: { refine: [{ EN: 'X' }] }, REFINE: { targetScore: 8.5, maxRounds: 4, maxDegraded: 2, timeBudgetMs: 1e6 } } });
+            CONFIG: { STORAGE: {}, PROVIDERS: { openai: { name: 'OpenAI', storage: {}, model: 'm' } }, REFINE: { targetScore: 8.5, maxRounds: 4, maxDegraded: 2, timeBudgetMs: 1e6 } } });
         const shown = [], saved = [];
         Object.assign(ctx, { beginRun: () => (ctx.state.run = { status: 'debating', controller: new AbortController() }), errorBox: () => ({}),
-            clearRefinePhase() {}, renderRefineSeat() {}, pendingFinal() {}, setRunStatus() {}, endRun() {}, renderRefineRound: round => round,
+            clearRefinePhase() {}, renderRefineNote() {}, pendingFinal() {}, setRunStatus() {}, endRun() {}, renderRefineRound: round => round,
             renderRefineResult: r => shown.push(engine.bestRound(r.rounds).answer),
             announceInquiry: mode => saved.push(engine.packInquiry({ mode, question: 'q', refine: ctx.state.refine, target: 8.5 }).result.reason) });
         let calls = 0;
@@ -4162,7 +4138,7 @@ test('design: the chart fills its box, one Copy place, no ring on what is not a 
     assert.ok(css.indexOf(quiet[0]) > css.indexOf('summary:focus-visible {'), 'after the shared ring, which it takes off');
     assert.match(body('.critique-review summary'), /var\(--touch-target\)/);
     const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8');
-    for (const id of ['critique-pair', 'refine-seat']) assert.match(html, new RegExp(`</summary>\\s*<div id="${id}"`), id + ' folds with the steps');
+    for (const id of ['critique-note', 'refine-note']) assert.match(html, new RegExp(`</summary>\\s*<div id="${id}"`), id + ' folds with the steps');
 });
 
 test('endRun: the step that became the answer is no "Earlier version" (change 118)', () => {
@@ -4171,7 +4147,7 @@ test('endRun: the step that became the answer is no "Earlier version" (change 11
         const step = { tag: { textContent: 'draft', classList: { add() {} }, remove() { step.tag = null; } }, querySelector: () => step.tag };
         return step;
     });
-    const ctx = vm.createContext({ state: { run: { status: 'done' } }, window: { scrollY: 0 }, tr: key => key, runSteps: () => ({}),
+    const ctx = vm.createContext({ state: { run: { status: 'done' } }, window: { scrollY: 0 }, tr: key => key, runSteps: () => ({}), markRunLang() {}, runInFlight: () => false,
         document: { getElementById: () => ({ children: steps }), querySelectorAll: s => (s.includes('draft-tag') ? steps.map(x => x.tag).filter(Boolean) : []) } });
     vm.runInContext(functionOf('app.js', 'endRun'), ctx);
     ctx.endRun('box', 'list', 'EN', 1);
@@ -4182,13 +4158,13 @@ test('endRun: the step that became the answer is no "Earlier version" (change 11
 });
 
 testAsync('Refine: the status line says who grades, the model itself or a second one', async () => {
-    for (const [independent, line] of [[true, 'A second model is grading the answer (round 1)…'], [false, 'X is grading its answer (round 1)…']]) {
+    for (const [independent, line] of [[true, 'A second model is grading the answer (round 1)…'], [false, 'Grading the answer (round 1)…']]) {
         const { ctx } = loadScripts(['i18n.js', 'api.js', 'refine.js'], { currentLang: 'EN', state: { question: 'q', run: {} }, document: {}, CONFIG: { STORAGE: {}, PROVIDERS: {}, REFINE: { targetScore: 8.5 } } });
         const said = [];
         ctx.setRunStatus = (node, text) => said.push(text);
         ctx.refineCall = async ({ schema }) => (schema ? null : { answer: 'A' });
         await ctx.refineRound({ rounds: [], seat: { name: 'X' }, grader: {}, lang: 'EN', independent }, undefined, {});
-        assert.deepEqual(said, ['X is answering…', line]);
+        assert.deepEqual(said, ['Writing the first answer…', line]);
     }
 });
 
@@ -4238,6 +4214,56 @@ test('Settings: a key typed over the masked one stays when the provider changes;
         require('node:vm').runInContext('(' + code + ')()', ctx);
         assert.equal(apiKeyInput.value, left);
     }
+});
+
+test('endRun tells a screen reader that the result is ready, but not after an error or from History; the run keeps its language (change 121)', () => {
+    const vm = require('node:vm');
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const nodes = {}, body = { lang: '' };
+    const ctx = vm.createContext({ state: { run: {} }, window: { scrollY: 0 }, tr: (key, lang) => key + lang, langTag: lang => (lang === 'GR' ? 'el' : 'en'),
+        runInFlight: () => ['debating', 'judging'].includes(ctx.state.run.status), runSteps: () => ({ querySelectorAll: () => [body] }),
+        document: { getElementById: id => (nodes[id] ||= { textContent: '' }), querySelectorAll: () => [] } });
+    vm.runInContext(functionOf('app.js', 'markRunLang') + functionOf('app.js', 'endRun'), ctx);
+    for (const [status, said] of [['debating', 'run_readyGR'], ['judging', 'run_readyGR'], ['error', ''], ['done', '']]) {
+        nodes['run-ready'] = { textContent: '' };
+        ctx.state.run.status = status;
+        ctx.endRun('box', 'list', 'GR');
+        assert.equal(nodes['run-ready'].textContent, said, status);
+    }
+    assert.deepEqual([nodes.box.lang, body.lang], ['el', 'el']);
+    assert.match(read('index.html'), /<p id="run-ready" class="visually-hidden" role="status">/);
+    assert.match(functionOf('app.js', 'cancelRun'), /'run-ready'\)\.textContent = ''/, 'nothing old is left to be read');
+});
+
+test('collectSources marks the field that broke a limit and focuses it; typing clears it (change 121)', () => {
+    const vm = require('node:vm');
+    const field = name => ({ name, attrs: {}, setAttribute(k, v) { this.attrs[k] = v; }, removeAttribute(k) { delete this.attrs[k]; }, focus() { focused = this; } });
+    let focused = null;
+    const rows = [0, 1].map(() => { const f = { '.sources-title': field('title'), '.sources-url': field('url'), '.sources-excerpt': field('excerpt') }; return { f, querySelector: s => f[s] }; });
+    const error = { hidden: true, scrollIntoView() {} };
+    const ctx = vm.createContext({ state: { mode: 'debate' }, tr: k => k, scrollBehavior: () => 'auto', sourceRows: () => [], CONFIG: { SOURCES: {} },
+        SynnousEngine: { normalizeSources: () => ctx.result },
+        document: { getElementById: id => (id === 'sources-error' ? error : {}),
+            querySelectorAll: s => (s.includes('aria-invalid') ? rows.flatMap(r => Object.values(r.f)).filter(x => x.attrs['aria-invalid']) : rows) } });
+    vm.runInContext(functionOf('app.js', 'collectSources') + functionOf('app.js', 'clearSourcesError'), ctx);
+    ctx.result = { error: 'bad_url', row: 1 };
+    assert.equal(ctx.collectSources(), false);
+    assert.equal(focused, rows[1].f['.sources-url']);
+    assert.deepEqual(focused.attrs, { 'aria-invalid': 'true', 'aria-describedby': 'sources-error' });
+    ctx.result = { error: 'total_long' };
+    ctx.collectSources();
+    assert.deepEqual(focused.attrs, {}, 'no one field is wrong');
+    assert.equal(error.hidden, false);
+});
+
+test('sign-in fields point at the message; the dialogue heading takes the focus; the chart is not read (change 121)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const html = read('index.html');
+    for (const id of ['account-email', 'account-code']) assert.match(html, new RegExp(`id="${id}"[^>]*aria-describedby="account-message"`));
+    assert.match(html, /<h3 id="socratic-title"[^>]*tabindex="-1"/);
+    assert.match(functionOf('debate.js', 'startSocratic'), /start\.hidden = true;[\s\S]*title\.focus\(/);
+    assert.match(html, /<canvas id="insightChart" aria-hidden="true">/);
+    assert.ok(!/turns\.forEach\(renderSocraticTurn\)/.test(read('debate.js')), 'the index would be taken for a language');
 });
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
