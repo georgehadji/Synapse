@@ -42,4 +42,6 @@ Review of step B, by `/code-review` before its commit. The owner asked for all s
 
 After these fixes (22 December 2026): `node tests/engine.test.js` (205 passed) and lint (0 FAIL, 9 WARN). In mock mode at 375px on an emulated touch screen: the line and History are shown; Delete all history during a held save; reopening during a held save, then answering Socrates; a draft with a source kept, also in Critique; the leave question only while a dialogue is not saved.
 
+Released 22 December 2026: the owner ran `002_inquiries.sql` in the Supabase project first. Both tables answer there and refuse a visitor who is not signed in.
+
 Not checked: the real Supabase project (two accounts, saving off refused by the database, a second device, Delete account leaving no rows).
