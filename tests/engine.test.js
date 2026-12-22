@@ -2757,6 +2757,29 @@ test('saved inquiries on the page (change 98, static): every menu mode reopens, 
     assert.ok(!/localStorage|innerHTML/.test(history), 'history.js keeps nothing in the browser and writes no markup');
 });
 
+test('a run is read downwards: steps, banner, answer; the steps fold only for a reader who has not scrolled (change 100)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const html = read('index.html'), app = read('app.js');
+    for (const [mode, steps, box] of [['brainstorm', 'idea-grid', 'idea-map'], ['critique', 'critique-rounds', 'critique-result'], ['delphi', 'delphi-rounds', 'delphi-result'], ['refine', 'refine-rounds', 'refine-result']]) {
+        const phase = html.slice(html.indexOf(`<section id="${mode}-phase"`)).split('</section>')[0];
+        const at = ['<details class="run-steps" open>', `id="${steps}"`, '</details>', `id="${mode}-status"`, `id="${box}"`].map(t => phase.indexOf(t));
+        assert.ok(at.every((n, i) => n > (at[i - 1] ?? 0)), mode + ': ' + at);
+    }
+    const details = { open: true }, node = { closest: () => ({ querySelector: () => details }), appendChild() {} };
+    const ctx = { state: { run: {} }, window: { scrollY: 0 }, tr: k => k, el: () => ({}), document: { getElementById: () => node, querySelectorAll: () => [] } };
+    const from = app.indexOf('const runSteps ='), to = app.indexOf('\n}', app.indexOf('function endRun(')) + 2;
+    require('node:vm').runInNewContext(app.slice(from, to), ctx);
+    const after = (status, scrollY) => { details.open = false; ctx.pendingFinal('b', 'EN'); assert.equal(details.open, true); ctx.state.run.status = status; ctx.window.scrollY = scrollY; ctx.endRun('b', 'l', 'EN'); return details.open; };
+    assert.equal(after('debating', 0), false, 'the answer comes into view');
+    assert.equal(after('judging', 300), true, 'nothing moves under a reader');
+    assert.equal(after('error', 0), true, 'the steps may be all there is');
+    assert.equal(after('done', 300), false, 'from History');
+    assert.match(read('brainstorm.js'), /if \(!map\) \{\s*runSteps\('idea-map'\)\.open = true;/, 'without a map the ideas are the answer');
+    const lines = read('i18n.js').match(/progress_note: .*/g);
+    assert.match(lines[0], /below the steps/);
+    assert.match(lines[1], /κάτω από τα βήματα/);
+});
+
 test('the saved line and History are shown on touch screens; only the keyboard hint is hidden there (change 98)', () => {
     const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
     const own = /id="inquiry-note" class="([^"]+)"/.exec(fs.readFileSync(path.join(root, 'index.html'), 'utf8'))[1].split(' ');

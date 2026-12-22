@@ -528,8 +528,17 @@ function setRunStatus(node, text, lang = currentLang) {
     if (note.textContent !== noteText) note.textContent = noteText; // unchanged text is not announced again
 }
 function draftTag(lang) { return el('span', 'draft-tag', tr('draft_label', lang)); }
-function pendingFinal(boxId, lang, key = 'final_pending') { document.getElementById(boxId).appendChild(el('p', 'final-pending', tr(key, lang))); }
+// The steps of the run whose answer goes in `boxId`: a <details> above it (index.html).
+const runSteps = boxId => document.getElementById(boxId).closest('.phase').querySelector('.run-steps');
+function pendingFinal(boxId, lang, key = 'final_pending') {
+    document.getElementById(boxId).appendChild(el('p', 'final-pending', tr(key, lang)));
+    runSteps(boxId).open = true;
+}
+// The steps fold so the answer is at once in view, but not under a reader who has scrolled, nor after an error,
+// when they may be all there is. An inquiry from History ('done' before it is drawn) opens folded.
 function endRun(boxId, listId, lang) {
+    const { status } = state.run;
+    runSteps(boxId).open = status === 'error' || (status !== 'done' && window.scrollY > 0);
     document.querySelectorAll(`#${boxId} .final-pending`).forEach(n => n.remove());
     document.querySelectorAll(`#${listId} .draft-tag`).forEach(n => { n.textContent = tr('draft_done', lang); n.classList.add('is-done'); });
 }
@@ -643,7 +652,6 @@ function clearRun() {
     document.getElementById('idea-grid').textContent = '';
     document.getElementById('idea-map').textContent = '';
     document.getElementById('brainstorm-status').textContent = '';
-    document.getElementById('brainstorm-all-ideas').hidden = true;
     document.getElementById('brainstorm-actions').hidden = true;
     document.querySelectorAll('#brainstorm-phase .is-error').forEach(n => n.remove());
     state.critique = null;

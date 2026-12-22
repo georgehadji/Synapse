@@ -181,16 +181,19 @@
                 </div>
             </section>
 
-            <!-- Brainstorm: idea cards per model, then the Idea Map (app.js startBrainstorm) -->
+            <!-- Brainstorm: idea cards per model, then the Idea Map (brainstorm.js startBrainstorm). In this phase and the next three
+                 the steps come first and the answer last; the steps fold when it is in (app.js endRun, change 100) -->
             <section id="brainstorm-phase" class="phase">
                 <div class="verdict-container brainstorm-container">
                     <button id="brainstorm-back" class="btn-back" type="button" data-i18n="change_question"></button>
                     <h2 class="phase-title" data-i18n="brainstorm_title" tabindex="-1"></h2>
                     <p id="brainstorm-question" class="verdict-question"></p>
+                    <details class="run-steps" open>
+                        <summary><h3 class="dimensions-title" data-i18n="all_ideas"></h3></summary>
+                        <div id="idea-grid" class="idea-grid"></div>
+                    </details>
                     <p id="brainstorm-status" class="brainstorm-status run-banner" role="status"></p>
                     <div id="idea-map" class="idea-map"></div>
-                    <h3 id="brainstorm-all-ideas" class="dimensions-title" data-i18n="all_ideas" hidden></h3>
-                    <div id="idea-grid" class="idea-grid"></div>
                     <p id="brainstorm-saved" class="inquiry-status" role="status" tabindex="-1"></p>
                     <div class="verdict-actions" id="brainstorm-actions" hidden>
                         <button id="brainstorm-new-inquiry" class="btn-secondary" data-i18n="new_inquiry"></button>
@@ -205,10 +208,12 @@
                     <h2 class="phase-title" data-i18n="critique_title" tabindex="-1"></h2>
                     <p id="critique-question" class="verdict-question"></p>
                     <div id="critique-pair" class="critique-pair"></div>
+                    <details class="run-steps" open>
+                        <summary><h3 class="dimensions-title" data-i18n="critique_rounds_title"></h3></summary>
+                        <ol id="critique-rounds" class="critique-rounds"></ol>
+                    </details>
                     <p id="critique-status" class="brainstorm-status run-banner" role="status"></p>
                     <div id="critique-result" class="critique-result"></div>
-                    <h3 class="dimensions-title" data-i18n="critique_rounds_title"></h3>
-                    <ol id="critique-rounds" class="critique-rounds"></ol>
                     <p id="critique-saved" class="inquiry-status" role="status" tabindex="-1"></p>
                     <div class="verdict-actions" id="critique-actions" hidden>
                         <button id="critique-new-inquiry" class="btn-secondary" data-i18n="new_inquiry"></button>
@@ -222,10 +227,12 @@
                     <button id="delphi-back" class="btn-back" type="button" data-i18n="change_question"></button>
                     <h2 class="phase-title" data-i18n="delphi_title" tabindex="-1"></h2>
                     <p id="delphi-question" class="verdict-question"></p>
+                    <details class="run-steps" open>
+                        <summary><h3 class="dimensions-title" data-i18n="delphi_rounds_title"></h3></summary>
+                        <ol id="delphi-rounds" class="critique-rounds"></ol>
+                    </details>
                     <p id="delphi-status" class="brainstorm-status run-banner" role="status"></p>
                     <div id="delphi-result" class="critique-result"></div>
-                    <h3 class="dimensions-title" data-i18n="delphi_rounds_title"></h3>
-                    <ol id="delphi-rounds" class="critique-rounds"></ol>
                     <div class="verdict-actions" id="delphi-actions" hidden>
                         <button id="delphi-new-inquiry" class="btn-secondary" data-i18n="new_inquiry"></button>
                     </div>
@@ -238,10 +245,12 @@
                     <h2 class="phase-title" data-i18n="refine_title" tabindex="-1"></h2>
                     <p id="refine-question" class="verdict-question"></p>
                     <div id="refine-seat" class="critique-pair"></div>
+                    <details class="run-steps" open>
+                        <summary><h3 class="dimensions-title" data-i18n="refine_rounds_title"></h3></summary>
+                        <ol id="refine-rounds" class="critique-rounds"></ol>
+                    </details>
                     <p id="refine-status" class="brainstorm-status run-banner" role="status"></p>
                     <div id="refine-result" class="critique-result"></div>
-                    <h3 class="dimensions-title" data-i18n="refine_rounds_title"></h3>
-                    <ol id="refine-rounds" class="critique-rounds"></ol>
                     <p id="refine-saved" class="inquiry-status" role="status" tabindex="-1"></p>
                     <div class="verdict-actions" id="refine-actions" hidden>
                         <button id="refine-new-inquiry" class="btn-secondary" data-i18n="new_inquiry"></button>

@@ -1149,9 +1149,23 @@ body {
     color: var(--text-primary);
 }
 
-/* A section heading between sheets ("The steps", "All ideas"): close to its sheet, not halfway (change 92) */
-.verdict-container > .dimensions-title {
-    margin-bottom: calc(var(--space-4) - var(--space-6));
+/* The steps of a run ("The steps", "All ideas"), above its answer; they fold when it is in (change 100) */
+.run-steps {
+    width: 100%;
+}
+
+.run-steps:has(> .critique-rounds:empty, > .idea-grid:empty) {
+    display: none; /* no heading before the first step */
+}
+
+.run-steps > summary {
+    padding-block: var(--space-3);
+    cursor: pointer;
+}
+
+.run-steps > summary > .dimensions-title {
+    display: inline;
+    margin: 0;
 }
 
 .chart-container {
@@ -3173,7 +3187,7 @@ a:focus-visible,
     color: var(--text-secondary);
 }
 
-/* A run that is not finished (change 85): the banner above the steps, the draft tag on each step, the final answer's place */
+/* A run that is not finished (change 85): the draft tag on each step, then the banner and the final answer's place below them */
 .run-banner:not(:empty) {
     display: grid; /* the status line, the bar, the note (change 99) */
     gap: var(--space-2);

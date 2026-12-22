@@ -26,7 +26,6 @@ async function startBrainstorm() {
     grid.textContent = '';
     document.getElementById('idea-map').textContent = '';
     document.getElementById('brainstorm-actions').hidden = true;
-    document.getElementById('brainstorm-all-ideas').hidden = true;
     document.querySelectorAll('#brainstorm-phase .is-error').forEach(n => n.remove()); // from an earlier run
 
     let answered = 0;
@@ -71,7 +70,7 @@ async function startBrainstorm() {
         status.textContent = '';
         endRun('idea-map', 'idea-grid', lang);
         document.getElementById('brainstorm-actions').hidden = false;
-        grid.before(errorBox(error, lang));
+        document.getElementById('idea-map').before(errorBox(error, lang));
     }
 }
 
@@ -219,6 +218,7 @@ function renderIdeaMap(lang) {
     box.appendChild(bar);
 
     if (!map) {
+        runSteps('idea-map').open = true; // without a map the ideas are the answer
         const why = state.brainstorm.mapError ? ' ' + errorMessage(state.brainstorm.mapError, lang) : '';
         box.appendChild(el('p', 'verdict-fallback-note', tr('map_fallback_note', lang) + why));
     } else {
@@ -253,7 +253,6 @@ function renderIdeaMap(lang) {
         }
     }
     box.appendChild(runCostLine(lang, false));
-    document.getElementById('brainstorm-all-ideas').hidden = false;
     document.getElementById('brainstorm-actions').hidden = false;
 }
 
