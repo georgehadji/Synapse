@@ -1,6 +1,6 @@
 ---
 status: done   # planned | approved | done
-commits: []
+commits: [eec759f]
 ---
 
 # Third style audit: two bugs and three small repairs
