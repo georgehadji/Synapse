@@ -178,6 +178,7 @@ To sell credits on your own copy: run the SQL files above, set `OPENROUTER_API_K
 index.html, style.css     the page and its styles
 config.js                 settings every script reads (providers, tiers, storage keys)
 engine.js                 pure logic: prompts, parsing, scoring (no DOM, no network)
+theme.js                  sets the saved light or dark theme before the first paint
 api.js                    chat client for the providers
 api/, credits.js          credits: the server functions; the balance and purchases on the page
 privacy.html, terms.html  what the site promises, in English and Greek
@@ -189,8 +190,12 @@ supabase/                 SQL to run once in your Supabase project (not deployed
 vendor/                   the Supabase sign-in library, loaded only when someone signs in
 app.js                    start-up, modes, shared state
 debate.js, brainstorm.js, critique.js, refine.js    one file per mode
+delphi.js                 the Pythia mode, hidden from the mode menu
 i18n.js                   English and Greek strings
+modals.js                 the About and Settings windows
+personas.js               Socrates, the one persona, for the dialogue
 pdf.js                    verdict export
+fonts/                    the self-hosted font
 tests/, evals/            automated tests; paid prompt evals
 map/                      what each part of the app is
 changes/                  one folder per past change: plan and review
