@@ -40,48 +40,23 @@
 </head>
 <body>
     <a class="skip-link" href="#main" data-i18n="skip_to_content"></a>
-    <!-- Saved questions beside the page, on a wide screen (changes/101_sidebar): sidebar.js moves #history-panel in -->
+    <!-- Beside the page on a wide screen (changes/101_sidebar): sidebar.js moves #history-panel in -->
     <aside id="sidebar" class="sidebar" aria-labelledby="history-title" hidden></aside>
     <div class="app-container">
-        <!-- Header -->
+        <!-- What is left of a header while the sidebar is closed: its button and the name. The rest is in #history-panel (changes/103_settings-in-sidebar) -->
         <header class="header">
-            <div class="header-content">
-                <div class="brand-container">
-                    <button type="button" id="sidebar-toggle" class="header-link sidebar-toggle" data-i18n-aria="history_title" aria-expanded="false" aria-controls="history-panel" hidden>
-                        <svg class="link-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
-                    </button>
-                    <h1 class="brand-heading">
-                        <button type="button" class="logo-container" id="logo-home" data-i18n-aria="home_label">
-                            <img src="logo.svg" alt="" class="logo-img" id="logo-reset">
-                            <span class="title">Synnous</span>
-                        </button>
-                    </h1>
-                    <p class="tagline" data-i18n="tagline"></p>
-                </div>
-                <div class="header-actions">
-                    <span class="header-link lang-toggle">
-                        <button type="button" id="lang-en" class="lang-btn" aria-pressed="true">EN</button><span aria-hidden="true">|</span><button type="button" id="lang-gr" class="lang-btn" aria-pressed="false" lang="el">GR</button>
-                    </span>
-                    <!-- Light or dark: the icon shows the theme it switches to (style.css .theme-toggle) -->
-                    <button type="button" id="theme-toggle" class="header-link theme-toggle">
-                        <svg class="link-icon icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
-                        <svg class="link-icon icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
-                    </button>
-                    <button id="api-key-btn" class="header-link settings-link">
-                        <svg class="link-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                        <span class="link-text" data-i18n="settings_title"></span>
-                        <span id="signed-in-mark" class="signed-in-mark" role="img" data-i18n-aria="account_signed_in_mark" hidden><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
-                    </button>
-                    <button id="about-btn" class="header-link">
-                        <svg class="link-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
-                        <span class="link-text" data-i18n="about_link"></span>
-                    </button>
-                </div>
-            </div>
+            <button type="button" id="sidebar-toggle" class="quiet-button sidebar-toggle" data-i18n-aria="sidebar_title" aria-expanded="false" aria-controls="history-panel">
+                <svg class="link-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+            </button>
+            <button type="button" id="logo-home" class="logo-container" data-i18n-aria="home_label">
+                <img src="logo.svg" alt="" class="logo-img">
+                <span class="title">Synnous</span>
+            </button>
         </header>
 
         <!-- Main Content -->
         <main id="main" class="main-content" tabindex="-1">
+            <h1 class="visually-hidden">Synnous</h1><!-- the name one sees is a button, in the header or the sidebar -->
             <!-- Phase 1: Question Input -->
             <section id="question-phase" class="phase active">
                 <div class="question-container">
@@ -471,22 +446,49 @@
     <dialog id="historyModal" class="settings-modal history-drawer" aria-labelledby="history-title">
         <div id="history-panel" class="history-panel">
             <div class="settings-head">
-                <h2 id="history-title" class="settings-modal-title" data-i18n="history_title" tabindex="-1"></h2>
-                <button type="button" id="history-close" class="settings-close-btn" data-i18n-aria="close_label">×</button>
+                <button type="button" id="history-close" class="settings-close-btn" data-i18n-aria="close_label"><svg class="link-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+                <button type="button" id="sidebar-home" class="logo-container" data-i18n-aria="home_label">
+                    <img src="logo.svg" alt="" class="logo-img">
+                    <span class="title">Synnous</span>
+                </button>
+                <h2 id="history-title" class="visually-hidden" data-i18n="sidebar_title" tabindex="-1"></h2>
             </div>
-            <button type="button" id="sidebar-new" class="btn-settings btn-settings-secondary" data-i18n="new_inquiry"></button>
-            <div id="history-find" class="history-find" hidden>
-                <input type="search" id="history-search" class="settings-input" data-i18n="history_search" data-i18n-aria="history_search" maxlength="200" autocomplete="off">
-                <div class="history-modes" role="group" data-i18n-aria="mode_label">
-                    <button type="button" class="history-mode" data-mode="debate" data-i18n="mode_decide" aria-pressed="false"></button>
-                    <button type="button" class="history-mode" data-mode="brainstorm" data-i18n="mode_brainstorm" aria-pressed="false"></button>
-                    <button type="button" class="history-mode" data-mode="critique" data-i18n="mode_critique" aria-pressed="false"></button>
-                    <button type="button" class="history-mode" data-mode="refine" data-i18n="mode_refine" aria-pressed="false"></button>
+            <div class="history-scroll">
+                <button type="button" id="sidebar-new" class="btn-settings btn-settings-secondary" data-i18n="new_inquiry"></button>
+                <div id="history-find" class="history-find" hidden>
+                    <input type="search" id="history-search" class="settings-input" data-i18n="history_search" data-i18n-aria="history_search" maxlength="200" autocomplete="off">
+                    <div class="history-modes" role="group" data-i18n-aria="mode_label">
+                        <button type="button" class="history-mode" data-mode="debate" data-i18n="mode_decide" aria-pressed="false"></button>
+                        <button type="button" class="history-mode" data-mode="brainstorm" data-i18n="mode_brainstorm" aria-pressed="false"></button>
+                        <button type="button" class="history-mode" data-mode="critique" data-i18n="mode_critique" aria-pressed="false"></button>
+                        <button type="button" class="history-mode" data-mode="refine" data-i18n="mode_refine" aria-pressed="false"></button>
+                    </div>
                 </div>
+                <p id="history-message" class="settings-note" role="status"></p>
+                <div id="history-list" class="history-groups"></div>
+                <button type="button" id="history-more" class="btn-settings btn-settings-secondary" data-i18n="history_more" hidden></button>
             </div>
-            <p id="history-message" class="settings-note" role="status"></p>
-            <div id="history-list" class="history-groups"></div>
-            <button type="button" id="history-more" class="btn-settings btn-settings-secondary" data-i18n="history_more" hidden></button>
+            <!-- Always in view: what the header held -->
+            <div class="sidebar-foot">
+                <div class="sidebar-tools">
+                    <span class="lang-toggle">
+                        <button type="button" id="lang-en" class="lang-btn" aria-pressed="true">EN</button><span aria-hidden="true">|</span><button type="button" id="lang-gr" class="lang-btn" aria-pressed="false" lang="el">GR</button>
+                    </span>
+                    <!-- Light or dark: the icon shows the theme it switches to (style.css .theme-toggle) -->
+                    <button type="button" id="theme-toggle" class="quiet-button theme-toggle">
+                        <svg class="link-icon icon-moon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+                        <svg class="link-icon icon-sun" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"/></svg>
+                    </button>
+                    <button type="button" id="about-btn" class="quiet-button" data-i18n="about_link"></button>
+                </div>
+                <!-- modals.js renderAccount() says whose account it is; it opens Settings, which begins with Account -->
+                <button type="button" id="api-key-btn" class="quiet-button account-button">
+                    <span id="account-person"><svg class="link-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg></span>
+                    <span id="account-name" class="account-name"></span>
+                    <svg class="link-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+                    <span id="account-settings" class="visually-hidden" data-i18n="settings_title"></span>
+                </button>
+            </div>
         </div>
     </dialog>
 
@@ -505,6 +507,7 @@
     <script src="critique.js"></script>
     <script src="refine.js"></script>
     <script src="delphi.js"></script>
+    <script src="drag.js"></script>
     <script src="sidebar.js"></script>
     <script src="history.js"></script>
     <script src="app.js"></script>

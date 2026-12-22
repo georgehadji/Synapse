@@ -35,7 +35,6 @@ function setLanguage(lang) {
         el.setAttribute('aria-label', text);
         if (el.tagName === 'BUTTON') el.title = text; // not the mode fieldset: its name is not shown (change 67)
     });
-    elements.apiKeyBtn.title = tr('settings_title', lang); // the gear's tooltip; not an aria-label, which would hide "Signed in"
     document.documentElement.lang = lang === 'GR' ? 'el' : 'en';
 
     updateThemeToggle();
@@ -65,7 +64,7 @@ function currentTheme() {
         || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
 }
 
-// The header toggle: its name says what it switches to (the icon too, style.css .theme-toggle)
+// The theme button: its name says what it switches to (the icon too, style.css .theme-toggle)
 function updateThemeToggle() {
     const btn = document.getElementById('theme-toggle');
     const label = tr(currentTheme() === 'dark' ? 'theme_to_light' : 'theme_to_dark');
@@ -199,7 +198,6 @@ const elements = {
     
     // Verdict Phase
     verdictContent: document.getElementById('verdict-content'),
-    logoHome: document.getElementById('logo-home'),
     
     // Footer
     currentYear: document.getElementById('current-year'),
@@ -568,6 +566,13 @@ function errorBox(error, lang = currentLang) {
     const box = el('div', 'debate-message is-error');
     box.setAttribute('role', 'alert');
     box.append(el('div', 'debate-speaker', tr('error_label', lang)), el('div', 'debate-text', errorMessage(error, lang)));
+    // A message that sends one to Settings brings it along (change 103); its texts call it by its title
+    if (errorMessage(error, lang).includes(tr('settings_title', lang))) {
+        const open = el('button', 'btn-settings btn-settings-secondary', tr('settings_title', lang));
+        open.type = 'button';
+        open.addEventListener('click', () => elements.apiKeyBtn.click());
+        box.append(open);
+    }
     return box;
 }
 
@@ -813,16 +818,12 @@ function init() {
         });
     }
     
-    // Logo container click handler for reset (acts as Home button)
-    // This makes the entire logo + title group clickable
-    if (elements.logoHome) {
-        elements.logoHome.addEventListener('click', (e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            if (!confirmDiscard()) return;
-            resetApp();
-        });
-    }
+    // The logo and name go back to the start, from the header and from the sidebar
+    document.querySelectorAll('.logo-container').forEach(home => home.addEventListener('click', () => {
+        if (!confirmDiscard()) return;
+        closeDrawer();
+        resetApp();
+    }));
     
     // The question screen's mode, and with it the page language
     applyMode(state.mode);

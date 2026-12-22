@@ -71,7 +71,6 @@
     --text-secondary: var(--muted);
     --text-muted: var(--muted);
     --touch-target: 44px; /* minimum tap size */
-    --touch-target-narrow: 32px; /* EN/GR width, so the 320px header fits */
     --accent: light-dark(#141414, #ececec); /* near-black: the one primary action, focus, the logo */
     --accent-glow: color-mix(in srgb, var(--accent) 12%, transparent);
     --accent-tint: color-mix(in srgb, var(--accent) 5%, transparent);
@@ -173,6 +172,7 @@ body {
     grid-template-rows: auto 1fr auto;
     min-height: 100dvh; /* phones: excludes the hidden address bar */
     overflow: visible;
+    overflow-x: clip; /* the page glides past the window's edge when the sidebar opens or closes */
     position: relative;
     transition: opacity var(--dur-screen) var(--ease-out);
 }
@@ -230,68 +230,52 @@ body {
    Header
    ============================================ */
 
+/* No bar: while the sidebar is closed, its button and the name at the window's corner, where the sidebar has the same two.
+   Beside a wide page they take no room, so nothing moves up or down with the sidebar. */
 .header {
-    padding: 0 var(--space-4);
-    border-bottom: 1px solid var(--border-color);
-    background: var(--surface);
-    position: relative;
-    z-index: 100;
-}
-
-.header-content {
+    grid-row: 1;
     display: flex;
-    justify-content: space-between;
     align-items: center;
-    width: 100%;
-    max-width: var(--content-width); /* the header shares the content's edges */
-    min-height: 3.5rem;
-    margin: 0 auto;
-    position: relative;
-    z-index: 100;
     gap: var(--space-2);
+    min-height: 3.5rem;
+    padding-inline: var(--space-3);
 }
 
-.brand-container {
-    display: flex;
-    align-items: center;
-    gap: var(--space-3);
-    flex: 0 1 auto;
-    min-width: 0;
+.header[hidden] {
+    display: none;
 }
 
-.brand-heading {
-    margin: 0;
-    font-size: inherit;
-    font-weight: inherit;
-    line-height: 1;
+@media (width > 1080px) {
+    .header {
+        position: absolute;
+        inset: 0 auto auto 0;
+        z-index: 1;
+    }
 }
 
 .logo-container {
-    background: none;
-    border: 0;
-    color: inherit;
-    font: inherit;
-    cursor: pointer;
     display: flex;
     align-items: center;
     gap: var(--space-2);
-    padding: 0;
-    border-radius: var(--radius-sm);
-    -webkit-tap-highlight-color: transparent;
     min-height: var(--touch-target);
     min-width: var(--touch-target);
-}
-
-#logo-home {
+    padding: 0;
+    border: 0;
+    border-radius: var(--radius-sm);
+    background: none;
+    color: inherit;
+    font: inherit;
+    line-height: 1;
     cursor: pointer;
     transition: var(--transition-magic);
+    -webkit-tap-highlight-color: transparent;
 }
 
-#logo-home:hover {
+.logo-container:hover {
     opacity: 0.7;
 }
 
-#logo-home:active {
+.logo-container:active {
     opacity: 0.8;
 }
 
@@ -299,10 +283,7 @@ body {
     height: 1.5rem;
     width: auto;
     display: block;
-    pointer-events: none; /* Let the container handle clicks */
 }
-
-/* Logo hover is now handled by .logo-container:hover */
 
 .title {
     font-size: var(--fs-display);
@@ -311,25 +292,12 @@ body {
     color: var(--text-primary);
 }
 
-.tagline {
-    font-size: var(--fs-sm);
-    color: var(--text-secondary);
-    margin: 0;
-    display: none;
-}
-
-/* Narrow phones: four header controls leave no room for the word; the logo stays (its button keeps the name) */
-@media (width < 400px) {
-    .logo-container .title {
-        display: none;
-    }
-}
-
 /* ============================================
    Main Content
    ============================================ */
 
 .main-content {
+    grid-row: 2; /* also while the header is hidden or beside it */
     min-width: 0; /* grid item: don't let wide children (chart legend) widen the page on phones */
     overflow: visible;
     position: relative;
@@ -1758,6 +1726,7 @@ body {
    ============================================ */
 
 .footer {
+    grid-row: 3;
     padding: 1.5rem 2rem;
     text-align: center;
     border-top: 1px solid var(--border-color);
@@ -1809,14 +1778,7 @@ body {
     color: var(--accent);
 }
 
-.header-actions {
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    flex-shrink: 0;
-}
-
-.header-link {
+.quiet-button {
     background: none;
     border: none;
     color: var(--text-secondary);
@@ -1830,27 +1792,18 @@ body {
     align-items: center;
     gap: 0.5rem;
     white-space: nowrap;
-    position: relative;
-    z-index: 101;
+    border-radius: var(--radius-sm);
     min-height: var(--touch-target);
     min-width: var(--touch-target);
     justify-content: center;
 }
 
-/* Phones show the icon; the label stays as the accessible name */
 .link-icon {
-    display: inline-block;
-    font-size: var(--fs-lg);
-    line-height: 1;
-}
-
-/* Theme toggle: the moon switches to dark, the sun to light. With no choice saved it follows the device.
-   The moon needs its own rule: wide screens hide .link-icon (the other links show text), and this
-   button has no text (change 49). */
-.theme-toggle .icon-moon {
     display: block;
+    flex: none;
 }
 
+/* Theme toggle: the moon switches to dark, the sun to light. With no choice saved it follows the device. */
 .theme-toggle .icon-sun {
     display: none;
 }
@@ -1882,44 +1835,15 @@ body {
     }
 }
 
-.link-text {
-    display: inline-block;
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-}
-
-/* Settings is its gear at every width; the label stays as the accessible name */
-.header-link.settings-link .link-icon,
-.header-link.sidebar-toggle .link-icon {
-    display: block;
-}
-
-.header-link.settings-link .link-text {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-}
-
-.header-link:hover {
+.quiet-button:hover {
     color: var(--accent);
 }
 
 .lang-toggle {
-    font-size: var(--fs-xs);
-    transition: var(--transition-magic);
-    position: relative;
     display: inline-flex;
     align-items: center;
-    gap: 0.25rem;
-    padding: 0.4rem 0.25rem;
-    z-index: 101;
-    min-height: var(--touch-target);
-    justify-content: center;
+    font-size: var(--fs-xs);
+    color: var(--text-muted);
 }
 
 .lang-btn {
@@ -1934,7 +1858,7 @@ body {
     border-radius: var(--radius-sm);
     transition: var(--transition-magic);
     min-height: var(--touch-target);
-    min-width: var(--touch-target-narrow);
+    min-width: var(--touch-target);
 }
 
 .lang-btn[aria-pressed="true"] {
@@ -2004,8 +1928,8 @@ body:has(dialog[open]) {
     -webkit-overflow-scrolling: touch;
     text-align: start;
     box-shadow: var(--modal-shadow);
-    transform: translateY(-8px) scale(0.98);
-    transform-origin: top right; /* grows from the header buttons that open it */
+    transform: translateY(8px) scale(0.98);
+    transform-origin: bottom left; /* grows from the sidebar's foot, which opens it */
     opacity: 0;
     transition: opacity var(--dur-screen) var(--ease-out), transform var(--dur-screen) var(--ease-out);
     font-family: var(--font-sans);
@@ -2334,24 +2258,6 @@ body:has(dialog[open]) {
     border-bottom: 1px solid var(--border);
 }
 
-/* A person on the Settings button: signed in */
-.signed-in-mark {
-    display: inline-flex;
-    color: var(--accent);
-}
-
-.signed-in-mark[hidden] {
-    display: none;
-}
-
-/* Two icons on one button: tighter on phones, so the 320px header still fits */
-@media (width <= 480px) {
-    .header-link:has(.signed-in-mark:not([hidden])) {
-        padding-inline: 0.25rem;
-        gap: 0.25rem;
-    }
-}
-
 .settings-note {
     font-size: var(--fs-xs);
     color: var(--text-muted);
@@ -2416,47 +2322,158 @@ body:has(> .sidebar:not([hidden])) {
     display: none;
 }
 
-/* A small phone has no room for one more header button: signed in, the logo gives way, since the drawer has New Inquiry */
-@media (width < 376px) {
-    .sidebar-toggle:not([hidden]) + .brand-heading {
-        display: none;
+/* Out from its edge and back by the same way, only when a button asked for it (sidebar.js, which moves the page along) */
+.sidebar.is-moving {
+    transition: translate var(--dur-screen) var(--ease-out), display var(--dur-screen) allow-discrete;
+}
+
+.sidebar.is-moving[hidden] {
+    translate: -100% 0;
+    pointer-events: none;
+}
+
+@starting-style {
+    .sidebar.is-moving:not([hidden]) {
+        translate: -100% 0;
     }
 }
 
-.history-drawer {
+/* The button that opens the panel is where the panel's own button will be. Where there is room beside the reading column
+   it stays there while the page scrolls. */
+.sidebar-toggle {
+    flex: none;
+}
+
+@media (width >= 840px) {
+    .sidebar-toggle {
+        position: fixed;
+        z-index: 2;
+        inset: calc((3.5rem - var(--touch-target)) / 2) auto auto var(--space-3);
+    }
+
+    .sidebar-toggle + .logo-container {
+        margin-inline-start: calc(var(--touch-target) + var(--space-2));
+    }
+}
+
+/* The dialog is the full-screen frame, so its own ground is the dimming: --shown is how far the panel is out (0 to 1),
+   which drag.js sets while a finger holds it. The panel itself never turns see-through over the page. */
+@property --shown {
+    syntax: '<number>';
+    inherits: false;
+    initial-value: 0;
+}
+
+.settings-modal.history-drawer {
     align-items: stretch;
     justify-content: flex-start;
+    overflow: hidden;
+    opacity: 1;
+    background-color: color-mix(in srgb, var(--backdrop) calc(var(--shown) * 100%), transparent);
+    transition: background-color var(--dur-screen) var(--ease-out), display var(--dur-screen) allow-discrete, overlay var(--dur-screen) allow-discrete;
+}
+
+.settings-modal.history-drawer[open] {
+    --shown: 1;
+}
+
+.settings-modal.history-drawer::backdrop {
+    background: none;
 }
 
 .history-panel {
     display: flex;
     flex-direction: column;
-    gap: var(--space-3);
     box-sizing: border-box;
     height: 100%;
-    padding: 0 var(--space-3) var(--space-5); /* none above: the title sticks there, and nothing shows over it */
+}
+
+/* All between the name and the foot scrolls; those two stay in view */
+.history-scroll {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: var(--space-3);
+    min-height: 0;
+    padding: 0 var(--space-3) var(--space-5);
     overflow-y: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
+    touch-action: pan-y; /* sideways moves the drawer (drag.js) */
+}
+
+.sidebar-foot {
+    flex: none;
+    padding: var(--space-2) var(--space-3) max(var(--space-2), env(safe-area-inset-bottom));
+    border-top: 1px solid var(--border-color);
+}
+
+.sidebar-tools {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.account-button {
+    width: 100%;
+    padding-inline: var(--space-2);
+}
+
+.account-name {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-align: start;
+    text-overflow: ellipsis;
+}
+
+.quiet-button.account-button:hover {
+    background: var(--raised);
 }
 
 .history-drawer > .history-panel {
     width: min(20rem, 88vw);
     background: var(--surface);
-    box-shadow: var(--modal-shadow);
-    transform: translateX(-1rem);
-    transition: transform var(--dur-screen) var(--ease-out);
+    box-shadow: -8rem 0 0 var(--surface), var(--modal-shadow); /* the first covers the edge when it is pulled too far */
+    touch-action: pan-y; /* sideways is ours (drag.js) */
+    translate: -100% 0;
+    transition: translate var(--dur-screen) var(--ease-out);
 }
 
 .history-drawer[open] > .history-panel {
-    transform: none;
+    translate: 0 0;
 }
 
-.history-panel > :is(*, .btn-settings) {
+@starting-style {
+    .settings-modal.history-drawer[open] {
+        --shown: 0;
+        opacity: 1;
+    }
+
+    .history-drawer[open] > .history-panel {
+        translate: -100% 0;
+    }
+}
+
+/* The panel's button and name, in the place of the header's (above) */
+.history-panel > .settings-head {
+    flex: none;
+    justify-content: flex-start;
+    gap: var(--space-2);
+    margin: 0;
+    padding: calc((3.5rem - var(--touch-target)) / 2) var(--space-3);
+}
+
+.history-panel .settings-close-btn {
+    width: var(--touch-target);
+    height: var(--touch-target);
+}
+
+.history-scroll > :is(*, .btn-settings) {
     flex: none; /* .btn-settings grows, which is for a row of buttons */
 }
 
-.history-panel > .settings-note:empty {
+.history-scroll > .settings-note:empty {
     display: none;
 }
 
@@ -2529,8 +2546,8 @@ body:has(> .sidebar:not([hidden])) {
 }
 
 .history-item:hover,
-.history-item:has([aria-current]) {
-    background: var(--raised);
+.history-item:has(.history-open:active, [aria-busy="true"], [aria-current]) {
+    background: var(--raised); /* also while pressed, and while the question is read from the account */
 }
 
 .history-open {
@@ -2660,8 +2677,8 @@ body:has(> .sidebar:not([hidden])) {
     overflow-y: auto;
     text-align: start;
     box-shadow: var(--modal-shadow);
-    transform: translateY(-8px) scale(0.98);
-    transform-origin: top right; /* grows from the header buttons that open it */
+    transform: translateY(8px) scale(0.98);
+    transform-origin: bottom left; /* grows from the sidebar's foot, which opens it */
     opacity: 0;
     transition: opacity var(--dur-screen) var(--ease-out), transform var(--dur-screen) var(--ease-out);
     font-family: var(--font-sans);
@@ -2693,7 +2710,7 @@ body:has(> .sidebar:not([hidden])) {
     .about-modal[open] .about-modal-content,
     .settings-modal[open] .settings-modal-content {
         opacity: 0;
-        transform: translateY(-8px) scale(0.98);
+        transform: translateY(8px) scale(0.98);
     }
 }
 
@@ -2774,26 +2791,6 @@ body:has(> .sidebar:not([hidden])) {
 /* Mobile-first: the rules above are the phone layout; each query below adds a wider tier. */
 
 @media (width > 480px) {
-    .header-content {
-        gap: 0.75rem;
-    }
-
-    .header-actions {
-        gap: 0.5rem;
-    }
-
-    .header-link {
-        padding: 0.5rem 0.75rem;
-    }
-
-    .lang-toggle {
-        padding: 0.4rem 0.6rem;
-    }
-
-    .lang-btn {
-        padding: 0.2rem 0.4rem;
-    }
-
     .debate-message {
         grid-template-columns: 11rem minmax(0, 1fr);
     }
@@ -2801,49 +2798,6 @@ body:has(> .sidebar:not([hidden])) {
 }
 
 @media (width > 768px) {
-    .header {
-        padding: 0 var(--space-6);
-    }
-
-    .brand-container {
-        flex-shrink: 0;
-    }
-
-    .tagline {
-        display: block;
-    }
-
-    .header-actions {
-        gap: 0.75rem;
-        flex-shrink: 1;
-    }
-
-    /* Also resets .lang-toggle, which is a .header-link too */
-    .header-link {
-        padding: 0.5rem var(--space-3);
-    }
-
-    .header-actions {
-        margin-inline-end: calc(-1 * var(--space-3)); /* the last link's text ends on the content edge */
-    }
-
-    .link-icon {
-        display: none;
-    }
-
-    .link-text {
-        position: static;
-        width: auto;
-        height: auto;
-        overflow: visible;
-        clip: auto;
-    }
-
-    .lang-btn {
-        padding: 0.25rem 0.5rem;
-        min-width: var(--touch-target); /* room for it here; phones keep --touch-target-narrow */
-    }
-
     .phase {
         padding: 2rem;
     }
@@ -2982,14 +2936,13 @@ body:has(> .sidebar:not([hidden])) {
     }
 }
 
-/* Every screen and pointer: every control is at least 44px tall; icon buttons 44px wide.
-   Below 769px EN/GR stay 32px wide so the 320px header fits (WCAG 2.5.8 asks 24px). */
+/* Every screen and pointer: every control is at least 44px tall; icon buttons 44px wide. */
 button,
 .settings-input {
     min-height: var(--touch-target);
 }
 
-.header-link,
+.quiet-button,
 .about-close-btn,
 .settings-close-btn {
     min-width: var(--touch-target);
@@ -3014,7 +2967,7 @@ button,
 
 /* Press feedback on touch only; with a mouse it would shrink the EN | GR toggle */
 @media (pointer: coarse) {
-    .header-link:active {
+    .quiet-button:active {
         opacity: 0.6;
     }
 }
@@ -3178,7 +3131,7 @@ a:focus-visible,
 }
 
 /* Press: every control answers the tap at once, also where there is no hover */
-:where(.btn-primary, .btn-secondary, .btn-copy, .btn-settings, .btn-back, .header-link, .mode-button):active:not(:disabled) {
+:where(.btn-primary, .btn-secondary, .btn-copy, .btn-settings, .btn-back, .quiet-button, .mode-button, .settings-close-btn, .history-open, .history-mode, .history-delete):active:not(:disabled) {
     scale: 0.98;
 }
 
@@ -3212,6 +3165,11 @@ a:focus-visible,
 .debate-message.is-error {
     padding-inline-start: var(--space-3);
     border-inline-start: 2px solid var(--error);
+}
+
+.debate-message.is-error .btn-settings {
+    grid-column: -2 / -1; /* under the text */
+    justify-self: start;
 }
 
 .debate-message.is-error .debate-speaker {
@@ -3588,10 +3546,31 @@ a:focus-visible,
     .settings-modal,
     .about-modal-content,
     .settings-modal-content,
-    .history-drawer > .history-panel,
+    .sidebar.is-moving,
+    .settings-modal.history-drawer,
     .notice-toast {
         transition-property: opacity, display, overlay !important;
         transition-duration: var(--dur-base) !important;
+    }
+
+    /* The sidebar and the drawer fade in place */
+    .sidebar.is-moving[hidden],
+    .settings-modal.history-drawer:not([open]) {
+        opacity: 0;
+        translate: none;
+    }
+
+    .history-drawer > .history-panel {
+        translate: none;
+    }
+
+    @starting-style {
+        .sidebar.is-moving:not([hidden]),
+        .settings-modal.history-drawer[open] {
+            --shown: 1;
+            opacity: 0;
+            translate: none;
+        }
     }
 
     /* The wait stays visible without moving: a still half-tint across the track */

@@ -362,12 +362,16 @@ function accountSay(key) {
 }
 
 // Shows the block that fits the account state: nothing while accounts are off, the sign-in form, or the signed-in
-// address. Also the person icon on the Settings button. Called by app.js when the state is known, and after a key is saved.
+// address. Also the name on the sidebar's button, which opens Settings. Called by app.js when the state is known, and after a key is saved.
 function renderAccount(account = Auth.state) {
     const off = account.status === 'off';
     accountEl('account-section').hidden = off;
     const signedIn = account.status === 'authenticated';
-    accountEl('signed-in-mark').hidden = !signedIn;
+    const name = accountEl('account-name'), key = off ? 'settings_title' : account.status === 'anonymous' ? 'account_sign_in' : null;
+    if (key) name.dataset.i18n = key; // it follows the language
+    else name.removeAttribute('data-i18n');
+    name.textContent = signedIn ? account.user.email : key ? tr(key) : ''; // nothing while the session is confirmed
+    accountEl('account-person').hidden = accountEl('account-settings').hidden = off; // the name says Settings already
     if (off) return;
     accountEl('account-signed-out').hidden = signedIn;
     accountEl('account-signed-in').hidden = !signedIn;

@@ -1106,8 +1106,8 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
     });
 
     test('style.css: the theme toggle always shows an icon (change 49)', () => {
-        // Wide screens hide .link-icon; the moon must be shown by its own rule, outside any media query.
-        assert.match(css, /\n\.theme-toggle \.icon-moon \{\s*display: block;\s*\}/);
+        assert.match(css, /\n\.link-icon \{\s*display: block;/);
+        assert.equal((css.match(/\.link-icon[^{},]*\{[^}]*display: none/g) || []).length, 0, 'no rule hides the icons by width');
     });
 
     test('style.css: the credit name lives only in CONFIG.CREDIT', () => {
@@ -2305,7 +2305,7 @@ test('Account section (static): its ids exist, its strings exist in EN and GR, a
     const manage = html.slice(html.indexOf('<details id="account-manage">'), html.indexOf('</details>', html.indexOf('<details id="account-manage">')));
     assert.ok(manage.includes('id="account-delete"') && manage.includes('id="account-delete-step"'), 'Delete account is inside Manage account');
     assert.match(modals, /clearApiKeyBtn\.hidden = !storedKey/, 'no Clear without a key');
-    assert.ok(html.includes('id="signed-in-mark"') && /renderAccount\(account\)/.test(app) && /initAccountSection\(\);/.test(app));
+    assert.ok(html.includes('id="account-name"') && /renderAccount\(account\)/.test(app) && /initAccountSection\(\);/.test(app));
     const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
     const keys = new Set([...(modals + html).matchAll(/['"](account_[a-z_]+|auth_err_[a-z]+)['"]/g)].map(m => m[1]));
     for (const m of read('auth.js').matchAll(/'(auth_err_[a-z]+)'/g)) keys.add(m[1]);
@@ -2755,7 +2755,7 @@ test('saved inquiries on the page (change 98, static): every menu mode reopens, 
         assert.ok(reopen.includes(mode + ':'), 'REOPEN has ' + mode);
         assert.match(read(mode === 'debate' ? 'debate.js' : mode + '.js'), new RegExp(`announceInquiry\\('${mode}'\\)`), mode + ' announces its result');
     }
-    const order = ['auth.js', 'inquiries.js', 'userdata.js', 'modals.js', 'sidebar.js', 'history.js', 'app.js'].map(f => html.indexOf('<script src="' + f + '"></script>'));
+    const order = ['auth.js', 'inquiries.js', 'userdata.js', 'modals.js', 'drag.js', 'sidebar.js', 'history.js', 'app.js'].map(f => html.indexOf('<script src="' + f + '"></script>'));
     assert.ok(order.every((at, i) => at >= 0 && (!i || at > order[i - 1])));
     const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
     const keys = new Set([...(history + html + read('engine.js')).matchAll(/['"]((?:history|inquiry)_[a-z_]+)['"]/g)].map(m => m[1]));
@@ -2787,30 +2787,34 @@ test('foldText: capitals, accents and the final sigma make no difference; the SQ
 });
 
 // sidebar.js with a page of plain objects. `wide` is the window, `saved` what this device remembers.
-function loadSidebar({ wide, saved = null, signedIn = true, confirmed = true }) {
+function loadSidebar({ wide, saved = null, signedIn = true, confirmed = true, motion = 'auto' }) {
     const vm = require('node:vm'), nodes = {}, log = [];
-    const node = id => (nodes[id] ??= { id, on: {}, hidden: false, open: false, attrs: {}, append(kid) { kid.parentElement = this; }, focus() { log.push('focus ' + id); },
+    const column = { left: 0, runs: [], getBoundingClientRect: () => ({ left: nodes.sidebar.hidden ? 360 : 496, width: 720 }), animate(frames, timing) { this.runs.push([frames.translate[0], timing.composite]); } };
+    const node = id => (nodes[id] ??= { id, on: {}, hidden: false, open: false, attrs: {}, classList: { toggle(name, on) { nodes[id][name] = on; } }, append(kid) { kid.parentElement = this; }, focus() { log.push('focus ' + id); },
         addEventListener(type, fn) { this.on[type] = fn; }, setAttribute(k, v) { this.attrs[k] = v; }, showModal() { this.open = true; }, close() { this.open = false; } });
     const query = { matches: wide, addEventListener(type, fn) { this.change = fn; } };
     const stored = { sidebar: saved };
-    const ctx = vm.createContext({ document: { getElementById: node }, window: { matchMedia: () => query }, CONFIG: { STORAGE: { sidebar: 'sidebar' } },
+    const ctx = vm.createContext({ document: { getElementById: node, querySelectorAll: () => [column] }, window: { matchMedia: () => query }, scrollBehavior: () => motion, cssVar: name => (name === '--dur-screen' ? '240ms' : 'ease'), makeDrawerDraggable() {}, CONFIG: { STORAGE: { sidebar: 'sidebar' } },
         UserStore: { device: { get: k => stored[k], set: (k, v) => { stored[k] = v; } } }, signedInId: () => (signedIn ? 'u' : null), wireDialog() {}, loadHistory: () => log.push('load'),
         elements: { questionPhase: { classList: { contains: () => ctx.onQuestion } }, questionInput: { focus: () => log.push('focus question') } }, onQuestion: false,
         confirmDiscard: () => confirmed, resetApp: () => log.push('reset') });
+    node('header').append(node('sidebar-toggle'));
     vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'sidebar.js'), 'utf8'), ctx);
     ctx.initSidebar();
     const press = id => nodes[id].on.click();
-    const seen = () => ({ rail: !nodes.sidebar.hidden, drawer: nodes.historyModal.open, panel: nodes['history-panel'].parentElement.id, button: !nodes['sidebar-toggle'].hidden, expanded: nodes['sidebar-toggle'].attrs['aria-expanded'] });
-    return { ctx, nodes, log, stored, press, seen, resize(to) { query.matches = to; query.change(); } };
+    const seen = () => ({ rail: !nodes.sidebar.hidden, drawer: nodes.historyModal.open, panel: nodes['history-panel'].parentElement.id, button: !nodes.header.hidden, expanded: nodes['sidebar-toggle'].attrs['aria-expanded'] });
+    return { ctx, nodes, log, stored, press, seen, runs: column.runs, resize(to) { query.matches = to; query.change(); } };
 }
 
 test('sidebar.js: a rail on a wide screen, remembered; a drawer on a narrow one, never open at the start (change 101)', () => {
     let page = loadSidebar({ wide: true });
-    assert.deepEqual(page.seen(), { rail: false, drawer: false, panel: 'sidebar', button: true, expanded: 'false' }, 'closed on a first visit');
+    assert.deepEqual(page.seen(), { rail: true, drawer: false, panel: 'sidebar', button: false, expanded: 'true' }, 'open on a first visit: Settings is in it (change 103)');
+    page = loadSidebar({ wide: true, saved: 'closed' });
+    assert.deepEqual(page.seen(), { rail: false, drawer: false, panel: 'sidebar', button: true, expanded: 'false' });
     page.press('sidebar-toggle');
-    assert.deepEqual(page.seen(), { rail: true, drawer: false, panel: 'sidebar', button: true, expanded: 'true' });
+    assert.deepEqual(page.seen(), { rail: true, drawer: false, panel: 'sidebar', button: false, expanded: 'true' }, 'the panel has its own button in that place');
     assert.equal(page.stored.sidebar, 'open');
-    assert.deepEqual(page.log, ['load']);
+    assert.deepEqual(page.log, ['load', 'focus history-close']);
     page.press('history-close');
     assert.equal(page.seen().rail, false);
     assert.equal(page.stored.sidebar, 'closed');
@@ -2829,10 +2833,179 @@ test('sidebar.js: a rail on a wide screen, remembered; a drawer on a narrow one,
     page.press('sidebar-toggle');
     page.resize(true);
     page.nodes.historyModal.on.close(); // the event comes late
-    assert.deepEqual(page.seen(), { rail: true, drawer: false, panel: 'sidebar', button: true, expanded: 'true' });
+    assert.deepEqual(page.seen(), { rail: true, drawer: false, panel: 'sidebar', button: false, expanded: 'true' });
 
-    page = loadSidebar({ wide: true, saved: 'open', signedIn: false });
-    assert.deepEqual(page.seen(), { rail: false, drawer: false, panel: 'sidebar', button: false, expanded: 'false' }, 'signed out: nothing');
+    page = loadSidebar({ wide: false });
+    assert.deepEqual(page.seen(), { rail: false, drawer: false, panel: 'historyModal', button: true, expanded: 'false' });
+});
+
+test('sidebar.js: Settings and About close the drawer first and leave the focus on the button that is still there; a rail stays (change 103)', () => {
+    const press = (page, id) => page.nodes['history-panel'].on.click({ target: { closest: q => (q.includes('#' + id) ? {} : null) } });
+    for (const id of ['api-key-btn', 'about-btn']) {
+        const page = loadSidebar({ wide: false });
+        page.press('sidebar-toggle');
+        press(page, id);
+        assert.deepEqual([page.seen().drawer, page.log.at(-1)], [false, 'focus sidebar-toggle']);
+        const wide = loadSidebar({ wide: true });
+        press(wide, id);
+        assert.deepEqual([wide.seen().rail, wide.log], [true, []]);
+    }
+    const page = loadSidebar({ wide: false });
+    press(page, 'api-key-btn'); // from an error's Settings button, with the drawer closed
+    assert.deepEqual(page.log, [], 'the focus stays on that button');
+    page.press('sidebar-toggle');
+    press(page, 'theme-toggle');
+    assert.equal(page.seen().drawer, true, 'theme and language leave it open');
+});
+
+test('the sidebar holds every control the header had, once each, for everyone (change 103)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const html = read('index.html'), foot = html.slice(html.indexOf('<div class="sidebar-foot">'), html.indexOf('</dialog>', html.indexOf('<div class="sidebar-foot">')));
+    for (const id of ['lang-en', 'lang-gr', 'theme-toggle', 'about-btn', 'api-key-btn', 'account-name']) {
+        assert.equal(html.split(`id="${id}"`).length, 2, id);
+        assert.ok(foot.includes(`id="${id}"`), id);
+    }
+    assert.equal((html.match(/<h1[ >]/g) || []).length, 1);
+    assert.equal((html.match(/class="logo-container"/g) || []).length, 2);
+});
+
+test('modals.js: the sidebar button says whose account it is, or what it opens (change 103)', () => {
+    const src = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'modals.js'), 'utf8'), nodes = {};
+    const node = id => (nodes[id] ??= { hidden: false, textContent: '', dataset: {}, removeAttribute() { delete this.dataset.i18n; } });
+    const ctx = { accountEl: node, tr: k => k, CONFIG: { PROVIDERS: {} }, Auth: {}, UserStore: {}, accountSay() {} };
+    require('node:vm').runInNewContext(src.slice(src.indexOf('function renderAccount('), src.indexOf('\n}', src.indexOf('function renderAccount(')) + 2), ctx);
+    const seen = account => { ctx.renderAccount(account); return [nodes['account-name'].textContent, nodes['account-name'].dataset.i18n, nodes['account-settings'].hidden, nodes['account-person'].hidden]; };
+    assert.deepEqual(seen({ status: 'loading' }), ['', undefined, false, false]);
+    assert.deepEqual(seen({ status: 'anonymous' }), ['account_sign_in', 'account_sign_in', false, false]);
+    assert.deepEqual(seen({ status: 'authenticated', user: { email: 'a@b.c' } }), ['a@b.c', undefined, false, false]);
+    assert.deepEqual(seen({ status: 'off' }), ['settings_title', 'settings_title', true, true], 'said once');
+});
+
+test('an error that names Settings has a button for it, in both languages (change 103)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), app = read('app.js');
+    const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
+    let opened = 0;
+    const ctx = { currentLang: 'EN', elements: { apiKeyBtn: { click() { opened++; } } }, tr: (key, lang) => translations[lang][key], errorMessage: (key, lang) => translations[lang][key],
+        el: (tag, c, text) => ({ tag, text, kids: [], append(...k) { this.kids.push(...k); }, setAttribute() {}, addEventListener(type, fn) { this.press = fn; } }) };
+    require('node:vm').runInNewContext(app.slice(app.indexOf('function errorBox('), app.indexOf('\n}', app.indexOf('function errorBox(')) + 2), ctx);
+    for (const lang of ['EN', 'GR']) {
+        for (const key of ['error_no_key', 'error_invalid_key', 'error_no_address', 'error_refine_no_answer', 'error_critique_no_answer']) {
+            const button = ctx.errorBox(key, lang).kids[2];
+            assert.equal(button?.text, translations[lang].settings_title, lang + ' ' + key);
+            button.press();
+        }
+        assert.equal(ctx.errorBox('error_label', lang).kids.length, 2);
+    }
+    assert.equal(opened, 10);
+});
+
+test('sidebar.js: the page glides with the rail only when a button was pressed, and not with reduced motion (change 102)', () => {
+    const page = loadSidebar({ wide: true, saved: 'open', motion: 'smooth' });
+    assert.deepEqual([page.runs, page.nodes.sidebar['is-moving']], [[], false], 'nothing moves on load');
+    page.press('history-close');
+    page.press('sidebar-toggle');
+    assert.deepEqual(page.runs, [['136px 0', 'add'], ['-136px 0', 'add']], 'from where it was; the second press adds to the first');
+    assert.equal(page.nodes.sidebar['is-moving'], true);
+    page.resize(false);
+    page.resize(true);
+    assert.deepEqual([page.runs.length, page.nodes.sidebar['is-moving']], [2, false], 'nor when the window changes');
+    const still = loadSidebar({ wide: true, saved: 'closed' });
+    still.press('sidebar-toggle');
+    assert.deepEqual([still.runs, still.seen().rail], [[], true]);
+});
+
+// drag.js with a panel 300px wide that is drawn at once where its style says.
+function loadDrag({ motion = 'smooth' } = {}) {
+    const vm = require('node:vm'), on = {}, calls = [];
+    const page = { x: 0, drawer: { open: true, style: { setProperty(k, v) { this[k] = v; }, removeProperty(k) { delete this[k]; } }, contains: () => true,
+        getBoundingClientRect: () => ({ left: 0 }), addEventListener(type, fn) { on[type] = fn; } } };
+    page.panel = { offsetWidth: 300, style: {}, setPointerCapture() {}, addEventListener(type, fn) { on[type] = fn; },
+        getBoundingClientRect: () => ({ left: page.panel.style.translate ? parseFloat(page.panel.style.translate) : page.x }) };
+    const ctx = vm.createContext({ scrollBehavior: () => motion, setTimeout: fn => { page.later = fn; }, clearTimeout() {} });
+    vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'drag.js'), 'utf8'), ctx);
+    ctx.makeDrawerDraggable(page.drawer, page.panel, open => { calls.push(open); page.drawer.open = open; });
+    let now = 0;
+    const send = (type, x, y = 0, wait = 16, more = {}) => on[type]({ type, pointerId: 1, isPrimary: true, pointerType: 'touch', clientX: x, clientY: y, timeStamp: now += wait, target: { closest: () => null }, ...more });
+    const click = (wait = 5) => { let stopped = false; on.click({ timeStamp: now += wait, stopPropagation() { stopped = true; }, preventDefault() {} }); return stopped; };
+    return Object.assign(page, { ctx, calls, send, click });
+}
+
+test('drag.js: a flick carries on, the end gives way less and less, the spring keeps the speed and comes to rest (change 102)', () => {
+    const { restingPoint, resist, springTiming } = loadDrag().ctx;
+    assert.equal(Math.round(restingPoint(-20, -1000)), -519);
+    assert.equal(restingPoint(-20, 0), -20);
+    assert.ok(resist(10, 300) < 10 && resist(200, 300) < 110 && resist(200, 300) > resist(100, 300));
+    const points = (...a) => springTiming(...a).easing.slice(7, -1).split(', ').map(Number);
+    const calm = points(-100, -300, 0), quick = points(-100, -300, -2000);
+    assert.deepEqual([calm[0], calm.at(-1), quick.at(-1)], [0, 1, 1]);
+    assert.ok(Math.max(...calm) <= 1, 'no bounce of its own');
+    assert.ok(quick[1] > calm[1] * 2, 'starts at the speed of the finger');
+    assert.ok(Math.abs(quick[1] * 200 - 2000 / 60) < 12, 'about 2000px a second in the first frame');
+    const { duration } = springTiming(-100, -300, 0);
+    assert.ok(duration > 200 && duration < 700, String(duration));
+    assert.equal(springTiming(0, 0, 0).duration, 0);
+});
+
+test('drag.js: a slow short push returns, a far one or a flick closes, and the row under it is not opened (change 102)', () => {
+    let page = loadDrag();
+    page.send('pointerdown', 200);
+    page.send('pointermove', 195);
+    assert.equal(page.panel.style.translate, undefined, 'not yet a drag');
+    page.send('pointermove', 188);
+    page.send('pointermove', 158);
+    assert.equal(page.panel.style.translate, '-30px 0', 'with the finger, without a jump at the start');
+    assert.equal(page.drawer.style['--shown'], 0.9);
+    page.send('pointerup', 158, 0, 200); // held still before it let go
+    assert.deepEqual(page.calls, []);
+    assert.equal(page.panel.style.translate, '', 'back to its place');
+    assert.equal(page.click(), true);
+    assert.equal(page.click(400), false, 'the next press is a press');
+
+    page = loadDrag();
+    page.send('pointerdown', 290);
+    page.send('pointermove', 270);
+    page.send('pointermove', 90, 0, 400);
+    page.send('pointerup', 90, 0, 200);
+    assert.deepEqual(page.calls, [false], 'past half-way');
+
+    page = loadDrag();
+    page.send('pointerdown', 200);
+    page.send('pointermove', 188);
+    page.send('pointermove', 158);
+    page.send('pointermove', 128);
+    page.send('pointerup', 128);
+    assert.deepEqual(page.calls, [false], 'a flick');
+    assert.match(page.drawer.style.transition, /display \d+ms allow-discrete, overlay/);
+    page.later();
+    assert.deepEqual([page.panel.style.transition, page.panel.style.translate], ['', '']);
+
+    page = loadDrag();
+    page.send('pointerdown', 200);
+    page.send('pointermove', 188);
+    page.send('pointermove', 128);
+    page.send('pointercancel', 128);
+    assert.deepEqual(page.calls, [], 'the browser took the finger: it stays open');
+});
+
+test('drag.js: scrolling, the mouse and the search field are left alone; it can be caught on its way out (change 102)', () => {
+    const page = loadDrag();
+    page.send('pointerdown', 200);
+    page.send('pointermove', 192, 30);
+    page.send('pointermove', 100, 40);
+    page.send('pointerup', 100, 40);
+    page.send('pointerdown', 200, 0, 16, { pointerType: 'mouse' });
+    page.send('pointermove', 100);
+    page.send('pointerdown', 200, 0, 16, { target: { closest: () => ({}) } });
+    page.send('pointermove', 100);
+    page.send('pointerup', 100);
+    assert.deepEqual([page.panel.style.translate, page.calls, page.click()], [undefined, [], false]);
+    page.x = -100;
+    page.drawer.open = false;
+    page.send('pointerdown', 150);
+    assert.deepEqual([page.panel.style.translate, page.calls], ['-100px 0', [true]]);
+    page.send('pointerup', 150);
+    assert.deepEqual(page.calls, [true], 'nearer to open, so it opens');
+    assert.equal(page.click(), false, 'a tap is still a tap');
 });
 
 test('sidebar.js: New Inquiry asks first, and keeps what is typed when the question screen is already there (change 101)', () => {
@@ -2968,7 +3141,7 @@ testAsync('history.js: opening an inquiry waits for its own last save (change 98
     page.ctx.saveResult('debate');
     page.ctx.sidebarShown = () => true;
     page.ctx.loadHistory = () => {};
-    const opened = page.ctx.openSaved(page.evaluate('openInquiry.saver.id'), { closest: () => ({ remove() {} }) });
+    const opened = page.ctx.openSaved(page.evaluate('openInquiry.saver.id'), { closest: () => ({ remove() {} }), setAttribute() {}, removeAttribute() {} });
     await settle();
     assert.deepEqual(log, []);
     wait.done();
@@ -3017,7 +3190,7 @@ testAsync('history.js: a slow answer never lands in a later list, and a failed r
 testAsync('history.js: a row opens only if nothing newer came first, and what New Inquiry goes back to (change 101)', async () => {
     const waits = {}, shown = [];
     const page = loadHistoryPage({ read: id => { waits[id] = later(); return waits[id].promise; } });
-    const { ctx, state } = page, button = () => ({ closest: () => null });
+    const { ctx, state } = page, button = () => ({ closest: () => null, setAttribute() {}, removeAttribute() {} });
     ctx.sidebarShown = () => true;
     ctx.SynnousEngine.unpackInquiry = row => ({ mode: 'debate', question: row.id });
     ctx.confirmDiscard = () => true;

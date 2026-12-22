@@ -117,6 +117,7 @@ function renderHistoryAccess() {
     paintSaving();
     loadSaving();
     renderSidebar();
+    if (!signedInId()) historyMessage(Auth.state.status === 'anonymous' ? 'history_signed_out' : null);
     if (sidebarShown() && !listTurn) loadHistory();
 }
 
@@ -193,6 +194,7 @@ function paintEmptyList(empty) {
 
 // The first page, or with `more` the one after the last row listed. The rows shown stay until the answer is here.
 async function loadHistory(more = false) {
+    if (!signedInId()) return;
     const turn = more ? listTurn : ++listTurn, list = historyEl('history-list'), button = historyEl('history-more');
     button.disabled = true;
     if (!more) {
@@ -246,6 +248,7 @@ async function openSaved(id, button) {
     // The page beside the list stays usable: another row, a closed list or a new run since then means "not this one".
     const stale = () => turn !== openTurn || !sidebarShown() || run !== state.run;
     button.disabled = true;
+    button.setAttribute('aria-busy', 'true');
     try {
         await saves.get(id); // its last reply may still be on its way
         const row = await Inquiries.read(id);
@@ -263,6 +266,7 @@ async function openSaved(id, button) {
         if (!stale()) historyMessage(error.name === 'InquiryFormatError' ? 'history_unreadable' : 'history_open_failed', error.key);
     } finally {
         button.disabled = false;
+        button.removeAttribute('aria-busy');
     }
 }
 
