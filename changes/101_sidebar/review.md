@@ -21,6 +21,6 @@ Self-review of the uncommitted change (steps A and B), against the plan and in t
 `node tests/engine.test.js` (213 passed) and lint on `index.html`, `style.css` and `app.js` (0 FAIL). In mock mode at 320, 375, 1024 and 1440px, with both themes and both languages in use, though not every step in each: open, close, Escape, reload (the rail stays as left, the drawer starts closed), crossing 1080px while open; search with and without accents and with a final sigma; the mode buttons; Load more; no hits; no connection and back; a new result marked at the top; opening from the question screen, from a result, and during a run (refused, then accepted); deleting the open question; signed out.
 
 ## Not checked
-- `003_inquiry_search.sql` on a real Postgres, and so the search on the live database.
+- A search on the live database. `003_inquiry_search.sql` has run there: the column exists and signed-out readers are refused.
 - A second account on the live database, which must see none of the first one's questions.
 - A whole pass with the keyboard only, a real phone, Safari, a screen reader.
