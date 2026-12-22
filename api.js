@@ -103,18 +103,20 @@ class ApiError extends Error {
 
 // Yields text deltas. `onFinish(reason)` is called with the stream's finish_reason
 // ('stop', 'length', ...), so a truncated reply is reported, not thrown.
+// `effort` ('low', 'medium', 'high') is how hard a thinking model works on this step (SynnousEngine.modelParams).
 // `schema` ({ name, schema }) asks for strict JSON output where the model supports it.
 // `model` overrides the model from Settings (Critique mode's critic speaks through its own).
 // Every request is bounded: it is abandoned with ApiError('timeout') when nothing arrives for
-// CONFIG.REQUEST_IDLE_TIMEOUT_MS (or the provider's idleTimeoutMs), retried once after a 429 rate limit or a 5xx (honouring
+// CONFIG.REQUEST_IDLE_TIMEOUT_MS (or the provider's idleTimeoutMs; twice that at high effort), retried once after a 429 rate limit or a 5xx (honouring
 // Retry-After), and logged once to the console with model, outcome, time and token usage.
-async function* openaiStream({ messages, model: modelOverride, maxTokens, temperature, schema, signal, onFinish }) {
+async function* openaiStream({ messages, model: modelOverride, maxTokens, temperature, effort, schema, signal, onFinish }) {
     const provider = getProvider();
     const apiKey = getApiKey(provider);
     if (!apiKey) throw new ApiError('no_key');
     const url = getUrl(provider);
     if (!url) throw new ApiError('no_address');
-    const idleMs = CONFIG.PROVIDERS[provider].idleTimeoutMs || CONFIG.REQUEST_IDLE_TIMEOUT_MS;
+    // OpenAI sends nothing while a model thinks, so the longest thinking gets twice the wait (changes/105_model-settings)
+    const idleMs = (CONFIG.PROVIDERS[provider].idleTimeoutMs || CONFIG.REQUEST_IDLE_TIMEOUT_MS) * (effort === 'high' ? 2 : 1);
     const model = modelOverride || getModel(provider);
     const origin = provider === 'openrouter' && /^https?:/.test(location.protocol) ? location.origin : null;
     const extraHeaders = SynnousEngine.providerHeaders(provider, { title: CONFIG.PROVIDERS[provider].title, origin });
@@ -142,7 +144,7 @@ async function* openaiStream({ messages, model: modelOverride, maxTokens, temper
     let usage = null;
 
     let request = {
-        ...SynnousEngine.requestBody({ model, messages, schema, maxTokens, temperature }, provider),
+        ...SynnousEngine.requestBody({ model, messages, schema, maxTokens, temperature, effort }, provider),
         stream: true,
         stream_options: { include_usage: true },
     };
@@ -183,7 +185,7 @@ async function* openaiStream({ messages, model: modelOverride, maxTokens, temper
                 continue;
             }
             const retry = (response.status === 400 || response.status === 404) && attempt < 3
-                && SynnousEngine.withoutRejectedParam(request, detail);
+                && SynnousEngine.withoutRejectedParam(request, detail + ' ' + JSON.stringify(body?.error?.metadata?.raw ?? '')); // OpenRouter may say only "Provider returned error" and give the provider's words here
             if (!retry) throw new ApiError(code, detail);
             request = retry;
         }

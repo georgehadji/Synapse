@@ -18,7 +18,7 @@ test('modelParams: classic model keeps max_tokens and temperature', () => {
 
 test('modelParams: reasoning model drops temperature, uses max_completion_tokens with reasoning headroom', () => {
     for (const m of ['o3', 'o4-mini', 'gpt-5', 'gpt-5-mini', 'gpt-6.1-terra', 'gpt-6.2-sol']) {
-        assert.deepEqual(modelParams(m, { maxTokens: 10, temperature: 0.5 }), { max_completion_tokens: 4010, reasoning_effort: 'low' }, m);
+        assert.deepEqual(modelParams(m, { maxTokens: 10, temperature: 0.5 }), { max_completion_tokens: 8010, reasoning_effort: 'low' }, m);
     }
 });
 
@@ -308,7 +308,7 @@ test('fallbackVerdictText: keeps the string fields of a partial JSON reply, raw 
 });
 
 test('model rules: fine-tuned ids follow their base model', () => {
-    assert.deepEqual(modelParams('ft:o4-mini-2025-04-16:acme::abc', { maxTokens: 10, temperature: 0.5 }), { max_completion_tokens: 4010, reasoning_effort: 'low' });
+    assert.deepEqual(modelParams('ft:o4-mini-2025-04-16:acme::abc', { maxTokens: 10, temperature: 0.5 }), { max_completion_tokens: 8010, reasoning_effort: 'low' });
     assert.deepEqual(modelParams('ft:gpt-4o-mini:acme::abc', { maxTokens: 10, temperature: 0.5 }), { max_tokens: 10, temperature: 0.5 });
     assert.equal(supportsJsonSchema('ft:gpt-4.1-2025-04-14:acme::abc'), true);
     assert.equal(supportsJsonSchema('ft:gpt-3.5-turbo:acme::abc'), false);
@@ -533,22 +533,22 @@ test('modelParams on OpenRouter: max_tokens, reasoning effort, no temperature fo
     const p = (m) => modelParams(m, { maxTokens: 10, temperature: 0.5 }, 'openrouter');
     assert.deepEqual(p('x-ai/grok-4.3'), { max_tokens: 10, temperature: 0.5 });
     assert.deepEqual(p('openai/gpt-oss-120b'), { max_tokens: 10, temperature: 0.5 }, 'gpt-oss takes a temperature');
-    assert.deepEqual(p('anthropic/claude-opus-5'), { max_tokens: 10 });
-    assert.deepEqual(p('anthropic/claude-fable-5.1'), { max_tokens: 10 });
+    assert.deepEqual(p('anthropic/claude-opus-5'), { max_tokens: 8010, reasoning: { effort: 'low' } });
+    assert.deepEqual(p('anthropic/claude-fable-5.1'), { max_tokens: 8010, reasoning: { effort: 'low' } });
     assert.deepEqual(p('openai/gpt-4o-mini'), { max_tokens: 10, temperature: 0.5 }, 'gpt-4o takes a temperature');
-    assert.deepEqual(p('google/gemini-3.1-pro-preview'), { max_tokens: 4010, reasoning: { effort: 'low' }, temperature: 0.5 }, 'must think: headroom');
-    assert.deepEqual(p('deepseek/deepseek-v4-flash'), { max_tokens: 4010, reasoning: { effort: 'low' }, temperature: 0.5 });
-    assert.deepEqual(p('qwen/qwen3.8-max-0902'), { max_tokens: 4010, reasoning: { effort: 'low' }, temperature: 0.5 });
-    assert.deepEqual(p('moonshotai/kimi-k2-thinking'), { max_tokens: 4010, reasoning: { effort: 'low' }, temperature: 0.5 });
+    assert.deepEqual(p('google/gemini-3.1-pro-preview'), { max_tokens: 8010, reasoning: { effort: 'low' }, temperature: 0.5 }, 'must think: headroom');
+    assert.deepEqual(p('deepseek/deepseek-v4-flash'), { max_tokens: 8010, reasoning: { effort: 'low' }, temperature: 0.5 });
+    assert.deepEqual(p('qwen/qwen3.8-max-0902'), { max_tokens: 8010, reasoning: { effort: 'low' }, temperature: 0.5 });
+    assert.deepEqual(p('moonshotai/kimi-k2-thinking'), { max_tokens: 8010, reasoning: { effort: 'low' }, temperature: 0.5 });
     assert.deepEqual(p('google/gemini-2.5-flash'), { max_tokens: 10, temperature: 0.5 }, 'flash models are not on the list');
-    assert.deepEqual(p('openai/gpt-5.6-terra'), { max_tokens: 4010, reasoning: { effort: 'low' } });
-    assert.deepEqual(p('openai/o3'), { max_tokens: 4010, reasoning: { effort: 'low' } });
+    assert.deepEqual(p('openai/gpt-5.6-terra'), { max_tokens: 8010, reasoning: { effort: 'low' } });
+    assert.deepEqual(p('openai/o3'), { max_tokens: 8010, reasoning: { effort: 'low' } });
     for (const m of ['anthropic/claude-sonnet-5', 'anthropic/claude-haiku-5.5', 'anthropic/claude-mythos-5.2', 'anthropic/claude-sonnet-5.5']) {
-        assert.deepEqual(p(m), { max_tokens: 10 }, `${m}: every Claude from 5 runs at its own temperature`);
+        assert.deepEqual(p(m), { max_tokens: 8010, reasoning: { effort: 'low' } }, `${m}: every Claude from 5 runs at its own temperature`);
     }
     assert.deepEqual(p('anthropic/claude-haiku-4.5'), { max_tokens: 10, temperature: 0.5 }, 'Claude 4 Haiku takes one');
-    assert.deepEqual(p('openai/gpt-6.1-terra'), { max_tokens: 4010, reasoning: { effort: 'low' } }, 'the new default thinks');
-    assert.deepEqual(modelParams('gpt-5', { maxTokens: 10, temperature: 0.5 }), { max_completion_tokens: 4010, reasoning_effort: 'low' }, 'OpenAI unchanged');
+    assert.deepEqual(p('openai/gpt-6.1-terra'), { max_tokens: 8010, reasoning: { effort: 'low' } }, 'the new default thinks');
+    assert.deepEqual(modelParams('gpt-5', { maxTokens: 10, temperature: 0.5 }), { max_completion_tokens: 8010, reasoning_effort: 'low' }, 'OpenAI unchanged');
 });
 
 test('supportsJsonSchema per provider', () => {
@@ -559,8 +559,55 @@ test('supportsJsonSchema per provider', () => {
     assert.equal(supportsJsonSchema('openai/gpt-oss-120b', 'openrouter'), false);
     assert.equal(supportsJsonSchema('google/gemini-2.5-flash', 'openrouter'), true);
     assert.equal(supportsJsonSchema('google/gemma-4-31b-it', 'openrouter'), false);
-    assert.equal(supportsJsonSchema('anthropic/claude-sonnet-5', 'openrouter'), false);
+    assert.equal(supportsJsonSchema('anthropic/claude-sonnet-5', 'openrouter'), true);
+    assert.equal(supportsJsonSchema('anthropic/claude-haiku-4.5', 'openrouter'), false);
     assert.equal(supportsJsonSchema('gpt-5', 'openrouter'), false, 'OpenRouter ids always carry a vendor');
+});
+
+// ---------- change 105: thinking per step ----------
+const TIER_IDS = [...new Set(JSON.stringify(CONFIG.TIERS).match(/[a-z-]+\/[a-z0-9.-]+/g))];
+
+test('modelParams (change 105): every tier model gets the step\'s level with room for it, and no temperature', () => {
+    assert.ok(TIER_IDS.length >= 5, TIER_IDS.join());
+    for (const m of TIER_IDS) {
+        for (const [effort, room] of [['low', 8000], ['medium', 16000], ['high', 25000]]) {
+            assert.deepEqual(modelParams(m, { maxTokens: 10, temperature: 0.5, effort }, 'openrouter'), { max_tokens: 10 + room, reasoning: { effort } }, m);
+        }
+    }
+    assert.deepEqual(modelParams('gpt-5', { maxTokens: 10, effort: 'high' }), { max_completion_tokens: 25010, reasoning_effort: 'high' });
+    assert.deepEqual(modelParams('deepseek/deepseek-v4-flash', { maxTokens: 10, temperature: 0.5, effort: 'high' }, 'openrouter'),
+        { max_tokens: 8010, reasoning: { effort: 'low' }, temperature: 0.5 }, 'a model that may not have the level stays low');
+    assert.deepEqual(modelParams('gpt-4o', { maxTokens: 10, temperature: 0.5, effort: 'high' }), { max_tokens: 10, temperature: 0.5 });
+    assert.deepEqual(['high', 'medium', 'low', undefined].map(ENGINE.lowerEffort), ['medium', 'low', 'low', 'low']);
+});
+
+test('change 105: every tier model takes a schema, and no schema uses what Claude refuses', () => {
+    for (const m of TIER_IDS) assert.equal(ENGINE.supportsJsonSchema(m, 'openrouter'), true, m);
+    const schemas = Object.entries(ENGINE).filter(([k]) => /_SCHEMA$/.test(k));
+    assert.ok(schemas.length >= 10);
+    const walk = (node, at) => {
+        if (!node || typeof node !== 'object') return;
+        if (node.type === 'object') assert.equal(node.additionalProperties, false, at);
+        for (const [k, x] of Object.entries(node)) {
+            if (at.endsWith('.properties')) { walk(x, at + '.' + k); continue; }
+            assert.ok(!/^(minimum|maximum|exclusive|multipleOf|minLength|maxLength|minItems|maxItems|oneOf|not$|pattern)/.test(k), at + '.' + k);
+            walk(x, at + '.' + k);
+        }
+    };
+    for (const [name, schema] of schemas) walk(schema, name);
+    const body = { model: 'm', messages: [], response_format: {}, reasoning: {} };
+    for (const message of ['output_config.format.schema: unsupported keyword', 'Schema is too complex.']) {
+        assert.deepEqual(ENGINE.withoutRejectedParam(body, message), { model: 'm', messages: [], reasoning: {} }, message);
+    }
+    assert.equal(ENGINE.withoutRejectedParam({ model: 'm' }, 'Schema is too complex.'), null);
+});
+
+test('change 105: every request in the mode files names its level', () => {
+    const fs = require('node:fs'), path = require('node:path');
+    for (const f of ['debate.js', 'brainstorm.js', 'critique.js', 'refine.js', 'delphi.js']) {
+        const lines = fs.readFileSync(path.join(__dirname, '..', f), 'utf8').split('\n');
+        lines.forEach((line, i) => { if (/temperature: 0/.test(line)) assert.match(lines.slice(i, i + 2).join(' '), /\beffort\b/, f + ':' + (i + 1)); });
+    }
 });
 
 test('withCacheControl: OpenRouter Anthropic, Gemini and Qwen with a long system message only', () => {
@@ -743,7 +790,7 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         const or = E.requestBody({ model: 'anthropic/claude-opus-5', messages: [{ role: 'system', content: long }], schema, maxTokens: 100 }, 'openrouter');
         assert.deepEqual(or.usage, { include: true });
         assert.ok(Array.isArray(or.messages[0].content) && or.messages[0].content[0].cache_control, 'cache breakpoint');
-        assert.ok(!('response_format' in or), 'json_schema only for openai/ and google/gemini on OpenRouter');
+        assert.ok(or.response_format, 'Claude from 5 takes a schema');
         assert.ok(!('usage' in openai));
     });
 
@@ -1216,9 +1263,28 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
         const flaws = [{ flaw: 'Misses X.', severity: 'HIGH', fix: 'Add X.' }];
         const revise = E.buildRefineReviseMessages({ question: 'Q?', answer: 'A', flaws, score: 6, lang: 'EN' });
         assert.ok(revise[0].content.startsWith('You are revising your own previous answer'));
-        assert.match(revise[1].content, /you graded it 6\/10/);
+        assert.match(revise[1].content, /\(graded 6\/10\)/);
         assert.match(revise[1].content, /<flaws>\n- \[HIGH\] Misses X\. Fix: Add X\.\n<\/flaws>/);
         assert.match(E.buildRefineReviseMessages({ question: 'Q?', answer: 'A', flaws, score: null, lang: 'EN' })[1].content, /could not be read/);
+        assert.match(grade[0].content, /none gets an empty list/);
+    });
+
+    test('refineWork (change 105): the named flaws, else the reason for the grade, else the stand-in', () => {
+        const flaws = [{ flaw: 'F', severity: 'LOW', fix: '' }];
+        assert.equal(E.refineWork({ degraded: false, flaws, rationale: 'R' }), flaws);
+        assert.deepEqual(E.refineWork({ degraded: false, flaws: [], rationale: 'R' }), [{ flaw: 'R', severity: 'MED', fix: '' }]);
+        assert.deepEqual(E.refineWork({ degraded: false, flaws: [], rationale: '' }), [E.REFINE_FALLBACK_FLAW]);
+        assert.deepEqual(E.refineWork({ degraded: true, flaws: [], rationale: undefined }), [E.REFINE_FALLBACK_FLAW]);
+    });
+
+    test('Refine grader (change 105): another lab\'s model on OpenRouter, the same model elsewhere', () => {
+        for (const [tier, t] of Object.entries(CONFIG.TIERS)) {
+            assert.ok(CONFIG.PROVIDERS.openrouter.models.includes(t.grader), t.grader);
+            assert.notEqual(t.grader.split('/')[0], t.refine.split('/')[0], tier);
+        }
+        const { ctx } = loadScripts(['i18n.js', 'api.js', 'refine.js'], { CONFIG });
+        assert.equal(ctx.refineGrader('openai').model, ctx.refineSeat('openai').model);
+        assert.equal(ctx.refineGrader('openrouter').model, CONFIG.TIERS.standard.grader);
     });
 
     test('refineScore: read leniently, never a grade the model did not give', () => {
@@ -1391,6 +1457,14 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
         assert.equal(E.juryTotal({ factuality: 8, reasoning: 6, completeness: 7, helpfulness: 9, penalty: 0 }), 7.5);
         assert.equal(E.juryTotal({ factuality: 8, reasoning: 6, completeness: 7, helpfulness: 9, penalty: 2 }), 5.5);
         assert.equal(E.juryTotal({ factuality: 2, reasoning: 2, completeness: 2, helpfulness: 2, penalty: 9 }), 0);
+    });
+
+    test('withoutOwnLab (change 105): the judge does not rate its own lab\'s critic, unless the jury is one lab', () => {
+        const judge = { claims: [], reliability: { A: { score: 9, bias: '' }, B: { score: 2, bias: '' } } };
+        const critics = [{ letter: 'A', model: 'google/x' }, { letter: 'B', model: 'openai/y' }];
+        assert.deepEqual(E.withoutOwnLab(judge, 'google/z', critics), { claims: [], reliability: { B: { score: 2, bias: '' } } });
+        assert.deepEqual(E.withoutOwnLab(judge, 'anthropic/z', critics), judge);
+        assert.equal(E.withoutOwnLab(judge, 'gpt-5', [{ letter: 'A', model: 'gpt-5' }, { letter: 'B', model: 'gpt-5' }]), judge, 'OpenAI: one lab for all');
     });
 
     test('juryRanking: weighted by reliability; an unscored critic weighs the mean; ties keep pick order', () => {
@@ -1806,6 +1880,45 @@ testAsync('critiqueStep (B, C): a 429 is not retried again; a cut-off answer is 
     assert.equal((await ctx.critiqueStep({ ...relay, steps: [] }, undefined, status)).answer, 'Cut answer', 'a 402 on the retry keeps the cut-off answer');
     assert.equal(budgets[1], budgets[0] * 2);
 });
+testAsync('change 105: a schema refused in OpenRouter\'s metadata.raw is sent again without it', async () => {
+    const sent = [];
+    const fetch = async (url, { body }) => {
+        sent.push(JSON.parse(body));
+        return sent.length === 1
+            ? new Response(JSON.stringify({ error: { message: 'Provider returned error', code: 400, metadata: { raw: '{"error":{"message":"output_config.format.schema: too complex"}}' } } }), { status: 400 })
+            : new Response('data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n');
+    };
+    const { ctx } = loadScripts(['i18n.js', 'api.js'], { CONFIG, fetch, AbortController, TextDecoder, setTimeout, clearTimeout, DOMException,
+        location: { protocol: 'https:', origin: 'https://a' }, console: { info() {}, warn() {}, error() {} }, window: { dispatchEvent() {} }, dispatchEvent() {}, document: { dispatchEvent() {} }, CustomEvent: class {},
+        localStorage: { getItem: k => ({ [CONFIG.STORAGE.provider]: 'openrouter', [CONFIG.PROVIDERS.openrouter.storage.key]: 'k' })[k] ?? null } });
+    const text = await ctx.openaiText({ messages: [], model: 'anthropic/claude-sonnet-5.5', maxTokens: 10, effort: 'high', schema: { name: 's', schema: { type: 'object' } } });
+    assert.equal(text, 'ok');
+    assert.deepEqual(sent.map(b => ['response_format' in b, b.reasoning.effort]), [[true, 'high'], [false, 'high']]);
+});
+testAsync('change 105: after a cut-off reply the second try thinks one level lower, in every mode', async () => {
+    const seen = [];
+    const cutOnce = (replies) => async ({ effort, onFinish }) => { seen.push(effort); const n = seen.length; onFinish(n === 1 ? 'length' : 'stop'); return replies[n - 1] ?? replies.at(-1); };
+    const run = async (files, extra, replies, call) => {
+        seen.length = 0;
+        const { ctx } = loadScripts(files, extra);
+        ctx.openaiText = cutOnce(replies);
+        await call(ctx);
+        return seen.join();
+    };
+    const seat = { name: 'A', model: 'm' }, setRunStatus = () => {};
+    assert.equal(await run(['i18n.js', 'api.js', 'refine.js'], {}, ['x'], c => c.refineCall({ messages: [], effort: 'high', parse: t => t }, { seat, lang: 'EN' })), 'high,medium');
+    assert.equal(await run(['i18n.js', 'api.js', 'critique.js'], { state: { question: 'q' }, setRunStatus }, ['x'], c => c.critiqueStep({ steps: [], proposer: seat, critic: seat, lang: 'EN' }, undefined, {})), 'medium,low');
+    const ideas = [{ id: '1-1', title: 't', description: 'd', thinker: 'Ada Lovelace' }];
+    const state = { question: 'q', brainstorm: { ideas } };
+    const map = JSON.stringify({ themes: [{ name: 'T', idea_ids: ['1-1'] }], scores: [{ id: '1-1', feasibility: 5, novelty: 5, impact: 5 }], synthesis: 's' });
+    assert.equal(await run(['i18n.js', 'api.js', 'brainstorm.js'], { state }, ['{', map], c => c.converge(undefined, 'EN')), 'high,medium');
+    const scored = { question: 'q', brainstorm: { ideas, map: { scores: { '1-1': { feasibility: 5, novelty: 5, impact: 5 } } } } };
+    const worked = JSON.stringify({ developments: [{ id: '1-1', first_step: 'f', risk: 'r', test: 't' }] });
+    let developed;
+    assert.equal(await run(['i18n.js', 'api.js', 'brainstorm.js'], { state: scored }, ['{', worked], async c => { developed = await c.developShortlist(new AbortController().signal, 'EN', { developMaxTokens: 100 }); }), 'medium,low');
+    assert.equal(developed['1-1'].risk, 'r', 'the shortlist gets a second try too');
+    assert.ok(!JSON.stringify(ENGINE.buildConvergeMessages({ question: 'q', ideas, lang: 'EN' })).includes('Lovelace'), 'ideas are scored without their thinker');
+});
 testAsync('converge (E): an API error gives no map and keeps the error, so the ideas are listed', async () => {
     const { ctx, get } = loadScripts(['i18n.js', 'api.js', 'brainstorm.js'], { judgeModel: () => 'm', state: { question: 'q', brainstorm: { ideas: [{ id: '1-1', title: 't', description: 'd' }] } } });
     ctx.openaiText = async () => { throw apiError(get, 'timeout'); };
@@ -1917,7 +2030,6 @@ test('config: the council and Pythia\'s judge per tier (changes 82, 84): three l
         const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'style.css'), 'utf8');
         council.forEach((s, i) => assert.match(css, new RegExp('--color-' + (i + 1) + ':'), tier + ': seat ' + (i + 1) + ' needs its --color token'));
     }
-    assert.notEqual(CONFIG.TIERS.standard.pythia.judge, CONFIG.TIERS.premium.pythia.judge);
 });
 
 test('config: Brainstorm converge and develop models per tier (change 83)', () => {
@@ -1925,7 +2037,6 @@ test('config: Brainstorm converge and develop models per tier (change 83)', () =
     for (const tier of ['standard', 'premium']) {
         for (const stage of ['converge', 'develop']) assert.ok(ids.includes(CONFIG.TIERS[tier].brainstorm[stage]), tier + ' ' + stage);
     }
-    assert.notEqual(CONFIG.TIERS.standard.brainstorm.converge, CONFIG.TIERS.premium.brainstorm.converge);
     assert.notEqual(CONFIG.TIERS.standard.brainstorm.develop, CONFIG.TIERS.premium.brainstorm.develop);
 });
 
@@ -2505,6 +2616,10 @@ test('inquiries: unpack rebuilds what the render functions read', () => {
     const c = E.unpackInquiry(savedRow('critique')).critique;
     assert.equal(c.steps[1].seat, c.critic, 'a step shares its seat object, so one colour paints both');
     assert.equal(c.steps[0].seat, c.proposer);
+    const refine = savedRow('refine');
+    assert.equal(E.unpackInquiry(refine).refine.independent, true);
+    delete refine.result.independent; // a row from before change 105
+    assert.ok(!E.unpackInquiry(refine).refine.independent, 'reads as self-graded');
 });
 
 test('inquiries: a row that cannot be shown is refused', () => {

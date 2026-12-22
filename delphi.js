@@ -74,7 +74,7 @@ async function delphiRound(n, members, prev, d, signal, status) {
             : SynnousEngine.buildDelphiEstimateMessages({ question: state.question, panelSize: members.length, lang });
         try {
             const schema = own ? { name: 'delphi_revision', schema: SynnousEngine.DELPHI_REVISION_SCHEMA } : { name: 'delphi_estimate', schema: SynnousEngine.DELPHI_ESTIMATE_SCHEMA };
-            const estimate = await refineCall({ messages, temperature: 0.7, schema, parse: SynnousEngine.parseDelphiEstimate, rethrow: true }, { seat: member, lang }, signal);
+            const estimate = await refineCall({ messages, temperature: 0.7, effort: 'medium', schema, parse: SynnousEngine.parseDelphiEstimate, rethrow: true }, { seat: member, lang }, signal);
             return estimate && { ...estimate, member, letter: member.letter };
         } catch (error) {
             if (error.name === 'AbortError' || signal.aborted) throw error;
@@ -103,7 +103,7 @@ async function summariseRound(round, first, signal, status, lang) {
         try {
             round.summary = await refineCall({
                 messages: SynnousEngine.buildDelphiSummaryMessages({ question: state.question, estimates: round.estimates, lang }),
-                temperature: 0.2, schema: { name: 'delphi_summary', schema: SynnousEngine.DELPHI_SUMMARY_SCHEMA }, parse: SynnousEngine.parseDelphiSummary,
+                temperature: 0.2, effort: 'high', schema: { name: 'delphi_summary', schema: SynnousEngine.DELPHI_SUMMARY_SCHEMA }, parse: SynnousEngine.parseDelphiSummary,
             }, { seat: { model: pythiaJudge() }, lang }, signal);
         } catch (error) {
             if (error.name === 'AbortError' || signal.aborted) throw error;
@@ -124,7 +124,7 @@ async function delphiDissent(d, signal, status) {
     try {
         const dissent = await refineCall({
             messages: SynnousEngine.buildDelphiDissentMessages({ question: state.question, own: last.outlier, centre: SynnousEngine.delphiCentre(last).centre, lang: d.lang }),
-            temperature: 0.5, schema: { name: 'delphi_dissent', schema: SynnousEngine.DELPHI_DISSENT_SCHEMA }, parse: SynnousEngine.parseDelphiDissent,
+            temperature: 0.5, effort: 'medium', schema: { name: 'delphi_dissent', schema: SynnousEngine.DELPHI_DISSENT_SCHEMA }, parse: SynnousEngine.parseDelphiDissent,
         }, { seat: last.outlier.member, lang: d.lang }, signal);
         return dissent && { ...dissent, member: last.outlier.member };
     } catch (error) {
@@ -137,7 +137,7 @@ async function delphiDissent(d, signal, status) {
 async function delphiResult(d, signal) {
     const result = await refineCall({
         messages: SynnousEngine.buildDelphiResultMessages({ question: state.question, rounds: d.rounds, converged: d.converged, dissent: d.dissent, lang: d.lang }),
-        temperature: 0.3, schema: { name: 'delphi_result', schema: SynnousEngine.DELPHI_RESULT_SCHEMA }, parse: SynnousEngine.parseDelphiResult,
+        temperature: 0.3, effort: 'high', schema: { name: 'delphi_result', schema: SynnousEngine.DELPHI_RESULT_SCHEMA }, parse: SynnousEngine.parseDelphiResult,
     }, { seat: { model: pythiaJudge() }, lang: d.lang }, signal);
     if (!result) throw new Error(tr('error_delphi_result', d.lang));
     return result;

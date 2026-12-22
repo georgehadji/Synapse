@@ -114,7 +114,7 @@ const state = {
     mode: DEFAULT_MODE, // 'debate' (Decide, which runs the jury) | 'brainstorm' | 'critique' | 'refine' | 'delphi', from the question phase's switch
     brainstorm: null, // { ideas, map, lang } of the last brainstorm (startBrainstorm)
     critique: null, // { steps, reason, lang, proposer, critic, sameLab } of the last critique (startCritique); proposer and critic are { model, name, color }
-    refine: null, // { rounds, reason, lang, seat } of the last Refine run (startRefine); rounds: [{ round, answer, score, flaws, degraded }]
+    refine: null, // { rounds, reason, lang, seat, grader, independent } of the last Refine run (startRefine); rounds: [{ round, answer, score, flaws, rationale, degraded }]
     delphi: null, // { rounds, dissent, result, converged, lang } of the last Delphi run (startDelphi, changes/60_delphi)
     jury: null, // { proposals, critiques, judge, ranking, sources, lang } of the last Decide run (startDebate, changes/62_jury)
     sources: [], // [{ id, title, url, excerpt }] the Decide question carries (initSources, changes/79_evidence-grounded-answers); never stored

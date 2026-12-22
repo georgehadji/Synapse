@@ -64,7 +64,7 @@ async function startCritique(pair) {
 
 // One step: the first answer, or a review and improvement of the last answer by the other model.
 // A reply that cannot be read, or a request that fails in passing (SynnousEngine.critiqueSurvives),
-// is tried once more (with twice the budget when it was cut off). A second failure of the first
+// is tried once more (with twice the budget and less thinking when it was cut off). A second failure of the first
 // answer ends the run; of a relay step, returns null so the last good answer stands.
 async function critiqueStep(c, signal, status) {
     const { steps, proposer, critic, lang } = c;
@@ -76,21 +76,22 @@ async function critiqueStep(c, signal, status) {
         ? SynnousEngine.buildCritiqueRelayMessages({ question: state.question, answer: previous.answer, lang })
         : SynnousEngine.buildCritiqueAnswerMessages({ question: state.question, lang });
     let maxTokens = n ? SynnousEngine.planCritiqueRelay(previous.answer, lang) : SynnousEngine.planCritique(lang).maxTokens;
+    let effort = n ? 'high' : 'medium'; // a review is a judgement
     let cutOff = null; // a reply that parsed but ended at the token limit: tried once more, kept if the retry fails (change 71)
     for (let attempt = 0; attempt < 2; attempt++) {
         let truncated = false;
         try {
             const text = await openaiText({
-                messages, model: seat.model, temperature: 0.7, maxTokens, signal,
+                messages, model: seat.model, temperature: 0.7, effort, maxTokens, signal,
                 onFinish: (reason) => { truncated = reason === 'length'; },
             });
             const reply = n ? SynnousEngine.parseCritiqueRelay(text) : { done: false, review: '', ...SynnousEngine.parseCritiqueAnswer(text) };
-            if (truncated && attempt === 0) { cutOff = { seat, ...reply }; maxTokens *= 2; continue; }
+            if (truncated && attempt === 0) { cutOff = { seat, ...reply }; maxTokens *= 2; effort = SynnousEngine.lowerEffort(effort); continue; }
             return { seat, ...reply };
         } catch (error) {
             if (cutOff && error.name !== 'AbortError' && !signal?.aborted) return cutOff; // the retry failed: the cut-off reply stands
             if (!SynnousEngine.critiqueSurvives(error)) throw error;
-            if (truncated) maxTokens *= 2; // cut off: once more with room to finish
+            if (truncated) { maxTokens *= 2; effort = SynnousEngine.lowerEffort(effort); } // cut off: once more with room to finish
             // openaiStream() has already waited and retried a rate limit or a 5xx once (changes 69, 71)
             if (attempt === 1 || error.code === 'rate_limit' || error.code === 'server') {
                 if (n) return null;

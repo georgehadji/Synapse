@@ -43,7 +43,7 @@ async function startDebate() {
         say('status_jury_proposals', 0, jurors.length);
         const proposed = await juryRound(jurors, member => refineCall({
             messages: SynnousEngine.buildJuryProposalMessages({ question: state.question, jurySize: jurors.length, lang }),
-            temperature: 0.7, schema: { name: 'jury_proposal', schema: SynnousEngine.JURY_PROPOSAL_SCHEMA }, parse: SynnousEngine.parseJuryProposal,
+            temperature: 0.7, effort: 'medium', schema: { name: 'jury_proposal', schema: SynnousEngine.JURY_PROPOSAL_SCHEMA }, parse: SynnousEngine.parseJuryProposal,
             rethrow: true, // juryRound keeps the first API error for the note
         }, { seat: member, lang }, signal), () => { tick(); say('status_jury_proposals', ++answered, jurors.length); }, signal);
         jury.proposals = proposed.items;
@@ -62,7 +62,7 @@ async function startDebate() {
             const letters = others.map(p => p.letter);
             return refineCall({
                 messages: SynnousEngine.buildJuryCritiqueMessages({ question: state.question, proposals: others, lang }),
-                temperature: 0.3, schema: { name: 'jury_critique', schema: SynnousEngine.JURY_CRITIQUE_SCHEMA },
+                temperature: 0.3, effort: 'high', schema: { name: 'jury_critique', schema: SynnousEngine.JURY_CRITIQUE_SCHEMA },
                 parse: text => SynnousEngine.parseJuryCritique(text, letters), rethrow: true,
             }, { seat: member, lang }, signal);
         }, () => { tick(); say('status_jury_critiques', ++answered, critics.length); }, signal);
@@ -127,16 +127,18 @@ async function juryRound(members, call, onSettled, signal) {
 }
 
 // The claim labels and the critics' reliability, by the judge model; null when that request fails
-// (the ranking then weighs every critic the same, and the ranking block says so).
+// (the ranking then weighs every critic the same, and the ranking block says so). A critic from the judge's own lab is not rated.
 async function juryJudge(jury, signal) {
     try {
-        return await refineCall({
+        const model = decideModel('judge');
+        const judge = await refineCall({
             messages: SynnousEngine.buildJuryJudgeMessages({ question: state.question, proposals: jury.proposals, critiques: jury.critiques, lang: jury.lang, sources: jury.sources }),
-            temperature: 0.2, schema: { name: 'jury_judge', schema: jury.sources.length ? SynnousEngine.JURY_JUDGE_SOURCES_SCHEMA : SynnousEngine.JURY_JUDGE_SCHEMA },
+            temperature: 0.2, effort: 'high', schema: { name: 'jury_judge', schema: jury.sources.length ? SynnousEngine.JURY_JUDGE_SOURCES_SCHEMA : SynnousEngine.JURY_JUDGE_SCHEMA },
             parse: text => SynnousEngine.parseJuryJudge(text, {
                 proposalLetters: jury.proposals.map(p => p.letter), criticLetters: jury.critiques.map(c => c.letter), sourceIds: jury.sources.map(s => s.id),
             }),
-        }, { seat: { model: decideModel('judge') }, lang: jury.lang }, signal);
+        }, { seat: { model }, lang: jury.lang }, signal);
+        return judge && SynnousEngine.withoutOwnLab(judge, model, jury.critiques.map(c => ({ letter: c.letter, model: c.member.model })));
     } catch (error) {
         if (error.name === 'AbortError' || signal.aborted) throw error;
         return null;
@@ -242,6 +244,8 @@ function renderJuryRanking(jury) {
     else if (rated.length) {
         const names = rated.map(c => `${c.name} ${juryScoreText(jury.judge.reliability[c.letter].score, jury.lang)}/10`).join(' · ');
         block.appendChild(el('p', 'critique-note', t('jury_reliability').replace('{list}', names)));
+        const unrated = jury.critiques.filter(c => !rated.includes(c)).map(c => c.name);
+        if (unrated.length) block.appendChild(el('p', 'critique-note', t('jury_unrated').replace('{list}', unrated.join(', '))));
     }
     return block;
 }
@@ -292,6 +296,7 @@ async function requestVerdict(signal, lang) {
         question: state.question, thinkers, record: SynnousEngine.juryRecord(jury), lang,
     });
     let maxTokens = lang === 'GR' ? 2500 : 1500;
+    let effort = 'medium';
     let text = '';
     for (let attempt = 0; attempt < 2; attempt++) {
         let truncated = false;
@@ -301,6 +306,7 @@ async function requestVerdict(signal, lang) {
             model: decideModel('verdict'),
             messages,
             temperature: 0.3,
+            effort,
             maxTokens,
             schema: { name: 'verdict', schema: SynnousEngine.VERDICT_SCHEMA },
             signal,
@@ -313,6 +319,7 @@ async function requestVerdict(signal, lang) {
             if (truncated) {
                 if (attempt === 1) showNotice(tr('error_truncated', lang), true);
                 maxTokens = Math.round(maxTokens * 1.5); // the same budget would cut it off again
+                effort = SynnousEngine.lowerEffort(effort);
             }
         }
     }
@@ -651,6 +658,7 @@ async function askSocrates() {
                     thinker: SOCRATES, persona: SOCRATES.persona, lang: currentLang,
                 }),
                 temperature: 0.7,
+                effort: 'low', // a chat: speed first
                 maxTokens: Math.max(s.maxTokens, base),
                 schema: { name: 'socratic_reply', schema: SynnousEngine.SOCRATIC_SCHEMA },
                 signal: controller.signal,

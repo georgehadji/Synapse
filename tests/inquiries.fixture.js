@@ -56,7 +56,7 @@ module.exports = [
         ],
     }),
     row('refine', 'How do I ask for a raise?', {
-        name: 'Benjamin Franklin', reason: 'target_reached', target: 9,
+        name: 'Benjamin Franklin', reason: 'target_reached', target: 9, independent: true,
         rounds: [
             { round: 1, answer: 'First answer.', score: 6, degraded: false, flaws: [flaw('Misses a case.', 'MED')] },
             { round: 2, answer: 'Second answer.', score: null, degraded: true, flaws: [] },

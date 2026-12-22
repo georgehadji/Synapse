@@ -9,7 +9,6 @@ const TIER_MODELS = {
     sonnet: { model: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5' },
     opus: { model: 'anthropic/claude-opus-5.5', name: 'Claude Opus 5.5' },
     hydrogen: { model: 'google/gemini-4-hydrogen', name: 'Gemini 4 Hydrogen' },
-    carbon: { model: 'google/gemini-4-carbon', name: 'Gemini 4 Carbon' },
     neon: { model: 'google/gemini-4-neon', name: 'Gemini 4 Neon' },
     sol: { model: 'openai/gpt-6.2-sol', name: 'GPT-6.2 Sol' },
     astra: { model: 'openai/gpt-6.3-astra', name: 'GPT-6.3 Astra' },
@@ -111,7 +110,8 @@ const CONFIG = {
         maxRounds: 4, // relay steps after the first answer, so at most 5 model requests (plus retries)
         timeBudgetMs: 300000, // no step starts that, as slow as the slowest so far, would end later
     },
-    // Refine mode (changes/47_self-refine): one model answers, grades its own answer 0-10 and revises it.
+    // Refine mode (changes/47_self-refine): one model answers and revises, a grade 0-10 after each round. On
+    // OpenRouter a second model from another lab grades (changes/105_model-settings), elsewhere the model grades itself.
     REFINE: {
         targetScore: 9, // the grade that ends the run (Reasoner's SR_TARGET_SCORE)
         maxRounds: 5, // rounds of grading, so at most 10 model requests (plus retries)
@@ -119,7 +119,7 @@ const CONFIG = {
         timeBudgetMs: 300000, // no round starts that, as slow as the slowest so far, would end later
     },
     // Standard and Premium (changes/44_premium-tier), on OpenRouter only: the Critique pair (two labs,
-    // answers first, reviews first), the Refine model (changes/47_self-refine), and for Premium the judge model (verdict, Idea Map, idea
+    // answers first, reviews first), the Refine model (changes/47_self-refine) and its grader, and for Premium the judge model (verdict, Idea Map, idea
     // development, Socratic dialogue) and the model each company's thinkers move to, with its cost tier.
     // Picked from the Artificial Analysis leaderboard on 2026-12-17; `decide` (a model per Decide stage) and
     // Premium's OpenAI thinkers on 2026-12-18, without Fable 5.2 or GPT-6.3 Astra (changes/73_decide-judge/plan.md).
@@ -135,14 +135,15 @@ const CONFIG = {
     },
 
     TIERS: {
-        standard: { critique: [TIER_MODELS.sol.model, TIER_MODELS.hydrogen.model], refine: TIER_MODELS.sol.model,
-            brainstorm: { converge: TIER_MODELS.carbon.model, develop: TIER_MODELS.sonnet.model }, // changes/83_brainstorm-models
-            council: [TIER_MODELS.sonnet, TIER_MODELS.carbon, TIER_MODELS.sol],
-            pythia: { judge: TIER_MODELS.carbon.model },
+        standard: { critique: [TIER_MODELS.sol.model, TIER_MODELS.hydrogen.model], refine: TIER_MODELS.sol.model, grader: TIER_MODELS.hydrogen.model,
+            brainstorm: { converge: TIER_MODELS.neon.model, develop: TIER_MODELS.sonnet.model }, // changes/83_brainstorm-models
+            council: [TIER_MODELS.sonnet, TIER_MODELS.neon, TIER_MODELS.sol],
+            pythia: { judge: TIER_MODELS.neon.model },
             decide: { judge: TIER_MODELS.hydrogen.model, verdict: TIER_MODELS.sonnet.model, dialogue: TIER_MODELS.sonnet.model } },
         premium: {
             critique: [TIER_MODELS.astra.model, TIER_MODELS.neon.model],
             refine: TIER_MODELS.astra.model,
+            grader: TIER_MODELS.neon.model,
             judge: TIER_MODELS.astra.model,
             brainstorm: { converge: TIER_MODELS.neon.model, develop: TIER_MODELS.opus.model },
             council: [TIER_MODELS.opus, TIER_MODELS.neon, TIER_MODELS.sol],

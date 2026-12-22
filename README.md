@@ -13,7 +13,7 @@ Live: <https://synapse-beryl-nine.vercel.app>
 | **Decide** | Each model proposes an answer, the models score each other's proposals as a jury, and a verdict follows. An optional Socratic dialogue helps you test it. The verdict exports to PDF. | 2 or more |
 | **Brainstorm** | The council proposes ideas, which are grouped and scored into an idea map. | 1 or more |
 | **Critique** | One model answers, another reviews and improves it, in turns. | 2 or more |
-| **Refine** | One model answers, grades its own answer and revises it, up to five rounds. | 1 or more |
+| **Refine** | One model answers and revises, a grade after each round, up to five rounds. On OpenRouter a second model from another lab gives the grade. | 1 or more |
 
 Modes the connected provider cannot run are hidden from the mode menu.
 

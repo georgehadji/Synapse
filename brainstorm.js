@@ -87,9 +87,10 @@ function newBrainstorm(lang) {
 // { thinker, ideas } or { thinker, error } as each request settles, first settled first, so a
 // failed thinker costs only its own ideas. A cancel rejects with AbortError.
 // One thinker's ideas. A reply that cannot be read or was cut off at the token limit (a reasoning model spends part of the
-// budget thinking, more in Greek) is asked for once more with twice the room; any other error ends this thinker's turn.
+// budget thinking, more in Greek) is asked for once more with twice the room and less thinking; any other error ends this thinker's turn.
 async function askIdeas({ signal, plan, lang, thinker }) {
     let maxTokens = plan.generateMaxTokens;
+    let effort = 'medium';
     let last = null;
     for (let attempt = 0; attempt < 2; attempt++) {
         let truncated = false;
@@ -99,6 +100,7 @@ async function askIdeas({ signal, plan, lang, thinker }) {
                 model: thinker.model,
                 // Reasoning models (the default) take no temperature: diversity then rests on the prompt.
                 temperature: 0.9,
+                effort,
                 maxTokens,
                 schema: { name: 'ideas', schema: SynnousEngine.IDEAS_SCHEMA },
                 signal,
@@ -109,7 +111,7 @@ async function askIdeas({ signal, plan, lang, thinker }) {
             if (error.name === 'AbortError' || signal.aborted) throw error;
             if (!(error instanceof SynnousEngine.IdeasFormatError)) throw error;
             last = error;
-            if (truncated) maxTokens *= 2;
+            if (truncated) { maxTokens *= 2; effort = SynnousEngine.lowerEffort(effort); }
         }
     }
     throw last;
@@ -139,6 +141,7 @@ async function converge(signal, lang) {
     const ideas = state.brainstorm.ideas;
     const messages = SynnousEngine.buildConvergeMessages({ question: state.question, ideas, lang });
     let maxTokens = SynnousEngine.planBrainstorm(0, lang).convergeMaxTokens;
+    let effort = 'high'; // it scores the ideas
     for (let attempt = 0; attempt < 2; attempt++) {
         let truncated = false;
         let text;
@@ -147,6 +150,7 @@ async function converge(signal, lang) {
                 model: brainstormModel('converge'),
                 messages,
                 temperature: 0.3,
+                effort,
                 maxTokens,
                 schema: { name: 'idea_map', schema: SynnousEngine.CONVERGE_SCHEMA },
                 signal,
@@ -161,31 +165,41 @@ async function converge(signal, lang) {
             return SynnousEngine.parseIdeaMap(text, ideas);
         } catch (error) {
             if (!(error instanceof SynnousEngine.IdeaMapFormatError)) throw error;
-            if (truncated) maxTokens = Math.round(maxTokens * 1.5);
+            if (truncated) { maxTokens = Math.round(maxTokens * 1.5); effort = SynnousEngine.lowerEffort(effort); }
         }
     }
     return null;
 }
 
-// First step, risk and test for exactly the engine's shortlist. One attempt: without it the
-// map still stands, so a failure (other than a cancel) leaves the shortlist undeveloped.
+// First step, risk and test for exactly the engine's shortlist, tried once more when an idea is missing from the
+// reply. Without it the map still stands, so a failure (other than a cancel) leaves the shortlist undeveloped.
 async function developShortlist(signal, lang, plan) {
     const { ideas, map } = state.brainstorm;
     const top = SynnousEngine.topIdeas(SynnousEngine.rankIdeas(ideas, map.scores)).map(r => r.idea);
+    let maxTokens = plan.developMaxTokens;
+    let effort = 'medium';
+    let developments = {};
     try {
-        const text = await openaiText({
-            model: brainstormModel('develop'),
-            messages: SynnousEngine.buildDevelopMessages({ question: state.question, ideas: top, lang }),
-            temperature: 0.3,
-            maxTokens: plan.developMaxTokens,
-            schema: { name: 'developments', schema: SynnousEngine.DEVELOP_SCHEMA },
-            signal,
-        });
-        return SynnousEngine.parseDevelopments(text, top);
+        for (let attempt = 0; attempt < 2; attempt++) {
+            let truncated = false;
+            const text = await openaiText({
+                model: brainstormModel('develop'),
+                messages: SynnousEngine.buildDevelopMessages({ question: state.question, ideas: top, lang }),
+                temperature: 0.3,
+                effort,
+                maxTokens,
+                schema: { name: 'developments', schema: SynnousEngine.DEVELOP_SCHEMA },
+                signal,
+                onFinish: (reason) => { truncated = reason === 'length'; },
+            });
+            developments = { ...developments, ...SynnousEngine.parseDevelopments(text, top) };
+            if (top.every(i => developments[i.id])) break;
+            if (truncated) { maxTokens = Math.round(maxTokens * 1.5); effort = SynnousEngine.lowerEffort(effort); }
+        }
     } catch (error) {
         if (error.name === 'AbortError' || signal.aborted) throw error;
-        return {};
     }
+    return developments;
 }
 
 // The only code that writes idea cards.
