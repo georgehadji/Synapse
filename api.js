@@ -34,15 +34,15 @@ function brainstormModel(stage, provider = getProvider()) {
     return SynnousEngine.speaksOpenRouter(provider) ? CONFIG.TIERS[getTier(provider)].brainstorm[stage] : judgeModel(provider);
 }
 
-// The council every mode runs (Decide's jury, Brainstorm, Pythia; changes/82, 84): three seats { id, letter, name, model, label }.
+// The council every mode runs (Decide's jury, Brainstorm, Pythia; changes/82, 84): three seats { id, letter, name, model, standIn, label }.
 // On OpenRouter the tier's models, one lab a seat; elsewhere three seats on the Model from Settings. A seat is shown by
 // the thinker CONFIG.CAST names for that mode (change 93), never by its model (change 91); the letter is the seat's jury
 // letter (DELPHI_LETTERS).
 function councilSeats(mode, provider = getProvider()) {
-    const models = SynnousEngine.speaksOpenRouter(provider) ? CONFIG.TIERS[getTier(provider)].council.map(s => s.model) : Array(3).fill(getModel(provider));
-    return models.map((model, i) => {
+    const seats = SynnousEngine.speaksOpenRouter(provider) ? CONFIG.TIERS[getTier(provider)].council : Array(3).fill({ model: getModel(provider) });
+    return seats.map(({ model, standIn }, i) => {
         const name = castName(mode, i);
-        return { id: i + 1, letter: 'ABC'[i], model, name, label: name };
+        return { id: i + 1, letter: 'ABC'[i], model, standIn, name, label: name };
     });
 }
 
@@ -108,11 +108,12 @@ const formatFailure = (detail) => Object.assign(new ApiError('unknown', detail),
 // ('stop', 'length', ...), so a truncated reply is reported, not thrown.
 // `effort` ('low', 'medium', 'high') is how hard a thinking model works on this step (SynnousEngine.modelParams).
 // `schema` ({ name, schema }) asks for strict JSON output where the model supports it.
-// `model` overrides the model from Settings (Critique mode's critic speaks through its own).
+// `model` overrides the model from Settings (Critique mode's critic speaks through its own). On OpenRouter `standIn`
+// answers when it cannot: a council seat's own, else the tier's for that model. `onModel(id)` is told which one answers.
 // Every request is bounded: it is abandoned with ApiError('timeout') when nothing arrives for
 // CONFIG.REQUEST_IDLE_TIMEOUT_MS (or the provider's idleTimeoutMs; twice that at high effort), retried once after a 429 rate limit or a 5xx (honouring
 // Retry-After), and logged once to the console with model, outcome, time and token usage.
-async function* openaiStream({ messages, model: modelOverride, maxTokens, temperature, effort, schema, signal, onFinish }) {
+async function* openaiStream({ messages, model: modelOverride, standIn, maxTokens, temperature, effort, schema, signal, onFinish, onModel }) {
     const provider = getProvider();
     // Paid with credits, the call goes to our own server (api/chat.mjs) and the sign-in takes the key's place
     const paid = provider === 'credits';
@@ -147,9 +148,10 @@ async function* openaiStream({ messages, model: modelOverride, maxTokens, temper
     const started = Date.now();
     let outcome = 'stopped'; // a finish_reason, an error code, or 'stopped' if the reader quit early
     let usage = null;
+    let answered = null; // the model that answers: a stand-in, or the asked one (often by its dated id)
 
     let request = {
-        ...SynnousEngine.requestBody({ model, messages, schema, maxTokens, temperature, effort }, provider),
+        ...SynnousEngine.requestBody({ model, standIn: standIn || CONFIG.TIERS[getTier(provider)].standIns[model], messages, schema, maxTokens, temperature, effort }, provider),
         stream: true,
         stream_options: { include_usage: true },
     };
@@ -217,6 +219,10 @@ async function* openaiStream({ messages, model: modelOverride, maxTokens, temper
                     const format = 'response_format' in request && /schema/i.test(event.error + ' ' + (event.raw || ''));
                     throw format ? formatFailure(event.error) : new ApiError('unknown', event.error);
                 }
+                if (event.model) {
+                    answered = event.model;
+                    if (onModel) onModel(answered);
+                }
                 if (event.usage) usage = event.usage;
                 if (event.delta) yield event.delta;
                 if (event.finish) {
@@ -242,7 +248,7 @@ async function* openaiStream({ messages, model: modelOverride, maxTokens, temper
         if (reader) reader.cancel().catch(() => {});
         // One line per request: the only record of model, time and token use (and so cost).
         console.info('[synnous] api', {
-            provider, model: request.model, outcome, ms: Date.now() - started,
+            provider, model: request.model, answered, outcome, ms: Date.now() - started,
             prompt_tokens: usage ? usage.prompt_tokens : null,
             completion_tokens: usage ? usage.completion_tokens : null,
             cached_tokens: usage && usage.prompt_tokens_details ? usage.prompt_tokens_details.cached_tokens : null,

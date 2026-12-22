@@ -108,7 +108,8 @@ async function refineRound(r, signal, status) {
 // cut off, or the request fails in passing (SynnousEngine.critiqueSurvives); twice the budget and less thinking after a cut-off.
 // Returns the parsed reply (a second cut-off reply is kept), or null after a second such failure; with `rethrow`,
 // a last failure that is an API error is thrown instead, so the caller can say why (change 71). Any other error is thrown.
-async function refineCall({ messages, temperature, effort, schema, parse, rethrow = false, budget }, { seat, lang }, signal) {
+// `onModel`: as in openaiStream().
+async function refineCall({ messages, temperature, effort, schema, parse, rethrow = false, budget, onModel }, { seat, lang }, signal) {
     let maxTokens = budget || SynnousEngine.planCritique(lang).maxTokens; // `budget`: a step that rewrites a long answer
     let cutOff = null; // a reply that parsed but ended at the token limit
     let lastError = null;
@@ -116,7 +117,7 @@ async function refineCall({ messages, temperature, effort, schema, parse, rethro
         let truncated = false;
         try {
             const text = await openaiText({
-                messages, model: seat.model, temperature, effort, maxTokens, schema, signal,
+                messages, model: seat.model, standIn: seat.standIn, temperature, effort, maxTokens, schema, signal, onModel,
                 onFinish: (reason) => { truncated = reason === 'length'; },
             });
             const reply = parse(text);

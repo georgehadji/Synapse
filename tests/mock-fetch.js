@@ -63,7 +63,8 @@
 //   mode '429once'             the first request of any kind gets a 429 with Retry-After: 1, later ones succeed
 //   mode 'stall'               the response headers arrive, then the body never sends anything
 //   Successful streams end with a usage chunk, as with stream_options.include_usage; on OpenRouter
-//   it carries a cost of 0.0012 (USD), as OpenRouter's usage does.
+//   it carries a cost of 0.0012 (USD), as OpenRouter's usage does. With __mock.standIn = true the stand-in answers
+//   every request that names one (change 111).
 //   mode 'rejecteffort'        a request with reasoning_effort gets a 400 (any gpt-5+/o model)
 //   mode 'network'             fetch rejects
 //   mode '401' | '402' | '429quota' | '429rate' | '404' | '400model' | '403model' | '500' | '403'   HTTP errors
@@ -248,9 +249,9 @@ window.MockInquiries ??= (() => {
 
     let onOpenRouter = false; // the last request's host: OpenRouter's usage carries a cost
 
-    function sseParts(text, ending) {
-        // Small deltas, including one that cuts a word in half.
-        const data = (obj) => 'data: ' + JSON.stringify(obj) + '\n\n';
+    function sseParts(text, ending, model) {
+        // Small deltas, including one that cuts a word in half. Every piece names the model that answers.
+        const data = (obj) => 'data: ' + JSON.stringify({ model, ...obj }) + '\n\n';
         const parts = (text.match(/[\s\S]{1,23}/g) || []).map(piece => data({ choices: [{ delta: { content: piece } }] }));
         const usage = data({ choices: [], usage: { prompt_tokens: 100, completion_tokens: Math.ceil(text.length / 4), total_tokens: 100 + Math.ceil(text.length / 4),
             ...(onOpenRouter ? { cost: 0.0012 } : {}) } });
@@ -435,7 +436,7 @@ window.MockInquiries ??= (() => {
             text = '';
             ending = 'length';
         }
-        const parts = sseParts(text, ending);
+        const parts = sseParts(text, ending, (mock.standIn && body.models?.[1]) || body.model);
         if (String(url) === '/api/chat') mock.credits.balance -= 1.2;
         if (mock.mode === 'schemafail' && body.response_format) {
             parts.splice(0, parts.length - 2, 'data: ' + JSON.stringify({ choices: [{ delta: { content: text.slice(0, 5) }, finish_reason: ending, native_finish_reason: 'schema_enforcement_failed' }] }) + '\n\n');

@@ -89,10 +89,12 @@ function withCacheControl(messages, model, provider) {
 
 // The body every chat request sends, for the provider: model parameters, the cache breakpoint,
 // strict JSON output where the model supports it, and OpenRouter's cost report. api.js adds the
-// stream fields; the eval sends it as it is.
-function requestBody({ model, messages, schema, maxTokens, temperature, effort }, provider = 'openai') {
+// stream fields; the eval sends it as it is. `standIn`: the model OpenRouter asks when `model` cannot
+// answer; it gets the same body, so it must take the same parameters (a test checks the tiers' pairs).
+function requestBody({ model, standIn, messages, schema, maxTokens, temperature, effort }, provider = 'openai') {
     return {
         model,
+        ...(standIn && speaksOpenRouter(provider) ? { models: [model, standIn] } : {}),
         messages: withCacheControl(messages, model, provider),
         ...modelParams(model, { maxTokens, temperature, effort }, provider),
         ...(schema && supportsJsonSchema(model, provider)
@@ -170,10 +172,11 @@ function classifyHttpError(status, body) {
 
 // Incremental decoder for the Server-Sent Events stream. push() takes decoded text of any
 // size (a chunk may end mid-line) and returns events:
-// { delta } | { finish } | { usage } | { done } | { error }. usage comes in the last chunk when
-// the request sets stream_options.include_usage.
+// { model } | { delta } | { finish } | { usage } | { done } | { error }. model is the one that answers,
+// told once; usage comes in the last chunk when the request sets stream_options.include_usage.
 function createSseDecoder() {
     let buffer = '';
+    let model = null;
 
     function parseLine(line, out) {
         if (!line.startsWith('data:')) return;
@@ -186,6 +189,7 @@ function createSseDecoder() {
             out.push({ error: json.error.message || 'stream error', ...(raw ? { raw: JSON.stringify(raw) } : {}) });
             return;
         }
+        if (json.model && json.model !== model) out.push({ model: model = json.model });
         if (json.usage) out.push({ usage: json.usage });
         const choice = json.choices && json.choices[0];
         if (!choice) return;

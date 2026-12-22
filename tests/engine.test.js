@@ -1225,6 +1225,37 @@ test('tiers: Critique pairs from two labs, every model on the curated list, prem
     }
 });
 
+// ---------- change 111: stand-in models ----------
+
+test('stand-ins (change 111): each stage has the one the plan names, and both take the same request', () => {
+    const E = require('../engine.js');
+    const [sonnet, sonnet55, opus] = ['anthropic/claude-sonnet-5.6', 'anthropic/claude-sonnet-5.5', 'anthropic/claude-opus-5.6'];
+    const [hydrogen, neon] = ['google/gemini-4-hydrogen', 'google/gemini-4-neon'];
+    const [sol, sol61, astra] = ['openai/gpt-6.2-sol', 'openai/gpt-6.1-sol', 'openai/gpt-6.3-astra'];
+    const plan = {
+        standard: { critique: [[sol, sol61], [hydrogen, sonnet]], refine: [sol, sol61], grader: [hydrogen, sonnet], judge: [hydrogen, sonnet], verdict: [sonnet, neon], dialogue: [sonnet, neon],
+            converge: [neon, sonnet], develop: [sonnet, neon], council: [[sonnet, sonnet55], [neon, hydrogen], [sol, sol61]] },
+        premium: { critique: [[astra, sol], [neon, opus]], refine: [astra, sol], grader: [neon, opus], judge: [neon, opus], verdict: [opus, sonnet], dialogue: [opus, sonnet],
+            converge: [neon, opus], develop: [opus, sonnet], council: [[opus, sonnet], [neon, hydrogen], [sol, sol61]] },
+    };
+    const lab = (model) => model.split('/')[0];
+    for (const [tier, t] of Object.entries(CONFIG.TIERS)) {
+        const pair = (model) => [model, t.standIns[model]];
+        const got = { critique: t.critique.map(pair), refine: pair(t.refine), grader: pair(t.grader), judge: pair(t.decide.judge), verdict: pair(t.decide.verdict), dialogue: pair(t.decide.dialogue),
+            converge: pair(t.brainstorm.converge), develop: pair(t.brainstorm.develop), council: t.council.map(s => [s.model, s.standIn]) };
+        assert.deepEqual(JSON.parse(JSON.stringify(got)), plan[tier], tier); // plain copies: CONFIG comes from another realm
+        for (const [seat, standIn] of got.council) assert.equal(lab(standIn), lab(seat), 'the council keeps three labs');
+        for (const [writers, readers] of [got.critique, [got.refine, got.grader]]) {
+            for (const w of writers) for (const r of readers) assert.notEqual(lab(w), lab(r), `${tier}: ${w} is never read by its own lab`);
+        }
+        const body = (model, effort) => ({ ...E.requestBody({ model, messages: [{ role: 'user', content: 'q' }], schema: { name: 's', schema: {} }, maxTokens: 100, temperature: 0.7, effort }, 'openrouter'), model: '' });
+        for (const [model, standIn] of [...Object.entries(t.standIns), ...got.council]) {
+            for (const effort of ['low', 'medium', 'high']) assert.deepEqual(body(standIn, effort), body(model, effort), `${standIn} takes what ${model} takes`);
+        }
+    }
+    assert.ok(!JSON.stringify(CONFIG.TIERS.standard).includes('opus'), 'no Opus in Standard: it needs 30 days of data retention');
+});
+
 test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
     const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
     const store = {};
@@ -1928,6 +1959,60 @@ testAsync('change 106: a reply that fails its format is asked once more without 
     assert.deepEqual(formats(), [true, false], 'no third request');
     await assert.rejects(ask([errored], null), e => e.code === 'unknown');
     assert.deepEqual(formats(), [false], 'a request without a format is not sent again');
+});
+testAsync('change 111: the stand-in is sent on OpenRouter and credits only, a council seat\'s own first; the model that answers is told and logged', async () => {
+    const sonnet = 'anthropic/claude-sonnet-5.6', neon = 'google/gemini-4-neon';
+    const sent = [], logs = [];
+    let model = neon + '-20261118';
+    const store = { [CONFIG.PROVIDERS.openrouter.storage.key]: 'k', [CONFIG.PROVIDERS.openai.storage.key]: 'k' };
+    const line = (delta, extra) => 'data: ' + JSON.stringify({ ...(model ? { model } : {}), choices: [{ delta: { content: delta }, ...extra }] }) + '\n\n';
+    const { ctx } = loadScripts(['i18n.js', 'api.js'], { CONFIG, AbortController, TextDecoder, setTimeout, clearTimeout, DOMException,
+        fetch: async (url, { body }) => { sent.push(JSON.parse(body)); return new Response(line('o') + line('k', { finish_reason: 'stop' }) + 'data: [DONE]\n\n'); },
+        location: { protocol: 'https:', origin: 'https://a' }, console: { info: (tag, entry) => logs.push(entry), warn() {}, error() {} }, window: { dispatchEvent() {} }, CustomEvent: class {},
+        Auth: { accessToken: async () => 't' }, Credits: { spend() {} }, localStorage: { getItem: k => store[k] ?? null } });
+    const ask = async (provider, request) => {
+        store[CONFIG.STORAGE.provider] = provider;
+        const told = [];
+        assert.equal(await ctx.openaiText({ messages: [], maxTokens: 10, onModel: id => told.push(id), ...request }), 'ok');
+        return { models: sent.at(-1).models, model: sent.at(-1).model, told, log: logs.at(-1) };
+    };
+    for (const provider of ['openrouter', 'credits']) {
+        const stage = await ask(provider, { model: sonnet });
+        assert.deepEqual([stage.model, stage.models], [sonnet, [sonnet, neon]], provider + ': the tier\'s stand-in');
+        assert.deepEqual(stage.told, [model], 'told once, not with every piece');
+        assert.deepEqual([stage.log.model, stage.log.answered], [sonnet, model]);
+        const [seat] = ctx.councilSeats('debate');
+        assert.deepEqual((await ask(provider, { model: seat.model, standIn: seat.standIn })).models, [sonnet, 'anthropic/claude-sonnet-5.5'], provider + ': the council seat\'s own');
+    }
+    assert.equal((await ask('openrouter', { model: 'mistralai/mistral-5-flash' })).models, undefined, 'a model outside the tiers has none');
+    assert.equal((await ask('openai', { model: 'gpt-6.2-sol', standIn: 'x' })).models, undefined, 'never elsewhere');
+    model = null;
+    assert.deepEqual((await ask('openrouter', { model: sonnet })).told, [], 'a reply that names no model tells none');
+});
+testAsync('change 111: every council request carries its seat\'s stand-in', async () => {
+    const asked = [];
+    const { ctx } = loadScripts(['i18n.js', 'api.js', 'refine.js', 'brainstorm.js'], { CONFIG, state: { question: 'q' }, localStorage: { getItem: k => ({ [CONFIG.STORAGE.provider]: 'openrouter' })[k] ?? null } });
+    ctx.openaiText = async (request) => { asked.push([request.model, request.standIn]); return '{"ideas":[]}'; };
+    const council = [...CONFIG.TIERS.standard.council].map(s => [s.model, s.standIn]); // spread: CONFIG comes from another realm
+    for (const seat of ctx.councilSeats('debate')) await ctx.refineCall({ messages: [], parse: t => t }, { seat, lang: 'EN' });
+    assert.deepEqual(asked.splice(0), council);
+    for await (const event of ctx.generateIdeas({ plan: ENGINE.planBrainstorm(3, 'EN'), lang: 'EN', thinkers: ctx.councilSeats('brainstorm'), signal: new AbortController().signal })) assert.ok(event);
+    assert.deepEqual([...new Set(asked.map(String))].sort(), council.map(String).sort());
+    assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'debate.js'), 'utf8'), /model: thinker\.model, standIn: thinker\.standIn/, 'a juror is a copy of its seat');
+});
+testAsync('change 111: Decide drops the judge\'s rating of a critic from the lab that answered, not the one that was asked', async () => {
+    const reply = JSON.stringify({ claims: [], reliability: ['A', 'B', 'C'].map(critic => ({ critic, score: 7, bias: '' })) });
+    let answers = null;
+    const { ctx } = loadScripts(['i18n.js', 'api.js', 'refine.js', 'debate.js'], { CONFIG, state: { question: 'q' }, localStorage: { getItem: k => ({ [CONFIG.STORAGE.provider]: 'openrouter' })[k] ?? null } });
+    ctx.openaiText = async ({ onModel }) => { if (answers) onModel(answers); return reply; };
+    const members = CONFIG.TIERS.standard.council.map((s, i) => ({ letter: 'ABC'[i], model: s.model })); // Claude, Gemini, GPT
+    const jury = { lang: 'EN', sources: [], proposals: members.map(m => ({ letter: m.letter, name: m.letter, answer: 'a', approach: '', claims: [], member: m })), critiques: members.map(m => ({ letter: m.letter, name: m.letter, scores: [], note: '', member: m })) };
+    const rated = async () => Object.keys((await ctx.juryJudge(jury, new AbortController().signal)).reliability).join('');
+    assert.equal(await rated(), 'AC', 'no name in the reply: the asked Gemini counts');
+    answers = 'google/gemini-4-hydrogen-20261112';
+    assert.equal(await rated(), 'AC');
+    answers = 'anthropic/claude-sonnet-5.6-20261221';
+    assert.equal(await rated(), 'BC', 'Sonnet judged: its own lab\'s critic is not rated, Gemini\'s is');
 });
 testAsync('change 105: after a cut-off reply the second try thinks one level lower, in every mode', async () => {
     const seen = [];

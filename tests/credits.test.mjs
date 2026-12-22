@@ -120,6 +120,23 @@ test('chat: the request is rebuilt, and holds the input plus a quarter of the lo
     assert.equal(hold.p_user, 'u1');
 });
 
+test('chat: a stand-in is passed on and held at the dearer price; any other list is refused', async () => {
+    const neon = 'google/gemini-4-neon', hydrogen = 'google/gemini-4-hydrogen';
+    const bad = [[SONNET], [SONNET, SONNET], [neon, SONNET], [SONNET, 'openai/gpt-7'], [SONNET, [neon]], [SONNET, neon, hydrogen], neon, null, {}];
+    for (const models of bad) assert.equal((await chat.POST(call('/api/chat', { body: ask({ models }) }))).status, 400, JSON.stringify(models));
+    assert.equal((await chat.POST(call('/api/chat', { body: ask({ model: [SONNET] }) }))).status, 400, 'a model is a text');
+    assert.equal(rpcs('credit_hold').length, 0);
+    const held = (model) => Math.ceil((Buffer.byteLength(JSON.stringify([ask().messages, null])) / 3) * PRICES[model][0] + (4000 / 4) * PRICES[model][1]);
+    for (const [standIn, dearer] of [[neon, neon], [hydrogen, SONNET]]) {
+        seen = [];
+        await (await chat.POST(call('/api/chat', { body: ask({ models: [SONNET, standIn] }) }))).text();
+        const sent = JSON.parse(seen.find((r) => r.url.startsWith('https://openrouter.ai')).init.body);
+        assert.deepEqual([sent.model, sent.models], [SONNET, [SONNET, standIn]]);
+        assert.equal(rpcs('credit_hold')[0].p_amount, held(dearer));
+        assert.deepEqual(settled(), [12300], 'the real cost is charged, whoever answered');
+    }
+});
+
 test('chat: no balance and too many open calls never reach OpenRouter', async () => {
     for (const [dbCode, status, error] of [['SY402', 402, 'no_credits'], ['SY429', 429, 'too_many'], ['XX000', 503, 'unavailable']]) {
         world.rpcError.credit_hold = dbCode;

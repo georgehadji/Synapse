@@ -21,6 +21,8 @@ export const PRICES = {
     'google/gemini-4-neon': [3, 15],
     'openai/gpt-6.2-sol': [2, 10],
     'openai/gpt-6.3-astra': [8, 40],
+    'anthropic/claude-sonnet-5.5': [2, 10],
+    'openai/gpt-6.1-sol': [2, 10],
 };
 
 export const creditsOpen = () => process.env.CREDITS_OPEN === 'true'; // until then only tester accounts may buy

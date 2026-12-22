@@ -23,7 +23,7 @@ async function startDebate() {
     const lang = currentLang;
     const plan = SynnousEngine.planJury();
     const jurors = councilSeats('debate').map((thinker, i) => ({
-        thinker, letter: SynnousEngine.DELPHI_LETTERS[i], model: thinker.model, color: thinkerColor(thinker), label: thinker.label,
+        thinker, letter: SynnousEngine.DELPHI_LETTERS[i], model: thinker.model, standIn: thinker.standIn, color: thinkerColor(thinker), label: thinker.label,
     }));
     const jury = state.jury = { proposals: [], critiques: [], judge: null, ranking: [], sources: state.sources.slice(), lang };
     let total = 2 * jurors.length + 2; // proposals, critiques, the judge, the verdict
@@ -130,14 +130,16 @@ async function juryRound(members, call, onSettled, signal) {
 async function juryJudge(jury, signal) {
     try {
         const model = decideModel('judge');
+        let answered = model; // a stand-in may be from another lab
         const judge = await refineCall({
             messages: SynnousEngine.buildJuryJudgeMessages({ question: state.question, proposals: jury.proposals, critiques: jury.critiques, lang: jury.lang, sources: jury.sources }),
             temperature: 0.2, effort: 'high', schema: { name: 'jury_judge', schema: jury.sources.length ? SynnousEngine.JURY_JUDGE_SOURCES_SCHEMA : SynnousEngine.JURY_JUDGE_SCHEMA },
             parse: text => SynnousEngine.parseJuryJudge(text, {
                 proposalLetters: jury.proposals.map(p => p.letter), criticLetters: jury.critiques.map(c => c.letter), sourceIds: jury.sources.map(s => s.id),
             }),
+            onModel: (id) => { answered = id; },
         }, { seat: { model }, lang: jury.lang }, signal);
-        return judge && SynnousEngine.withoutOwnLab(judge, model, jury.critiques.map(c => ({ letter: c.letter, model: c.member.model })));
+        return judge && SynnousEngine.withoutOwnLab(judge, answered, jury.critiques.map(c => ({ letter: c.letter, model: c.member.model })));
     } catch (error) {
         if (error.name === 'AbortError' || signal.aborted) throw error;
         return null;

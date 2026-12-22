@@ -98,6 +98,7 @@ async function askIdeas({ signal, plan, lang, thinker }) {
             const text = await openaiText({
                 messages: SynnousEngine.buildIdeaMessages({ question: state.question, thinker, lang }),
                 model: thinker.model,
+                standIn: thinker.standIn,
                 // Reasoning models (the default) take no temperature: diversity then rests on the prompt.
                 temperature: 0.9,
                 effort,

@@ -26,15 +26,22 @@ function message(m) {
     return parts.every(Boolean) ? { role: m.role, content: parts } : null;
 }
 
+const known = (model) => typeof model === 'string' && Object.hasOwn(PRICES, model);
+
+// The model and its stand-in (changes/111_stand-in-models), as the app sends them: two models we know the price of.
+const isPair = (models, model) => Array.isArray(models) && models.length === 2 && models[0] === model && models[1] !== model && known(models[1]);
+
 // The request OpenRouter gets: built from known fields only, never forwarded. Null when it is not one the app sends.
 function upstreamRequest(body) {
-    if (!isObject(body) || !Object.hasOwn(PRICES, body.model)) return null;
+    if (!isObject(body) || !known(body.model)) return null;
+    if (body.models !== undefined && !isPair(body.models, body.model)) return null;
     const messages = Array.isArray(body.messages) && body.messages.length <= 50 ? body.messages.map(message) : [];
     if (!messages.length || !messages.every(Boolean)) return null;
     const { max_tokens: max, temperature, reasoning, response_format: format } = body;
     if (!Number.isInteger(max) || max < 1 || max > MAX_REPLY_TOKENS) return null;
     return {
         model: body.model,
+        ...(body.models ? { models: body.models } : {}),
         messages,
         max_tokens: max,
         ...(typeof temperature === 'number' && temperature >= 0 && temperature <= 2 ? { temperature } : {}),
@@ -53,11 +60,13 @@ function upstreamRequest(body) {
 }
 
 // Millionths of a dollar to set aside: the input (about 3 bytes a token) and a quarter of the longest
-// reply. The whole reply limit would turn away people who can easily pay.
+// reply, at the dearer model's price. The whole reply limit would turn away people who can easily pay.
 function holdFor(sent) {
-    const [input, output] = PRICES[sent.model];
     const bytes = Buffer.byteLength(JSON.stringify([sent.messages, sent.response_format ?? null]));
-    return Math.ceil((bytes / 3) * input + (sent.max_tokens / 4) * output);
+    return Math.max(...(sent.models ?? [sent.model]).map((model) => {
+        const [input, output] = PRICES[model];
+        return Math.ceil((bytes / 3) * input + (sent.max_tokens / 4) * output);
+    }));
 }
 
 // Up to three tries. Only for work that is safe to repeat: holding credits is not.

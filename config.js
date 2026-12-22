@@ -12,6 +12,9 @@ const TIER_MODELS = {
     neon: { model: 'google/gemini-4-neon', name: 'Gemini 4 Neon' },
     sol: { model: 'openai/gpt-6.2-sol', name: 'GPT-6.2 Sol' },
     astra: { model: 'openai/gpt-6.3-astra', name: 'GPT-6.3 Astra' },
+    // Only as stand-ins, below: the lab's model before the one above
+    sonnetBefore: { model: 'anthropic/claude-sonnet-5.5', name: 'Claude Sonnet 5.5' },
+    solBefore: { model: 'openai/gpt-6.1-sol', name: 'GPT-6.1 Sol' },
 };
 
 const CONFIG = {
@@ -145,10 +148,22 @@ const CONFIG = {
         delphi: [{ EN: 'Enrico Fermi', GR: 'Ενρίκο Φέρμι', died: 1954 }, { EN: 'Thomas Bayes', GR: 'Τόμας Μπέιζ', died: 1761 }, { EN: 'Florence Nightingale', GR: 'Φλόρενς Νάιτινγκεϊλ', died: 1910 }],
     },
 
+    // `standIns` (changes/111_stand-in-models): the model OpenRouter asks when a stage's own cannot answer. A council seat has
+    // its own `standIn`, from its own lab, so the council keeps three labs. Tests hold the rules.
     TIERS: {
         standard: { critique: [TIER_MODELS.sol.model, TIER_MODELS.hydrogen.model], refine: TIER_MODELS.sol.model, grader: TIER_MODELS.hydrogen.model,
             brainstorm: { converge: TIER_MODELS.neon.model, develop: TIER_MODELS.sonnet.model }, // changes/83_brainstorm-models
-            council: [TIER_MODELS.sonnet, TIER_MODELS.neon, TIER_MODELS.sol],
+            council: [
+                { ...TIER_MODELS.sonnet, standIn: TIER_MODELS.sonnetBefore.model },
+                { ...TIER_MODELS.neon, standIn: TIER_MODELS.hydrogen.model },
+                { ...TIER_MODELS.sol, standIn: TIER_MODELS.solBefore.model },
+            ],
+            standIns: {
+                [TIER_MODELS.sol.model]: TIER_MODELS.solBefore.model,
+                [TIER_MODELS.hydrogen.model]: TIER_MODELS.sonnet.model,
+                [TIER_MODELS.sonnet.model]: TIER_MODELS.neon.model,
+                [TIER_MODELS.neon.model]: TIER_MODELS.sonnet.model,
+            },
             pythia: { judge: TIER_MODELS.neon.model },
             decide: { judge: TIER_MODELS.hydrogen.model, verdict: TIER_MODELS.sonnet.model, dialogue: TIER_MODELS.sonnet.model } },
         premium: {
@@ -157,7 +172,16 @@ const CONFIG = {
             grader: TIER_MODELS.neon.model,
             judge: TIER_MODELS.astra.model,
             brainstorm: { converge: TIER_MODELS.neon.model, develop: TIER_MODELS.opus.model },
-            council: [TIER_MODELS.opus, TIER_MODELS.neon, TIER_MODELS.sol],
+            council: [
+                { ...TIER_MODELS.opus, standIn: TIER_MODELS.sonnet.model },
+                { ...TIER_MODELS.neon, standIn: TIER_MODELS.hydrogen.model },
+                { ...TIER_MODELS.sol, standIn: TIER_MODELS.solBefore.model },
+            ],
+            standIns: {
+                [TIER_MODELS.astra.model]: TIER_MODELS.sol.model,
+                [TIER_MODELS.neon.model]: TIER_MODELS.opus.model,
+                [TIER_MODELS.opus.model]: TIER_MODELS.sonnet.model,
+            },
             pythia: { judge: TIER_MODELS.neon.model },
             decide: { judge: TIER_MODELS.neon.model, verdict: TIER_MODELS.opus.model, dialogue: TIER_MODELS.opus.model },
         },
