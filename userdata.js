@@ -23,7 +23,7 @@ function settingNames() {
 
 // The localStorage slots that hold a provider key. A key never leaves the device, so it is never exported.
 function apiKeySlots() {
-    return Object.values(CONFIG.PROVIDERS).map(p => p.storage.key);
+    return Object.values(CONFIG.PROVIDERS).map(p => p.storage.key).filter(Boolean);
 }
 
 // Every saved inquiry, newest first, a page at a time, each page from the last row of the one before.
@@ -34,6 +34,18 @@ async function allInquiries(repository) {
         items.push(...page);
         if (page.length < 20) return items;
         after = page[page.length - 1];
+    }
+}
+
+// The balance and every purchase and refund, in credits. A site whose database has no credits yet has none to give.
+async function creditsData() {
+    try {
+        const account = await Auth.request(db => db.from('credit_accounts').select('balance').maybeSingle());
+        const moves = await Auth.request(db => db.from('credit_ledger').select('kind, amount, created_at').order('created_at'));
+        return { balance: creditsFromMicro(account?.balance ?? 0), history: moves.map(m => ({ kind: m.kind, credits: creditsFromMicro(m.amount), date: m.created_at })) };
+    } catch (err) {
+        if (err.code === 'PGRST205' || err.code === '42P01') return null; // no such table
+        throw err;
     }
 }
 
@@ -56,6 +68,11 @@ const USER_DATA_STORES = [
         name: 'inquiries',
         export: async () => ({ saving: await Inquiries.saving(), items: await allInquiries(Inquiries) }),
         erase: owner => Inquiries.removeAll(owner),
+    },
+    {
+        name: 'credits',
+        export: creditsData,
+        erase: () => {}, // the balance goes with the account (on delete cascade)
     },
     {
         name: 'account',

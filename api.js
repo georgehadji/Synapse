@@ -1,6 +1,5 @@
 /* ============================================
-   SYNNOUS api: the chat client for the providers in CONFIG.PROVIDERS (OpenAI, OpenRouter, FreeLLMAPI). openaiStream() is
-   the only code that calls the API.
+   SYNNOUS api: the chat client for the providers in CONFIG.PROVIDERS. openaiStream() is the only code that calls the API.
    A classic script: it shares the global scope with the other scripts (see index.html for the order).
    Provider, key and model come from Settings (localStorage), then CONFIG.
    ============================================ */
@@ -14,13 +13,13 @@ function getProvider() {
 // The provider's model id from Settings, else its default.
 function getModel(provider = getProvider()) {
     const p = CONFIG.PROVIDERS[provider];
-    return (UserStore.get(p.storage.model) || '').trim() || p.model;
+    return ((p.storage.model && UserStore.get(p.storage.model)) || '').trim() || p.model;
 }
 
-// 'premium' or 'standard' (changes/44_premium-tier). Only OpenRouter reaches every lab, so elsewhere
-// the tier is always standard.
+// 'premium' or 'standard' (changes/44_premium-tier). Only OpenRouter (and credits, which use it) reaches every lab, so
+// elsewhere the tier is always standard. Below, "on OpenRouter" means SynnousEngine.speaksOpenRouter().
 function getTier(provider = getProvider()) {
-    return provider === 'openrouter' && UserStore.get(CONFIG.STORAGE.tier) === 'premium' ? 'premium' : 'standard';
+    return SynnousEngine.speaksOpenRouter(provider) && UserStore.get(CONFIG.STORAGE.tier) === 'premium' ? 'premium' : 'standard';
 }
 
 // The model that judges and synthesises (verdict, Idea Map, idea development, Socratic dialogue):
@@ -32,7 +31,7 @@ function judgeModel(provider = getProvider()) {
 // A Brainstorm stage's model ('converge': the Idea Map, 'develop': the shortlist worked out): on OpenRouter the
 // tier's own, else judgeModel() (changes/83_brainstorm-models).
 function brainstormModel(stage, provider = getProvider()) {
-    return provider === 'openrouter' ? CONFIG.TIERS[getTier(provider)].brainstorm[stage] : judgeModel(provider);
+    return SynnousEngine.speaksOpenRouter(provider) ? CONFIG.TIERS[getTier(provider)].brainstorm[stage] : judgeModel(provider);
 }
 
 // The council every mode runs (Decide's jury, Brainstorm, Pythia; changes/82, 84): three seats { id, letter, name, model, label }.
@@ -40,7 +39,7 @@ function brainstormModel(stage, provider = getProvider()) {
 // the thinker CONFIG.CAST names for that mode (change 93), never by its model (change 91); the letter is the seat's jury
 // letter (DELPHI_LETTERS).
 function councilSeats(mode, provider = getProvider()) {
-    const models = provider === 'openrouter' ? CONFIG.TIERS[getTier(provider)].council.map(s => s.model) : Array(3).fill(getModel(provider));
+    const models = SynnousEngine.speaksOpenRouter(provider) ? CONFIG.TIERS[getTier(provider)].council.map(s => s.model) : Array(3).fill(getModel(provider));
     return models.map((model, i) => {
         const name = castName(mode, i);
         return { id: i + 1, letter: 'ABC'[i], model, name, label: name };
@@ -55,19 +54,19 @@ function castName(mode, i, lang = currentLang) {
 
 // The model that summarises a round and writes Pythia's result: the tier's on OpenRouter, else judgeModel().
 function pythiaJudge(provider = getProvider()) {
-    return provider === 'openrouter' ? CONFIG.TIERS[getTier(provider)].pythia.judge : judgeModel(provider);
+    return SynnousEngine.speaksOpenRouter(provider) ? CONFIG.TIERS[getTier(provider)].pythia.judge : judgeModel(provider);
 }
 
 // A Decide stage's model ('judge', 'verdict' or 'dialogue'): on OpenRouter the tier's own, else
 // judgeModel() (changes/73_decide-judge).
 function decideModel(stage, provider = getProvider()) {
-    return provider === 'openrouter' ? CONFIG.TIERS[getTier(provider)].decide[stage] : judgeModel(provider);
+    return SynnousEngine.speaksOpenRouter(provider) ? CONFIG.TIERS[getTier(provider)].decide[stage] : judgeModel(provider);
 }
 
 // Critique mode's second model (the critic's) from Settings, else the provider's default ('' for none).
 function getCriticModel(provider = getProvider()) {
     const p = CONFIG.PROVIDERS[provider];
-    return (UserStore.get(p.storage.criticModel) || '').trim() || p.criticModel;
+    return ((p.storage.criticModel && UserStore.get(p.storage.criticModel)) || '').trim() || p.criticModel;
 }
 
 // Where the provider's calls go: its URL, or for a server on this computer (storage.address) the
@@ -79,7 +78,8 @@ function getUrl(provider = getProvider()) {
 
 function getApiKey(provider = getProvider()) {
     // Priority: localStorage > CONFIG.API_KEY (OpenAI only, for development) > null
-    const storedKey = UserStore.get(CONFIG.PROVIDERS[provider].storage.key);
+    const slot = CONFIG.PROVIDERS[provider].storage.key; // none for credits: the sign-in pays (openaiStream)
+    const storedKey = slot && UserStore.get(slot);
     if (storedKey && storedKey.trim()) {
         return storedKey.trim();
     }
@@ -114,8 +114,10 @@ const formatFailure = (detail) => Object.assign(new ApiError('unknown', detail),
 // Retry-After), and logged once to the console with model, outcome, time and token usage.
 async function* openaiStream({ messages, model: modelOverride, maxTokens, temperature, effort, schema, signal, onFinish }) {
     const provider = getProvider();
-    const apiKey = getApiKey(provider);
-    if (!apiKey) throw new ApiError('no_key');
+    // Paid with credits, the call goes to our own server (api/chat.mjs) and the sign-in takes the key's place
+    const paid = provider === 'credits';
+    const apiKey = paid ? await Auth.accessToken().catch(() => { throw new ApiError('network'); }) : getApiKey(provider);
+    if (!apiKey) throw new ApiError(paid ? 'invalid_key' : 'no_key');
     const url = getUrl(provider);
     if (!url) throw new ApiError('no_address');
     // OpenAI sends nothing while a model thinks, so the longest thinking gets twice the wait (changes/105_model-settings)
@@ -179,7 +181,7 @@ async function* openaiStream({ messages, model: modelOverride, maxTokens, temper
             const body = await response.json().catch(() => null);
             if (timedOut || (signal && signal.aborted)) throw fail(new DOMException('Aborted', 'AbortError'));
             const detail = (body && body.error && body.error.message) || `HTTP ${response.status}`;
-            const code = SynnousEngine.classifyHttpError(response.status, body);
+            const code = paid && response.status === 413 ? 'too_large' : SynnousEngine.classifyHttpError(response.status, body);
             if ((code === 'rate_limit' || code === 'server') && !transientRetried) {
                 transientRetried = true;
                 clearTimeout(timer);
@@ -244,9 +246,11 @@ async function* openaiStream({ messages, model: modelOverride, maxTokens, temper
             prompt_tokens: usage ? usage.prompt_tokens : null,
             completion_tokens: usage ? usage.completion_tokens : null,
             cached_tokens: usage && usage.prompt_tokens_details ? usage.prompt_tokens_details.cached_tokens : null,
-            cost: usage && usage.cost !== undefined ? usage.cost : null, // OpenRouter only, in credits (USD)
+            cost: usage && usage.cost !== undefined ? usage.cost : null, // OpenRouter and credits only, in USD
         });
-        reportUsage(signal, usage !== null, usage && usage.cost);
+        if (paid && typeof usage?.cost === 'number') Credits.spend(usage.cost);
+        // Our server reads a reply to its end and charges it even when the page lost it: then no price came here
+        reportUsage(signal, usage !== null || (paid && Boolean(response?.ok)), usage && usage.cost);
     }
 }
 
@@ -277,10 +281,11 @@ async function openaiText(request) {
 function errorMessage(error, lang = currentLang) {
     if (error instanceof ApiError) {
         // Error texts name the provider ("{provider}") and, for a server on this computer, its address.
-        const provider = getProvider();
-        const url = getUrl(provider);
-        const base = tr('error_' + error.code, lang)
-            .replace('{provider}', CONFIG.PROVIDERS[provider].name)
+        // With credits some errors mean something else (there is no key, and we sell the credit): error_credits_<code>.
+        const provider = getProvider(), { name, storage } = CONFIG.PROVIDERS[provider];
+        const url = storage.address && getUrl(provider);
+        const base = ((provider === 'credits' && tr('error_credits_' + error.code, lang)) || tr('error_' + error.code, lang))
+            .replace('{provider}', name)
             .replace('{address}', url ? new URL(url).origin : '');
         return error.code === 'unknown' && error.detail ? `${base} ${error.detail}` : base;
     }

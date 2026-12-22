@@ -21,6 +21,17 @@ const CONFIG = {
     // The providers Settings offers. Each keeps its own key and model in localStorage (`storage`);
     // `model` is the default when the Model field is empty, `models` fills its suggestions.
     PROVIDERS: {
+        // Credits bought on this site (changes/109_credit-packs): the call goes to our server, paid from the signed-in
+        // person's balance, so there is no key and no model to choose. Settings lists it only for whom it is open.
+        credits: {
+            name: 'Synnous',
+            url: '/api/chat',
+            storage: {},
+            model: TIER_MODELS.sonnet.model, // never asked for: every mode takes its models from TIERS
+            criticModel: '',
+            models: [TIER_MODELS.sonnet.model],
+            perDollar: 1000, // credits in a dollar of model cost; a test holds it to the server's MICRO_PER_CREDIT
+        },
         openai: {
             name: 'OpenAI',
             url: 'https://api.openai.com/v1/chat/completions',

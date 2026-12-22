@@ -44,9 +44,15 @@ function lowerEffort(effort) {
     return effort === 'high' ? 'medium' : 'low';
 }
 
+// The providers that take OpenRouter's model ids and request format: OpenRouter itself, and credits, whose calls our
+// server passes on to it (changes/109_credit-packs).
+function speaksOpenRouter(provider) {
+    return provider === 'openrouter' || provider === 'credits';
+}
+
 // `effort`: a key of THINKING_ROOM; models that do not think ignore it.
 function modelParams(model, { maxTokens, temperature, effort = 'low' }, provider = 'openai') {
-    if (provider === 'openrouter') {
+    if (speaksOpenRouter(provider)) {
         const level = takesEffort(model) ? effort : 'low';
         const thinking = isThinkingModel(model);
         return {
@@ -64,7 +70,7 @@ function modelParams(model, { maxTokens, temperature, effort = 'low' }, provider
 // On OpenRouter only OpenAI, Gemini and Claude (from 5) ids get it; withoutRejectedParam() covers a host that refuses.
 // shortcut: name-based; re-check against the provider's model docs when changing a default model.
 function supportsJsonSchema(model, provider = 'openai') {
-    if (provider === 'openrouter') {
+    if (speaksOpenRouter(provider)) {
         if (/^(google\/gemini|anthropic\/claude-[a-z]+-[5-9])/i.test(model)) return true;
         if (!/^openai\//i.test(model)) return false;
     }
@@ -75,7 +81,7 @@ function supportsJsonSchema(model, provider = 'openai') {
 // system message long enough to be worth it, as Reasoner does. Returns new messages, or the same.
 function withCacheControl(messages, model, provider) {
     const first = messages[0];
-    if (provider !== 'openrouter' || !/^(anthropic\/|google\/gemini|qwen\/)/i.test(model)) return messages;
+    if (!speaksOpenRouter(provider) || !/^(anthropic\/|google\/gemini|qwen\/)/i.test(model)) return messages;
     if (!first || first.role !== 'system' || typeof first.content !== 'string' || first.content.length < 4096) return messages;
     // The default 5-minute cache: a session's calls come within minutes, and a 1-hour write costs more.
     return [{ role: 'system', content: [{ type: 'text', text: first.content, cache_control: { type: 'ephemeral' } }] }, ...messages.slice(1)];
@@ -92,7 +98,7 @@ function requestBody({ model, messages, schema, maxTokens, temperature, effort }
         ...(schema && supportsJsonSchema(model, provider)
             ? { response_format: { type: 'json_schema', json_schema: { name: schema.name, strict: true, schema: schema.schema } } }
             : {}),
-        ...(provider === 'openrouter' ? { usage: { include: true } } : {}),
+        ...(speaksOpenRouter(provider) ? { usage: { include: true } } : {}),
     };
 }
 
@@ -2128,7 +2134,7 @@ const SynnousEngine = { markdownToHtml, modelParams, lowerEffort, supportsJsonSc
     planBrainstorm, IDEAS_SCHEMA, buildIdeaMessages, IdeasFormatError, parseIdeas, CONVERGE_SCHEMA, buildConvergeMessages,
     IdeaMapFormatError, parseIdeaMap, DEVELOP_SCHEMA, buildDevelopMessages, parseDevelopments, rankIdeas, topIdeas, formatIdeaMapText,
     CritiqueFormatError, planCritique, planCritiqueRelay, buildCritiqueAnswerMessages, buildCritiqueRelayMessages, parseCritiqueAnswer, parseCritiqueRelay,
-    critiqueStop, critiqueSurvives, nextRoundFits, critiquePair, keyOwner, formatCost, formatCritiqueText,
+    critiqueStop, critiqueSurvives, nextRoundFits, critiquePair, keyOwner, speaksOpenRouter, formatCost, formatCritiqueText,
     REFINE_SCHEMA, REFINE_FALLBACK_FLAW, refineWork, buildRefineEvalMessages, buildRefineReviseMessages, refineScore, parseRefineEval, effectiveScore,
     refineStop, bestRound, formatRefineText,
     planDelphi, DelphiFormatError, DELPHI_LETTERS, DELPHI_ESTIMATE_SCHEMA, DELPHI_REVISION_SCHEMA, DELPHI_SUMMARY_SCHEMA, DELPHI_DISSENT_SCHEMA,

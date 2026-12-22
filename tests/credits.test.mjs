@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import { createHmac } from 'node:crypto';
 import { readFileSync, readdirSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
-import { SUPABASE_URL, PACKS, PRICES } from '../api/_lib.mjs';
+import { SUPABASE_URL, PACKS, PRICES, MICRO_PER_CREDIT } from '../api/_lib.mjs';
 import * as chat from '../api/chat.mjs';
 import * as credits from '../api/credits.mjs';
 import * as stripe from '../api/stripe.mjs';
@@ -42,6 +42,7 @@ globalThis.fetch = async (url, init = {}) => {
         return reply(200, name === 'credit_hold' ? '"call-1"' : '');
     }
     if (url.startsWith(`${SUPABASE_URL}/rest/v1/credit_accounts`)) return reply(200, world.account ? [world.account] : []);
+    if (url.startsWith(`${SUPABASE_URL}/rest/v1/credit_calls`)) return reply(200, world.openCalls);
     if (url === 'https://openrouter.ai/api/v1/chat/completions') return world.openrouter();
     if (url.startsWith('https://openrouter.ai/api/v1/generation?id=')) {
         const cost = world.recorded.shift();
@@ -66,6 +67,7 @@ beforeEach(() => {
     world = {
         user: { id: 'u1', email: 'buyer@example.test' },
         account: { balance: 5_500_000, tester: false },
+        openCalls: [], // calls not charged yet
         rpcError: {}, // a function's error code, or a list: one for each call
         recorded: [], // OpenRouter's record of a reply: one price for each time it is asked, then none
         charge: { id: 'ch_1', payment_intent: 'pi_1', amount: 1000, amount_refunded: 0, disputed: false, metadata: { app: 'synnous' } },
@@ -230,6 +232,12 @@ test('credits: closed to everyone but testers', async () => {
     world.account = { balance: 5_499_999, tester: true };
     const open = await (await get()).json();
     assert.equal(open.balance, 5499); // rounded down
+    assert.equal(open.settling, false);
+    world.openCalls = [{ id: 'c1' }];
+    assert.equal((await (await get()).json()).settling, true, 'the page asks again: the balance will still go down');
+    const asked = new URL(seen.at(-1).url).searchParams;
+    assert.deepEqual([asked.get('user_id'), asked.get('cost')], ['eq.u1', 'is.null']);
+    assert.match(asked.get('created_at'), /^gt\./, 'not one left by a function that died');
     assert.deepEqual(open.packs.map((p) => p.id), Object.keys(PACKS));
     world.account = null;
     process.env.CREDITS_OPEN = 'true';
@@ -332,11 +340,12 @@ test('webhook: a failure is never answered ok, so Stripe sends it again', async 
     assert.equal((await hook(refund)).status, 500);
 });
 
-test('every model in CONFIG.TIERS has a price on the server, and both name one Supabase project', () => {
+test('the page and the server agree: a price for every model in CONFIG.TIERS, one Supabase project, one worth of a credit', () => {
     const config = runInNewContext(readFileSync(new URL('../config.js', import.meta.url), 'utf8') + ';CONFIG', {});
     const used = JSON.stringify(config.TIERS).match(/[a-z]+\/[a-z0-9.-]+/g);
     for (const model of used) assert.ok(PRICES[model], model);
     assert.equal(config.AUTH.url, SUPABASE_URL);
+    assert.equal(config.PROVIDERS.credits.perDollar * MICRO_PER_CREDIT, 1e6);
 });
 
 test('no server file holds a secret', () => {

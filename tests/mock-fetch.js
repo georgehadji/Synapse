@@ -68,6 +68,11 @@
 //   mode 'network'             fetch rejects
 //   mode '401' | '402' | '429quota' | '429rate' | '404' | '400model' | '403model' | '500' | '403'   HTTP errors
 //   mode 'html403'             403 with a non-JSON body
+// Credits (change 109): /api/chat is answered as OpenRouter is, with the same cost, taken from window.__mock.credits
+//   { open, balance, buy, settling }. /api/credits gives that balance and three packs; buying one leads to buy, by default this
+//   page with ?credits=done, and the pack arrives (kept in sessionStorage 'mock_paid') at the 2nd read after that.
+//   buy 'cancel' comes back unpaid, 'fail' is refused, 'stay' leads nowhere. settling n: the next n reads say that calls
+//   are still being charged. mode '402' is "not enough credits".
 // Every response honours AbortSignal like real fetch: an aborted signal rejects the call or
 // errors the body (error bodies stream slowly too, so a cancel can land mid-read).
 // Accounts (change 94): MockAuth is the account adapter auth.js picks when this file is loaded as a <script> before
@@ -92,6 +97,18 @@ window.MockAuth ??= {
     async signOut() { this.send('SIGNED_OUT', null); },
     async signOutEverywhere() { this.send('SIGNED_OUT', null); },
     async accountInfo() { return { email: this.userId + '@example.com', createdAt: '2026-01-01T00:00:00Z', lastSignInAt: '2026-01-02T00:00:00Z' }; },
+    async accessToken() { return this.userId ? 'mock-token' : null; },
+    // Only what userdata.js and credits.js ask of the credit tables
+    async request(action) {
+        const rows = { credit_accounts: { balance: 5416000 }, credit_ledger: window.__mock.credits.ledger };
+        return action({ from: table => {
+            let found = rows[table];
+            const query = { gt: (key, value) => { found = found.filter(r => r[key] > value); return query; }, order: (key, how) => { if (how) found = found.toReversed(); return query; },
+                limit: n => { found = found.slice(0, n); return query; }, then: (ok, no) => Promise.resolve(found).then(ok, no) };
+            query.select = query.eq = query.maybeSingle = () => query;
+            return query;
+        } });
+    },
     async deleteAccount() {
         if (this.failDelete) throw Object.assign(new Error('delete'), { key: 'auth_err_server' });
         this.send('SIGNED_OUT', null);
@@ -142,7 +159,8 @@ window.MockInquiries ??= (() => {
     window.__mockInstalled = true;
     const realFetch = window.fetch.bind(window);
     const enc = new TextEncoder();
-    const mock = window.__mock = { mode: 'ok', delay: 15, calls: [] };
+    const mock = window.__mock = { mode: 'ok', delay: 15, calls: [], credits: { open: true, balance: 5500, buy: 'done', settling: 0,
+        ledger: [{ id: 1, kind: 'purchase', amount: 5500000, created_at: '2026-12-22T10:00:00Z' }] } };
     const aborted = () => new DOMException('Aborted', 'AbortError');
 
     const HTTP = {
@@ -247,8 +265,29 @@ window.MockInquiries ??= (() => {
         return `REVIEW:\nMock review ${nth} by ${model}: it misses an edge case.\n\nIMPROVED ANSWER:\nMock improved answer ${nth} from ${model}. It covers the edge case.`;
     }
 
+    // Synnous's own server for credits (api/credits.mjs)
+    const packs = [{ id: 'small', cents: 500, credits: 2500 }, { id: 'medium', cents: 1000, credits: 5500 }, { id: 'large', cents: 2500, credits: 15000 }];
+    function creditsReply({ method, body }) {
+        const { credits } = mock, reply = (json, status = 200) => new Response(JSON.stringify(json), { status });
+        if (credits.fail || (method === 'POST' && credits.buy === 'fail')) return reply({ error: { code: 'unavailable', message: 'unavailable' } }, 503);
+        if (method === 'POST') {
+            const paid = credits.buy === 'done';
+            if (paid) sessionStorage.setItem('mock_paid', JSON.stringify({ credits: packs.find(p => p.id === JSON.parse(body).pack).credits, reads: 0 }));
+            return reply({ url: credits.buy === 'stay' ? '#stay' : `${location.pathname}?credits=${credits.buy}` });
+        }
+        const paid = JSON.parse(sessionStorage.getItem('mock_paid'));
+        if (paid && ++paid.reads >= 2) {
+            credits.balance += paid.credits;
+            credits.ledger.push({ id: 2, kind: 'purchase', amount: paid.credits * 1000, created_at: new Date().toISOString() });
+            sessionStorage.removeItem('mock_paid');
+        }
+        else if (paid) sessionStorage.setItem('mock_paid', JSON.stringify(paid));
+        return reply(credits.open ? { open: true, balance: Math.floor(credits.balance), settling: credits.settling-- > 0, packs } : { open: false });
+    }
+
     window.fetch = async (url, init = {}) => {
-        if (!/api\.openai\.com|openrouter\.ai|\/\/(localhost|127\.0\.0\.1):\d+\/v1\//.test(String(url))) return realFetch(url, init);
+        if (String(url) === '/api/credits') return creditsReply(init);
+        if (!/^\/api\/chat$|api\.openai\.com|openrouter\.ai|\/\/(localhost|127\.0\.0\.1):\d+\/v1\//.test(String(url))) return realFetch(url, init);
         // The /models list (Settings suggestions, FreeLLMAPI and OpenRouter): two named models from two labs, and an id
         // the config already lists (auto)
         if (/\/v1\/models$/.test(String(url))) {
@@ -259,7 +298,7 @@ window.MockInquiries ??= (() => {
         const { signal } = init;
         if (signal && signal.aborted) throw aborted();
         const body = JSON.parse(init.body);
-        onOpenRouter = /openrouter\.ai/.test(String(url));
+        onOpenRouter = /openrouter\.ai|^\/api\/chat$/.test(String(url));
         const first = body.messages[0].content;
         const system = typeof first === 'string' ? first : first.map(part => part.text).join('');
         const kind = system.startsWith('Propose your own answer') ? 'juryproposal' : system.startsWith('Score the anonymous proposals') ? 'jurycritique'
@@ -397,6 +436,7 @@ window.MockInquiries ??= (() => {
             ending = 'length';
         }
         const parts = sseParts(text, ending);
+        if (String(url) === '/api/chat') mock.credits.balance -= 1.2;
         if (mock.mode === 'schemafail' && body.response_format) {
             parts.splice(0, parts.length - 2, 'data: ' + JSON.stringify({ choices: [{ delta: { content: text.slice(0, 5) }, finish_reason: ending, native_finish_reason: 'schema_enforcement_failed' }] }) + '\n\n');
         }

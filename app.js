@@ -40,6 +40,7 @@ function setLanguage(lang) {
     showStartError(null); // written in the other language
     updateThemeToggle();
     labelHistory(); // its dates and Delete names are not single strings
+    renderCredits(); // nor are its numbers
 }
 
 // A council seat's colour: ids 1-3 have a --color-<id> in style.css.
@@ -118,7 +119,7 @@ const state = {
     refine: null, // { rounds, reason, lang, seat, grader, independent } of the last Refine run (startRefine); rounds: [{ round, answer, score, flaws, rationale, degraded }]
     delphi: null, // { rounds, dissent, result, converged, lang } of the last Delphi run (startDelphi, changes/60_delphi)
     jury: null, // { proposals, critiques, judge, ranking, sources, lang } of the last Decide run (startDebate, changes/62_jury)
-    sources: [], // [{ id, title, url, excerpt }] the Decide question carries (initSources, changes/79_evidence-grounded-answers); never stored
+    sources: [], // [{ id, title, url, excerpt }] the Decide question carries (initSources, changes/79_evidence-grounded-answers); never stored, but for keepDraft()
 };
 
 // turns: [{ role: 'socrates' | 'person', text, close }] (SynnousEngine.socraticTurn); ended: no
@@ -140,18 +141,21 @@ function beginRun() {
 window.addEventListener('synnous:usage', ({ detail }) => {
     const run = state.run;
     if (!run.cost || (detail.signal !== run.controller.signal && detail.signal !== state.socratic.controller?.signal)) return;
-    if (detail.cost === null) run.cost.unpriced++;
+    if (detail.cost === null) {
+        run.cost.unpriced++;
+        if (getProvider() === 'credits') readCreditsLater(); // charged all the same: the server knows how much
+    }
     else { run.cost.usd += detail.cost; run.cost.priced++; }
     document.querySelectorAll(`.run-cost[data-run="${run.id}"]`).forEach(updateRunCost);
 });
 
 // The lines under a result: that AI models answered under the thinkers' names (change 93; not in Brainstorm, whose
 // ideas carry no name), then what the run cost.
-// The cost line stays hidden until a request reports a price (OpenRouter does; OpenAI reports tokens only), and says
+// The cost line, in dollars or in credits, stays hidden until a request reports a price (OpenRouter does; OpenAI reports tokens only), and says
 // "at least" when some request reported none.
 function runCostLine(lang, castNote = true) {
     const line = el('p', 'ai-disclaimer run-cost');
-    Object.assign(line.dataset, { run: state.run.id, lang, provider: CONFIG.PROVIDERS[getProvider()].name });
+    Object.assign(line.dataset, { run: state.run.id, lang, provider: getProvider() });
     updateRunCost(line);
     const notes = document.createDocumentFragment();
     if (castNote) notes.append(el('p', 'ai-disclaimer', tr('cast_note', lang)));
@@ -163,8 +167,15 @@ function updateRunCost(line) {
     const cost = state.run.cost;
     line.hidden = !cost || !cost.priced;
     if (line.hidden) return;
-    line.textContent = tr(cost.unpriced ? 'run_cost_at_least' : 'run_cost', line.dataset.lang)
-        .replace('{cost}', SynnousEngine.formatCost(cost.usd)).replace('{provider}', line.dataset.provider);
+    const { lang, provider } = line.dataset;
+    if (provider === 'credits') {
+        const used = Math.max(1, Math.round(cost.usd * CONFIG.PROVIDERS.credits.perDollar));
+        line.textContent = tr(cost.unpriced ? 'credits_used_at_least' : 'credits_used', lang).replace('{n}', creditsText(used, lang))
+            + (Credits.state?.open ? ' ' + tr('credits_left', lang).replace('{n}', creditsText(Credits.state.balance, lang)) : '');
+        return;
+    }
+    line.textContent = tr(cost.unpriced ? 'run_cost_at_least' : 'run_cost', lang)
+        .replace('{cost}', SynnousEngine.formatCost(cost.usd)).replace('{provider}', CONFIG.PROVIDERS[provider].name);
 }
 
 // While a request is open and nothing streams yet (before the first turn, while the verdict is
@@ -173,8 +184,11 @@ function setWaiting(on) {
     elements.consensusBar?.classList.toggle('is-waiting', on);
 }
 
+const runInFlight = () => state.run.status === 'debating' || state.run.status === 'judging';
+
 // Aborts the in-flight run (fetch, typewriter, sleeps). Safe to call when idle.
 function cancelRun() {
+    if (runInFlight() && getProvider() === 'credits') readCreditsLater(); // the calls under way are charged to their end
     if (state.run.controller) state.run.controller.abort();
     state.run = { id: state.run.id, status: 'idle', controller: null };
 }
@@ -430,6 +444,36 @@ function sourceRows() {
     }));
 }
 
+// The question, its mode and sources, kept in this tab while the person is on Stripe's page (modals.js buyCredits()): the
+// one in the box, or the one a run that did not finish was about. Put back, once, when the same person returns.
+const DRAFT_KEY = 'synapse_draft';
+function keepDraft() {
+    const question = elements.questionPhase.classList.contains('active') ? elements.questionInput.value : state.run.status === 'done' ? '' : state.question;
+    if (!question.trim()) return;
+    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ user: Auth.state.user.id, question, mode: state.mode, sources: sourceRows() })); }
+    catch (err) { /* storage blocked or full: the question is lost, the payment is not */ }
+}
+function restoreDraft() {
+    let draft = null;
+    try {
+        draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY));
+        sessionStorage.removeItem(DRAFT_KEY);
+    } catch (err) { /* none */ }
+    if (draft?.user !== Auth.state.user.id || elements.questionInput.value) return;
+    applyMode(draft.mode);
+    elements.questionInput.value = draft.question;
+    elements.questionInput.dispatchEvent(new Event('input')); // its height follows
+    for (const { title, url, excerpt } of draft.sources) {
+        if (!title && !url && !excerpt) continue;
+        document.getElementById('sources-add').click();
+        const row = document.getElementById('sources-list').lastElementChild;
+        row.querySelector('.sources-title').value = title;
+        row.querySelector('.sources-url').value = url;
+        row.querySelector('.sources-excerpt').value = excerpt;
+        document.getElementById('sources-box').open = true;
+    }
+}
+
 // Takes the rows into state.sources (none outside Decide). A broken limit shows its message, opens the box and
 // returns false, so the question does not go on.
 function collectSources() {
@@ -624,8 +668,7 @@ function announceInquiry(mode) {
 
 // A run in flight is paid for, and a dialogue in progress is the user's work: ask before discarding either.
 function confirmDiscard() {
-    const running = state.run.status === 'debating' || state.run.status === 'judging';
-    const ask = running ? leaveRunText() : socraticInProgress() ? 'confirm_leave_dialogue' : null;
+    const ask = runInFlight() ? leaveRunText() : socraticInProgress() ? 'confirm_leave_dialogue' : null;
     return !ask || confirm(tr(ask));
 }
 
@@ -745,12 +788,12 @@ function i18nEl(tag, className, key) {
     return node;
 }
 
-// The Premium button (changes/44_premium-tier): shown on OpenRouter only, pressed on Premium, with
+// The Premium button (changes/44_premium-tier): shown where OpenRouter's models are, pressed on Premium, with
 // its note.
 function applyTier() {
     const premium = getTier() === 'premium';
     const button = document.getElementById('premium-toggle');
-    button.hidden = getProvider() !== 'openrouter';
+    button.hidden = !SynnousEngine.speaksOpenRouter(getProvider());
     button.setAttribute('aria-pressed', String(premium));
     document.getElementById('premium-note').hidden = button.hidden || !premium;
 }
@@ -872,6 +915,17 @@ function init() {
             applyModes(); // the modes were filtered before this key existed (change 67)
         }
         urlParams.delete('api_key');
+        cleanAddress();
+    }
+
+    // Back from Stripe's payment page (api/credits.mjs names the address): Settings opens once the person is known
+    if (urlParams.has('credits')) {
+        Credits.returned(urlParams.get('credits') === 'done' ? 'done' : 'cancel');
+        urlParams.delete('credits');
+        cleanAddress();
+    }
+
+    function cleanAddress() {
         const rest = urlParams.toString();
         history.replaceState(null, '', location.pathname + (rest ? '?' + rest : '') + location.hash);
     }
@@ -889,6 +943,11 @@ function init() {
             renderHistoryAccess();
             applyTier();
             applyModes();
+            if (account.status !== 'authenticated') return;
+            restoreDraft();
+            const how = Credits.takeReturn();
+            if (how) showPurchase(how);
+            else if (getProvider() === 'credits') readCredits(); // the line under a result says what is left
         },
     });
 }

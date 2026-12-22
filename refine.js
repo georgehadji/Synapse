@@ -12,13 +12,13 @@
 // The model that answers and revises: on OpenRouter the tier's, elsewhere the Model from Settings. Shown by its
 // CONFIG.CAST name, never by model (changes 91, 93).
 function refineSeat(provider = getProvider()) {
-    const model = provider === 'openrouter' ? CONFIG.TIERS[getTier(provider)].refine : getModel(provider);
+    const model = SynnousEngine.speaksOpenRouter(provider) ? CONFIG.TIERS[getTier(provider)].refine : getModel(provider);
     return { model, name: castName('refine', 0), color: 'var(--critique-first)' };
 }
 
 // The model that grades: on OpenRouter the tier's grader, elsewhere the model that answers.
 function refineGrader(provider = getProvider()) {
-    return { model: provider === 'openrouter' ? CONFIG.TIERS[getTier(provider)].grader : refineSeat(provider).model };
+    return { model: SynnousEngine.speaksOpenRouter(provider) ? CONFIG.TIERS[getTier(provider)].grader : refineSeat(provider).model };
 }
 
 // Round 1 answers and grades; each later round revises the last answer and grades it again, until

@@ -382,9 +382,10 @@
                                     <button type="button" id="account-delete" class="btn-settings btn-settings-secondary btn-settings-danger" data-i18n="account_delete"></button>
                                 </div>
                                 <div id="account-delete-step" class="settings-group" hidden>
+                                    <p id="account-delete-credits" class="settings-note settings-error" hidden></p><!-- unused credits that go too -->
                                     <label for="account-delete-email" class="settings-label" data-i18n="account_delete_label"></label>
                                     <div class="settings-input-row">
-                                        <input type="email" id="account-delete-email" class="settings-input" autocomplete="off" spellcheck="false">
+                                        <input type="email" id="account-delete-email" class="settings-input" aria-describedby="account-delete-credits" autocomplete="off" spellcheck="false">
                                         <div class="settings-actions">
                                             <button type="button" id="account-delete-confirm" class="btn-settings btn-settings-secondary btn-settings-danger" data-i18n="account_delete_confirm" disabled></button>
                                             <button type="button" id="account-delete-cancel" class="btn-settings btn-settings-secondary" data-i18n="account_delete_cancel"></button>
@@ -399,10 +400,22 @@
                 <label for="provider-input" class="settings-label" data-i18n="provider_label"></label>
                 <div class="settings-input-row">
                     <select id="provider-input" class="settings-input">
+                        <!-- "Synnous credits" comes first when it is open to the person (modals.js renderCredits()) -->
                         <option value="openai">OpenAI</option>
                         <option value="openrouter">OpenRouter</option>
                         <option value="freellmapi">FreeLLMAPI</option>
                     </select>
+                </div>
+                <!-- In place of the key and the models while the provider is credits (changes/109_credit-packs) -->
+                <div id="credits-field" class="settings-group" hidden>
+                    <div class="account-row">
+                        <span class="settings-label" data-i18n="credits_balance_label"></span>
+                        <strong id="credits-balance"></strong>
+                    </div>
+                    <p id="credits-message" class="settings-note" role="status"></p><!-- text set by modals.js; empty = nothing to say -->
+                    <span id="credits-buy-label" class="settings-label" data-i18n="credits_buy_label"></span>
+                    <div id="credits-packs" class="credit-packs" role="group" aria-labelledby="credits-buy-label"></div>
+                    <p class="settings-note"><span data-i18n="credits_note"></span> <a href="privacy.html" target="_blank" class="about-signature-link" data-i18n="about_privacy_link"></a></p>
                 </div>
                 <!-- Only for a server on this computer (CONFIG.PROVIDERS[id].storage.address); modals.js shows it -->
                 <div id="address-field" class="settings-group" hidden>
@@ -413,41 +426,43 @@
                     </div>
                     <p class="settings-note settings-error" id="address-error" role="alert"></p><!-- text set by modals.js; empty = no error, never hidden (change 52) -->
                 </div>
-                <div class="settings-label settings-label-row">
-                    <label for="api-key-input" data-i18n="apiKeyLabel"></label>
-                    <span id="api-key-status" class="status-value" role="status"></span>
-                </div>
-                <div class="settings-input-row">
-                    <input 
-                        type="password" 
-                        id="api-key-input" 
-                        class="settings-input" 
-                        placeholder="sk-..."
-                        autocomplete="off"
-                        aria-describedby="key-note"
-                    >
-                    <div class="settings-actions">
-                        <button id="save-api-key" class="btn-settings" data-i18n="save_key"></button>
-                        <button id="clear-api-key" class="btn-settings btn-settings-secondary" data-i18n="clear_key"></button>
+                <div id="own-key-fields" class="settings-group">
+                    <div class="settings-label settings-label-row">
+                        <label for="api-key-input" data-i18n="apiKeyLabel"></label>
+                        <span id="api-key-status" class="status-value" role="status"></span>
                     </div>
-                </div>
-                <p class="settings-note" id="key-note"><span data-i18n="settingsNote"></span> <a href="privacy.html" target="_blank" class="about-signature-link" data-i18n="about_privacy_link"></a></p>
-                <label for="model-input" class="settings-label" data-i18n="model_label"></label>
-                <div class="settings-input-row">
-                    <input type="text" id="model-input" class="settings-input" list="model-options" autocomplete="off" spellcheck="false">
-                    <datalist id="model-options"></datalist><!-- filled from CONFIG.PROVIDERS by modals.js -->
-                </div>
-                <p class="settings-note" data-i18n="model_note"></p>
-                <details class="settings-advanced">
-                    <summary class="settings-label" data-i18n="settings_advanced"></summary>
-                    <div class="settings-group">
-                        <label for="critic-model-input" class="settings-label" data-i18n="critic_model_label"></label>
-                        <div class="settings-input-row">
-                            <input type="text" id="critic-model-input" class="settings-input" list="model-options" autocomplete="off" spellcheck="false" aria-describedby="critic-model-note">
+                    <div class="settings-input-row">
+                        <input 
+                            type="password" 
+                            id="api-key-input" 
+                            class="settings-input" 
+                            placeholder="sk-..."
+                            autocomplete="off"
+                            aria-describedby="key-note"
+                        >
+                        <div class="settings-actions">
+                            <button id="save-api-key" class="btn-settings" data-i18n="save_key"></button>
+                            <button id="clear-api-key" class="btn-settings btn-settings-secondary" data-i18n="clear_key"></button>
                         </div>
-                        <p class="settings-note" id="critic-model-note" data-i18n="critic_model_note"></p>
                     </div>
-                </details>
+                    <p class="settings-note" id="key-note"><span data-i18n="settingsNote"></span> <a href="privacy.html" target="_blank" class="about-signature-link" data-i18n="about_privacy_link"></a></p>
+                    <label for="model-input" class="settings-label" data-i18n="model_label"></label>
+                    <div class="settings-input-row">
+                        <input type="text" id="model-input" class="settings-input" list="model-options" autocomplete="off" spellcheck="false">
+                        <datalist id="model-options"></datalist><!-- filled from CONFIG.PROVIDERS by modals.js -->
+                    </div>
+                    <p class="settings-note" data-i18n="model_note"></p>
+                    <details class="settings-advanced">
+                        <summary class="settings-label" data-i18n="settings_advanced"></summary>
+                        <div class="settings-group">
+                            <label for="critic-model-input" class="settings-label" data-i18n="critic_model_label"></label>
+                            <div class="settings-input-row">
+                                <input type="text" id="critic-model-input" class="settings-input" list="model-options" autocomplete="off" spellcheck="false" aria-describedby="critic-model-note">
+                            </div>
+                            <p class="settings-note" id="critic-model-note" data-i18n="critic_model_note"></p>
+                        </div>
+                    </details>
+                </div>
             </div>
         </div>
     </dialog>
@@ -512,6 +527,7 @@
     <script src="userdata.js"></script>
     <script src="i18n.js"></script>
     <script src="api.js"></script>
+    <script src="credits.js"></script>
     <script src="pdf.js"></script>
     <script src="modals.js"></script>
     <script src="debate.js"></script>

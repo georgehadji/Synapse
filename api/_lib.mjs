@@ -88,3 +88,10 @@ export async function account(userId) {
     const rows = await database(`credit_accounts?select=balance,tester&user_id=eq.${encodeURIComponent(userId)}`);
     return rows[0] || { balance: 0, tester: false };
 }
+
+// Whether some of a person's calls are not charged yet. Older ones belong to a function that died (credit_hold).
+export async function settling(userId) {
+    const since = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+    const rows = await database(`credit_calls?select=id&cost=is.null&limit=1&user_id=eq.${encodeURIComponent(userId)}&created_at=gt.${since}`);
+    return rows.length > 0;
+}

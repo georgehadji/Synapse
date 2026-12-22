@@ -29,10 +29,9 @@ function initSettingsModal() {
     const providerInput = document.getElementById('provider-input');
     // Key and model are kept per provider (CONFIG.PROVIDERS[id].storage).
     const storage = () => CONFIG.PROVIDERS[getProvider()].storage;
-    const runInProgress = () => state.run.status === 'debating' || state.run.status === 'judging';
 
     function refuseProviderChange() {
-        if (!runInProgress()) return false;
+        if (!runInFlight()) return false;
         if (providerInput) providerInput.value = getProvider();
         showNotice(tr('notice_provider_during_run'));
         return true;
@@ -75,7 +74,16 @@ function initSettingsModal() {
     refreshSettingsFields = loadProviderFields;
     function loadProviderFields() {
         const provider = getProvider();
+        renderCredits(); // before the value below: it may add credits to the list
         if (providerInput) providerInput.value = provider;
+        const credits = provider === 'credits';
+        document.getElementById('own-key-fields').hidden = credits;
+        if (credits) { // no key, model or address of its own
+            if (addressField) addressField.hidden = true;
+            applyModes();
+            renderAccount();
+            return;
+        }
         updateApiKeyStatus();
         loadApiKeyToInput();
         if (modelInput) {
@@ -159,7 +167,7 @@ function initSettingsModal() {
             return false;
         }
         loadProviderFields();
-        applyTier(); // Premium is offered on OpenRouter only
+        applyTier(); // Premium is not offered on every provider
         return true;
     }
 
@@ -259,6 +267,7 @@ function initSettingsModal() {
         }
     }
     function saveModel() {
+        if (!storage().model) return; // credits: the tiers choose
         saveModelInput(modelInput, storage().model);
         saveModelInput(criticInput, storage().criticModel);
     }
@@ -267,6 +276,7 @@ function initSettingsModal() {
     
     // Every way out (button, frame, Escape) ends in the dialog's close event, so the model is always kept
     elements.apiKeyBtn?.addEventListener('click', loadProviderFields); // each opening shows the current provider's fields
+    elements.apiKeyBtn?.addEventListener('click', readCredits);
     wireDialog(elements.settingsModal, elements.apiKeyBtn, elements.settingsClose);
     // A refused address would vanish with the dialog: say so outside it.
     elements.settingsModal?.addEventListener('close', () => {
@@ -380,9 +390,9 @@ function renderAccount(account = Auth.state) {
         accountEl('account-address').textContent = account.user.email;
         // An account that has no key yet, on a browser that has one: offer it, never copy it unasked (decision 5).
         const providers = Object.values(CONFIG.PROVIDERS);
-        const hasKey = providers.some(p => UserStore.get(p.storage.key));
-        const browserHasKey = providers.some(p => UserStore.anonymous.get(p.storage.key));
-        accountEl('account-import').hidden = hasKey || !browserHasKey;
+        const hasKey = providers.some(p => p.storage.key && UserStore.get(p.storage.key));
+        const browserHasKey = providers.some(p => p.storage.key && UserStore.anonymous.get(p.storage.key));
+        accountEl('account-import').hidden = hasKey || !browserHasKey || getProvider() === 'credits'; // credits need no key
     } else if (Auth.unavailable && !accountEl('account-message').textContent) {
         accountSay('account_unavailable');
     }
@@ -469,7 +479,7 @@ function initAccountSection() {
     const closeDelete = () => { deleteEmail.value = ''; deleteConfirm.disabled = true; deleteStep.hidden = true; };
     accountEl('account-delete').addEventListener('click', () => { accountSay(null); deleteStep.hidden = false; deleteEmail.focus(); });
     elements.apiKeyBtn?.addEventListener('click', () => { accountEl('account-manage').open = false; closeDelete(); });
-    accountEl('account-delete-cancel').addEventListener('click', closeDelete);
+    accountEl('account-delete-cancel').addEventListener('click', () => { closeDelete(); accountEl('account-delete').focus(); }); // Cancel is gone now
     deleteEmail.addEventListener('input', () => {
         const mine = Auth.state.user ? Auth.state.user.email.toLowerCase() : '';
         deleteConfirm.disabled = !mine || deleteEmail.value.trim().toLowerCase() !== mine;
@@ -488,5 +498,127 @@ function initAccountSection() {
     if (authReturn.failed) {
         accountSay('account_return_failed');
         showNotice(tr('account_return_failed'));
+    }
+}
+
+// ============================================
+// Credits section of Settings (changes/109_credit-packs)
+// ============================================
+
+let creditsNote = null; // { key, n } of the line under the balance, or null
+let buying = false; // from a pack's press until the browser leaves for Stripe's page
+let readAgain = null; // the timer of readCreditsLater()
+
+// A number of credits, or a pack's price, as the language writes it.
+function creditsText(n, lang = currentLang) {
+    return Math.floor(n).toLocaleString(lang === 'GR' ? 'el' : 'en');
+}
+function packPrice(cents) {
+    return (cents / 100).toLocaleString(currentLang === 'GR' ? 'el' : 'en', { style: 'currency', currency: 'EUR', minimumFractionDigits: cents % 100 ? 2 : 0 });
+}
+
+// Draws what Credits knows, in the page language. Credits are in the provider list for a signed-in person they are open
+// to, and stay there for one who uses them already even when the server cannot be asked.
+function renderCredits() {
+    const list = accountEl('provider-input'), state = Credits.state;
+    const using = getProvider() === 'credits';
+    const listed = list.querySelector('option[value="credits"]');
+    const offered = Auth.state.status === 'authenticated' && (using || Boolean(state?.open));
+    if (offered && !listed) {
+        const chosen = list.value;
+        list.prepend(Object.assign(i18nEl('option', '', 'credits_name'), { value: 'credits' }));
+        list.value = chosen;
+    } else if (!offered) listed?.remove();
+
+    accountEl('credits-field').hidden = !using;
+    accountEl('credits-balance').textContent = state?.open ? tr('credits_amount').replace('{n}', creditsText(state.balance)) : '–';
+    const message = creditsNote ? tr(creditsNote.key).replace('{n}', creditsText(creditsNote.n || 0)) : '';
+    if (accountEl('credits-message').textContent !== message) accountEl('credits-message').textContent = message; // a live region
+    // Built again only for other packs or another language, and never disabled, so a pressed button keeps the focus
+    const box = accountEl('credits-packs'), packs = state?.open ? state.packs : [];
+    const drawn = currentLang + JSON.stringify(packs);
+    if (box.dataset.drawn !== drawn) box.replaceChildren(...packs.map(pack => {
+        const button = el('button', 'btn-settings btn-settings-secondary');
+        button.type = 'button';
+        button.append(el('span', '', tr('credits_amount').replace('{n}', creditsText(pack.credits))), el('span', '', packPrice(pack.cents)));
+        button.addEventListener('click', () => buyCredits(pack));
+        return button;
+    }));
+    box.dataset.drawn = drawn;
+    accountEl('credits-buy-label').hidden = box.hidden = !packs.length;
+    for (const button of box.children) button.setAttribute('aria-disabled', String(buying));
+
+    const lost = !state?.open ? using && tr('credits_lost_unknown') : state.balance >= 1 && tr('credits_lost').replace('{n}', creditsText(state.balance));
+    accountEl('account-delete-credits').hidden = !lost;
+    accountEl('account-delete-credits').textContent = lost || '';
+}
+
+// Asks the server for the balance and the packs and, while Settings is open to say it, what became of a purchase.
+// During a run the balance shown is kept (Credits.load()).
+let reading = null; // one question at a time: callers share the answer, since a purchase's arrival is told once
+function readCredits() {
+    return reading ??= askCredits().finally(() => { reading = null; });
+}
+async function askCredits() {
+    if (Auth.state.status !== 'authenticated' || runInFlight()) return;
+    const load = () => Credits.load().then(() => true, () => false);
+    let read = await load();
+    const added = elements.settingsModal.open ? await Credits.arrived().catch(() => 0) : null;
+    if (added) read = await load(); // the balance above may be from before it
+    const { open, settling } = Credits.state || {};
+    creditsNote = added ? { key: 'credits_added', n: added } : added === 0 ? { key: 'credits_confirming' }
+        : !read ? { key: 'credits_unread' } : !open ? { key: 'credits_closed' } : settling ? { key: 'credits_settling' } : null;
+    renderCredits();
+    document.querySelectorAll(`.run-cost[data-run="${state.run.id}"]`).forEach(updateRunCost); // what is left
+    if (read && settling) readCreditsLater();
+}
+
+// Once the calls under way may have been charged: after a stopped run, and after a call whose price never came.
+function readCreditsLater() {
+    clearTimeout(readAgain);
+    readAgain = setTimeout(() => (runInFlight() ? readCreditsLater() : readCredits()), 5000);
+}
+
+async function buyCredits(pack) {
+    if (buying) return;
+    // The page is about to be left. The question comes back with the person (keepDraft); what a failed run answered does not.
+    if (state.run.status === 'error' ? !confirm(tr('confirm_leave_to_pay')) : !confirmDiscard()) return;
+    buying = true;
+    creditsNote = { key: 'credits_opening' };
+    renderCredits();
+    try {
+        const url = await Credits.buy(pack);
+        keepDraft();
+        location.assign(url);
+        setTimeout(stopBuying, 10000); // still here: the browser's Stop was pressed
+    } catch (err) {
+        buying = false;
+        creditsNote = { key: 'credits_buy_failed' };
+        renderCredits();
+    }
+}
+function stopBuying() {
+    if (!buying) return;
+    buying = false;
+    creditsNote = null;
+    renderCredits();
+}
+// The browser's Back from Stripe's page may show this page as it was left.
+window.addEventListener('pageshow', e => { if (e.persisted) stopBuying(); });
+
+// Back from Stripe's page: Settings opens and says how the purchase stands, asking again for half a minute while Stripe
+// has not reported it. After that each opening of Settings asks. `how`: Credits.takeReturn().
+async function showPurchase(how) {
+    if (!elements.settingsModal.open) elements.apiKeyBtn.click(); // it reads the balance too
+    if (how === 'cancel') {
+        await readCredits();
+        creditsNote = { key: 'credits_cancelled' };
+        renderCredits();
+        return;
+    }
+    for (let tries = 0; tries < 10; tries++) {
+        await readCredits();
+        if (creditsNote?.key !== 'credits_confirming') return;
+        await sleep(3000);
     }
 }

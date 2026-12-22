@@ -637,7 +637,8 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
     for (const [id, p] of Object.entries(CONFIG.PROVIDERS)) {
         for (const k of ['name', 'model']) assert.ok(p[k], `${id}.${k}`);
         assert.ok(p.url || p.storage.address, `${id}: a URL, or an address set in Settings`);
-        assert.ok(p.storage.key && p.storage.model, `${id}.storage`);
+        if (id === 'credits') assert.deepEqual({ ...p.storage }, {}, 'credits: no key and no model to keep (change 109)');
+        else assert.ok(p.storage.key && p.storage.model, `${id}.storage`);
         assert.ok(p.models.includes(p.model), `${id} default in its list`);
         assert.equal(new Set(p.models).size, p.models.length, `${id} no duplicates`);
     }
@@ -861,7 +862,8 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         // A source is an origin, or `scheme://host:*` for any port on that host
         const allows = (sources, url) => sources.some(s => s === url.origin || s === `${url.protocol}//${url.hostname}:*`);
         for (const p of Object.values(CONFIG.PROVIDERS)) {
-            if (p.url) assert.ok(allows(csp['connect-src'], new URL(p.url)), p.url + ' is in connect-src');
+            if (p.url?.startsWith('/')) assert.ok(csp['connect-src'].includes("'self'"), p.url + ' is on this site');
+            else if (p.url) assert.ok(allows(csp['connect-src'], new URL(p.url)), p.url + ' is in connect-src');
             for (const a of p.addresses || []) assert.ok(allows(csp['connect-src'], new URL(a)), a + ' is in connect-src');
         }
         const html = read('index.html');
@@ -1023,7 +1025,7 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
     test('critique config: step limit and time budget; a default pair per provider', () => {
         assert.ok(R.maxRounds >= 2 && R.maxRounds <= 6 && R.timeBudgetMs >= 60000);
         assert.deepEqual(Object.keys(R).sort(), ['maxRounds', 'timeBudgetMs']);
-        for (const [id, p] of Object.entries(CONFIG.PROVIDERS)) assert.ok(p.storage.criticModel && typeof p.criticModel === 'string', id);
+        for (const [id, p] of Object.entries(CONFIG.PROVIDERS)) if (id !== 'credits') assert.ok(p.storage.criticModel && typeof p.criticModel === 'string', id);
         assert.ok(E.critiquePair('openrouter', CONFIG.PROVIDERS.openrouter.model, CONFIG.PROVIDERS.openrouter.criticModel).ok, 'the default OpenRouter pair is allowed');
     });
 
@@ -1179,7 +1181,7 @@ test('councilSeats: the tier\'s three seats on OpenRouter, three seats on the Se
     const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
     const store = {};
     const names = CONFIG.CAST.debate.map(p => p.EN);
-    const ctx = { CONFIG, currentLang: 'EN', localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } };
+    const ctx = { SynnousEngine: require('../engine.js'), CONFIG, currentLang: 'EN', localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); }, removeItem: k => { delete store[k]; } } };
     vm.createContext(ctx);
     for (const f of ['store.js', 'api.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
     const rows = (f) => JSON.stringify(ctx.councilSeats('debate').map(f));
@@ -1226,7 +1228,7 @@ test('tiers: Critique pairs from two labs, every model on the curated list, prem
 test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
     const fs = require('node:fs'), path = require('node:path'), vm = require('node:vm');
     const store = {};
-    const ctx = { CONFIG, localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } } };
+    const ctx = { SynnousEngine: require('../engine.js'), CONFIG, localStorage: { getItem: k => (k in store ? store[k] : null), setItem: (k, v) => { store[k] = String(v); } } };
     vm.createContext(ctx);
     for (const f of ['store.js', 'api.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
     store[CONFIG.STORAGE.tier] = 'premium';
@@ -2472,14 +2474,14 @@ test('Account section (static): its ids exist, its strings exist in EN and GR, a
 // ---------- change 94, phase C: account control (userdata.js) ----------
 function loadUserData({ seed, account = {}, inquiries = { saving: async () => true, list: async () => [], removeAll: async () => {} } } = {}) {
     const vm = require('node:vm'), localStorage = fakeStorage(seed);
-    const ctx = vm.createContext({ localStorage, CONFIG, Auth: account, Inquiries: inquiries });
-    for (const f of ['store.js', 'userdata.js']) vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), ctx);
+    const ctx = vm.createContext({ localStorage, CONFIG, Auth: { request: async () => [], ...account }, Inquiries: inquiries });
+    for (const f of ['store.js', 'userdata.js', 'credits.js']) vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), ctx);
     return { localStorage, data: localStorage.data, ...vm.runInContext('({ UserStore, savedSettingKeys, apiKeySlots, USER_DATA_STORES, exportUserData, eraseUserData })', ctx) };
 }
 
 test('userdata registry: the names and the order, identity last', () => {
     const { USER_DATA_STORES } = loadUserData();
-    assert.deepEqual([...USER_DATA_STORES.map(s => s.name)], ['settings', 'inquiries', 'account']);
+    assert.deepEqual([...USER_DATA_STORES.map(s => s.name)], ['settings', 'inquiries', 'credits', 'account']);
     assert.ok(USER_DATA_STORES.every(s => typeof s.export === 'function' && typeof s.erase === 'function'));
 });
 
@@ -3537,6 +3539,157 @@ testAsync('history.js: a row opens only if nothing newer came first, and what Ne
     assert.equal(open(), 'critique', 'from another saved one: still that mode');
     state.run = { id: 9, status: 'done' };
     assert.equal(open(), undefined, 'from a new result: an empty box');
+});
+
+// ---------- change 109, step B: credits (credits.js, api.js) ----------
+test('credits speak OpenRouter: the same tiers, the same request, no headers or key of their own (change 109)', () => {
+    const E = require('../engine.js'), fs = require('node:fs'), path = require('node:path'), vm = require('node:vm'), store = {};
+    assert.deepEqual(['openai', 'openrouter', 'freellmapi', 'credits'].map(E.speaksOpenRouter), [false, true, false, true]);
+    const ask = { model: 'anthropic/claude-sonnet-5.6', messages: [{ role: 'system', content: 'x'.repeat(5000) }], schema: { name: 's', schema: {} }, maxTokens: 100, effort: 'medium' };
+    assert.deepEqual(E.requestBody(ask, 'credits'), E.requestBody(ask, 'openrouter'));
+    assert.deepEqual(E.providerHeaders('credits', { title: 'T', origin: 'https://a' }), {});
+    const ctx = vm.createContext({ SynnousEngine: E, CONFIG, currentLang: 'EN', localStorage: { getItem: k => store[k] ?? null } });
+    for (const f of ['store.js', 'api.js', 'critique.js', 'refine.js']) vm.runInContext(fs.readFileSync(path.join(__dirname, '..', f), 'utf8'), ctx);
+    for (const tier of ['standard', 'premium']) {
+        store[CONFIG.STORAGE.tier] = tier;
+        const models = p => JSON.stringify([ctx.getTier(p), ctx.councilSeats('debate', p), ctx.pythiaJudge(p), ctx.brainstormModel('converge', p), ctx.brainstormModel('develop', p),
+            ...['judge', 'verdict', 'dialogue'].map(s => ctx.decideModel(s, p)), ctx.critiqueSeats(p), ctx.refineSeat(p), ctx.refineGrader(p)]);
+        assert.equal(models('credits'), models('openrouter'), tier);
+        assert.ok(models('credits').includes(CONFIG.TIERS[tier].refine));
+    }
+    assert.equal(ctx.getApiKey('credits'), null);
+});
+
+// api.js and credits.js with a signed-in person whose provider is credits; `answer(url, init)` is the server's.
+function loadPaid(answer, { token = async () => 'tok', seed = {}, user = 'a', request = async () => [] } = {}) {
+    // `seed` is the tab's storage, shared by the pages that open in it
+    const session = { get length() { return Object.keys(seed).length; }, getItem: k => seed[k] ?? null, setItem: (k, v) => { seed[k] = v; }, removeItem: k => { delete seed[k]; } }, costs = [], asked = [];
+    const { ctx, get } = loadScripts(['i18n.js', 'api.js', 'credits.js'], { CONFIG, AbortController, AbortSignal, TextDecoder, setTimeout, clearTimeout, DOMException, sessionStorage: session,
+        location: { protocol: 'https:', origin: 'https://a' }, console: { info() {} }, CustomEvent: class { constructor(type, init) { this.detail = init.detail; } }, window: { dispatchEvent: e => costs.push(e.detail.cost) },
+        Auth: { accessToken: token, request, state: { user: { id: user } } }, fetch: async (url, init) => { asked.push({ url, init }); return answer(url, init); },
+        localStorage: { getItem: k => (k === CONFIG.STORAGE.provider ? 'credits' : null) } });
+    return { ctx, get, Credits: get('Credits'), session, costs, asked };
+}
+const jsonReply = (body, status = 200) => new Response(JSON.stringify(body), { status });
+const PACK = { id: 'medium', cents: 1000, credits: 5500 };
+
+testAsync('a call paid with credits goes to our server with the sign-in, and its price leaves the balance (change 109)', async () => {
+    const t = loadPaid(url => (url === '/api/credits' ? jsonReply({ open: true, balance: 100, packs: [PACK] })
+        : new Response('data: {"choices":[{"delta":{"content":"ok"},"finish_reason":"stop"}]}\n\ndata: {"choices":[],"usage":{"prompt_tokens":1,"completion_tokens":1,"cost":0.0125}}\n\ndata: [DONE]\n\n')));
+    await t.Credits.load();
+    assert.equal(await t.ctx.openaiText({ messages: [], model: 'openai/gpt-6.2-sol', maxTokens: 10 }), 'ok');
+    const { url, init } = t.asked[1];
+    assert.deepEqual([url, init.headers.Authorization, init.headers['HTTP-Referer']], ['/api/chat', 'Bearer tok', undefined]);
+    assert.equal(t.Credits.state.balance, 87.5);
+    assert.deepEqual(t.costs, [0.0125], 'the run still counts dollars');
+});
+
+testAsync('credits: what each refusal says, and the way to Settings where Settings helps (change 109)', async () => {
+    const said = async (t, lang) => { try { await t.ctx.openaiText({ messages: [], model: 'm', maxTokens: 10 }); } catch (err) { return [err.code, t.get('errorMessage')(err, lang)]; } };
+    const { translations } = loadScripts(['i18n.js'], {}).get('({ translations })');
+    for (const lang of ['EN', 'GR']) {
+        const text = translations[lang], settings = text.settings_title;
+        const refuse = (status, code) => loadPaid(() => jsonReply({ error: { code, message: code } }, status));
+        assert.deepEqual(await said(refuse(402, 'no_credits'), lang), ['quota', text.error_credits_quota]);
+        assert.deepEqual(await said(refuse(401, 'sign_in'), lang), ['invalid_key', text.error_credits_invalid_key]);
+        assert.deepEqual(await said(refuse(413, 'too_large'), lang), ['too_large', text.error_too_large]);
+        assert.deepEqual(await said(loadPaid(() => assert.fail('nothing is sent'), { token: async () => null }), lang), ['invalid_key', text.error_credits_invalid_key], 'signed out');
+        assert.deepEqual(await said(loadPaid(() => assert.fail('nothing is sent'), { token: async () => { throw new Error('offline'); } }), lang), ['network', text.error_network.replace('{provider}', 'Synnous')]);
+        for (const key of ['error_credits_quota', 'error_credits_invalid_key']) assert.ok(text[key].includes(settings), lang + ' ' + key + ' names Settings, so its box has the button');
+        for (const key of Object.keys(translations.EN).filter(k => /credits|too_large|leave_to_pay/.test(k))) assert.ok(text[key], lang + ' ' + key);
+    }
+    // another provider keeps its own words
+    assert.equal(require('../engine.js').classifyHttpError(413, null), 'unknown', 'a 413 of theirs says what they say');
+    const { get } = loadScripts(['i18n.js', 'api.js'], {});
+    assert.equal(get('errorMessage')(apiError(get, 'quota'), 'EN'), translations.EN.error_quota.replace('{provider}', 'OpenAI'));
+});
+
+// credit_ledger as the page asks for it: rows newer than an id or a time, oldest or newest first
+const fakeLedger = rows => ({ from: () => {
+    let found = rows.slice();
+    const query = { select: () => query, eq: (k, v) => { found = found.filter(r => r[k] === v); return query; }, gt: (k, v) => { found = found.filter(r => r[k] > v); return query; },
+        order: (k, how) => { found.sort((a, b) => (a[k] - b[k]) * (how?.ascending === false ? -1 : 1)); return query; }, limit: n => { found = found.slice(0, n); return query; }, then: (ok, no) => Promise.resolve(found).then(ok, no) };
+    return query;
+} });
+
+testAsync('Credits: each paid purchase is told once, when Stripe has reported it, whatever was spent meanwhile (change 109)', async () => {
+    const rows = [{ id: 3, kind: 'purchase', amount: 2500000, created_at: '2026-01-01T00:00:00Z' }, { id: 4, kind: 'refund', amount: -1, created_at: '2026-01-02T00:00:00Z' }];
+    const land = (id, amount) => rows.push({ id, kind: 'purchase', amount, created_at: new Date().toISOString() });
+    const seed = {};
+    const page = (user = 'a') => { // a new page in the same tab
+        const t = loadPaid((url, init) => jsonReply(init.method === 'POST' ? { url: 'https://pay' } : { open: true, balance: 0, packs: [PACK] }), { seed, user, request: action => action(fakeLedger(rows)) });
+        return Object.assign(t.Credits, { asked: t.asked, stored: () => t.session.length });
+    };
+    let c = page();
+    assert.deepEqual([await c.arrived(), c.takeReturn()], [null, null], 'nothing bought');
+    assert.equal(await c.buy(PACK), 'https://pay');
+    assert.equal(c.asked.at(-1).init.body, '{"pack":"medium"}');
+    land(5, 5500000);
+    assert.equal(await c.arrived(), null, 'left by the Back button: nothing is said');
+    await c.buy(PACK); // the newest is now 5
+    c = page(); c.returned('done');
+    c = page(); // a slow sign-in starts the page over
+    assert.deepEqual([c.takeReturn(), c.takeReturn()], ['done', null], 'the return is still known, once');
+    assert.equal(await c.arrived(), 0, 'Stripe has not reported it');
+    await c.buy(PACK); // a second one while the first is on its way
+    c = page(); c.returned('done'); c.takeReturn();
+    land(6, 2500000);
+    assert.deepEqual([await c.arrived(), await c.arrived()], [2500, 0], 'the first; the second is still on its way');
+    land(7, 5500000);
+    assert.deepEqual([await c.arrived(), await c.arrived(), c.stored()], [5500, null, 0]);
+    await c.buy(PACK);
+    c = page(); c.returned('cancel');
+    assert.deepEqual([c.takeReturn(), await c.arrived(), c.stored()], ['cancel', null, 0]);
+    // another person on the tab, and a purchase waited for too long
+    await c.buy(PACK);
+    c = page('b'); c.returned('done'); c.takeReturn(); land(8, 5500000);
+    assert.equal(await c.arrived(), null, 'not told to somebody else');
+    await c.buy(PACK);
+    c = page('b'); c.returned('done'); c.takeReturn();
+    seed.synapse_purchase = JSON.stringify({ ...JSON.parse(seed.synapse_purchase), at: Date.now() - 2 * 60 * 60 * 1000 });
+    assert.equal(await page('b').arrived(), null);
+    // back without the record: another tab, or storage blocked
+    c = page(); for (const k in seed) delete seed[k];
+    c = page(); c.returned('done');
+    assert.equal(c.takeReturn(), 'done');
+    assert.equal(await c.arrived(), 5500, 'the newest purchase of the last quarter of an hour');
+});
+
+testAsync('Credits: closed, signed out or no answer (change 109)', async () => {
+    const closed = loadPaid(() => jsonReply({ open: false }));
+    await closed.Credits.load();
+    closed.Credits.spend(1);
+    assert.deepEqual({ ...closed.Credits.state }, { open: false }, 'no balance to count down');
+    await assert.rejects(loadPaid(() => assert.fail('nothing is sent'), { token: async () => null }).Credits.load());
+    await assert.rejects(loadPaid(() => jsonReply({}, 503)).Credits.load());
+});
+
+testAsync('credits: a reply lost on the way is charged by the server, so the run counts it as without a price (change 109)', async () => {
+    const cut = new Response('data: {"choices":[{"delta":{"content":"o"}}]}\n\n');
+    const paid = loadPaid(() => cut);
+    await assert.rejects(paid.ctx.openaiText({ messages: [], model: 'm', maxTokens: 10 }), e => e.code === 'network');
+    assert.deepEqual(paid.costs, [null]);
+    const refused = loadPaid(() => jsonReply({ error: { code: 'no_credits' } }, 402));
+    await assert.rejects(refused.ctx.openaiText({ messages: [], model: 'm', maxTokens: 10 }));
+    assert.deepEqual(refused.costs, [], 'a refused call costs nothing');
+});
+
+testAsync('the sign-in for our server: the session\'s token, renewed by the SDK, or null (change 109)', async () => {
+    const { createSupabaseAdapter } = loadAuth(), t = adapterDeps(), adapter = createSupabaseAdapter(t.deps);
+    adapter.start(() => {});
+    assert.equal(await adapter.accessToken(), null);
+    t.fake.log.session = { access_token: 'tok', user: {} };
+    assert.equal(await adapter.accessToken(), 'tok');
+});
+
+testAsync('exportUserData: the balance and its history in credits; a database without the tables has none (change 109)', async () => {
+    const rows = { credit_accounts: { balance: 5416000 }, credit_ledger: [{ kind: 'purchase', amount: 5500000, created_at: '2026-12-22' }, { kind: 'refund', amount: -1000, created_at: '2026-12-23' }] };
+    const db = { from: table => { const q = Promise.resolve(rows[table]); q.select = q.order = q.maybeSingle = () => q; return q; } };
+    const credits = async request => JSON.parse(JSON.stringify((await loadUserData({ account: { request, accountInfo: async () => null } }).exportUserData('a')).credits));
+    assert.deepEqual(await credits(action => action(db)), { balance: 5416, history: [{ kind: 'purchase', credits: 5500, date: '2026-12-22' }, { kind: 'refund', credits: -1, date: '2026-12-23' }] });
+    const fail = code => async () => { throw Object.assign(new Error('x'), { code }); };
+    assert.equal(await credits(fail('PGRST205')), null);
+    await assert.rejects(credits(fail('42501')), 'a file without them is not made in silence');
 });
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }

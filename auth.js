@@ -71,6 +71,7 @@ function createAuth(adapter, { timeoutMs = 5000, setTimer = setTimeout, clearTim
         signOut: call('signOut'),
         signOutEverywhere: call('signOutEverywhere'),
         accountInfo: call('accountInfo'),
+        accessToken: call('accessToken'),
         deleteAccount: call('deleteAccount'),
         request: call('request'),
     };
@@ -184,6 +185,12 @@ function createSupabaseAdapter(deps) {
             const { data } = await (await sdkClient()).auth.getSession();
             const user = data && data.session && data.session.user;
             return user ? { email: user.email || '', createdAt: user.created_at || null, lastSignInAt: user.last_sign_in_at || null } : null;
+        },
+        // What proves the person to our own server (api/), renewed when it has run out; null when nobody is signed in.
+        async accessToken() {
+            const { data, error } = await (await sdkClient()).auth.getSession();
+            if (error) throw Object.assign(new Error(error.message), { key: authErrorKey(error) });
+            return data.session ? data.session.access_token : null;
         },
         // One database call as the signed-in person: action(db) builds a supabase-js query from db.from(table), the
         // only part of the client it gets. Resolves to the data; rejects with .key (for tr()) and .code.

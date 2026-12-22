@@ -75,3 +75,42 @@ Fixing the dispute amount alone is not enough. Refunds and disputes are counted 
 - If OpenRouter has no price for a cut reply, the hold may be less than the real cost. The key's daily limit still caps the loss.
 - A dispute lost and later won on appeal does not return the credits by itself; the owner adds a `correction` row.
 - If the database stays down for the whole settle, that call is free.
+
+# Review: credit packs, step B (page)
+
+Review of the uncommitted step B code by a separate agent that read the code and ran the tests, without a browser. No high finding.
+Its list of what it checked and found right: the other providers' requests, where the sign-in token goes, no injected HTML or open redirect, who sees credits, codes and units shared with the server, the live site before the SQL and the secrets, the Greek texts.
+
+| # | Severity | Where | Finding | Outcome |
+|---|---|---|---|---|
+| 1 | medium | `modals.js` (`askCredits`) | "5,500 credits added" is told once, even while Settings is closed, so a buyer whose sign-in was slow, or who closed Settings or reloaded, never sees it. | fixed |
+| 2 | medium | `credits.js` (`arrived`) | Arrival is guessed from the balance. Credits spent before the next read can leave "being confirmed" on for the life of the tab; a second purchase replaces the first one's record. | fixed |
+| 3 | medium | `modals.js` (`buyCredits`) | Buying after "not enough credits" leaves the page without asking: the question and the answers so far are lost. | fixed |
+| 4 | medium | `api.js` (`openaiStream`) | A call cut in transit is still charged by the server, but the line under the result neither counts it nor says "at least". | fixed |
+| 5 | medium | `modals.js` (`renderCredits`) | Delete account warns of lost credits only when the balance is known. | fixed |
+| 6 | low | `modals.js` (`askCredits`) | Right after a stopped run the balance shown is too high: its calls are not settled yet. | fixed |
+| 7 | low | `modals.js` (`buying`) | Pressing Stop while Stripe's page loads leaves the pack buttons disabled until a reload. | fixed |
+| 8 | low | `modals.js` (`renderCredits`) | Each redraw rebuilds the pack buttons, so a keyboard user loses focus. | fixed |
+| 9 | low | `credits.js` | The purchase record is not tied to a person: the next one to sign in on the tab may be told of it. | fixed |
+| 10 | low | `modals.js` (`showPurchase`) | Back from Stripe in another tab, or with storage blocked, nothing is said while the payment is confirmed. | fixed |
+| 11 | low | `modals.js` (`renderAccount`) | "Use the settings saved on this browser" is offered to a person who uses credits, and can switch them to a key of their own. | fixed |
+| 12 | low | `engine.js` (`classifyHttpError`) | A 413 from the other providers now shows our own text in place of the provider's. | fixed |
+
+## Fixes (all approved)
+- **1, 2, 9, 10, one cause:** the page reads the purchases themselves (`credit_ledger`, its own person's rows) in place of guessing from the balance. `buy()` notes the person and the newest purchase; a later one has arrived. It is told only while Settings is open, and after an hour nothing more is said.
+- **3:** the question, its mode and its sources are kept in the tab through the payment and put back. Leaving a failed run asks first, since its answers are lost.
+- **4, 6:** `GET /api/credits` says whether some calls are not charged yet (`settling`). The page then says so and reads the balance again until they are; also after a stopped run and after a call whose price never came, which now counts as "at least".
+- **5:** with the balance unknown, "Any unused credits will be lost."
+- **7:** the pack buttons come back after 10 seconds on the page. **8:** they are redrawn only for other packs or another language, and are never disabled, only marked so. **11, 12:** as found.
+
+## Accessibility check
+Settings, the question screen, a result and an error, measured in the browser in both themes: every control has a name, text contrast is at least 4.5:1, no id is used twice. Not checked with a screen reader. Fixed:
+- The packs had a name only for screen readers; "Buy credits" is now a visible label.
+- Cancel in Delete account hid itself with the focus on it; the focus goes back to Delete account (it was so before this change).
+
+## Accepted limits
+- The warning of finding 5 shows only while credits are the chosen provider: before step C it would tell everyone about credits. Step C extends it to any failed read.
+- Back from Stripe without the tab's record, the newest purchase of the last 15 minutes is taken for this one.
+
+## To try live, as a tester
+- That sessionStorage survives the trip to Stripe's page and back: the purchase messages rest on it.

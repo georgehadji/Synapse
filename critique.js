@@ -175,7 +175,7 @@ function renderCritiqueResult(c) {
 // The two models of a critique (changes/44_premium-tier): on OpenRouter the tier's pair, elsewhere
 // the Model and the Critic model from Settings. Each seat is shown by its CONFIG.CAST name, never by model (changes 91, 93).
 function critiqueSeats(provider) {
-    const [first, second] = provider === 'openrouter'
+    const [first, second] = SynnousEngine.speaksOpenRouter(provider)
         ? CONFIG.TIERS[getTier(provider)].critique
         : [getModel(provider), getCriticModel(provider)];
     const seat = (model, color, i) => ({ model, name: castName('critique', i), color });

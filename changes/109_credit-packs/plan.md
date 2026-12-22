@@ -1,6 +1,6 @@
 ---
 status: approved   # planned | approved | done
-commits: []
+commits: [47ffea0]   # step A
 ---
 
 # Credit packs: use Synnous without a provider key
@@ -92,10 +92,10 @@ Each step is committed on its own, only when you ask.
 **A. Server, hidden.** The SQL, the three functions, `vercel.json` (`connect-src` gains `'self'`), tests.
 Yours, with my guidance: Vercel Pro; a Stripe account in test mode; the OpenRouter key with a daily limit; four secrets in Vercel; run the SQL; mark your account as tester.
 
-**B. Page, visible to testers.** `config.js` (the provider entry), `api.js`, `critique.js`, `app.js`, `modals.js`, `userdata.js`, `index.html`, `style.css`, `i18n.js`, `map/`, `README.md`.
+**B. Page, visible to testers.** `config.js` (the provider entry), `api.js`, `critique.js`, `app.js`, `modals.js`, `userdata.js`, `index.html`, `style.css`, `i18n.js`, `map/`. New: `credits.js`, for the balance, the packs and a purchase on its way.
 Many places ask `provider === 'openrouter'` when they mean "takes OpenRouter's models and request format". They move to one helper that is also true for credits.
 
-**C. Open.** New privacy text, terms and refund policy in both languages; Stripe approved and live; live secrets; the switch `CREDITS_OPEN`.
+**C. Open.** `README.md`, the note beside Download my data, and Delete account's warning when the balance cannot be read by a person who uses another provider (they would tell everyone about something hidden before this step); new privacy text (also: the question stays in the tab while the person pays), terms and refund policy in both languages; Stripe approved and live; live secrets; the switch `CREDITS_OPEN`.
 
 ## How it is checked
 - **Tests added:** `tests/credits.test.mjs`, run in CI beside the engine tests, with faked Stripe, Supabase and OpenRouter:

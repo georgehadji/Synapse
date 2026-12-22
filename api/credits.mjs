@@ -1,6 +1,6 @@
 // The balance and the packs (GET), and a Stripe Checkout address for one pack (POST { pack })
 // (changes/109_credit-packs).
-import { PACKS, MICRO_PER_CREDIT, APP, creditsOpen, json, fail, person, account, stripe } from './_lib.mjs';
+import { PACKS, MICRO_PER_CREDIT, APP, creditsOpen, json, fail, person, account, settling, stripe } from './_lib.mjs';
 
 export async function GET(request) {
     try {
@@ -11,6 +11,7 @@ export async function GET(request) {
         return json(200, {
             open: true,
             balance: Math.floor(row.balance / MICRO_PER_CREDIT),
+            settling: await settling(user.id), // the balance will still go down
             packs: Object.entries(PACKS).map(([id, pack]) => ({ id, ...pack })),
         });
     } catch (error) {

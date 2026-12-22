@@ -2794,13 +2794,31 @@ body:has(> .sidebar:not([hidden])) {
     flex: 0 0 auto;
 }
 
+.account-row .settings-label {
+    margin: 0; /* on the line of its value */
+}
+
+/* Credit packs: a row each on a phone, side by side above it */
+.credit-packs {
+    display: grid;
+    gap: 0.5rem;
+}
+
+.credit-packs .btn-settings {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.25rem 1rem;
+    font-variant-numeric: tabular-nums;
+}
+
 .btn-settings-danger,
 .btn-settings-danger:hover {
     color: var(--negative);
     border-color: var(--negative);
 }
 
-.btn-settings:disabled {
+.btn-settings:is(:disabled, [aria-disabled="true"]) {
     opacity: 0.5;
     cursor: not-allowed;
 }
@@ -2942,6 +2960,13 @@ body:has(> .sidebar:not([hidden])) {
         grid-template-columns: 11rem minmax(0, 1fr);
     }
 
+    .credit-packs {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    .credit-packs .btn-settings {
+        flex-direction: column;
+    }
 }
 
 @media (width > 768px) {

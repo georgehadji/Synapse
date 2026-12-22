@@ -16,7 +16,8 @@ One job: answer "what is X" and "what else changes if I change X" for Synnous. T
 | Verdict, scores, Insight Map | Verdict, Export |
 | Socratic dialogue | Socratic dialogue, Reset |
 | Brainstorm mode, idea prompts, Idea Map | Phase flow, Brainstorm, Reset |
-| Paid credits, server functions, Stripe | Credit packs, server |
+| Paid credits: Settings, balance, buying, the line under a result | Credit packs, page |
+| Paid credits: server functions, Stripe | Credit packs, server |
 | Quality eval of the Socratic prompt | Evals |
 | Anything Decide hides or changes | Reset |
 
