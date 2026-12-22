@@ -79,13 +79,14 @@
                         </button>
                     </div>
                     <!-- The mode menu (changes/72_mode-menu): what the council does with the question, opened by the mode
-                         button in the composer (app.js applyMode, RUNS); applyModes() hides the modes the key cannot run -->
+                         button in the composer (app.js applyMode, RUNS); applyModes() hides the modes the key cannot run.
+                         Cheapest first, by a usual run on Standard: number of requests, thinking and the models' prices -->
                     <div id="mode-menu" class="mode-menu" popover>
                         <fieldset class="mode-switch" data-i18n-aria="mode_label">
-                            <label class="mode-option"><input type="radio" name="mode" value="debate"><span class="mode-option-name" data-i18n="mode_decide"></span><span class="mode-option-desc" data-i18n="mode_desc_debate"></span></label>
-                            <label class="mode-option"><input type="radio" name="mode" value="brainstorm"><span class="mode-option-name" data-i18n="mode_brainstorm"></span><span class="mode-option-desc" data-i18n="mode_desc_brainstorm"></span></label>
                             <label class="mode-option"><input type="radio" name="mode" value="critique"><span class="mode-option-name" data-i18n="mode_critique"></span><span class="mode-option-desc" data-i18n="mode_desc_critique"></span></label>
                             <label class="mode-option"><input type="radio" name="mode" value="refine" checked><span class="mode-option-name" data-i18n="mode_refine"></span><span class="mode-option-desc" data-i18n="mode_desc_refine"></span></label>
+                            <label class="mode-option"><input type="radio" name="mode" value="brainstorm"><span class="mode-option-name" data-i18n="mode_brainstorm"></span><span class="mode-option-desc" data-i18n="mode_desc_brainstorm"></span></label>
+                            <label class="mode-option"><input type="radio" name="mode" value="debate"><span class="mode-option-name" data-i18n="mode_decide"></span><span class="mode-option-desc" data-i18n="mode_desc_debate"></span></label>
                         </fieldset>
                     </div>
                     <p id="start-error" class="sources-error" role="alert" hidden></p><!-- why the press started nothing (app.js showStartError) -->
@@ -292,10 +293,10 @@
             <div class="about-process">
                 <h3 class="about-process-title" data-i18n="about_modes_title"></h3>
                 <dl class="about-modes">
-                    <dt data-i18n="mode_decide"></dt><dd data-i18n="mode_desc_debate"></dd>
-                    <dt data-i18n="mode_brainstorm"></dt><dd data-i18n="mode_desc_brainstorm"></dd>
                     <dt data-i18n="mode_critique"></dt><dd data-i18n="mode_desc_critique"></dd>
                     <dt data-i18n="mode_refine"></dt><dd data-i18n="mode_desc_refine"></dd>
+                    <dt data-i18n="mode_brainstorm"></dt><dd data-i18n="mode_desc_brainstorm"></dd>
+                    <dt data-i18n="mode_decide"></dt><dd data-i18n="mode_desc_debate"></dd>
                 </dl>
             </div>
 
