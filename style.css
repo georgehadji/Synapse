@@ -2,7 +2,7 @@
    SYNNOUS - the ledger: stone, white sheets, ink, and one hue for what happens now
    ============================================ */
 
-@layer app, print; /* later layer wins: print beats the screen rules */
+@layer app, print, hidden; /* a later layer wins: print beats the screen rules, and hidden beats every display */
 
 @layer app { /* every screen rule; contents not indented, closes before the print layer */
 
@@ -72,7 +72,6 @@
     --text-muted: var(--muted);
     --touch-target: 44px; /* minimum tap size */
     --accent: light-dark(#141414, #ececec); /* near-black: the one primary action, focus, the logo */
-    --accent-glow: color-mix(in srgb, var(--accent) 12%, transparent);
     --accent-tint: color-mix(in srgb, var(--accent) 5%, transparent);
     --accent-secondary: light-dark(#3a3a3a, #cfcfcf); /* primary button hover, the logo's second stop */
     --focus-outline: 2px solid var(--now); /* an outline, not a box-shadow: forced-colour modes keep it */
@@ -95,7 +94,6 @@
     --fs-base: 1rem;      /* 16px: reading */
     --fs-lg: 1.25rem;     /* 20px: the question, the recommendation, modal titles */
     --fs-xl: 1.5rem;      /* 24px: phase titles (h1) */
-    --fs-2xl: var(--fs-lg);
     --fs-display: 1.0625rem; /* 17px: the wordmark */
     --measure: 68ch;      /* longest reading line */
     
@@ -106,7 +104,6 @@
     --space-4: 1rem;     /* 16px */
     --space-5: 1.5rem;   /* 24px */
     --space-6: 2rem;     /* 32px */
-    --space-7: 3rem;     /* 48px */
     --space-8: 4rem;     /* 64px */
 
     /* Radii */
@@ -119,7 +116,7 @@
     --content-width: 720px;     /* reading column: verdict text and chart */
     --sidebar-width: 272px;     /* saved questions beside the page (sidebar.js SIDEBAR_WIDE) */
     --rail-width: 3.75rem;      /* the icons while they are closed */
-    --seat: 44px;               /* one seat at the council table */
+    --seat: 44px;               /* one seat of the council */
 
     /* Motion: feedback only. Fast for press and hover, base for small state changes, screen for modals and screens */
     --dur-fast: 120ms;
@@ -242,10 +239,6 @@ body {
     padding-inline: var(--space-3);
 }
 
-.header[hidden] {
-    display: none;
-}
-
 .rail-actions,
 .rail-foot {
     display: none;
@@ -289,10 +282,6 @@ body {
 
     .rail-button {
         padding: 0;
-    }
-
-    .rail-button[hidden] {
-        display: none;
     }
 
     .quiet-button.rail-new {
@@ -387,6 +376,21 @@ body {
     max-width: 1200px;
     width: 100%;
     margin: 0 auto;
+}
+
+/* The white sheets: each thing to read or to work on. A sheet's own rule sets only its room and layout */
+.seats,
+.arena,
+.analytical-dimensions,
+.verdict-content,
+.socratic-dialogue,
+.idea-map,
+.idea-grid,
+.critique-result,
+.critique-rounds {
+    background: var(--surface);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-md);
 }
 
 .phase {
@@ -516,11 +520,6 @@ body {
     border-radius: var(--radius-sm);
     cursor: pointer;
     transition: var(--transition-magic);
-}
-
-/* applyModes() hides the modes a key cannot run; display above would otherwise outrank hidden */
-.mode-option[hidden] {
-    display: none;
 }
 
 .mode-option:hover {
@@ -693,11 +692,6 @@ body {
     transition: var(--transition-magic);
 }
 
-/* Off OpenRouter applyTier() hides it; display above would otherwise outrank hidden (change 66) */
-.premium-toggle[hidden] {
-    display: none;
-}
-
 /* Hover takes half the tint, so it never looks like on (changes/46_composer-fixes) */
 .premium-toggle:hover {
     background: color-mix(in oklch, var(--raised) 50%, transparent);
@@ -868,39 +862,13 @@ body {
     color: var(--text-primary);
 }
 
-/* The council table: the three seats (renderSeats). In the debate it shrinks to a strip. */
+/* The council at work: its three seats in a row (renderSeats) */
 .seats {
-    /* The council table: a white sheet of its own */
-    position: relative;
     display: flex;
     justify-content: center;
     align-items: flex-start;
-    gap: var(--space-3);
-    padding: var(--space-6) var(--space-4) var(--space-5);
-    background: var(--surface);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
-    transition: gap var(--dur-screen) var(--ease-out);
-}
-
-/* The table's edge under the seats: it lights and the seats close in when the council is full */
-.seats::after {
-    content: '';
-    position: absolute;
-    inset-inline: 10%;
-    bottom: var(--space-3);
-    height: var(--space-6);
-    border-top: 1px solid var(--border-color);
-    border-radius: 50% 50% 0 0 / 100% 100% 0 0;
-    transition: border-color var(--dur-screen) ease;
-}
-
-.seats.is-full {
     gap: var(--space-1);
-}
-
-.seats.is-full::after {
-    border-top-color: var(--now);
+    padding: var(--space-3) var(--space-4);
 }
 
 .seat {
@@ -911,29 +879,19 @@ body {
     width: var(--seat);
 }
 
-/* The arc: the middle seat sits further back */
-.seat:nth-child(2) {
-    translate: 0 -0.75rem;
-}
-
+/* identity, not decoration: a pale tint of the thinker's hue, the initial in ink */
 .seat-disc {
     display: grid;
     place-items: center;
     width: var(--seat);
     height: var(--seat);
-    border: 1px solid var(--control);
+    border: 1px solid var(--thinker-color);
     border-radius: 50%;
-    background: var(--surface);
+    background: color-mix(in oklch, var(--thinker-color) 22%, var(--surface));
     font-size: var(--fs-base);
     font-weight: 600;
     line-height: 1;
     color: var(--text);
-}
-
-.seat.is-taken .seat-disc {
-    /* identity, not decoration: a pale tint of the thinker's hue, the initial in ink */
-    background: color-mix(in oklch, var(--thinker-color) 22%, var(--surface));
-    border-color: var(--thinker-color);
 }
 
 /* Names where three fit side by side (769px up); phones show the initials */
@@ -943,27 +901,6 @@ body {
     line-height: 1.2;
     text-align: center;
     color: var(--text-secondary);
-}
-
-.seats-strip {
-    padding: var(--space-3) var(--space-4);
-}
-
-.seats-strip::after,
-.seats-strip .seat:not(.is-taken) {
-    display: none;
-}
-
-.seats-strip .seat {
-    translate: none;
-}
-
-@media (hover: hover) {
-}
-
-.roster {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
 }
 
 /* ============================================
@@ -1093,12 +1030,8 @@ body {
 }
 
 .arena {
-    /* The script: one white sheet */
     flex: 1;
     padding: var(--space-2) var(--space-5) var(--space-5);
-    background: var(--surface);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
     overflow-y: auto;
     overflow-x: hidden;
     font-size: var(--fs-base);
@@ -1169,7 +1102,7 @@ body {
 .debate-text {
     color: var(--text-primary);
     white-space: pre-wrap;
-    word-wrap: break-word;
+    overflow-wrap: break-word;
     line-height: 1.6;
     max-width: var(--measure);
 }
@@ -1192,9 +1125,6 @@ body {
 .analytical-dimensions {
     width: 100%;
     padding: var(--space-5);
-    background: var(--surface);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
 }
 
 .analytical-dimensions:not([open]) {
@@ -1239,10 +1169,6 @@ body {
     align-items: center;
 }
 
-.chart-container[hidden] {
-    display: none;
-}
-
 #insightChart {
     max-width: 100%;
     height: auto;
@@ -1285,12 +1211,8 @@ body {
 }
 
 .verdict-content {
-    /* The ruling: one white sheet */
     width: 100%;
     padding: var(--space-5);
-    background: var(--surface);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
     line-height: 1.6;
 }
 
@@ -1331,9 +1253,7 @@ body {
 }
 
 @keyframes copy-success {
-    0% { transform: scale(1); }
-    50% { transform: scale(1.05); }
-    100% { transform: scale(1); }
+    50% { scale: 1.05; }
 }
 
 .copy-icon {
@@ -1412,10 +1332,6 @@ body {
 .sources > summary {
     cursor: pointer;
     text-align: center;
-}
-
-.sources [hidden] {
-    display: none;
 }
 
 .sources-note {
@@ -1538,12 +1454,8 @@ body {
 
 /* Socratic dialogue after the verdict: Socrates' turns carry his colour, closing replies are boxed */
 .socratic-dialogue {
-    /* The dialogue: one white sheet, as wide as the ruling */
     width: 100%;
     padding: var(--space-5);
-    background: var(--surface);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
     text-align: start;
 }
 
@@ -1604,10 +1516,6 @@ body {
     gap: var(--space-3);
 }
 
-.socratic-form[hidden] {
-    display: none;
-}
-
 .socratic-input {
     min-height: 7rem; /* an answer, not the opening question */
 }
@@ -1627,13 +1535,9 @@ body {
 
 .idea-map,
 .idea-grid {
-    /* The ideas: white sheets, like the ruling */
     width: 100%;
     max-width: var(--content-width);
     padding: var(--space-2) var(--space-5) var(--space-4);
-    background: var(--surface);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
 }
 
 .idea-map:empty {
@@ -1687,7 +1591,7 @@ body {
 }
 
 .idea-rare {
-    float: right;
+    float: inline-end;
     margin-inline-start: var(--space-2);
     padding: 0 var(--space-2);
     border: 1px solid var(--accent);
@@ -1749,42 +1653,12 @@ body {
     margin-top: var(--space-6);
 }
 
-#brainstorm-actions[hidden] {
-    display: none;
-}
-
 .verdict-actions {
     display: flex;
     justify-content: center;
     gap: var(--space-3);
     margin-top: var(--space-5);
     flex-direction: column;
-}
-
-.verdict-restart-container {
-    margin-top: 2rem;
-    display: flex;
-    justify-content: center;
-    padding-top: 2rem;
-    border-top: 1px solid var(--border-color);
-}
-
-.btn-new-inquiry {
-    background: none;
-    border: 1px solid var(--accent);
-    border-radius: var(--radius-sm);
-    padding: 0.75rem 1.5rem;
-    color: var(--accent);
-    font-family: var(--font-sans);
-    font-size: var(--fs-base);
-    font-weight: 500;
-    cursor: pointer;
-    transition: var(--transition-magic);
-}
-
-.btn-new-inquiry:hover {
-    background: var(--accent);
-    color: var(--on-accent);
 }
 
 .btn-primary, .btn-secondary {
@@ -1866,22 +1740,6 @@ body {
 }
 
 .footer-name-link:hover {
-    color: var(--accent);
-}
-
-.footer-link {
-    background: none;
-    border: none;
-    color: var(--text-secondary);
-    text-decoration: none;
-    cursor: pointer;
-    font-size: inherit;
-    font-family: var(--font-sans);
-    padding: 0;
-    transition: var(--transition-magic);
-}
-
-.footer-link:hover {
     color: var(--accent);
 }
 
@@ -1996,6 +1854,9 @@ body {
     border: 0;
     background: transparent;
     color: inherit;
+    /* The page behind does not scroll, and keeps its scrollbar, so it does not move sideways (change 113) */
+    overflow: hidden auto;
+    overscroll-behavior: contain;
     display: none;
     align-items: center;
     justify-content: center;
@@ -2015,11 +1876,6 @@ body {
     background: var(--backdrop);
 }
 
-/* The page behind an open dialog does not scroll */
-body:has(dialog[open]) {
-    overflow: hidden;
-}
-
 .about-modal-content {
     position: relative;
     background: var(--bg-glass);
@@ -2032,13 +1888,13 @@ body:has(dialog[open]) {
     max-height: 85dvh;
     overflow-y: auto;
     overflow-x: hidden;
-    -webkit-overflow-scrolling: touch;
     text-align: start;
     box-shadow: var(--modal-shadow);
-    transform: translateY(8px) scale(0.98);
+    translate: 0 8px;
+    scale: 0.98;
     transform-origin: bottom left; /* grows from the sidebar's foot, which opens it */
     opacity: 0;
-    transition: opacity var(--dur-screen) var(--ease-out), transform var(--dur-screen) var(--ease-out);
+    transition: opacity var(--dur-screen) var(--ease-out), translate var(--dur-screen) var(--ease-out), scale var(--dur-screen) var(--ease-out);
     font-family: var(--font-sans);
     display: flex;
     flex-direction: column;
@@ -2072,7 +1928,8 @@ body:has(dialog[open]) {
 }
 
 .about-modal[open] .about-modal-content {
-    transform: translateY(0) scale(1);
+    translate: none;
+    scale: none;
     opacity: 1;
 }
 
@@ -2216,10 +2073,6 @@ body:has(dialog[open]) {
 /* ============================================
    Settings Section
    ============================================ */
-
-.about-settings {
-    text-align: start;
-}
 
 .settings-title {
     font-size: var(--fs-lg);
@@ -2400,11 +2253,6 @@ body:has(dialog[open]) {
 
 body:has(> .sidebar:not([hidden])) {
     padding-inline-start: var(--sidebar-width);
-}
-
-.sidebar[hidden],
-.history-panel [hidden] {
-    display: none;
 }
 
 /* Out from its edge and back by the same way, only when a button asked for it (sidebar.js, which moves the page along) */
@@ -2753,10 +2601,6 @@ body:has(> .sidebar:not([hidden])) {
     gap: 0.75rem;
 }
 
-.settings-content [hidden] {
-    display: none;
-}
-
 /* Manage account and Advanced: the marker shows that the line opens */
 .settings-content summary {
     display: list-item;
@@ -2836,10 +2680,11 @@ body:has(> .sidebar:not([hidden])) {
     overflow-y: auto;
     text-align: start;
     box-shadow: var(--modal-shadow);
-    transform: translateY(8px) scale(0.98);
+    translate: 0 8px;
+    scale: 0.98;
     transform-origin: bottom left; /* grows from the sidebar's foot, which opens it */
     opacity: 0;
-    transition: opacity var(--dur-screen) var(--ease-out), transform var(--dur-screen) var(--ease-out);
+    transition: opacity var(--dur-screen) var(--ease-out), translate var(--dur-screen) var(--ease-out), scale var(--dur-screen) var(--ease-out);
     font-family: var(--font-sans);
     display: flex;
     flex-direction: column;
@@ -2855,7 +2700,8 @@ body:has(> .sidebar:not([hidden])) {
 }
 
 .settings-modal[open] .settings-modal-content {
-    transform: translateY(0) scale(1);
+    translate: none;
+    scale: none;
     opacity: 1;
 }
 
@@ -2869,7 +2715,8 @@ body:has(> .sidebar:not([hidden])) {
     .about-modal[open] .about-modal-content,
     .settings-modal[open] .settings-modal-content {
         opacity: 0;
-        transform: translateY(8px) scale(0.98);
+        translate: 0 8px;
+        scale: 0.98;
     }
 }
 
@@ -2919,14 +2766,6 @@ body:has(> .sidebar:not([hidden])) {
    About Modal Responsive & Small Screens
    ============================================ */
 
-.about-signature {
-    color: var(--text-muted);
-    font-size: var(--fs-sm);
-    margin-top: var(--space-5);
-    padding-top: var(--space-4);
-    border-top: 1px solid var(--rule);
-}
-
 .about-signature-link {
     color: var(--accent);
     text-decoration: none;
@@ -2974,11 +2813,6 @@ body:has(> .sidebar:not([hidden])) {
 
     .question-container {
         gap: 1.5rem;
-    }
-
-    .roster {
-        grid-template-columns: repeat(2, minmax(0, 1fr));
-        column-gap: var(--space-5);
     }
 
     .seat {
@@ -3112,7 +2946,7 @@ button,
     inset-inline: 0;
     top: 50%;
     height: var(--touch-target);
-    transform: translateY(-50%);
+    translate: 0 -50%;
 }
 
 /* Press feedback on touch only; with a mouse it would shrink the EN | GR toggle */
@@ -3143,8 +2977,7 @@ h1, h2, h3, h4 {
    Print Media Query
    ============================================ */
 
-/* Print wins over the screen rules by layer, not by !important. !important stays only
-   where JS sets the same property inline (display): inline styles beat every layer. */
+/* Print wins over the screen rules by layer, not by !important. Only the screen in use is printed. */
 @layer print {
 @media print {
     /* Paper is light, whatever the screen theme (the print layer wins over the app layer) */
@@ -3171,14 +3004,10 @@ h1, h2, h3, h4 {
     .header,
     .sidebar,
     .question-container,
-    .question-input,
     .debate-header,
-    .debate-footer,
-    .verdict-actions,
-    .btn-primary,
-    .btn-secondary,
+    .main-content button,
     .footer {
-        display: none !important;
+        display: none;
     }
     
     /* Show print header */
@@ -3201,8 +3030,6 @@ h1, h2, h3, h4 {
         background: #ffffff;
         border: none;
         padding: 0;
-        backdrop-filter: none;
-        -webkit-backdrop-filter: none;
     }
     
     /* Style debate messages for print */
@@ -3210,7 +3037,7 @@ h1, h2, h3, h4 {
         background: #ffffff;
         border-left: 3px solid #000000;
         color: #000000;
-        page-break-inside: avoid;
+        break-inside: avoid;
         margin-bottom: 15px;
         padding: 10px;
     }
@@ -3231,11 +3058,21 @@ h1, h2, h3, h4 {
         color: #000000;
         padding: 20px;
         margin-top: 30px;
-        page-break-inside: avoid;
+        break-inside: avoid;
     }
     
     .verdict-text {
         color: #000000;
+    }
+
+    /* The agreement is a filled part of a track: both must show on white */
+    .verdict-agreement-bar {
+        border: 1px solid #000000;
+    }
+
+    .verdict-agreement-fill {
+        background: #000000;
+        print-color-adjust: exact;
     }
     
     /* Add footer */
@@ -3250,15 +3087,10 @@ h1, h2, h3, h4 {
         text-align: center;
     }
     
-    /* Ensure phases are visible */
-    .phase {
-        display: block !important;
-        height: auto;
-        padding: 0;
-    }
-    
     .phase.active {
-        display: block !important;
+        display: block;
+        min-height: 0;
+        padding: 0;
     }
 }
 } /* end @layer print */
@@ -3297,13 +3129,13 @@ a:focus-visible,
     background: var(--bg-elevated);
     border: 1px solid var(--border-color);
     border-radius: var(--radius-md);
-    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
+    box-shadow: 0 8px 24px color-mix(in srgb, black 50%, transparent);
     color: var(--text-primary);
     font-size: var(--fs-sm);
     line-height: 1.5;
     opacity: 0;
-    transform: translate(-50%, 0.5rem);
-    transition: opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+    translate: -50% 0.5rem;
+    transition: opacity var(--dur-base) var(--ease-out), translate var(--dur-base) var(--ease-out);
 }
 
 .notice-toast:popover-open {
@@ -3328,7 +3160,7 @@ a:focus-visible,
 
 .notice-toast.show {
     opacity: 1;
-    transform: translate(-50%, 0);
+    translate: -50% 0;
 }
 
 .debate-message.is-error {
@@ -3384,16 +3216,11 @@ a:focus-visible,
     background: var(--thinker-color, var(--muted));
 }
 
-.critique-role-label,
-.critique-model {
+.critique-role-label {
     font-size: var(--fs-xs);
     font-weight: 400;
     color: var(--text-muted);
     overflow-wrap: anywhere;
-}
-
-.critique-model {
-    margin-inline-start: var(--space-2);
 }
 
 .critique-pair > .critique-note {
@@ -3404,14 +3231,10 @@ a:focus-visible,
 
 .critique-result,
 .critique-rounds {
-    /* white sheets, like the ruling and the Idea Map */
     width: 100%;
     max-width: var(--content-width);
     margin: 0;
     padding: var(--space-2) var(--space-5) var(--space-4);
-    background: var(--surface);
-    border: 1px solid var(--border-color);
-    border-radius: var(--radius-md);
     text-align: start;
 }
 
@@ -3441,19 +3264,13 @@ a:focus-visible,
     border-inline-start: 2px solid var(--thinker-color, var(--border-color));
 }
 
-.critique-answer,
-.critique-rationale {
+.critique-answer {
     max-width: var(--measure);
     margin: var(--space-2) 0 0;
     line-height: 1.6;
     color: var(--text-primary);
     white-space: pre-wrap;
     overflow-wrap: break-word;
-}
-
-.critique-rationale {
-    font-size: var(--fs-sm);
-    color: var(--text-secondary);
 }
 
 /* A run that is not finished (change 85): the draft tag on each step, then the banner and the final answer's place below them */
@@ -3638,16 +3455,6 @@ a:focus-visible,
     color: var(--positive);
 }
 
-.critique-verdict-row {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: var(--space-3);
-    margin: var(--space-2) 0;
-    font-size: var(--fs-sm);
-    color: var(--text-secondary);
-}
-
 /* A relay step's review: folded under its summary, so the improved answer leads */
 .critique-review {
     margin: var(--space-2) 0;
@@ -3708,7 +3515,7 @@ a:focus-visible,
     }
 
     /* Screens, dialogs and the notice keep their fade, which says what changed; the travel and the
-       scaling are dropped, because transform is left out of the transition */
+       scaling are dropped, because translate and scale are left out of the transition */
     .phase.active,
     .app-container,
     .about-modal,
@@ -3759,8 +3566,15 @@ a:focus-visible,
 .policy h1 { font-size: 1.75rem; line-height: 1.25; margin: 1.5rem 0 0.5rem; }
 .policy h2 { font-size: 1.125rem; margin: 1.75rem 0 0.5rem; }
 .policy p, .policy li { margin-bottom: 0.5rem; }
-.policy ul { padding-left: 1.25rem; }
+.policy ul { padding-inline-start: 1.25rem; }
 .policy .date { color: var(--muted); }
 .policy article + article { margin-top: 3rem; padding-top: 1.5rem; border-top: 1px solid var(--border); }
 
 } /* end @layer app */
+
+/* The hidden attribute hides, whatever display a component sets */
+@layer hidden {
+[hidden] {
+    display: none;
+}
+} /* end @layer hidden */

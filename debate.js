@@ -542,9 +542,6 @@ function renderVerdict(result) {
     const content = elements.verdictContent;
     if (!content) return;
     state.verdictResult = result; // what a saved inquiry keeps (history.js)
-    // Set data attribute for print footer
-    elements.mainContent?.setAttribute('data-year', new Date().getFullYear().toString());
-    elements.mainContent?.setAttribute('data-credit', CONFIG.CREDIT.name);
     state.verdictLang = lang || currentLang;
     const labels = verdictLabels();
     state.verdictData = verdict;
@@ -612,7 +609,7 @@ function renderVerdict(result) {
     // Show verdict actions (the dialogue and New Inquiry buttons)
     const verdictActions = document.getElementById('verdict-actions');
     if (verdictActions) {
-        verdictActions.style.display = 'flex';
+        verdictActions.hidden = false;
     }
 
     // Force reflow to ensure height calculation

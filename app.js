@@ -509,9 +509,8 @@ function clearSources() {
 function renderSeats(members) {
     const box = document.getElementById('debate-seats');
     box.textContent = '';
-    box.classList.add('is-full');
     for (const member of members) {
-        const seat = el('span', 'seat is-taken');
+        const seat = el('span', 'seat');
         seat.style.setProperty('--thinker-color', thinkerColor(member));
         const disc = el('span', 'seat-disc', member.letter);
         seat.append(disc, el('span', 'seat-name', member.name));
@@ -756,7 +755,7 @@ function clearRun() {
     // 6. Hide verdict actions (Export PDF and New Inquiry buttons)
     const verdictActions = document.getElementById('verdict-actions');
     if (verdictActions) {
-        verdictActions.style.display = 'none';
+        verdictActions.hidden = true;
     }
     document.getElementById('socratic-log').textContent = '';
     document.getElementById('socratic-input').value = '';
@@ -846,6 +845,8 @@ function applyMode(mode) {
 function init() {
     // Set current year
     elements.currentYear.textContent = new Date().getFullYear();
+    elements.mainContent?.setAttribute('data-year', new Date().getFullYear().toString()); // the printed footer (style.css)
+    elements.mainContent?.setAttribute('data-credit', CONFIG.CREDIT.name);
     document.querySelectorAll('a[data-credit]').forEach(a => { a.href = CONFIG.CREDIT.url; a.textContent = CONFIG.CREDIT.name; });
     
     // Initialize phases

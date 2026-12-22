@@ -139,8 +139,11 @@ The texts say "where your account is offered them", so they are true before open
 ## Missing before opening
 - The seller's legal name, address and tax number in `terms.html`: polytonik.co does not publish them.
 - A lawyer's reading. These are plain drafts, not legal advice.
-- Stripe approved and live, the four live secrets, a tester's run with a real purchase and refund, then `CREDITS_OPEN`.
+- Stripe approved and live, the four live secrets, a tester's purchase and refund in a Stripe sandbox before that (Stripe does not allow testing in live mode with a real card), then `CREDITS_OPEN`.
 - In Stripe, Checkout settings: the addresses of `terms.html` and `privacy.html`.
+- In Stripe, Managed Payments settings: refund requests are approved without asking the seller by default, used credits too. Turn that off, and answer requests within 48 hours.
+- A Stripe key that may only write Checkout Sessions and read charges and disputes, in place of a full-access key.
 
 ## Checked
 - Both test suites. Browser, mock mode, 375px and 1100px: the notes with the balance unread, closed and open; the packs with their links; both pages without sideways scroll.
+- Against Stripe's own guidance (its plugin's best practices, the go-live checklist, the fields Managed Payments refuses): no change to the code is needed. Not run: Stripe's planner, which needs the owner's sign-in.

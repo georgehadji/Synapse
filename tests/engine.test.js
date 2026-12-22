@@ -1123,14 +1123,13 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
     }
 
     test('style.css: every rule is in a layer (unlayered rules would beat both)', () => {
-        assert.match(css, /^\s*@layer app, print;/);
-        assert.deepEqual([...new Set(blocks.map(b => b[0]))], ['@layer app', '@layer print']);
+        assert.match(css, /^\s*@layer app, print, hidden;/);
+        assert.deepEqual([...new Set(blocks.map(b => b[0]))], ['@layer app', '@layer print', '@layer hidden']);
     });
 
-    test('style.css: !important only in the print layer and the reduced-motion block', () => {
-        const app = blocks.filter(b => b[0] === '@layer app').map(b => b[1]).join('');
-        const outside = app.replace(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\n\}/, '');
-        assert.ok(!outside.includes('!important'), 'screen rules win by layer and specificity');
+    test('style.css: !important only in the reduced-motion block', () => {
+        const outside = blocks.map(b => b[1]).join('').replace(/@media \(prefers-reduced-motion: reduce\) \{[\s\S]*?\n\}/, '');
+        assert.ok(!outside.includes('!important'), 'rules win by layer and specificity');
     });
 
     test('style.css: alpha colours come from tokens, focus is an outline', () => {
@@ -1723,9 +1722,36 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
 }
 
 // ---------- change 66: hidden wins over the Premium button's display ----------
-test('the Premium button hides when applyTier() sets hidden', () => {
+// The buttons of a Critique or Refine run stood there during the run, since .verdict-actions { display: flex } beat hidden (change 113)
+test('hidden always hides: one rule, in the last layer, and no display set from a script', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const css = read('style.css').replace(/\/\*[\s\S]*?\*\//g, '');
+    assert.match(css, /@layer hidden \{\s*\[hidden\] \{\s*display: none;\s*\}\s*\}\s*$/);
+    assert.equal((css.match(/\[hidden\][^{};()]*\{\s*display: none/g) || []).length, 1, 'no component needs its own');
+    const page = read('index.html');
+    assert.ok(!/style="[^"]*display/.test(page));
+    for (const id of ['verdict', 'brainstorm', 'critique', 'refine', 'delphi']) assert.match(page, new RegExp(`id="${id}-actions" hidden`), id + ': no buttons before the end of the run');
+    for (const f of ['app.js', 'debate.js', 'brainstorm.js', 'critique.js', 'refine.js', 'delphi.js', 'modals.js', 'history.js', 'sidebar.js']) assert.ok(!/\.style\.display/.test(read(f)), f);
+});
+
+test('style.css: every class is on a page or in a script, every token is used (change 113)', () => {
+    const fs = require('node:fs'), root = require('node:path').join(__dirname, '..') + '/';
+    const css = fs.readFileSync(root + 'style.css', 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const pages = fs.readdirSync(root).filter(f => /\.(js|html)$/.test(f) && !f.startsWith('_')).map(f => fs.readFileSync(root + f, 'utf8')).join('\n');
+    const built = ['socratic-socrates', '--color-1', '--color-2', '--color-3']; // names put together in code: debate.js, personas.js
+    const unused = names => [...new Set(names)].filter(n => !built.includes(n) && !new RegExp(`(?<![\\w-])${n}(?![\\w-])`).test(pages));
+    assert.deepEqual(unused([...css.matchAll(/\.([a-z][\w-]*)(?=[^{};]*\{)/g)].map(m => m[1])), []);
+    assert.deepEqual(unused([...css.matchAll(/^\s*(--[\w-]+):/gm)].map(m => m[1])).filter(t => !css.includes(`var(${t})`)), []);
+});
+
+test('style.css: an open window leaves the page its scrollbar, and print shows only the screen in use (change 113)', () => {
     const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'style.css'), 'utf8');
-    assert.match(css, /\.premium-toggle\[hidden\] \{\s+display: none;\s+\}/);
+    assert.ok(!/body:has\(dialog\[open\]\)/.test(css), 'without its scrollbar the page moves sideways');
+    assert.match(css, /\.about-modal,\s*\.settings-modal \{[^}]*overscroll-behavior: contain;/, 'the page behind does not scroll');
+    const print = css.match(/@layer print \{([\s\S]*?)\} \/\* end @layer print \*\//)[1];
+    assert.match(print, /\.phase\.active \{\s*display: block;/);
+    assert.ok(!/\.phase \{/.test(print), 'the other modes stay off the paper');
+    assert.match(print, /\.verdict-agreement-fill \{[^}]*print-color-adjust: exact;/);
 });
 
 // ---------- change 67: fixes from the review of changes 62 to 66 ----------
@@ -1847,7 +1873,6 @@ test('the mode menu: a button in the composer opens a popover holding the four m
     const css = read('style.css');
     assert.ok(!/\.mode-options\b/.test(css) && !/mode-options/.test(html), 'the tab row is gone');
     assert.match(css, /@media \(width <= 480px\) \{\s*\.composer > \.question-input \{\s*grid-column: 1 \/ -1;/, 'on a phone the question has its own row');
-    assert.match(css, /\.mode-option\[hidden\] \{\s*display: none;/, 'applyModes() can hide a mode');
     assert.match(read('app.js'), /getElementById\('mode-button-text'\)\.setAttribute\('data-i18n'/);
 });
 
