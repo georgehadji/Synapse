@@ -20,6 +20,7 @@
 //   mode 'badverdictonce'      first verdict reply is not JSON, the retry is valid
 //   mode 'safetyverdict'       valid verdict with a safety_note
 //   mode 'rejectschema'        a request with response_format gets a 400 (pick a json_schema model, e.g. gpt-6.1-terra)
+//   mode 'schemafail'          a request with response_format gets a cut reply whose own stop reason is schema_enforcement_failed
 //   mode 'noendpoints'         a request with response_format gets OpenRouter's 404 "No endpoints found ... parameters"
 //   Brainstorm: "Generate ideas" requests get four ideas for the thinker (the last one rare), and
 //   "Converge the ideas" requests get a map over the listed ids, "Develop the ideas" requests a
@@ -395,6 +396,10 @@ window.MockInquiries ??= (() => {
             text = '';
             ending = 'length';
         }
-        return new Response(slowBody(sseParts(text, ending), signal), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
+        const parts = sseParts(text, ending);
+        if (mock.mode === 'schemafail' && body.response_format) {
+            parts.splice(0, parts.length - 2, 'data: ' + JSON.stringify({ choices: [{ delta: { content: text.slice(0, 5) }, finish_reason: ending, native_finish_reason: 'schema_enforcement_failed' }] }) + '\n\n');
+        }
+        return new Response(slowBody(parts, signal), { status: 200, headers: { 'Content-Type': 'text/event-stream' } });
     };
 })();

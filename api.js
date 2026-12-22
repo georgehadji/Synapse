@@ -101,6 +101,9 @@ class ApiError extends Error {
     }
 }
 
+// The model's reply could not be held to the requested format: openaiText() asks again without it (changes/106_sonnet-5-6).
+const formatFailure = (detail) => Object.assign(new ApiError('unknown', detail), { formatFailed: true });
+
 // Yields text deltas. `onFinish(reason)` is called with the stream's finish_reason
 // ('stop', 'length', ...), so a truncated reply is reported, not thrown.
 // `effort` ('low', 'medium', 'high') is how hard a thinking model works on this step (SynnousEngine.modelParams).
@@ -194,6 +197,7 @@ async function* openaiStream({ messages, model: modelOverride, maxTokens, temper
         const decoder = new TextDecoder('utf-8');
         const sse = SynnousEngine.createSseDecoder();
         let finished = false; // a reply without finish_reason or [DONE] was cut off in transit
+        let unformatted = false; // thrown only at the stream's end, so the billed usage is still counted
         while (true) {
             arm();
             let chunk;
@@ -205,19 +209,25 @@ async function* openaiStream({ messages, model: modelOverride, maxTokens, temper
             const events = chunk.done
                 ? [...sse.push(decoder.decode()), ...sse.flush()]
                 : sse.push(decoder.decode(chunk.value, { stream: true }));
+            let done = false;
             for (const event of events) {
-                if (event.error) throw new ApiError('unknown', event.error);
+                if (event.error) {
+                    const format = 'response_format' in request && /schema/i.test(event.error + ' ' + (event.raw || ''));
+                    throw format ? formatFailure(event.error) : new ApiError('unknown', event.error);
+                }
                 if (event.usage) usage = event.usage;
                 if (event.delta) yield event.delta;
                 if (event.finish) {
                     finished = true;
                     outcome = event.finish;
-                    if (onFinish) onFinish(event.finish);
+                    if (event.finish === 'schema_enforcement_failed' && 'response_format' in request) unformatted = true;
+                    else if (onFinish) onFinish(event.finish);
                 }
-                if (event.done) return;
+                if (event.done) { done = true; break; }
             }
-            if (chunk.done) {
-                if (!finished) throw new ApiError('network');
+            if (done || chunk.done) {
+                if (!done && !finished) throw new ApiError('network');
+                if (unformatted) throw formatFailure('schema_enforcement_failed');
                 return;
             }
         }
@@ -248,10 +258,19 @@ function reportUsage(signal, billed, cost) {
     window.dispatchEvent(new CustomEvent('synnous:usage', { detail: { signal, cost: typeof cost === 'number' ? cost : null } }));
 }
 
+// A reply that failed its format is asked once more without one: the prompts spell out the JSON and every reply is checked.
 async function openaiText(request) {
-    let text = '';
-    for await (const delta of openaiStream(request)) text += delta;
-    return text;
+    const read = async (sent) => {
+        let text = '';
+        for await (const delta of openaiStream(sent)) text += delta;
+        return text;
+    };
+    try {
+        return await read(request);
+    } catch (error) {
+        if (!error.formatFailed) throw error;
+        return read({ ...request, schema: undefined });
+    }
 }
 
 // In `lang`, the run's language, so a run's error box matches the run after a language switch (change 71).

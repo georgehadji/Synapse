@@ -1235,7 +1235,7 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
     store[CONFIG.STORAGE.provider] = 'openrouter';
     store[CONFIG.STORAGE.tier] = 'standard';
     assert.equal(ctx.judgeModel(), CONFIG.PROVIDERS.openrouter.model);
-    assert.deepEqual(['judge', 'verdict', 'dialogue'].map(s => ctx.decideModel(s)), ['google/gemini-4-hydrogen', 'anthropic/claude-sonnet-5.5', 'anthropic/claude-sonnet-5.5'], 'change 73: Standard');
+    assert.deepEqual(['judge', 'verdict', 'dialogue'].map(s => ctx.decideModel(s)), ['google/gemini-4-hydrogen', 'anthropic/claude-sonnet-5.6', 'anthropic/claude-sonnet-5.6'], 'change 73: Standard');
     store[CONFIG.STORAGE.tier] = 'premium';
     assert.equal(ctx.getTier(), 'premium');
     assert.equal(ctx.judgeModel(), 'openai/gpt-6.3-astra', 'Brainstorm and Pythia keep Premium\'s judge');
@@ -1894,6 +1894,35 @@ testAsync('change 105: a schema refused in OpenRouter\'s metadata.raw is sent ag
     const text = await ctx.openaiText({ messages: [], model: 'anthropic/claude-sonnet-5.5', maxTokens: 10, effort: 'high', schema: { name: 's', schema: { type: 'object' } } });
     assert.equal(text, 'ok');
     assert.deepEqual(sent.map(b => ['response_format' in b, b.reasoning.effort]), [[true, 'high'], [false, 'high']]);
+});
+testAsync('change 106: a reply that fails its format is asked once more without it, and only then', async () => {
+    const line = (obj) => 'data: ' + JSON.stringify(obj) + '\n\n';
+    const good = line({ choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }] }) + 'data: [DONE]\n\n';
+    const stopped = line({ choices: [{ delta: { content: '{"a' }, finish_reason: 'stop', native_finish_reason: 'schema_enforcement_failed' }] })
+        + line({ choices: [], usage: { prompt_tokens: 1, completion_tokens: 1, cost: 0.5 } }) + 'data: [DONE]\n\n';
+    const errored = line({ error: { message: 'Provider returned error', metadata: { raw: 'output does not match the schema' } } });
+    let replies = [], sent = [], costs = [], finishes = [];
+    const fetch = async (url, { body }) => { sent.push(JSON.parse(body)); return new Response(replies[Math.min(sent.length, replies.length) - 1]); };
+    const { ctx } = loadScripts(['i18n.js', 'api.js'], { CONFIG, fetch, AbortController, TextDecoder, setTimeout, clearTimeout, DOMException,
+        location: { protocol: 'https:', origin: 'https://a' }, console: { info() {}, warn() {}, error() {} },
+        window: { dispatchEvent: e => costs.push(e.detail.cost) }, CustomEvent: class { constructor(type, init) { this.detail = init.detail; } },
+        localStorage: { getItem: k => ({ [CONFIG.STORAGE.provider]: 'openrouter', [CONFIG.PROVIDERS.openrouter.storage.key]: 'k' })[k] ?? null } });
+    const ask = (script, schema = { name: 's', schema: { type: 'object' } }) => {
+        replies = script; sent = []; costs = []; finishes = [];
+        return ctx.openaiText({ messages: [], model: 'anthropic/claude-sonnet-5.6', maxTokens: 10, schema, onFinish: r => finishes.push(r) });
+    };
+    const formats = () => sent.map(b => 'response_format' in b);
+    for (const failure of [stopped, errored]) {
+        assert.equal(await ask([failure, good]), 'ok');
+        assert.deepEqual(formats(), [true, false]);
+        assert.deepEqual(finishes, ['stop'], 'the failed reply reports no stop of its own');
+    }
+    await ask([stopped, good]);
+    assert.deepEqual(costs, [0.5], 'the failed reply is still paid for and counted');
+    await assert.rejects(ask([errored]), e => e.code === 'unknown');
+    assert.deepEqual(formats(), [true, false], 'no third request');
+    await assert.rejects(ask([errored], null), e => e.code === 'unknown');
+    assert.deepEqual(formats(), [false], 'a request without a format is not sent again');
 });
 testAsync('change 105: after a cut-off reply the second try thinks one level lower, in every mode', async () => {
     const seen = [];

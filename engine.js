@@ -175,12 +175,18 @@ function createSseDecoder() {
         if (payload === '[DONE]') { out.push({ done: true }); return; }
         let json;
         try { json = JSON.parse(payload); } catch (_) { return; }
-        if (json.error) { out.push({ error: json.error.message || 'stream error' }); return; }
+        if (json.error) {
+            const raw = json.error.metadata && json.error.metadata.raw; // OpenRouter: the provider's own words
+            out.push({ error: json.error.message || 'stream error', ...(raw ? { raw: JSON.stringify(raw) } : {}) });
+            return;
+        }
         if (json.usage) out.push({ usage: json.usage });
         const choice = json.choices && json.choices[0];
         if (!choice) return;
         if (choice.delta && choice.delta.content) out.push({ delta: choice.delta.content });
-        if (choice.finish_reason) out.push({ finish: choice.finish_reason });
+        // Claude 5.6 says its JSON never matched the schema only in the provider's own stop reason (changes/106_sonnet-5-6)
+        const finish = choice.native_finish_reason === 'schema_enforcement_failed' ? choice.native_finish_reason : choice.finish_reason;
+        if (finish) out.push({ finish });
     }
 
     return {
