@@ -1,0 +1,2 @@
+# Bash needs these line endings, on Windows too.
+*.sh text eol=lf
