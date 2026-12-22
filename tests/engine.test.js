@@ -1098,6 +1098,13 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.match(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8'), /toast\.showPopover\(\)/, 'the toast must show above an open dialog');
     });
 
+    test('style.css: no side line bends around rounded corners (change 99)', () => {
+        const line = /border-(?:inline-start|inline-end|left|right):\s*[1-9]/, round = /border-radius:\s*(?!0)/;
+        const both = [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => line.test(m[2]) && round.test(m[2])).map(m => m[1].trim());
+        assert.deepEqual(both, []);
+        assert.match(css, /\.socratic-closing \{\s*border-inline-start: 0;/, 'its line comes from .socratic-turn');
+    });
+
     test('style.css: the theme toggle always shows an icon (change 49)', () => {
         // Wide screens hide .link-icon; the moon must be shown by its own rule, outside any media query.
         assert.match(css, /\n\.theme-toggle \.icon-moon \{\s*display: block;\s*\}/);

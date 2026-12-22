@@ -1003,7 +1003,7 @@ body {
     border-radius: 999px; /* no width transition: the fill and the percentage change together */
 }
 
-/* Waiting on the model: a segment sweeps the track, the one loop in the app */
+/* Waiting on the model: a segment sweeps the track, the one loop in the app (.run-banner has it too) */
 .consensus-bar.is-waiting .consensus-bar-fill {
     opacity: 0;
 }
@@ -1474,6 +1474,7 @@ body {
 }
 
 .socratic-closing {
+    border-inline-start: 0;
     background: var(--raised);
     border-radius: var(--radius-sm);
     padding: var(--space-4);
@@ -3036,7 +3037,6 @@ a:focus-visible,
     padding: 0.875rem 1.25rem;
     background: var(--bg-elevated);
     border: 1px solid var(--border-color);
-    border-inline-start: 3px solid var(--accent);
     border-radius: var(--radius-md);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.5);
     color: var(--text-primary);
@@ -3175,30 +3175,37 @@ a:focus-visible,
 
 /* A run that is not finished (change 85): the banner above the steps, the draft tag on each step, the final answer's place */
 .run-banner:not(:empty) {
-    position: relative;
+    display: grid; /* the status line, the bar, the note (change 99) */
+    gap: var(--space-2);
     margin: 0 0 var(--space-4);
-    padding: var(--space-3) var(--space-4) calc(var(--space-3) + 4px);
-    border-radius: var(--radius-md);
-    border-inline-start: 3px solid var(--accent);
-    background: var(--bg-secondary);
     color: var(--text-primary);
     line-height: 1.5;
-    overflow: hidden;
+    overflow: hidden; /* the bar's segment sweeps in and out of sight */
+}
+
+.run-line {
+    grid-row: 1;
+    font-weight: 500;
+}
+
+.run-note-text {
+    grid-row: 3;
+    color: var(--text-secondary);
+}
+
+.run-banner:not(:empty)::before,
+.run-banner:not(:empty)::after {
+    content: "";
+    grid-area: 2 / 1;
+    height: 3px;
+    border-radius: 999px;
+    background: var(--border-color);
 }
 
 .run-banner:not(:empty)::after {
-    content: "";
-    position: absolute;
-    inset: auto 0 0 0;
-    height: 3px;
+    width: 30%;
     background: var(--accent);
-    opacity: 0.35;
-}
-
-@keyframes run-bar { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
-
-@media (prefers-reduced-motion: no-preference) {
-    .run-banner:not(:empty)::after { opacity: 1; animation: run-bar 1.6s ease-in-out infinite; }
+    animation: track-sweep 1.2s ease-in-out infinite;
 }
 
 .draft-tag {
@@ -3398,6 +3405,7 @@ a:focus-visible,
     .premium-toggle[aria-pressed="true"]::before,
     .consensus-bar-fill,
     .consensus-bar.is-waiting::before,
+    .run-banner:not(:empty)::after,
     .verdict-agreement-fill {
         forced-color-adjust: none;
         background: Highlight;
@@ -3428,7 +3436,8 @@ a:focus-visible,
     }
 
     /* The wait stays visible without moving: a still half-tint across the track */
-    .consensus-bar.is-waiting::before {
+    .consensus-bar.is-waiting::before,
+    .run-banner:not(:empty)::after {
         animation-name: none;
         width: 100%;
         opacity: 0.5;
