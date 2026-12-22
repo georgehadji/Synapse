@@ -4141,5 +4141,35 @@ testAsync('Socratic dialogue: when a reply fails, the answer comes back before w
     }
 });
 
+test('design: the chart fills its box, one Copy place, no ring on what is not a control (change 118)', () => {
+    const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'style.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
+    const body = selector => [...css.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(m => m[1].trim() === selector).map(m => m[2]).join(' ');
+    assert.match(body('#insightChart'), /position: absolute;[\s\S]*margin: 0;/, 'Chart.js takes a margin off the room it has');
+    for (const sheet of ['.verdict-content', '.critique-result', '.idea-map']) assert.match(body(sheet), /padding: var\(--space-5\);/, sheet);
+    assert.match(body(':is(.critique-result, .idea-map) > .verdict-header-actions'), /float: inline-end/);
+    const quiet = css.match(/\.phase-title:focus-visible,[^{]*\{([^}]*)\}/);
+    assert.match(quiet[1], /outline: none/);
+    assert.ok(css.indexOf(quiet[0]) > css.indexOf('summary:focus-visible {'), 'after the shared ring, which it takes off');
+    assert.match(body('.critique-review summary'), /var\(--touch-target\)/);
+    const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8');
+    for (const id of ['critique-pair', 'refine-seat']) assert.match(html, new RegExp(`</summary>\\s*<div id="${id}"`), id + ' folds with the steps');
+});
+
+test('endRun: the step that became the answer is no "Earlier version" (change 118)', () => {
+    const vm = require('node:vm');
+    const steps = [0, 1, 2].map(() => {
+        const step = { tag: { textContent: 'draft', classList: { add() {} }, remove() { step.tag = null; } }, querySelector: () => step.tag };
+        return step;
+    });
+    const ctx = vm.createContext({ state: { run: { status: 'done' } }, window: { scrollY: 0 }, tr: key => key, runSteps: () => ({}),
+        document: { getElementById: () => ({ children: steps }), querySelectorAll: s => (s.includes('draft-tag') ? steps.map(x => x.tag).filter(Boolean) : []) } });
+    vm.runInContext(functionOf('app.js', 'endRun'), ctx);
+    ctx.endRun('box', 'list', 'EN', 1);
+    assert.deepEqual(steps.map(s => s.tag?.textContent ?? null), ['draft_done', null, 'draft_done']);
+    ctx.endRun('box', 'list', 'EN'); // a failed run has no answer
+    assert.match(functionOf('refine.js', 'renderRefineResult'), /endRun\([^)]*r\.rounds\.indexOf\(best\)\)/);
+    assert.match(functionOf('critique.js', 'renderCritiqueResult'), /endRun\([^)]*c\.steps\.indexOf\(last\)\)/);
+});
+
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');

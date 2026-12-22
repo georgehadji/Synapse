@@ -119,7 +119,7 @@ function critiqueTurn(seat, className = '', tag = 'div') {
 function renderCritiqueStep(step, c) {
     const item = el('li', 'critique-round');
     item.appendChild(el('h4', 'critique-round-title', `${tr('step_label', c.lang)} ${c.steps.length}`));
-    item.lastChild.append(' ', draftTag(c.lang));
+    if (!step.done) item.lastChild.append(' ', draftTag(c.lang)); // "nothing to improve" is no version
     const turn = critiqueTurn(step.seat);
     if (step.done) {
         turn.appendChild(el('p', 'critique-note', tr('no_changes_note', c.lang)));
@@ -158,17 +158,18 @@ function critiqueLabels(c) {
 
 // The last answer, who wrote it, and why the relay stopped.
 function renderCritiqueResult(c) {
-    endRun('critique-result', 'critique-rounds', c.lang);
+    const last = c.steps.filter(s => s.answer).at(-1);
+    endRun('critique-result', 'critique-rounds', c.lang, c.steps.indexOf(last));
     const labels = critiqueLabels(c);
     const box = document.getElementById('critique-result');
     const bar = el('div', 'verdict-header-actions');
     bar.appendChild(copyButton(() => SynnousEngine.formatCritiqueText(c, labels), c.lang));
-    const outcome = el('p', 'critique-outcome' + (c.reason === 'converged' ? ' is-accepted' : ''), labels.outcome);
-    const last = c.steps.filter(s => s.answer).at(-1);
+    const failed = stoppedByFailure(c.reason);
+    const outcome = el('p', 'critique-outcome' + (failed ? ' is-failed' : ''), labels.outcome);
     const final = critiqueTurn(last.seat, 'is-final');
     final.appendChild(markdownBlock(last.answer));
     const answer = [el('h3', 'dimensions-title', labels.final_answer), final];
-    box.append(bar, ...(stoppedByFailure(c.reason) ? [outcome, ...answer] : [...answer, outcome]));
+    box.append(bar, ...(failed ? [outcome, ...answer] : [...answer, outcome]));
     box.appendChild(runCostLine(c.lang));
     document.getElementById('critique-actions').hidden = false;
 }

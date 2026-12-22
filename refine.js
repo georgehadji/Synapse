@@ -202,20 +202,21 @@ function refineLabels(r, best) {
 
 // The best round's answer and grade, why the run stopped, and, short of the target, its open flaws.
 function renderRefineResult(r) {
-    endRun('refine-result', 'refine-rounds', r.lang);
     const best = SynnousEngine.bestRound(r.rounds);
+    endRun('refine-result', 'refine-rounds', r.lang, r.rounds.indexOf(best));
     const labels = refineLabels(r, best);
     const box = document.getElementById('refine-result');
     const bar = el('div', 'verdict-header-actions');
     bar.appendChild(copyButton(() => SynnousEngine.formatRefineText({ best }, labels), r.lang));
-    const outcome = el('p', 'critique-outcome' + (r.reason === 'target_reached' ? ' is-accepted' : ''), labels.outcome);
+    const failed = stoppedByFailure(r.reason);
+    const outcome = el('p', 'critique-outcome' + (failed ? ' is-failed' : ''), labels.outcome);
     const final = critiqueTurn(r.seat, 'is-final');
     final.append(el('p', 'critique-note', labels.grade), markdownBlock(best.answer));
     if (r.reason !== 'target_reached' && best.flaws.length) {
         final.append(el('h4', 'critique-round-title', tr('open_flaws_title', r.lang)), refineFlawList(best.flaws, r.lang));
     }
     const answer = [el('h3', 'dimensions-title', labels.best_answer), final];
-    box.append(bar, ...(stoppedByFailure(r.reason) ? [outcome, ...answer] : [...answer, outcome]));
+    box.append(bar, ...(failed ? [outcome, ...answer] : [...answer, outcome]));
     box.appendChild(runCostLine(r.lang));
     document.getElementById('refine-actions').hidden = false;
 }

@@ -1129,8 +1129,11 @@ body {
     width: 100%;
 }
 
-.run-steps:has(> .critique-rounds:empty, > .idea-grid:empty) {
-    display: none; /* no heading before the first step */
+/* No heading before the first step; who takes part (Critique, Refine) shows at once */
+.run-steps:has(> .idea-grid:empty),
+.run-steps:has(> .critique-rounds:empty):not(:has(> .critique-pair)),
+.run-steps:has(> .critique-pair):has(> .critique-rounds:empty) > summary {
+    display: none;
 }
 
 :is(.run-steps, .analytical-dimensions) > summary {
@@ -1149,16 +1152,14 @@ body {
     max-width: 500px;
     width: 100%;
     aspect-ratio: 1.2; /* the chart's aspectRatio (debate.js): its space is kept while Chart.js downloads */
-    display: flex;
-    justify-content: center;
-    align-items: center;
 }
 
+/* Out of the flow, so the box alone has the size, and without a margin: Chart.js takes it off the room it has, and the
+   chart then only ever shrank (change 118) */
 #insightChart {
-    max-width: 100%;
-    height: auto;
-    display: block;
-    margin: 0 auto;
+    position: absolute;
+    inset: 0;
+    margin: 0;
 }
 
 .dimension-legend {
@@ -1206,6 +1207,17 @@ body {
     justify-content: flex-end;
     gap: var(--space-2);
     margin-bottom: 1rem;
+}
+
+/* Copy stands on the line of the sheet's heading (change 118); in Decide, which has none, on its own */
+:is(.critique-result, .idea-map) > .verdict-header-actions {
+    float: inline-end;
+    margin: 0 0 0 var(--space-3);
+}
+
+:is(.critique-result, .idea-map) > .verdict-header-actions + .dimensions-title {
+    margin-top: 0;
+    line-height: var(--touch-target);
 }
 
 .btn-copy {
@@ -1436,7 +1448,6 @@ body {
 
 .ai-disclaimer {
     margin: 1rem 0 0;
-    text-align: center;
 }
 
 /* Socratic dialogue after the verdict: Socrates' turns carry his colour, closing replies are boxed */
@@ -1504,6 +1515,8 @@ body {
 }
 
 .socratic-input {
+    padding: var(--space-3);
+    font-size: var(--fs-base);
     min-height: 7rem; /* an answer, not the opening question */
 }
 
@@ -1525,6 +1538,10 @@ body {
     width: 100%;
     max-width: var(--content-width);
     padding: var(--space-2) var(--space-5) var(--space-4);
+}
+
+.idea-map {
+    padding: var(--space-5);
 }
 
 .idea-map:empty {
@@ -1554,8 +1571,8 @@ body {
 
 .idea-title {
     margin: var(--space-1) 0 var(--space-2);
-    font-size: var(--fs-lg);
-    font-weight: 500;
+    font-size: var(--fs-base);
+    font-weight: 600;
     color: var(--text-primary);
 }
 
@@ -1625,6 +1642,7 @@ body {
 .idea-theme-name {
     margin: 0 0 var(--space-2);
     font-size: var(--fs-base);
+    font-weight: 600;
     color: var(--text-primary);
 }
 
@@ -1636,8 +1654,8 @@ body {
 }
 
 .idea-map > .dimensions-title {
-    text-align: start;
     margin-top: var(--space-6);
+    font-size: var(--fs-lg); /* above the ideas' and themes' own titles */
 }
 
 .verdict-actions {
@@ -1715,13 +1733,8 @@ body {
     display: flex;
     align-items: center;
     justify-content: center;
-    gap: 0.75rem;
+    gap: var(--space-2) var(--space-5);
     flex-wrap: wrap;
-}
-
-.footer-separator {
-    color: var(--text-muted);
-    opacity: 0.3;
 }
 
 .footer-name-link {
@@ -2057,6 +2070,14 @@ body {
 }
 
 @media (width > 480px) {
+    .verdict-actions {
+        flex-direction: row;
+    }
+
+    .verdict-actions > button {
+        width: auto;
+    }
+
     .about-modes {
         display: grid;
         grid-template-columns: max-content minmax(0, 1fr);
@@ -2844,10 +2865,6 @@ body:has(> .sidebar:not([hidden])) {
         margin-top: 0;
     }
 
-    .verdict-actions {
-        flex-direction: row;
-    }
-
     .btn-primary,
     .btn-secondary {
         width: auto;
@@ -3115,6 +3132,13 @@ summary:focus-visible {
     outline-offset: var(--focus-offset);
 }
 
+/* Not controls: a script puts the focus there for screen readers, or the browser does on opening a window (change 118) */
+.phase-title:focus-visible,
+:is(.about-modal, .settings-modal):focus-visible,
+:is(.about-modal-content, .settings-modal-content):focus-visible {
+    outline: none;
+}
+
 /* --transition-magic names outline-color: from a transparent outline the ring fades in, not from the text colour */
 :where(button, a, [tabindex], input, select, textarea, summary) {
     outline-color: transparent;
@@ -3193,8 +3217,8 @@ summary:focus-visible {
 .critique-pair {
     display: flex;
     flex-wrap: wrap;
-    justify-content: center;
     gap: var(--space-2) var(--space-5);
+    margin-bottom: var(--space-4);
     font-size: var(--fs-sm);
 }
 
@@ -3229,7 +3253,6 @@ summary:focus-visible {
 .critique-pair > .critique-note {
     flex-basis: 100%;
     margin: 0;
-    text-align: center;
 }
 
 .critique-result,
@@ -3239,6 +3262,10 @@ summary:focus-visible {
     margin: 0;
     padding: var(--space-2) var(--space-5) var(--space-4);
     text-align: start;
+}
+
+.critique-result {
+    padding: var(--space-5);
 }
 
 .critique-result:empty,
@@ -3331,10 +3358,10 @@ summary:focus-visible {
     color: var(--text-muted);
 }
 
-/* Inside the Idea Map's own sheet: one frame, not two (change 92) */
-.idea-map > .final-pending {
+/* Inside the answer's own sheet: one frame, not two (changes 92, 118) */
+:is(.idea-map, .critique-result) > .final-pending {
     margin: 0;
-    padding: var(--space-2) 0;
+    padding: 0;
     border: 0;
 }
 
@@ -3450,22 +3477,25 @@ summary:focus-visible {
 
 .critique-outcome {
     margin: var(--space-3) 0;
+    font-size: var(--fs-sm);
+    color: var(--text-muted);
+}
+
+/* Replies failed: this line stands before the answer it warns about */
+.critique-outcome.is-failed {
+    font-size: var(--fs-base);
     font-weight: 600;
     color: var(--text-primary);
 }
 
-.critique-outcome.is-accepted {
-    color: var(--positive);
-}
-
 /* A relay step's review: folded under its summary, so the improved answer leads */
 .critique-review {
-    margin: var(--space-2) 0;
     font-size: var(--fs-sm);
     color: var(--text-secondary);
 }
 
 .critique-review summary {
+    padding-block: calc((var(--touch-target) - 1lh) / 2);
     cursor: pointer;
     color: var(--text-secondary);
 }

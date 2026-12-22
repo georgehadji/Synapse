@@ -226,7 +226,7 @@ function renderDelphiResult(d) {
     const box = document.getElementById('delphi-result');
     const bar = el('div', 'verdict-header-actions');
     bar.appendChild(copyButton(() => SynnousEngine.formatDelphiText({ result, dissent }, labels), d.lang));
-    box.append(bar, el('p', 'critique-outcome' + (d.converged ? ' is-accepted' : ''), labels.outcome));
+    box.append(bar, el('p', 'critique-outcome', labels.outcome));
     const final = critiqueTurn({ name: tr('delphi_panel', d.lang), color: 'var(--critique-first)' }, 'is-final');
     if (result.safetyNote) final.appendChild(el('p', 'critique-note', `${labels.safety}: ${result.safetyNote}`));
     final.appendChild(el('p', 'critique-answer delphi-estimate', result.estimate));

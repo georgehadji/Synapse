@@ -590,10 +590,12 @@ function pendingFinal(boxId, lang, key = 'final_pending') {
 const stoppedByFailure = reason => /error|unavailable$/.test(reason);
 // The steps fold so the answer is at once in view, but not under a reader who has scrolled, nor after an error,
 // when they may be all there is. An inquiry from History ('done' before it is drawn) opens folded.
-function endRun(boxId, listId, lang) {
+// `finalStep` is the place in the list of the step that became the answer: it is no "Earlier version" (change 118).
+function endRun(boxId, listId, lang, finalStep = -1) {
     const { status } = state.run;
     runSteps(boxId).open = status === 'error' || (status !== 'done' && window.scrollY > 0);
     document.querySelectorAll(`#${boxId} .final-pending`).forEach(n => n.remove());
+    if (finalStep >= 0) document.getElementById(listId).children[finalStep]?.querySelector('.draft-tag')?.remove();
     document.querySelectorAll(`#${listId} .draft-tag`).forEach(n => { n.textContent = tr('draft_done', lang); n.classList.add('is-done'); });
 }
 
