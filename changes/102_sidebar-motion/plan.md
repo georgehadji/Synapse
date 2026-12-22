@@ -1,6 +1,6 @@
 ---
 status: done   # planned | approved | done
-commits: []
+commits: [f787f19]
 ---
 
 # The sidebar and drawer move as one thing with the hand

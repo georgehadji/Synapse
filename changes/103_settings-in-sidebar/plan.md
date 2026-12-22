@@ -1,6 +1,6 @@
 ---
 status: done   # planned | approved | done
-commits: []
+commits: [f787f19]
 ---
 
 # Settings and the rest of the header move into the sidebar
