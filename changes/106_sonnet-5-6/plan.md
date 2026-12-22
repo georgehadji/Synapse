@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [90a929d]
 ---
 
 # Switch Claude Sonnet 5.5 to Claude Sonnet 5.6
