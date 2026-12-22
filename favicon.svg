@@ -1,0 +1,20 @@
+<!-- The tab icon: logo.svg in white on its own dark tile, so it shows on light and dark tab bars -->
+<svg viewBox="4 4 40 40" xmlns="http://www.w3.org/2000/svg">
+    <rect x="4" y="4" width="40" height="40" rx="9" fill="#141414"/>
+    <g transform="scale(1, -1) translate(0, -48)">
+        <!-- Neural connection nodes -->
+        <circle cx="12" cy="12" r="3" fill="#ffffff"/>
+        <circle cx="24" cy="8" r="2.5" fill="#ffffff"/>
+        <circle cx="36" cy="12" r="3" fill="#ffffff"/>
+        <circle cx="12" cy="24" r="2.5" fill="#ffffff"/>
+        <circle cx="24" cy="24" r="4" fill="#ffffff"/>
+        <circle cx="36" cy="24" r="2.5" fill="#ffffff"/>
+        <circle cx="12" cy="36" r="3" fill="#ffffff"/>
+        <circle cx="24" cy="40" r="2.5" fill="#ffffff"/>
+        <circle cx="36" cy="36" r="3" fill="#ffffff"/>
+        <!-- Neural connections forming 'S' shape -->
+        <path d="M 12 12 Q 18 8 24 8 Q 30 8 36 12" stroke="#ffffff" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M 36 12 Q 30 18 24 24 Q 18 30 12 36" stroke="#ffffff" stroke-width="2" fill="none" stroke-linecap="round"/>
+        <path d="M 12 36 Q 18 40 24 40 Q 30 40 36 36" stroke="#ffffff" stroke-width="2" fill="none" stroke-linecap="round"/>
+    </g>
+</svg>
