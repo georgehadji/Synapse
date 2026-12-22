@@ -96,10 +96,11 @@ function forgetOpenInquiry() {
     if (openInquiry.runId === state.run.id) showSaveStatus(openInquiry.mode, 'gone');
 }
 
-// The line under the question box and the switch in Settings.
+// The switch in Settings, and a line under the question box while saving is off. On is the normal state: the result says Saved.
 function paintSaving() {
-    historyEl('inquiry-note').hidden = !signedInId();
-    sayParts(historyEl('inquiry-note-text'), savingOn === null ? null : savingOn ? 'inquiry_note_on' : 'inquiry_note_off');
+    const off = Boolean(signedInId()) && savingOn === false;
+    historyEl('inquiry-note').hidden = !off;
+    sayParts(historyEl('inquiry-note-text'), off ? 'inquiry_note_off' : null);
     const box = historyEl('account-saving');
     box.checked = savingOn !== false;
     box.disabled = savingOn === null;

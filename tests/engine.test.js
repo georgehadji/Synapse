@@ -3088,6 +3088,17 @@ function loadHistoryPage(repository) {
 const later = () => { let done; const promise = new Promise(resolve => { done = resolve; }); return { promise, done }; };
 const settle = () => new Promise(resolve => setTimeout(resolve));
 
+test('history.js: the line under the question box is there only while saving is off', () => {
+    const page = loadHistoryPage({}), note = page.evaluate("historyEl('inquiry-note')");
+    for (const [saving, hidden] of [['null', true], ['true', true], ['false', false]]) {
+        page.evaluate(`savingOn = ${saving}; paintSaving()`);
+        assert.equal(note.hidden, hidden, saving);
+    }
+    page.ctx.Auth.state = { status: 'anonymous', user: null };
+    page.evaluate('paintSaving()');
+    assert.equal(note.hidden, true, 'signed out');
+});
+
 // Rows of saved questions as plain objects, with a clock the test turns: enough for delete and Undo.
 function loadDeletes(repository) {
     const page = loadHistoryPage(repository), { ctx } = page, timers = new Map();
