@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [6c10130]
 ---
 
 # The Google photo in place of the person icon

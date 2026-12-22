@@ -1,6 +1,6 @@
 ---
 status: approved   # planned | approved | done
-commits: [47ffea0, cdff368]   # steps A, B
+commits: [47ffea0, cdff368, 6c10130]   # steps A, B, C before opening
 ---
 
 # Credit packs: use Synnous without a provider key
