@@ -18,8 +18,8 @@ const TIER_MODELS = {
 };
 
 const CONFIG = {
-    // API Key: Set this manually, or pass via URL parameter (?api_key=YOUR_KEY)
-    // For production, consider using a backend proxy to keep keys secure
+    // The API key: for development only, and empty in committed code. ?api_key=YOUR_KEY stores a key in Settings, on file:// or
+    // localhost only. Paid calls go through our own server (api/chat.mjs), which holds its own key.
     API_KEY: '', 
     // The providers Settings offers. Each keeps its own key and model in localStorage (`storage`);
     // `model` is the default when the Model field is empty, `models` fills its suggestions.
@@ -108,7 +108,6 @@ const CONFIG = {
     CREDIT: { name: 'Polytonik', url: 'https://polytonik.co/el/?utm_source=tourkikanea&utm_medium=footer&utm_campaign=polytonik&utm_content=site-credit' }, // design and development credit: footer, About, PDF, print
     // Source excerpts a user may paste with a Decide question (changes/79_evidence-grounded-answers). Over a limit, the composer refuses.
     SOURCES: { max: 5, excerptChars: 4000, totalChars: 12000, titleChars: 120 },
-    AUTO_START_DELAY: 1500, // ms a full council waits before it convenes; a deselect inside it cancels
     // A request is abandoned when no response or stream chunk arrives for this long.
     // shortcut: one value for all models; raise it if slow reasoning models time out.
     REQUEST_IDLE_TIMEOUT_MS: 90000,

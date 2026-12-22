@@ -6,8 +6,8 @@
 // follow it. The mode's internal key is still `debate` (RUNS.debate, state.mode, the debate-phase ids).
 // Loaded after modals.js and before app.js (index.html): app.js builds RUNS from the start function
 // below when it loads. Top-level code here runs before app.js, so it may use only the scripts loaded
-// earlier; the functions run after init() and may use anything the other scripts declare (refineCall
-// from refine.js, delphiCard from delphi.js).
+// earlier; the functions run after init() and may use anything the other scripts declare (askTwice
+// from api.js, delphiCard from delphi.js).
 
 // ============================================
 // Jury Phase
@@ -41,7 +41,7 @@ async function startDebate() {
     try {
         let answered = 0;
         say('status_jury_proposals', 0, jurors.length);
-        const proposed = await juryRound(jurors, member => refineCall({
+        const proposed = await juryRound(jurors, member => askTwice({
             messages: SynnousEngine.buildJuryProposalMessages({ question: state.question, jurySize: jurors.length, lang }),
             temperature: 0.7, effort: 'medium', schema: { name: 'jury_proposal', schema: SynnousEngine.JURY_PROPOSAL_SCHEMA }, parse: SynnousEngine.parseJuryProposal,
             rethrow: true, // juryRound keeps the first API error for the note
@@ -60,7 +60,7 @@ async function startDebate() {
         const critiqued = await juryRound(critics, member => {
             const others = jury.proposals.filter(p => p.member !== member); // never its own
             const letters = others.map(p => p.letter);
-            return refineCall({
+            return askTwice({
                 messages: SynnousEngine.buildJuryCritiqueMessages({ question: state.question, proposals: others, lang }),
                 temperature: 0.3, effort: 'high', schema: { name: 'jury_critique', schema: SynnousEngine.JURY_CRITIQUE_SCHEMA },
                 parse: text => SynnousEngine.parseJuryCritique(text, letters), rethrow: true,
@@ -131,7 +131,7 @@ async function juryJudge(jury, signal) {
     try {
         const model = decideModel('judge');
         let answered = model; // a stand-in may be from another lab
-        const judge = await refineCall({
+        const judge = await askTwice({
             messages: SynnousEngine.buildJuryJudgeMessages({ question: state.question, proposals: jury.proposals, critiques: jury.critiques, lang: jury.lang, sources: jury.sources }),
             temperature: 0.2, effort: 'high', schema: { name: 'jury_judge', schema: jury.sources.length ? SynnousEngine.JURY_JUDGE_SOURCES_SCHEMA : SynnousEngine.JURY_JUDGE_SCHEMA },
             parse: text => SynnousEngine.parseJuryJudge(text, {
@@ -300,50 +300,31 @@ function renderEvidence(jury, lang) {
     return { head, foot };
 }
 
-// Strict-JSON verdict from the jury's record, checked by SynnousEngine.parseVerdict, with one retry, also when the
-// request fails in passing (SynnousEngine.critiqueSurvives): without it the whole run would be lost (change 116).
-// Resolves to { verdict, text, lang }: verdict is the checked object, or null when both attempts
-// failed, in which case text is the raw reply and the UI shows it without scores.
+// Strict-JSON verdict from the jury's record, checked by SynnousEngine.parseVerdict; the last call of the run (askTwice's
+// `last`), without which the whole run would be lost (change 116).
+// Resolves to { verdict, text, lang }: verdict is the checked object, or null when no reply could be read, in which case
+// text is the raw reply and the UI shows it without scores.
 async function requestVerdict(signal, lang) {
     const jury = state.jury;
     const thinkers = jury.proposals.map(p => p.member.thinker); // the jurors the record speaks of
-    const messages = SynnousEngine.buildJuryVerdictMessages({
-        question: state.question, thinkers, record: SynnousEngine.juryRecord(jury), lang,
-    });
-    let maxTokens = lang === 'GR' ? 2500 : 1500;
-    let effort = 'medium';
     let text = '';
-    for (let attempt = 0; attempt < 2; attempt++) {
-        let truncated = false;
-        // A model that rejects json_schema is retried without it by openaiStream; the prompt
-        // still spells out the shape.
-        try {
-            text = await openaiText({
-                model: decideModel('verdict'),
-                messages,
-                temperature: 0.3,
-                effort,
-                maxTokens,
-                schema: { name: 'verdict', schema: SynnousEngine.VERDICT_SCHEMA },
-                signal,
-                onFinish: (reason) => { truncated = reason === 'length'; },
-            });
-        } catch (error) {
-            if (!(error instanceof ApiError)) throw error; // a cancel ends the run
-            if (text) break; // the retry failed: the first reply stands, unread
-            if (attempt === 1 || !SynnousEngine.critiqueSurvives(error)) throw error;
-            continue;
-        }
-        try {
-            return { verdict: SynnousEngine.parseVerdict(text, thinkers), text, lang };
-        } catch (error) {
-            if (!(error instanceof SynnousEngine.VerdictFormatError)) throw error;
-            if (truncated) {
-                if (attempt === 1) showNotice(tr('error_truncated', lang), true);
-                maxTokens = Math.round(maxTokens * 1.5); // the same budget would cut it off again
-                effort = SynnousEngine.lowerEffort(effort);
-            }
-        }
+    let cutOff = false;
+    try {
+        const result = await askTwice({
+            // A model that rejects json_schema is retried without it by openaiStream; the prompt still spells out the shape.
+            messages: SynnousEngine.buildJuryVerdictMessages({
+                question: state.question, thinkers, record: SynnousEngine.juryRecord(jury), lang,
+            }),
+            temperature: 0.3, effort: 'medium', budget: lang === 'GR' ? 2500 : 1500,
+            schema: { name: 'verdict', schema: SynnousEngine.VERDICT_SCHEMA },
+            parse: reply => { text = reply; return { verdict: SynnousEngine.parseVerdict(reply, thinkers), text, lang }; },
+            onFinish: (reason) => { cutOff = reason === 'length'; },
+            rethrow: true, last: true,
+        }, { seat: { model: decideModel('verdict') }, lang }, signal);
+        if (result) return result;
+        if (cutOff) showNotice(tr('error_truncated', lang), true);
+    } catch (error) {
+        if (!text || !(error instanceof ApiError)) throw error; // a cancel, or nothing to show
     }
     return { verdict: null, text, lang };
 }

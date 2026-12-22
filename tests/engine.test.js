@@ -612,7 +612,6 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
     assert.equal(CONFIG.PROVIDERS.openai.storage.key, 'synapse_api_key', 'existing OpenAI keys keep working');
     assert.equal(CONFIG.PROVIDERS.openai.storage.model, 'synapse_model');
     assert.deepEqual({ ...CONFIG.STORAGE }, { provider: 'synapse_provider', tier: 'synapse_tier', lang: 'selectedLang', theme: 'synapse_theme', sidebar: 'synapse_sidebar', auth: 'synapse_auth' }, 'saved choices keep working');
-    assert.ok(Number.isFinite(CONFIG.AUTO_START_DELAY) && CONFIG.AUTO_START_DELAY >= 1000, 'a full council leaves time to undo a mis-tap');
     for (const m of CONFIG.PROVIDERS.openrouter.models) assert.match(m, /^[a-z0-9-]+\/[a-z0-9._-]+$/, m);
     assert.equal(CONFIG.API_KEY, '', 'no key in committed code');
 });
@@ -1533,7 +1532,7 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
         assert.equal(E.parseJuryProposal('{"answer":"x","confidence":""}').confidence, null);
         assert.throws(() => E.parseJuryProposal('{"approach":"a"}'), E.JuryFormatError);
         assert.throws(() => E.parseJuryProposal('no json'), E.JuryFormatError);
-        assert.ok(new E.JuryFormatError('x') instanceof E.CritiqueFormatError, 'refineCall retries it');
+        assert.ok(new E.JuryFormatError('x') instanceof E.CritiqueFormatError, 'askTwice retries it');
     });
 
     test('parseJuryCritique: only the letters sent, the first entry each, all four scores; clamped', () => {
@@ -1884,12 +1883,12 @@ test('the mode menu: a button in the composer opens a popover holding the four m
 
 // test() does not await, so this async check reports itself and fails the run through process.exitCode.
 const testAsync = (name, fn) => fn().then(() => console.log('ok   ' + name), e => { console.log('FAIL ' + name + '\n     ' + e.message); process.exitCode = 1; });
-testAsync('refineCall: a rate limit or a 5xx is not retried again (openaiStream already did); a timeout is', async () => {
+testAsync('askTwice: a rate limit or a 5xx is not retried again (openaiStream already did); a timeout is', async () => {
     const run = async (code) => {
         let calls = 0;
-        const ctx = { SynnousEngine: require('../engine.js'), openaiText: async () => { calls++; throw Object.assign(new Error(code), { code }); } };
-        require('node:vm').runInNewContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'refine.js'), 'utf8'), ctx);
-        const reply = await ctx.refineCall({ messages: [], parse: t => t }, { seat: { model: 'm' }, lang: 'EN' });
+        const { ctx } = loadScripts(['i18n.js', 'api.js'], {});
+        ctx.openaiText = async () => { calls++; throw Object.assign(new Error(code), { code }); };
+        const reply = await ctx.askTwice({ messages: [], parse: t => t }, { seat: { model: 'm' }, lang: 'EN' });
         return { reply, calls };
     };
     for (const code of ['rate_limit', 'server']) assert.deepEqual(await run(code), { reply: null, calls: 1 }, code);
@@ -1905,27 +1904,27 @@ function loadScripts(files, globals) {
     return { ctx, get: (name) => vm.runInContext(name, ctx) };
 }
 const apiError = (get, code) => new (get('ApiError'))(code, code);
-testAsync('refineCall (A): with rethrow, a last API error is thrown so the caller can name it; without, null', async () => {
+testAsync('askTwice (A): with rethrow, a last API error is thrown so the caller can name it; without, null', async () => {
     const { ctx, get } = loadScripts(['i18n.js', 'api.js', 'refine.js'], {});
     let calls = 0;
     ctx.openaiText = async () => { calls++; throw apiError(get, 'rate_limit'); };
-    await assert.rejects(ctx.refineCall({ messages: [], parse: t => t, rethrow: true }, { seat: { model: 'm' }, lang: 'EN' }), e => e.code === 'rate_limit');
+    await assert.rejects(ctx.askTwice({ messages: [], parse: t => t, rethrow: true }, { seat: { model: 'm' }, lang: 'EN' }), e => e.code === 'rate_limit');
     assert.equal(calls, 1);
     ctx.openaiText = async () => { throw apiError(get, 'timeout'); };
-    assert.equal(await ctx.refineCall({ messages: [], parse: t => t }, { seat: { model: 'm' }, lang: 'EN' }), null);
+    assert.equal(await ctx.askTwice({ messages: [], parse: t => t }, { seat: { model: 'm' }, lang: 'EN' }), null);
     ctx.openaiText = async () => 'not json';
-    assert.equal(await ctx.refineCall({ messages: [], parse: () => { throw new (require('../engine.js').CritiqueFormatError)('x'); }, rethrow: true }, { seat: { model: 'm' }, lang: 'EN' }), null, 'an unreadable reply is still null');
+    assert.equal(await ctx.askTwice({ messages: [], parse: () => { throw new (require('../engine.js').CritiqueFormatError)('x'); }, rethrow: true }, { seat: { model: 'm' }, lang: 'EN' }), null, 'an unreadable reply is still null');
 });
-testAsync('refineCall (B): a cut-off reply is tried once more with twice the budget; kept if the retry fails', async () => {
+testAsync('askTwice (B): a cut-off reply is tried once more with twice the budget; kept if the retry fails', async () => {
     const { ctx, get } = loadScripts(['i18n.js', 'api.js', 'refine.js'], {});
     const budgets = [];
     ctx.openaiText = async ({ maxTokens, onFinish }) => { budgets.push(maxTokens); onFinish(budgets.length === 1 ? 'length' : 'stop'); return 'reply ' + budgets.length; };
-    assert.equal(await ctx.refineCall({ messages: [], parse: t => t }, { seat: { model: 'm' }, lang: 'EN' }), 'reply 2');
+    assert.equal(await ctx.askTwice({ messages: [], parse: t => t }, { seat: { model: 'm' }, lang: 'EN' }), 'reply 2');
     assert.equal(budgets[1], budgets[0] * 2);
     for (const code of ['timeout', 'no_credit']) { // a hard error on the retry keeps the cut-off reply too
         let n = 0;
         ctx.openaiText = async ({ onFinish }) => { if (++n === 2) throw apiError(get, code); onFinish('length'); return 'cut'; };
-        assert.equal(await ctx.refineCall({ messages: [], parse: t => t }, { seat: { model: 'm' }, lang: 'EN' }), 'cut', code);
+        assert.equal(await ctx.askTwice({ messages: [], parse: t => t }, { seat: { model: 'm' }, lang: 'EN' }), 'cut', code);
     }
 });
 testAsync('critiqueStep (B, C): a 429 is not retried again; a cut-off answer is tried once more', async () => {
@@ -2025,7 +2024,7 @@ testAsync('change 111: every council request carries its seat\'s stand-in', asyn
     const { ctx } = loadScripts(['i18n.js', 'api.js', 'refine.js', 'brainstorm.js'], { CONFIG, state: { question: 'q' }, localStorage: { getItem: k => ({ [CONFIG.STORAGE.provider]: 'openrouter' })[k] ?? null } });
     ctx.openaiText = async (request) => { asked.push([request.model, request.standIn]); return '{"ideas":[]}'; };
     const council = [...CONFIG.TIERS.standard.council].map(s => [s.model, s.standIn]); // spread: CONFIG comes from another realm
-    for (const seat of ctx.councilSeats()) await ctx.refineCall({ messages: [], parse: t => t }, { seat, lang: 'EN' });
+    for (const seat of ctx.councilSeats()) await ctx.askTwice({ messages: [], parse: t => t }, { seat, lang: 'EN' });
     assert.deepEqual(asked.splice(0), council);
     for await (const event of ctx.generateIdeas({ plan: ENGINE.planBrainstorm(3, 'EN'), lang: 'EN', thinkers: ctx.councilSeats(), signal: new AbortController().signal })) assert.ok(event);
     assert.deepEqual([...new Set(asked.map(String))].sort(), council.map(String).sort());
@@ -2056,7 +2055,7 @@ testAsync('change 105: after a cut-off reply the second try thinks one level low
         return seen.join();
     };
     const seat = { name: 'A', model: 'm' }, setRunStatus = () => {};
-    assert.equal(await run(['i18n.js', 'api.js', 'refine.js'], {}, ['x'], c => c.refineCall({ messages: [], effort: 'high', parse: t => t }, { seat, lang: 'EN' })), 'high,medium');
+    assert.equal(await run(['i18n.js', 'api.js', 'refine.js'], {}, ['x'], c => c.askTwice({ messages: [], effort: 'high', parse: t => t }, { seat, lang: 'EN' })), 'high,medium');
     assert.equal(await run(['i18n.js', 'api.js', 'critique.js'], { state: { question: 'q' }, setRunStatus }, ['x'], c => c.critiqueStep({ steps: [], proposer: seat, critic: seat, lang: 'EN' }, undefined, {})), 'medium,low');
     const ideas = [{ id: '1-1', title: 't', description: 'd', thinker: 'Ada Lovelace' }];
     const state = { question: 'q', brainstorm: { ideas } };
@@ -2113,6 +2112,92 @@ testAsync('change 116: the last call of Decide and of Brainstorm is asked once m
     assert.deepEqual(await converge('timeout', 'network'), [2, null, 'network']);
     assert.deepEqual(await converge('quota'), [1, null, 'quota']);
     assert.deepEqual(await converge('cancel'), [1, 'AbortError', undefined]);
+});
+// change 124: one rule for a second try in every step. The first request fails as `kind`, the second is answered.
+const stepIdeas = [{ id: '1-1', title: 't', description: 'd', thinker: 'Ada Lovelace' }];
+const stepScores = { '1-1': { feasibility: 5, novelty: 5, impact: 5 } };
+const RETRY_STEPS = {
+    refine: { good: 'An answer', run: c => c.refineRound({ rounds: [], seat: { model: 'm' }, grader: { model: 'g' }, lang: 'EN', independent: true }, undefined, {}) },
+    critique: { good: 'REVIEW: r\nIMPROVED ANSWER: a', run: c => c.critiqueStep({ steps: [{ answer: 'first' }], proposer: { model: 'm' }, critic: { model: 'm' }, lang: 'EN' }, undefined, {}) },
+    ideas: { good: '{"ideas":[{"title":"t","description":"d","probability":0.1}]}', run: c => c.askIdeas({ signal: new AbortController().signal, plan: ENGINE.planBrainstorm(3, 'EN'), lang: 'EN', thinker: { id: 1, name: 'A', model: 'm' } }) },
+    map: { good: JSON.stringify({ themes: [{ name: 'T', idea_ids: ['1-1'] }], scores: [{ id: '1-1', ...stepScores['1-1'] }], synthesis: 's' }), run: c => c.converge(undefined, 'EN') },
+    shortlist: { good: JSON.stringify({ developments: [{ id: '1-1', first_step: 'f', risk: 'r', test: 't' }] }),
+        run: async c => (Object.keys(await c.developShortlist(new AbortController().signal, 'EN', { developMaxTokens: 100 })).length || null) },
+    verdict: { good: 'good', run: c => c.requestVerdict(undefined, 'EN').then(r => r.verdict) },
+};
+async function runStep(name, script) {
+    const jury = { lang: 'EN', sources: [], proposals: [{ letter: 'A', name: 'A', answer: 'a', approach: '', claims: [], member: { thinker: { name: 'A' } } }], critiques: [], ranking: [] };
+    const { ctx, get } = loadScripts(['i18n.js', 'api.js', 'refine.js', 'critique.js', 'brainstorm.js', 'debate.js'],
+        { CONFIG, state: { question: 'q', jury, brainstorm: { ideas: stepIdeas, map: { scores: stepScores } } }, showNotice() {}, setRunStatus() {} });
+    const engine = get('SynnousEngine');
+    ctx.SynnousEngine = { ...engine, juryRecord: () => 'r', buildJuryVerdictMessages: () => [], parseVerdict: text => { if (text !== 'good') throw new engine.VerdictFormatError('x'); return 'read'; } };
+    const step = RETRY_STEPS[name], budgets = [];
+    ctx.openaiText = async ({ maxTokens, onFinish, schema }) => {
+        if (schema?.name === 'refine_eval') return '{}'; // the grade is another step
+        const kind = script[budgets.length] || 'good';
+        budgets.push(maxTokens);
+        if (kind === 'cancel') throw new DOMException('Aborted', 'AbortError');
+        if (['timeout', 'network', 'rate_limit', 'server', 'no_credit'].includes(kind)) throw apiError(get, kind);
+        onFinish?.(kind === 'cut' ? 'length' : 'stop');
+        return kind === 'unreadable' ? '' : step.good;
+    };
+    const end = await step.run(ctx).then(r => (r ? 'good' : 'lost'), e => (e.name === 'AbortError' ? 'abort' : 'lost'));
+    return { asked: [budgets.length, end], budgets };
+}
+testAsync('change 124: every step is asked at most twice, by one rule', async () => {
+    const wrong = [];
+    const last = ['map', 'verdict']; // the last call of a paid run: asked again after a 429 or a 5xx too
+    for (const name of Object.keys(RETRY_STEPS)) {
+        const check = async (script, expected) => {
+            const { asked, budgets } = await runStep(name, script);
+            if (String(asked) !== String(expected)) wrong.push(`${name} ${script}: ${asked}, not ${expected}`);
+            return budgets;
+        };
+        for (const kind of ['timeout', 'network', 'unreadable']) await check([kind], [2, 'good']);
+        for (const kind of ['rate_limit', 'server']) await check([kind], last.includes(name) ? [2, 'good'] : [1, 'lost']);
+        await check(['no_credit'], [1, 'lost']);
+        await check(['cancel'], [1, 'abort']);
+        await check(['network', 'network'], [2, 'lost']);
+        await check(['cut', 'network'], [2, 'good']);
+        const budgets = await check(['cut'], [2, 'good']);
+        if (budgets[1] !== budgets[0] * 2) wrong.push(`${name}: after a cut-off reply ${budgets[0]} then ${budgets[1]}`);
+    }
+    assert.deepEqual(wrong, []);
+});
+testAsync('change 124: the verdict says so when its second reply is still cut off', async () => {
+    const said = [];
+    const run = async (...replies) => {
+        const jury = { lang: 'EN', sources: [], proposals: [{ letter: 'A', member: { thinker: { name: 'A' } } }] };
+        const { ctx, get } = loadScripts(['i18n.js', 'api.js', 'debate.js'], { CONFIG, state: { question: 'q', jury }, showNotice: text => said.push(text) });
+        const engine = get('SynnousEngine');
+        ctx.SynnousEngine = { ...engine, juryRecord: () => 'r', buildJuryVerdictMessages: () => [], parseVerdict: () => { throw new engine.VerdictFormatError('x'); } };
+        let asked = 0;
+        ctx.openaiText = async ({ onFinish }) => { const reply = replies[asked++]; if (reply === 'network') throw apiError(get, 'network'); onFinish(reply); return 'text'; };
+        return (await ctx.requestVerdict(undefined, 'EN')).text;
+    };
+    assert.equal(await run('length', 'length'), 'text');
+    assert.equal(said.length, 1);
+    await run('stop', 'stop');
+    await run('length', 'network');
+    assert.equal(said.length, 1, 'no notice without a second cut-off reply');
+});
+testAsync('change 124: a shortlist worked out in two replies is joined', async () => {
+    const ideas = ['1-1', '2-1', '3-1'].map(id => ({ id, title: id, description: 'd', thinker: 'A' }));
+    const state = { question: 'q', brainstorm: { ideas, map: { scores: Object.fromEntries(ideas.map(i => [i.id, stepScores['1-1']])) } } };
+    const worked = (...ids) => JSON.stringify({ developments: ids.map(id => ({ id, first_step: 'f', risk: 'r', test: 't' })) });
+    const run = async (second) => {
+        const { ctx } = loadScripts(['i18n.js', 'api.js', 'brainstorm.js'], { CONFIG, state });
+        let asked = 0;
+        ctx.openaiText = async () => { if (asked++ === 0) return worked('1-1', '2-1'); if (second) return second; throw new Error('gone'); };
+        return Object.keys(await ctx.developShortlist(new AbortController().signal, 'EN', { developMaxTokens: 100 })).sort().join();
+    };
+    assert.equal(await run(worked('3-1')), '1-1,2-1,3-1');
+    assert.equal(await run(null), '1-1,2-1', 'a second try that fails keeps the first');
+});
+test('change 124: no mode file holds a loop of its own for a second try', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const loops = f => (read(f).match(/for \(let attempt/g) || []).length;
+    assert.deepEqual(['refine.js', 'critique.js', 'brainstorm.js', 'delphi.js', 'debate.js', 'api.js'].map(loops), [0, 0, 0, 0, 1, 2], 'debate.js keeps the dialogue\'s');
 });
 testAsync('errorMessage (G): in the run language passed, not the page language', async () => {
     const { get } = loadScripts(['i18n.js', 'api.js'], {});
@@ -4163,7 +4248,7 @@ testAsync('Refine: the status line says who grades, the model itself or a second
         const { ctx } = loadScripts(['i18n.js', 'api.js', 'refine.js'], { currentLang: 'EN', state: { question: 'q', run: {} }, document: {}, CONFIG: { STORAGE: {}, PROVIDERS: {}, REFINE: { targetScore: 8.5 } } });
         const said = [];
         ctx.setRunStatus = (node, text) => said.push(text);
-        ctx.refineCall = async ({ schema }) => (schema ? null : { answer: 'A' });
+        ctx.askTwice = async ({ schema }) => (schema ? null : { answer: 'A' });
         await ctx.refineRound({ rounds: [], seat: { name: 'X' }, grader: {}, lang: 'EN', independent }, undefined, {});
         assert.deepEqual(said, ['Writing the first answer…', line]);
     }

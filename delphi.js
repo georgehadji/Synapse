@@ -5,7 +5,7 @@
 // Reasoner's Delphi method (changes/60_delphi): the council is the panel. Each member estimates alone,
 // then revises after seeing the others' estimates without their names, for up to three rounds; the
 // outlier of a panel that did not converge writes a minority report; one request writes the result.
-// Loaded after refine.js (it reuses refineCall) and before app.js (index.html): app.js builds RUNS
+// Loaded before app.js (index.html): app.js builds RUNS
 // from the start function below when it loads. Top-level code here runs before app.js, so it may use
 // only the scripts loaded earlier; the functions run after init() and may use anything app.js declares.
 
@@ -77,7 +77,7 @@ async function delphiRound(n, members, prev, d, signal, status) {
             : SynnousEngine.buildDelphiEstimateMessages({ question: state.question, panelSize: members.length, lang });
         try {
             const schema = own ? { name: 'delphi_revision', schema: SynnousEngine.DELPHI_REVISION_SCHEMA } : { name: 'delphi_estimate', schema: SynnousEngine.DELPHI_ESTIMATE_SCHEMA };
-            const estimate = await refineCall({ messages, temperature: 0.7, effort: 'medium', schema, parse: SynnousEngine.parseDelphiEstimate, rethrow: true }, { seat: member, lang }, signal);
+            const estimate = await askTwice({ messages, temperature: 0.7, effort: 'medium', schema, parse: SynnousEngine.parseDelphiEstimate, rethrow: true }, { seat: member, lang }, signal);
             return estimate && { ...estimate, member, letter: member.letter };
         } catch (error) {
             if (error.name === 'AbortError' || signal.aborted) throw error;
@@ -104,7 +104,7 @@ async function summariseRound(round, first, signal, status, lang) {
     } else {
         setRunStatus(status, tr('status_delphi_summary', lang), lang);
         try {
-            round.summary = await refineCall({
+            round.summary = await askTwice({
                 messages: SynnousEngine.buildDelphiSummaryMessages({ question: state.question, estimates: round.estimates, lang }),
                 temperature: 0.2, effort: 'high', schema: { name: 'delphi_summary', schema: SynnousEngine.DELPHI_SUMMARY_SCHEMA }, parse: SynnousEngine.parseDelphiSummary,
             }, { seat: { model: pythiaJudge() }, lang }, signal);
@@ -125,7 +125,7 @@ async function delphiDissent(d, signal, status) {
     if (!last.outlier) return null;
     setRunStatus(status, tr('status_delphi_dissent', d.lang), d.lang);
     try {
-        const dissent = await refineCall({
+        const dissent = await askTwice({
             messages: SynnousEngine.buildDelphiDissentMessages({ question: state.question, own: last.outlier, centre: SynnousEngine.delphiCentre(last).centre, lang: d.lang }),
             temperature: 0.5, effort: 'medium', schema: { name: 'delphi_dissent', schema: SynnousEngine.DELPHI_DISSENT_SCHEMA }, parse: SynnousEngine.parseDelphiDissent,
         }, { seat: last.outlier.member, lang: d.lang }, signal);
@@ -136,9 +136,9 @@ async function delphiDissent(d, signal, status) {
     }
 }
 
-// The result, by the judge model, with one more try on an unreadable reply (refineCall).
+// The result, by the judge model, with one more try on an unreadable reply (askTwice).
 async function delphiResult(d, signal) {
-    const result = await refineCall({
+    const result = await askTwice({
         messages: SynnousEngine.buildDelphiResultMessages({ question: state.question, rounds: d.rounds, converged: d.converged, dissent: d.dissent, lang: d.lang }),
         temperature: 0.3, effort: 'high', schema: { name: 'delphi_result', schema: SynnousEngine.DELPHI_RESULT_SCHEMA }, parse: SynnousEngine.parseDelphiResult,
     }, { seat: { model: pythiaJudge() }, lang: d.lang }, signal);

@@ -112,7 +112,6 @@ const state = {
     verdictData: null, // checked verdict object from parseVerdict, or null
     verdictLang: 'EN', // language the verdict was requested in
     evidenceText: '', // the verdict's evidence note as plain lines, for Copy and the PDF (renderVerdict, change 79)
-    autoStartTimeout: null, // Track auto-start timeout for cancellation
     // Current run of any mode. status: idle | debating | judging | done | error
     run: { id: 0, status: 'idle', controller: null },
     socratic: newSocratic(), // the Socratic dialogue after the verdict
@@ -762,12 +761,6 @@ function clearRun() {
     clearRefinePhase();
     state.delphi = null;
     clearDelphiPhase();
-
-    // 6. Clear auto-start timeout if it exists
-    if (state.autoStartTimeout) {
-        clearTimeout(state.autoStartTimeout);
-        state.autoStartTimeout = null;
-    }
 
     // ============================================
     // UI Restoration

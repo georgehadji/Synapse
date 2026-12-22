@@ -9,6 +9,7 @@ permissions:
   contents: read
 
 jobs:
+  # Keep the name `engine`: Vercel's Deployment Checks hold a release until the check of that name passes (change 124).
   engine:
     runs-on: ubuntu-latest
     timeout-minutes: 5

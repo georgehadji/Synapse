@@ -86,36 +86,18 @@ function newBrainstorm(lang) {
 // Strategy for idea generation: one request per thinker, all in flight at once. Yields
 // { thinker, ideas } or { thinker, error } as each request settles, first settled first, so a
 // failed thinker costs only its own ideas. A cancel rejects with AbortError.
-// One thinker's ideas. A reply that cannot be read or was cut off at the token limit (a reasoning model spends part of the
-// budget thinking, more in Greek) is asked for once more with twice the room and less thinking; any other error ends this thinker's turn.
+// One thinker's ideas, by the rule of askTwice(): a reasoning model spends part of the budget thinking (more in Greek), so a
+// cut-off reply is asked for again with more room. Throws when both tries fail: the thinker's turn is lost, not the run.
 async function askIdeas({ signal, plan, lang, thinker }) {
-    let maxTokens = plan.generateMaxTokens;
-    let effort = 'medium';
-    let last = null;
-    for (let attempt = 0; attempt < 2; attempt++) {
-        let truncated = false;
-        try {
-            const text = await openaiText({
-                messages: SynnousEngine.buildIdeaMessages({ question: state.question, thinker, lang }),
-                model: thinker.model,
-                standIn: thinker.standIn,
-                // Reasoning models (the default) take no temperature: diversity then rests on the prompt.
-                temperature: 0.9,
-                effort,
-                maxTokens,
-                schema: { name: 'ideas', schema: SynnousEngine.IDEAS_SCHEMA },
-                signal,
-                onFinish: (reason) => { truncated = reason === 'length'; },
-            });
-            return SynnousEngine.parseIdeas(text, thinker, plan.ideasPerThinker);
-        } catch (error) {
-            if (error.name === 'AbortError' || signal.aborted) throw error;
-            if (!(error instanceof SynnousEngine.IdeasFormatError)) throw error;
-            last = error;
-            if (truncated) { maxTokens *= 2; effort = SynnousEngine.lowerEffort(effort); }
-        }
-    }
-    throw last;
+    const ideas = await askTwice({
+        messages: SynnousEngine.buildIdeaMessages({ question: state.question, thinker, lang }),
+        // Reasoning models (the default) take no temperature: diversity then rests on the prompt.
+        temperature: 0.9, effort: 'medium', budget: plan.generateMaxTokens, rethrow: true,
+        schema: { name: 'ideas', schema: SynnousEngine.IDEAS_SCHEMA },
+        parse: text => SynnousEngine.parseIdeas(text, thinker, plan.ideasPerThinker),
+    }, { seat: thinker, lang }, signal);
+    if (!ideas) throw new SynnousEngine.IdeasFormatError('no readable reply');
+    return ideas;
 }
 
 async function* generateIdeas({ signal, plan, lang, thinkers }) {
@@ -135,70 +117,42 @@ async function* generateIdeas({ signal, plan, lang, thinkers }) {
     }
 }
 
-// The Idea Map request, checked by SynnousEngine.parseIdeaMap with one retry (a larger budget
-// if the reply was cut off), also when the request fails in passing (SynnousEngine.critiqueSurvives, change 116).
+// The Idea Map request, checked by SynnousEngine.parseIdeaMap; the last call of the run (askTwice's `last`).
 // Resolves to the map, or null when both attempts failed or the request failed on the API (kept in
 // state.brainstorm.mapError, change 71): the UI then lists the ideas as proposed.
 async function converge(signal, lang) {
     const ideas = state.brainstorm.ideas;
-    const messages = SynnousEngine.buildConvergeMessages({ question: state.question, ideas, lang });
-    let maxTokens = SynnousEngine.planBrainstorm(0, lang).convergeMaxTokens;
-    let effort = 'high'; // it scores the ideas
-    for (let attempt = 0; attempt < 2; attempt++) {
-        let truncated = false;
-        let text;
-        try {
-            text = await openaiText({
-                model: brainstormModel('converge'),
-                messages,
-                temperature: 0.3,
-                effort,
-                maxTokens,
-                schema: { name: 'idea_map', schema: SynnousEngine.CONVERGE_SCHEMA },
-                signal,
-                onFinish: (reason) => { truncated = reason === 'length'; },
-            });
-        } catch (error) {
-            if (!(error instanceof ApiError)) throw error; // a cancel ends the run
-            if (attempt === 0 && SynnousEngine.critiqueSurvives(error)) continue;
-            state.brainstorm.mapError = error;
-            return null;
-        }
-        try {
-            return SynnousEngine.parseIdeaMap(text, ideas);
-        } catch (error) {
-            if (!(error instanceof SynnousEngine.IdeaMapFormatError)) throw error;
-            if (truncated) { maxTokens = Math.round(maxTokens * 1.5); effort = SynnousEngine.lowerEffort(effort); }
-        }
+    try {
+        return await askTwice({
+            messages: SynnousEngine.buildConvergeMessages({ question: state.question, ideas, lang }),
+            temperature: 0.3, effort: 'high', budget: SynnousEngine.planBrainstorm(0, lang).convergeMaxTokens, // it scores the ideas
+            schema: { name: 'idea_map', schema: SynnousEngine.CONVERGE_SCHEMA },
+            parse: text => SynnousEngine.parseIdeaMap(text, ideas), rethrow: true, last: true,
+        }, { seat: { model: brainstormModel('converge') }, lang }, signal);
+    } catch (error) {
+        if (!(error instanceof ApiError)) throw error; // a cancel ends the run
+        state.brainstorm.mapError = error;
+        return null;
     }
-    return null;
 }
 
-// First step, risk and test for exactly the engine's shortlist, tried once more when an idea is missing from the
-// reply. Without it the map still stands, so a failure (other than a cancel) leaves the shortlist undeveloped.
+// First step, risk and test for exactly the engine's shortlist, asked once more when an idea is missing from the reply;
+// what each reply holds is joined. Without it the map still stands, so a failure (other than a cancel) is kept quiet.
 async function developShortlist(signal, lang, plan) {
     const { ideas, map } = state.brainstorm;
     const top = SynnousEngine.topIdeas(SynnousEngine.rankIdeas(ideas, map.scores)).map(r => r.idea);
-    let maxTokens = plan.developMaxTokens;
-    let effort = 'medium';
     let developments = {};
     try {
-        for (let attempt = 0; attempt < 2; attempt++) {
-            let truncated = false;
-            const text = await openaiText({
-                model: brainstormModel('develop'),
-                messages: SynnousEngine.buildDevelopMessages({ question: state.question, ideas: top, lang }),
-                temperature: 0.3,
-                effort,
-                maxTokens,
-                schema: { name: 'developments', schema: SynnousEngine.DEVELOP_SCHEMA },
-                signal,
-                onFinish: (reason) => { truncated = reason === 'length'; },
-            });
-            developments = { ...developments, ...SynnousEngine.parseDevelopments(text, top) };
-            if (top.every(i => developments[i.id])) break;
-            if (truncated) { maxTokens = Math.round(maxTokens * 1.5); effort = SynnousEngine.lowerEffort(effort); }
-        }
+        await askTwice({
+            messages: SynnousEngine.buildDevelopMessages({ question: state.question, ideas: top, lang }),
+            temperature: 0.3, effort: 'medium', budget: plan.developMaxTokens,
+            schema: { name: 'developments', schema: SynnousEngine.DEVELOP_SCHEMA },
+            parse: text => {
+                developments = { ...developments, ...SynnousEngine.parseDevelopments(text, top) };
+                if (!top.every(i => developments[i.id])) throw new SynnousEngine.IdeasFormatError('ideas missing');
+                return developments;
+            },
+        }, { seat: { model: brainstormModel('develop') }, lang }, signal);
     } catch (error) {
         if (error.name === 'AbortError' || signal.aborted) throw error;
     }

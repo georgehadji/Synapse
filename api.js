@@ -291,6 +291,40 @@ async function openaiText(request) {
     }
 }
 
+// The one rule for a second try (change 124), for every step of every mode: one request by `seat`'s model, asked once more
+// when the reply cannot be read or was cut off, or the request fails in passing (SynnousEngine.critiqueSurvives); twice
+// the budget and less thinking after a cut-off. A 429 or a 5xx gets no second try here, openaiStream() has already waited
+// and retried it (change 69); `last` asks again all the same, for the last call of a paid run (change 116).
+// Returns the parsed reply (a cut-off one stands if the retry fails), or null after two failures; with `rethrow`,
+// a last failure that is an API error is thrown instead, so the caller can say why (change 71). Any other error is thrown.
+// `budget`: a step that needs more than the usual room. `onModel`, `onFinish`: as in openaiStream().
+async function askTwice({ messages, temperature, effort, schema, parse, rethrow = false, last = false, budget, onModel, onFinish }, { seat, lang }, signal) {
+    let maxTokens = budget || SynnousEngine.planCritique(lang).maxTokens;
+    let cutOff = null; // a reply that parsed but ended at the token limit
+    let lastError = null;
+    for (let attempt = 0; attempt < 2; attempt++) {
+        let truncated = false;
+        try {
+            const text = await openaiText({
+                messages, model: seat.model, standIn: seat.standIn, temperature, effort, maxTokens, schema, signal, onModel,
+                onFinish: (reason) => { truncated = reason === 'length'; onFinish?.(reason); },
+            });
+            const reply = parse(text);
+            if (truncated && attempt === 0) { cutOff = reply; maxTokens *= 2; effort = SynnousEngine.lowerEffort(effort); continue; }
+            return reply;
+        } catch (error) {
+            if (cutOff && error.name !== 'AbortError' && !signal?.aborted) return cutOff; // the retry failed: the cut-off reply stands
+            if (!SynnousEngine.critiqueSurvives(error)) throw error;
+            lastError = error;
+            if (!last && (error.code === 'rate_limit' || error.code === 'server')) break;
+            if (truncated) { maxTokens *= 2; effort = SynnousEngine.lowerEffort(effort); } // cut off: once more with room to finish
+        }
+    }
+    if (cutOff) return cutOff;
+    if (rethrow && lastError instanceof ApiError) throw lastError;
+    return null;
+}
+
 // In `lang`, the run's language, so a run's error box matches the run after a language switch (change 71).
 function errorMessage(error, lang = currentLang) {
     if (error instanceof ApiError) {

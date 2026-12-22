@@ -377,7 +377,15 @@ function buildJuryVerdictMessages({ question, thinkers, record, lang }) {
     ];
 }
 
-class VerdictFormatError extends Error {
+// A reply that cannot be read. Every mode's format error extends it, so critiqueSurvives() knows them all (change 124).
+class CritiqueFormatError extends Error {
+    constructor(message) {
+        super(message);
+        this.name = 'CritiqueFormatError';
+    }
+}
+
+class VerdictFormatError extends CritiqueFormatError {
     constructor(message) {
         super(message);
         this.name = 'VerdictFormatError';
@@ -631,14 +639,14 @@ function planBrainstorm(n, lang) {
     };
 }
 
-class IdeasFormatError extends Error {
+class IdeasFormatError extends CritiqueFormatError {
     constructor(message) {
         super(message);
         this.name = 'IdeasFormatError';
     }
 }
 
-class IdeaMapFormatError extends Error {
+class IdeaMapFormatError extends CritiqueFormatError {
     constructor(message) {
         super(message);
         this.name = 'IdeaMapFormatError';
@@ -964,13 +972,6 @@ function formatIdeaMapText({ ideas, map }, labels) {
 // improved one, until a model finds nothing to improve or a stop rule ends the run. `rules` is
 // CONFIG.CRITIQUE, the only home of the numbers.
 
-class CritiqueFormatError extends Error {
-    constructor(message) {
-        super(message);
-        this.name = 'CritiqueFormatError';
-    }
-}
-
 const RELAY_REVIEW = 'REVIEW:';
 const RELAY_ANSWER = 'IMPROVED ANSWER:';
 const RELAY_DONE = 'NO CHANGES NEEDED';
@@ -1258,7 +1259,7 @@ function planDelphi() {
     return { maxRounds: 3, convergeRatio: 0.2, minPanel: 2 };
 }
 
-// A CritiqueFormatError, so refineCall (Delphi's requests) tries an unreadable reply once more.
+// A CritiqueFormatError, so askTwice (Delphi's requests) tries an unreadable reply once more.
 class DelphiFormatError extends CritiqueFormatError {
     constructor(message) {
         super(message);
@@ -1548,7 +1549,7 @@ function planJury() {
     return { minProposals: 2 };
 }
 
-// A CritiqueFormatError, so refineCall (the jury's requests) tries an unreadable reply once more.
+// A CritiqueFormatError, so askTwice (the jury's requests) tries an unreadable reply once more.
 class JuryFormatError extends CritiqueFormatError {
     constructor(message) {
         super(message);

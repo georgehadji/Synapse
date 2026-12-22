@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## Where you are
 
-Synnous is a static single-page web app: the user describes a dilemma and a fixed council of three AI models (OpenAI or OpenRouter) takes it up; in Decide mode each model proposes an answer, the models score each other's proposals as a jury, and a final verdict follows, with an optional Socratic dialogue with the user; in Brainstorm mode the council proposes ideas instead and the app builds an Idea Map. UI is bilingual (English/Greek). No build step, package manager, or linter: `index.html`, `style.css` and classic scripts at the repo root.
+Synnous is a static single-page web app: the user asks a question and AI models take it up, in one of the menu's modes: Critique (two models improve an answer in turn), Refine (one answers and revises, a second grades), Brainstorm (a council of three proposes ideas and the app builds an Idea Map) or Decide (the council proposes, scores each other as a jury and gives a verdict). The providers, the other modes and the rest: `map/architecture.md`. UI is bilingual (English/Greek). No build step, package manager, or linter: `index.html`, `style.css` and classic scripts at the repo root.
 
 ## Rules that always apply
 

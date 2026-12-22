@@ -89,7 +89,7 @@ async function refineRound(r, signal, status) {
             flaws: SynnousEngine.refineWork(last),
         })
         : SynnousEngine.buildCritiqueAnswerMessages({ question: state.question, lang });
-    const draft = await refineCall({ messages, temperature: 0.7, effort: 'medium', parse: SynnousEngine.parseCritiqueAnswer, rethrow: !last,
+    const draft = await askTwice({ messages, temperature: 0.7, effort: 'medium', parse: SynnousEngine.parseCritiqueAnswer, rethrow: !last,
         budget: last ? SynnousEngine.planCritiqueRelay(last.answer, lang) : undefined }, r, signal);
     if (!draft) {
         if (last) return null;
@@ -98,7 +98,7 @@ async function refineRound(r, signal, status) {
     say(r.independent ? 'status_second_grading' : 'status_grading');
     const target = CONFIG.REFINE.targetScore;
     const ungraded = { round: n, answer: draft.answer, score: null, flaws: [], degraded: true };
-    const grade = await refineCall({
+    const grade = await askTwice({
         messages: SynnousEngine.buildRefineEvalMessages({ question: state.question, answer: draft.answer, lang, target }),
         temperature: 0.2, effort: 'high', schema: { name: 'refine_eval', schema: SynnousEngine.REFINE_SCHEMA }, parse: SynnousEngine.parseRefineEval,
     }, { seat: r.grader, lang }, signal).catch(error => {
@@ -107,40 +107,6 @@ async function refineRound(r, signal, status) {
     });
     if (!grade) return ungraded;
     return { round: n, answer: draft.answer, score: SynnousEngine.effectiveScore(grade.score, grade.flaws, target), flaws: grade.flaws, rationale: grade.rationale, degraded: false };
-}
-
-// One request by `seat`'s model, tried once more when the reply cannot be read, was
-// cut off, or the request fails in passing (SynnousEngine.critiqueSurvives); twice the budget and less thinking after a cut-off.
-// Returns the parsed reply (a second cut-off reply is kept), or null after a second such failure; with `rethrow`,
-// a last failure that is an API error is thrown instead, so the caller can say why (change 71). Any other error is thrown.
-// `onModel`: as in openaiStream().
-async function refineCall({ messages, temperature, effort, schema, parse, rethrow = false, budget, onModel }, { seat, lang }, signal) {
-    let maxTokens = budget || SynnousEngine.planCritique(lang).maxTokens; // `budget`: a step that rewrites a long answer
-    let cutOff = null; // a reply that parsed but ended at the token limit
-    let lastError = null;
-    for (let attempt = 0; attempt < 2; attempt++) {
-        let truncated = false;
-        try {
-            const text = await openaiText({
-                messages, model: seat.model, standIn: seat.standIn, temperature, effort, maxTokens, schema, signal, onModel,
-                onFinish: (reason) => { truncated = reason === 'length'; },
-            });
-            const reply = parse(text);
-            if (truncated && attempt === 0) { cutOff = reply; maxTokens *= 2; effort = SynnousEngine.lowerEffort(effort); continue; }
-            return reply;
-        } catch (error) {
-            if (cutOff && error.name !== 'AbortError' && !signal?.aborted) return cutOff; // the retry failed: the cut-off reply stands
-            if (!SynnousEngine.critiqueSurvives(error)) throw error;
-            lastError = error;
-            // openaiStream() has already waited and retried these once; a third and fourth try at once
-            // only meets the rate limit again (change 69)
-            if (error.code === 'rate_limit' || error.code === 'server') break;
-            if (truncated) { maxTokens *= 2; effort = SynnousEngine.lowerEffort(effort); } // cut off: once more with room to finish
-        }
-    }
-    if (cutOff) return cutOff;
-    if (rethrow && lastError instanceof ApiError) throw lastError;
-    return null;
 }
 
 function clearRefinePhase() {
