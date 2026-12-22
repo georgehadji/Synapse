@@ -97,6 +97,9 @@ function initThemeToggle() {
 // State Management
 // ============================================
 
+// The mode a visit and a New Inquiry start in: one that every provider's key can run (MODE_MIN_LLMS).
+const DEFAULT_MODE = 'refine';
+
 const state = {
     question: '',
     verdict: '',
@@ -107,7 +110,7 @@ const state = {
     // Current run of any mode. status: idle | debating | judging | done | error
     run: { id: 0, status: 'idle', controller: null },
     socratic: newSocratic(), // dialogue with Socrates after the verdict
-    mode: 'debate', // 'debate' (Decide, which runs the jury) | 'brainstorm' | 'critique' | 'refine' | 'delphi', from the question phase's switch
+    mode: DEFAULT_MODE, // 'debate' (Decide, which runs the jury) | 'brainstorm' | 'critique' | 'refine' | 'delphi', from the question phase's switch
     brainstorm: null, // { ideas, map, lang } of the last brainstorm (startBrainstorm)
     critique: null, // { steps, reason, lang, proposer, critic, sameLab } of the last critique (startCritique); proposer and critic are { model, name, color }
     refine: null, // { rounds, reason, lang, seat } of the last Refine run (startRefine); rounds: [{ round, answer, score, flaws, degraded }]
@@ -617,7 +620,7 @@ function resetApp() {
             clearSources();
         }
         clearRun();
-        applyMode(shownModes().includes(draftMode) ? draftMode : shownModes()[0]); // Decide, unless the key reaches one LLM (change 65)
+        applyMode(shownModes().includes(draftMode) ? draftMode : DEFAULT_MODE);
         showPhase('question');
         appContainer?.classList.remove('is-leaving');
         window.scrollTo({ top: 0, behavior: scrollBehavior() });
@@ -744,13 +747,13 @@ function shownModes() {
 function applyModes() {
     const shown = shownModes();
     document.querySelectorAll('input[name="mode"]').forEach(r => { r.closest('label').hidden = !shown.includes(r.value); });
-    if (!shown.includes(state.mode) && elements.questionPhase.classList.contains('active')) applyMode(shown[0]);
+    if (!shown.includes(state.mode) && elements.questionPhase.classList.contains('active')) applyMode(DEFAULT_MODE);
 }
 
 // The mode menu on the question phase: the mode button, label and placeholder follow it, and Critique and Refine,
 // which have no council, name their own start on the submit button.
 function applyMode(mode) {
-    state.mode = Object.hasOwn(RUNS, mode) ? mode : 'debate';
+    state.mode = Object.hasOwn(RUNS, mode) ? mode : DEFAULT_MODE;
     const suffix = state.mode === 'debate' ? '' : '_' + state.mode;
     document.querySelector('label[for="question-input"]').setAttribute('data-i18n', 'questionLabel' + suffix);
     elements.questionInput.setAttribute('data-i18n', 'placeholder' + suffix);
@@ -818,8 +821,8 @@ function init() {
         });
     }
     
-    // Initialize language on page load
-    setLanguage(currentLang);
+    // The question screen's mode, and with it the page language
+    applyMode(state.mode);
     
     // Show initial phase
     showPhase('question');

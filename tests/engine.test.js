@@ -1550,7 +1550,7 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
         }
         const html = readFile('index.html');
         for (const gone of ['pause-debate', 'deeper-debate-input', 'debate it to a verdict']) assert.ok(!html.includes(gone), gone);
-        assert.match(html, /value="debate" checked><span class="mode-option-name" data-i18n="mode_decide">/);
+        assert.match(html, /value="debate"><span class="mode-option-name" data-i18n="mode_decide">/);
         const keys = [...debate.matchAll(/\b(?:tr|t)\('([a-z_]+)'/g)].map(m => m[1]).filter(k => !k.endsWith('_')) // 'jury_label_' + label: below
             .concat(['status_debating', 'status_complete', 'pdf_jury', 'pdf_no_jury', 'confirm_leave_debate',
                 ...E.JURY_LABELS.map(l => 'jury_label_' + l)]);
@@ -1597,8 +1597,12 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
         const mins = /const MODE_MIN_LLMS = \{([^}]+)\}/.exec(app)[1].match(/\b[a-z]+(?=:)/g);
         assert.deepEqual(mins, ['debate', 'critique', 'delphi']);
         assert.ok(mins.every(m => runs.includes(m)));
+        const start = /const DEFAULT_MODE = '([a-z]+)'/.exec(app)[1];
+        assert.equal(start, 'refine');
+        assert.ok(runs.includes(start) && !mins.includes(start), 'every key can run the default mode');
+        assert.deepEqual([...read('index.html').matchAll(/name="mode" value="([a-z]+)" checked/g)].map(m => m[1]), [start]);
         assert.match(read('modals.js'), /function updateApiKeyStatus\(\) \{\n\s+applyModes\(\);/);
-        assert.match(app, /applyMode\(shownModes\(\)\.includes\(draftMode\) \? draftMode : shownModes\(\)\[0\]\)/, 'New Inquiry picks the first shown mode, or the mode of the question left for History (change 98)');
+        assert.match(app, /applyMode\(shownModes\(\)\.includes\(draftMode\) \? draftMode : DEFAULT_MODE\)/, 'New Inquiry picks the default mode, or the mode of the question left for History (change 98)');
     });
 }
 
@@ -1624,7 +1628,7 @@ test('the Premium button hides when applyTier() sets hidden', () => {
     });
     test('the mode is re-picked on the question screen only; buttons alone get a tooltip; ?api_key reapplies the modes', () => {
         const app = read('app.js');
-        assert.match(app, /if \(!shown\.includes\(state\.mode\) && elements\.questionPhase\.classList\.contains\('active'\)\) applyMode\(shown\[0\]\);/);
+        assert.match(app, /if \(!shown\.includes\(state\.mode\) && elements\.questionPhase\.classList\.contains\('active'\)\) applyMode\(DEFAULT_MODE\);/);
         assert.match(app, /if \(phaseName === 'question'\) applyModes\(\);/);
         assert.match(app, /if \(el\.tagName === 'BUTTON'\) el\.title = text;/);
         assert.match(app, /UserStore\.set\(slot, key\);[\s\S]{0,200}applyModes\(\);/);
