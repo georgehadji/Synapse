@@ -9,7 +9,7 @@ const TOLERANCE_S = 300; // Stripe's own default: an older signature is refused
 function signed(header, body, key) {
     const parts = header.split(',').map((p) => p.split('='));
     const time = parts.find(([k]) => k === 't')?.[1];
-    if (!time || Math.abs(Date.now() / 1000 - Number(time)) > TOLERANCE_S) return false;
+    if (!(Math.abs(Date.now() / 1000 - Number(time)) <= TOLERANCE_S)) return false; // a time that is no number too
     const expected = createHmac('sha256', key).update(`${time}.${body}`).digest();
     return parts.some(([k, v]) => {
         if (k !== 'v1') return false;

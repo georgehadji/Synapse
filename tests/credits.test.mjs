@@ -105,7 +105,7 @@ test('chat: an unknown model, too large a body or a malformed request is refused
     assert.equal(rpcs('credit_hold').length, 0);
 });
 
-test('chat: the request is rebuilt, and holds the input plus a quarter of the longest reply', async () => {
+test('chat: the request is rebuilt, and holds the input plus half of the longest reply', async () => {
     const body = ask({ temperature: 0.7, reasoning: { effort: 'high', max_tokens: 9 }, provider: { order: ['x'] }, plugins: [{ id: 'web' }], n: 8 });
     await (await chat.POST(call('/api/chat', { body }))).text();
     const sent = seen.find((r) => r.url.startsWith('https://openrouter.ai'));
@@ -116,7 +116,7 @@ test('chat: the request is rebuilt, and holds the input plus a quarter of the lo
     assert.equal(sent.init.headers.Authorization, 'Bearer or-test');
     const [hold] = rpcs('credit_hold');
     const [input, output] = PRICES[SONNET];
-    assert.equal(hold.p_amount, Math.ceil((Buffer.byteLength(JSON.stringify([body.messages, null])) / 3) * input + (4000 / 4) * output));
+    assert.equal(hold.p_amount, Math.ceil((Buffer.byteLength(JSON.stringify([body.messages, null])) / 3) * input + (4000 / 2) * output));
     assert.equal(hold.p_user, 'u1');
 });
 
@@ -126,7 +126,7 @@ test('chat: a stand-in is passed on and held at the dearer price; any other list
     for (const models of bad) assert.equal((await chat.POST(call('/api/chat', { body: ask({ models }) }))).status, 400, JSON.stringify(models));
     assert.equal((await chat.POST(call('/api/chat', { body: ask({ model: [SONNET] }) }))).status, 400, 'a model is a text');
     assert.equal(rpcs('credit_hold').length, 0);
-    const held = (model) => Math.ceil((Buffer.byteLength(JSON.stringify([ask().messages, null])) / 3) * PRICES[model][0] + (4000 / 4) * PRICES[model][1]);
+    const held = (model) => Math.ceil((Buffer.byteLength(JSON.stringify([ask().messages, null])) / 3) * PRICES[model][0] + (4000 / 2) * PRICES[model][1]);
     for (const [standIn, dearer] of [[neon, neon], [hydrogen, SONNET]]) {
         seen = [];
         await (await chat.POST(call('/api/chat', { body: ask({ models: [SONNET, standIn] }) }))).text();
@@ -236,6 +236,22 @@ test('chat: the deadline counts from the start of the request and leaves room to
     assert.ok(deadline.ms / 1000 + 13 + 17 < chat.config.maxDuration);
 });
 
+test('chat: a call we may have paid for is logged as MONEY:', async () => {
+    const real = console.error, lines = [];
+    console.error = (...words) => lines.push(words.join(' '));
+    try {
+        world.rpcError.credit_settle = 'XX000';
+        await (await chat.POST(call('/api/chat', { body: ask() }))).text();
+        await new Promise((resolve) => setTimeout(resolve));
+        world.rpcError = {};
+        world.openrouter = () => new Response(stream([sse({ id: 'gen-1', choices: [] }, '[DONE]')]));
+        await (await chat.POST(call('/api/chat', { body: ask() }))).text();
+    } finally { console.error = real; }
+    assert.equal(lines.length, 2);
+    assert.match(lines[0], /^MONEY: settle failed call-1 12300/);
+    assert.match(lines[1], /^MONEY: no price found call-1 gen-1/);
+});
+
 test('chat: a missing secret stops the call before any spending', async () => {
     delete process.env.OPENROUTER_API_KEY;
     assert.equal((await chat.POST(call('/api/chat', { body: ask() }))).status, 503);
@@ -288,9 +304,8 @@ test('credits: a pack opens a Stripe checkout at the server’s price', async ()
     }
 });
 
-const hook = (event, { key = 'hook-test', age = 0, change = (b) => b } = {}) => {
+const hook = (event, { key = 'hook-test', age = 0, change = (b) => b, time = Math.floor(Date.now() / 1000) - age } = {}) => {
     const body = JSON.stringify(event);
-    const time = Math.floor(Date.now() / 1000) - age;
     const v1 = createHmac('sha256', key).update(`${time}.${body}`).digest('hex');
     return stripe.POST(call('/api/stripe', { token: null, body: change(body), headers: { 'stripe-signature': `t=${time},v1=${v1}` } }));
 };
@@ -304,6 +319,7 @@ const paid = (over = {}, live = true) => ({
 test('webhook: a wrong, old or missing signature, or a changed body, is refused', async () => {
     assert.equal((await hook(paid(), { key: 'other' })).status, 400);
     assert.equal((await hook(paid(), { age: 301 })).status, 400);
+    for (const time of ['soon', '', 'NaN']) assert.equal((await hook(paid(), { time })).status, 400, `time "${time}"`);
     assert.equal((await hook(paid(), { change: (b) => b.replace('5500', '9999') })).status, 400);
     assert.equal((await stripe.POST(call('/api/stripe', { token: null, body: paid() }))).status, 400);
     assert.equal(seen.length, 0);

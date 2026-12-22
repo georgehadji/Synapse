@@ -59,13 +59,13 @@ function upstreamRequest(body) {
     };
 }
 
-// Millionths of a dollar to set aside: the input (about 3 bytes a token) and a quarter of the longest
+// Millionths of a dollar to set aside: the input (about 3 bytes a token) and half of the longest
 // reply, at the dearer model's price. The whole reply limit would turn away people who can easily pay.
 function holdFor(sent) {
     const bytes = Buffer.byteLength(JSON.stringify([sent.messages, sent.response_format ?? null]));
     return Math.max(...(sent.models ?? [sent.model]).map((model) => {
         const [input, output] = PRICES[model];
-        return Math.ceil((bytes / 3) * input + (sent.max_tokens / 4) * output);
+        return Math.ceil((bytes / 3) * input + (sent.max_tokens / 2) * output);
     }));
 }
 
@@ -102,11 +102,12 @@ async function recordedCost(id, key) {
 const micro = (dollars) => Math.ceil(dollars * 1e6);
 
 // A settle that fails leaves the hold open; the database releases it after 10 minutes.
+// Every log line that starts with MONEY: is a call we may have paid for ourselves.
 async function settle(call, cost) {
     try {
         await retry(1000, () => rpc('credit_settle', { p_call: call, p_cost: cost }));
     } catch (error) {
-        console.error('settle failed', call, cost, error.message);
+        console.error('MONEY: settle failed', call, cost, error.message);
     }
 }
 
@@ -144,7 +145,7 @@ function relay(upstream, { call, held, key }) {
             failure = error;
         }
         cost ??= await recordedCost(id, key);
-        if (cost === null) console.error('no price found', call, id, failure?.message || '');
+        if (cost === null) console.error('MONEY: no price found', call, id, failure?.message || '');
         // No price anywhere: a person can make a reply run into our deadline, so that costs what was held.
         // Any other break is not their doing.
         await settle(call, cost !== null ? micro(cost) : failure?.name === 'TimeoutError' ? held : 0);
