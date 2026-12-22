@@ -1,6 +1,6 @@
 ---
 status: done   # planned | approved | done
-commits: []
+commits: [e6d7ccf]
 ---
 
 # Simplicity audit: findings 1 to 10
