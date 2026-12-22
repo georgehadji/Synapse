@@ -1158,8 +1158,18 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.ok(touch.index > text.search(/\.settings-input \{\s*padding: 0\.5rem 0\.75rem;/), 'after the short desktop window block');
         for (const s of ['input', 'select', 'textarea', 'summary']) assert.match(text, new RegExp(`\\n${s}:focus-visible[, ]`), s);
         assert.match(text, /:where\(button, a, \[tabindex\], input, select, textarea, summary\) \{\s*outline-color: transparent;/);
-        assert.match(text, /#debate-phase,\s*#verdict-phase \{\s*overflow-wrap: anywhere;/, 'nothing there clips, so long words wrap');
+        assert.match(text, /\n\.phase \{[^}]*overflow-wrap: anywhere;/, 'the page clips its sides, so long words wrap on every screen (change 119)');
         assert.match(text, /@media \(prefers-contrast: more\) \{\s*:root \{[^}]*--control:/);
+    });
+
+    test('style.css: focus on the question box, the rail\'s names and the printed chart (change 119)', () => {
+        const text = css.replace(/\r/g, ''), debate = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'debate.js'), 'utf8');
+        const edge = text.indexOf('.composer:has(.question-input:focus) {\n    border-color');
+        const ring = text.search(/@media \(prefers-contrast: more\), \(forced-colors: active\) \{\s*\.composer:has\(\.question-input:focus\) \{\s*outline: var\(--focus-outline\);/);
+        assert.ok(edge > 0 && ring > edge, 'where the edge does not change, the box takes the outline');
+        assert.match(text, /@media \(forced-colors: active\) \{\s*\.header button::after \{\s*border: 1px solid;/, 'a transparent border is a thick bar there');
+        assert.match(blocks.find(b => b[0] === '@layer print')[1], /#insightChart\[data-theme="dark"\] \{\s*filter: invert\(1\) hue-rotate\(180deg\);\s*background: none;/);
+        assert.match(debate, /elements\.insightChart\.dataset\.theme = currentTheme\(\);/);
     });
 
     test('style.css: top layer, forced colours and range media queries', () => {

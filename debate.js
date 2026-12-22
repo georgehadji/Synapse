@@ -428,6 +428,7 @@ function createInsightChart(dimensions) {
         return null;
     }
 
+    elements.insightChart.dataset.theme = currentTheme(); // for print, which is always light (style.css)
     const ctx = elements.insightChart.getContext('2d');
     // shortcut: --now must stay #rrggbb, since the fill appends an alpha byte (0x24 = 14%)
     const accent = cssVar('--now'); // the one hue: the main data element

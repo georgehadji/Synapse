@@ -3,7 +3,7 @@
 | # | Severity | Where | What | Outcome |
 |---|---|---|---|---|
 | 1 | medium | `style.css`, `#debate-phase`, `#verdict-phase` | Without the clipping of A2, a long unbroken word in Decide ran off a 320px screen (before, it was cut). The plan named this risk. | fixed: both screens wrap anywhere; tables there keep their words whole. Not in the plan. |
-| 2 | low | `style.css`, `.brainstorm`, `.critique`, `.refine` screens | A 300-letter word still runs off a 320px screen there. The same before this change. | skipped: older, outside the plan |
+| 2 | low | `style.css`, `.brainstorm`, `.critique`, `.refine` screens | A 300-letter word still runs off a 320px screen there. The same before this change. | skipped: older, outside the plan; fixed in change 119 |
 
 ## Checked
 - `node tests/engine.test.js` and `node tests/credits.test.mjs` pass. The new tests were each broken once (hover, touch size, ring, contrast) and failed.

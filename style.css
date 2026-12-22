@@ -398,6 +398,7 @@ body {
     min-height: 100%;
     padding: 1.5rem 1rem;
     overflow: visible;
+    overflow-wrap: anywhere; /* a long link or word wraps: the page clips what runs past its side (changes 114, 119) */
 }
 
 .phase.active {
@@ -433,19 +434,8 @@ body {
     }
 }
 
-/* Decide's two screens clip nothing (change 114), so a long unbroken word has to wrap */
-#debate-phase,
-#verdict-phase {
-    overflow-wrap: anywhere;
-}
-
-#debate-phase.active {
-    align-items: center;
-    justify-content: flex-start;
-}
-
+#debate-phase.active,
 #verdict-phase.active {
-    align-items: center;
     justify-content: flex-start;
 }
 
@@ -615,6 +605,14 @@ body {
     border-color: var(--text-secondary);
 }
 
+/* There the edge has one colour with and without focus */
+@media (prefers-contrast: more), (forced-colors: active) {
+    .composer:has(.question-input:focus) {
+        outline: var(--focus-outline);
+        outline-offset: var(--focus-offset);
+    }
+}
+
 .composer > .mode-button {
     grid-column: 1;
 }
@@ -755,11 +753,6 @@ body {
 .composer-hint {
     align-self: center;
     text-align: center;
-}
-
-.premium-note,
-.inquiry-note,
-.composer-hint {
     margin: 0;
     font-size: var(--fs-xs);
     color: var(--text-muted);
@@ -1913,9 +1906,11 @@ body {
     max-height: 85dvh;
     overflow-x: hidden;
     justify-content: flex-start;
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
-/* Custom scrollbar styling for dark theme */
+/* Older Safari, without scrollbar-color */
 .about-modal-content::-webkit-scrollbar {
     width: 8px;
 }
@@ -1933,12 +1928,6 @@ body {
 
 .about-modal-content::-webkit-scrollbar-thumb:hover {
     background: var(--scrollbar-thumb-hover);
-}
-
-/* Firefox scrollbar */
-.about-modal-content {
-    scrollbar-width: thin;
-    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
 }
 
 .about-modal[open] .about-modal-content {
@@ -2159,7 +2148,7 @@ body {
     border: 1px solid var(--accent);
     border-radius: var(--radius-md);
     padding: 0.625rem 1rem;
-    color: var(--bg-primary);
+    color: var(--on-accent);
     font-family: var(--font-sans);
     font-size: var(--fs-xs);
     font-weight: 600;
@@ -2178,7 +2167,7 @@ body {
 
 .btn-settings.btn-success {
     background: var(--accent);
-    color: var(--bg-primary);
+    color: var(--on-accent);
     border-color: var(--accent);
 }
 
@@ -2470,6 +2459,7 @@ body:has(> .sidebar:not([hidden])) {
 .history-mode[aria-pressed="true"] {
     background: var(--raised);
     color: var(--text);
+    font-weight: 600;
 }
 
 @media (hover: hover) {
@@ -2477,10 +2467,6 @@ body:has(> .sidebar:not([hidden])) {
         background: var(--raised);
         color: var(--text);
     }
-}
-
-.history-mode[aria-pressed="true"] {
-    font-weight: 600;
 }
 
 .history-groups {
@@ -2716,15 +2702,12 @@ body:has(> .sidebar:not([hidden])) {
     max-width: 95%;
     width: 90%;
     max-height: 90dvh;
+    scrollbar-width: none; /* it scrolls without showing a bar */
 }
 
-/* Hide scrollbar but keep functionality */
+/* The same in older Safari */
 .settings-modal-content::-webkit-scrollbar {
     display: none;
-}
-
-.settings-modal-content {
-    scrollbar-width: none;
 }
 
 .settings-modal[open] .settings-modal-content {
@@ -3025,6 +3008,12 @@ h1, h2, h3, h4 {
 
     :is(.logo-img, .about-logo-img, .question-logo) {
         filter: none;
+    }
+
+    /* A canvas keeps the colours it was drawn in (debate.js): a dark one is turned light, its blue stays blue */
+    #insightChart[data-theme="dark"] {
+        filter: invert(1) hue-rotate(180deg);
+        background: none; /* the white below would turn black */
     }
 
     * {
@@ -3525,6 +3514,10 @@ summary:focus-visible {
 
 /* High contrast (forced colours) replaces backgrounds: what only a background showed needs a system colour */
 @media (forced-colors: active) {
+    /* A transparent border shows here: a thin edge in place of the one that bridges the gap */
+    .header button::after {
+        border: 1px solid;
+    }
 
     .premium-toggle[aria-pressed="true"],
     .history-mode[aria-pressed="true"],
