@@ -433,7 +433,7 @@ body {
     padding-block: max(var(--space-6), calc(50dvh - var(--above-middle))) var(--space-6);
 }
 
-@media (width > 1080px) {
+@media (width >= 840px) {
     #question-phase.active {
         --above-middle: 9.5rem; /* the header takes no room there */
     }

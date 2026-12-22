@@ -3040,6 +3040,7 @@ test('the rail\'s icons are each named in both languages and shown from the widt
     }
     assert.match(read('app.js'), /querySelectorAll\('\.theme-toggle'\)/);
     assert.match(read('style.css'), /\.rail-actions,\s*\.rail-foot \{\s*display: none;\s*\}\s*@media \(width >= 840px\)/);
+    assert.match(read('style.css'), /@media \(width >= 840px\) \{\s*#question-phase\.active \{\s*--above-middle/, 'the header takes no room from the rail\'s width on');
 });
 
 test('the sidebar holds every control the header had, once each, for everyone (change 103)', () => {
