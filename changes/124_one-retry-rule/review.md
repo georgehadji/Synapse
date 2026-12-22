@@ -1,6 +1,6 @@
 # Review: one rule for a second try, and no release before the tests pass
 
-Not committed yet. Checked while building; no separate review has run.
+Commit 14c5256. Checked while building; no separate review has run.
 
 ## Checks
 - New tests were run against the old code first: the table test failed exactly on the changed behaviour, and the loop check failed. The shortlist join and the verdict's cases that stay passed there.

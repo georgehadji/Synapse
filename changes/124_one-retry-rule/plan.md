@@ -1,6 +1,6 @@
 ---
 status: approved   # planned | approved | done
-commits: []
+commits: [14c5256]
 ---
 
 # One rule for a second try, and no release before the tests pass
