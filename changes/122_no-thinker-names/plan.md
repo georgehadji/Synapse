@@ -1,6 +1,6 @@
 ---
 status: done   # planned | approved | done
-commits: []
+commits: [d2366b1]
 ---
 
 # Results without thinker names
