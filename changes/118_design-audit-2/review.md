@@ -4,7 +4,7 @@
 |---|---|---|---|---|
 | 1 | low | `app.js`, `endRun()` | The first form looked up the list on every run, also when no step became the answer; a test of change 100 failed on it. | fixed |
 | 2 | low | `critique.js`, `renderCritiqueStep()` | Critique had the same wrong tag as Refine, and a step that only says "nothing to improve" was tagged as a version too. Not in the plan. | fixed |
-| 3 | low | `style.css`, `.draft-tag` | On a phone in Greek the tag wraps to its own line and stands 8px in. The same before this change. | open |
+| 3 | low | `style.css`, `.draft-tag` | On a phone in Greek the tag wraps to its own line and stands 8px in. The same before this change. | fixed later, on its own |
 
 ## Checked
 - `node tests/engine.test.js` (272) and `node tests/credits.test.mjs` (27) pass.

@@ -3338,8 +3338,15 @@ summary:focus-visible {
     animation: track-sweep 1.2s ease-in-out infinite;
 }
 
+/* The tag beside the step's title; on a narrow screen under it, on the same left edge */
+.critique-round-title:has(> .draft-tag) {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: var(--space-1) var(--space-3);
+}
+
 .draft-tag {
-    margin-inline-start: var(--space-2);
     padding: 0.1em 0.6em;
     border-radius: var(--radius-sm);
     background: var(--bg-secondary);
