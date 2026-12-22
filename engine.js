@@ -2069,6 +2069,22 @@ function unpackInquiry(row) {
     return { ...head, createdAt: typeof row.created_at === 'string' ? row.created_at : null, ...UNPACK[head.mode](result, head.lang) };
 }
 
+// The heading a saved question is listed under: 'today', 'yesterday', 'week' (since Monday) or 'older', by the
+// calendar of the reader's own time zone.
+function dateGroup(iso, now) {
+    const day = back => new Date(now.getFullYear(), now.getMonth(), now.getDate() - back);
+    const at = new Date(iso);
+    if (at >= day(0)) return 'today';
+    if (at >= day(1)) return 'yesterday';
+    return at >= day((now.getDay() + 6) % 7) ? 'week' : 'older';
+}
+
+// Text as search compares it: no capitals, no accents (polytonic too), one form of sigma. The same rule as search_text
+// in supabase/migrations/003_inquiry_search.sql.
+function foldText(text) {
+    return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ς/g, 'σ');
+}
+
 const SynnousEngine = { markdownToHtml, modelParams, supportsJsonSchema, withCacheControl, requestBody, localEndpoint, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, resolveSpeaker,
     eraFacts, DIMENSIONS, VERDICT_SCHEMA,
     buildJuryVerdictMessages, VerdictFormatError, parseVerdict, formatVerdictText, fallbackVerdictText,
@@ -2086,5 +2102,5 @@ const SynnousEngine = { markdownToHtml, modelParams, supportsJsonSchema, withCac
     planJury, JuryFormatError, JURY_DIMENSIONS, JURY_LABELS, JURY_PROPOSAL_SCHEMA, JURY_CRITIQUE_SCHEMA, JURY_JUDGE_SCHEMA, JURY_JUDGE_SOURCES_SCHEMA, isHttpsUrl, normalizeSources, claimStatus, answerability, evidenceLines,
     buildJuryProposalMessages, buildJuryCritiqueMessages, buildJuryJudgeMessages, parseJuryProposal, parseJuryCritique, parseJuryJudge,
     juryTotal, juryRanking, juryRecord,
-    INQUIRY_VERSION, InquiryFormatError, packInquiry, unpackInquiry, CRITIQUE_REASONS, REFINE_REASONS };
+    INQUIRY_VERSION, InquiryFormatError, packInquiry, unpackInquiry, dateGroup, foldText, CRITIQUE_REASONS, REFINE_REASONS };
 if (typeof module !== 'undefined') module.exports = SynnousEngine;

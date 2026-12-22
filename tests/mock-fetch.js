@@ -123,8 +123,9 @@ window.MockInquiries ??= (() => {
             return true;
         }),
         revision: call(id => rows.get(id)?.revision ?? null),
-        list: call((after = null, limit = 20) => {
-            const all = newest();
+        list: call(({ after = null, limit = 20, mode = null, text = '' } = {}) => {
+            const fold = SynnousEngine.foldText;
+            const all = newest().filter(r => (!mode || r.mode === mode) && fold(r.question).includes(fold(text)));
             const from = after ? all.findIndex(r => r.created_at < after.created_at || (r.created_at === after.created_at && r.id > after.id)) : 0;
             return from < 0 ? [] : copy(all.slice(from, from + limit));
         }),

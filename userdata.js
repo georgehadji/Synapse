@@ -30,7 +30,7 @@ function apiKeySlots() {
 async function allInquiries(repository) {
     const items = [];
     for (let after = null; ;) {
-        const page = await repository.list(after, 20, true);
+        const page = await repository.list({ after, limit: 20, full: true });
         items.push(...page);
         if (page.length < 20) return items;
         after = page[page.length - 1];

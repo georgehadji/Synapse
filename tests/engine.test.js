@@ -596,7 +596,7 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
     }
     assert.equal(CONFIG.PROVIDERS.openai.storage.key, 'synapse_api_key', 'existing OpenAI keys keep working');
     assert.equal(CONFIG.PROVIDERS.openai.storage.model, 'synapse_model');
-    assert.deepEqual({ ...CONFIG.STORAGE }, { provider: 'synapse_provider', tier: 'synapse_tier', lang: 'selectedLang', theme: 'synapse_theme', auth: 'synapse_auth' }, 'saved choices keep working');
+    assert.deepEqual({ ...CONFIG.STORAGE }, { provider: 'synapse_provider', tier: 'synapse_tier', lang: 'selectedLang', theme: 'synapse_theme', sidebar: 'synapse_sidebar', auth: 'synapse_auth' }, 'saved choices keep working');
     assert.ok(Number.isFinite(CONFIG.AUTO_START_DELAY) && CONFIG.AUTO_START_DELAY >= 1000, 'a full council leaves time to undo a mis-tap');
     for (const m of CONFIG.PROVIDERS.openrouter.models) assert.match(m, /^[a-z0-9-]+\/[a-z0-9._-]+$/, m);
     assert.equal(CONFIG.API_KEY, '', 'no key in committed code');
@@ -2357,7 +2357,7 @@ testAsync('exportUserData: every saved inquiry, a page at a time, each from the 
     const asked = [];
     const inquiries = {
         saving: async () => false,
-        list: async (after, limit, full) => { asked.push([after?.id ?? null, limit, full]); const from = after ? rows.indexOf(after) + 1 : 0; return rows.slice(from, from + limit); },
+        list: async ({ after, limit, full }) => { asked.push([after?.id ?? null, limit, full]); const from = after ? rows.indexOf(after) + 1 : 0; return rows.slice(from, from + limit); },
         removeAll: async () => {},
     };
     const { exportUserData } = loadUserData({ inquiries, account: { accountInfo: async () => null } });
@@ -2566,7 +2566,7 @@ test('inquiries: every reason a run can stop for is one the saved shape knows, w
 });
 
 function loadInquiries() {
-    const vm = require('node:vm'), ctx = vm.createContext({ crypto: require('node:crypto').webcrypto });
+    const vm = require('node:vm'), ctx = vm.createContext({ crypto: require('node:crypto').webcrypto, SynnousEngine: require('../engine.js') });
     vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'inquiries.js'), 'utf8'), ctx);
     return vm.runInContext('({ createInquiryRepository, createInquirySaver })', ctx);
 }
@@ -2693,11 +2693,15 @@ testAsync('createInquiryRepository: the queries it builds', async () => {
     assert.equal((await ask({ data: { revision: 'r2' } }, r => r.revision('i'))).out, 'r2');
     assert.equal((await ask({ data: null }, r => r.revision('i'))).out, null, 'no such row');
     const last = { id: 'i9', created_at: '2026-12-21T10:00:00.123456+00:00' };
-    t = await ask({ data: [] }, r => r.list(last));
+    t = await ask({ data: [] }, r => r.list({ after: last }));
     assert.deepEqual(t.calls.slice(2), [['or', 'created_at.lt."2026-12-21T10:00:00.123456+00:00",and(created_at.eq."2026-12-21T10:00:00.123456+00:00",id.gt.i9)'],
         ['order', 'created_at', { ascending: false }], ['order', 'id'], ['limit', 20]], 'the next page starts after the last row, not at a count');
     assert.ok(!(await ask({ data: [] }, r => r.list())).calls.some(c => c[0] === 'or'), 'the first page has no start');
     assert.ok(!(await ask({ data: [] }, r => r.list())).calls[1][1].includes('result'), 'the list carries no results');
+    t = await ask({ data: [] }, r => r.list({ after: last, mode: 'refine', text: 'Να ΑΛΛΆΞΩ 100%_\\*' }));
+    assert.deepEqual(t.calls.slice(2, 4), [['eq', 'mode', 'refine'], ['like', 'search_text', '%να αλλαξω 100\\%\\_\\\\_%']], 'folded, and the signs of a pattern are taken as typed');
+    assert.equal(t.calls[4][0], 'or', 'the next page of a search');
+    assert.ok(!(await ask({ data: [] }, r => r.list())).calls.some(c => c[0] === 'eq' || c[0] === 'like'));
     assert.deepEqual((await ask({ data: null }, r => r.remove('i'))).calls.slice(1), [['delete'], ['eq', 'id', 'i']]);
     assert.deepEqual((await ask({ data: null }, r => r.removeAll('u1'))).calls.slice(1), [['delete'], ['eq', 'user_id', 'u1']], 'only the owner’s rows');
     assert.equal((await ask({ data: null }, r => r.saving())).out, true, 'no row: saving is on');
@@ -2751,14 +2755,100 @@ test('saved inquiries on the page (change 98, static): every menu mode reopens, 
         assert.ok(reopen.includes(mode + ':'), 'REOPEN has ' + mode);
         assert.match(read(mode === 'debate' ? 'debate.js' : mode + '.js'), new RegExp(`announceInquiry\\('${mode}'\\)`), mode + ' announces its result');
     }
-    const order = ['auth.js', 'inquiries.js', 'userdata.js', 'modals.js', 'app.js'].map(f => html.indexOf('<script src="' + f + '"></script>'));
+    const order = ['auth.js', 'inquiries.js', 'userdata.js', 'modals.js', 'sidebar.js', 'history.js', 'app.js'].map(f => html.indexOf('<script src="' + f + '"></script>'));
     assert.ok(order.every((at, i) => at >= 0 && (!i || at > order[i - 1])));
-    assert.ok(html.indexOf('<script src="history.js"></script>') > 0);
     const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
     const keys = new Set([...(history + html + read('engine.js')).matchAll(/['"]((?:history|inquiry)_[a-z_]+)['"]/g)].map(m => m[1]));
     assert.ok(keys.size >= 20, 'the strings were found');
     for (const k of keys) for (const lang of ['EN', 'GR']) assert.ok(translations[lang][k], lang + ' ' + k);
     assert.ok(!/localStorage|innerHTML/.test(history), 'history.js keeps nothing in the browser and writes no markup');
+});
+
+test('dateGroup: by the calendar day, the week from Monday (change 101)', () => {
+    const { dateGroup } = require('../engine.js');
+    const group = (at, now) => dateGroup(new Date(...at).toISOString(), new Date(...now));
+    const thursday = [2026, 11, 24, 0, 5]; // 24 December 2026, five past midnight
+    assert.equal(group([2026, 11, 24, 0, 0], thursday), 'today');
+    assert.equal(group([2026, 11, 23, 23, 59], thursday), 'yesterday');
+    assert.equal(group([2026, 11, 21, 0, 0], thursday), 'week');
+    assert.equal(group([2026, 11, 20, 23, 59], thursday), 'older', 'Sunday is last week');
+    assert.equal(group([2026, 11, 20, 12], [2026, 11, 21, 9]), 'yesterday', 'on a Monday, Sunday is still yesterday');
+    assert.equal(group([2026, 11, 19, 12], [2026, 11, 21, 9]), 'older');
+    assert.equal(group([2026, 11, 31, 22], [2027, 0, 1, 9]), 'yesterday', 'across a year');
+    assert.equal(group([2026, 11, 28, 9], [2027, 0, 3, 9]), 'week', 'a Sunday belongs to the week before it');
+});
+
+test('foldText: capitals, accents and the final sigma make no difference; the SQL has the same rule (change 101)', () => {
+    const { foldText } = require('../engine.js');
+    for (const [a, b] of [['Να ΑΛΛΆΞΩ δουλειά;', 'να αλλαξω δουλεια;'], ['ΤΡΌΠΟΣ', 'τροπος'], ['Ϊ ΐ ϋ', 'ι ι υ'], ['ἀρχὴ ᾧ', 'αρχη ω'], ['Café', 'cafe']]) assert.equal(foldText(a), foldText(b), a);
+    assert.equal(foldText('ς'), 'σ');
+    const sql = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'supabase', 'migrations', '003_inquiry_search.sql'), 'utf8').replace(/--.*$/gm, '').replace(/\s+/g, ' ').trim();
+    assert.equal(sql, String.raw`alter table public.inquiries add column search_text text generated always as ( replace(regexp_replace(normalize(lower(left(question, 2000)), NFD), '[\u0300-\u036f]', '', 'g'), 'ς', 'σ') ) stored;`);
+});
+
+// sidebar.js with a page of plain objects. `wide` is the window, `saved` what this device remembers.
+function loadSidebar({ wide, saved = null, signedIn = true, confirmed = true }) {
+    const vm = require('node:vm'), nodes = {}, log = [];
+    const node = id => (nodes[id] ??= { id, on: {}, hidden: false, open: false, attrs: {}, append(kid) { kid.parentElement = this; }, focus() { log.push('focus ' + id); },
+        addEventListener(type, fn) { this.on[type] = fn; }, setAttribute(k, v) { this.attrs[k] = v; }, showModal() { this.open = true; }, close() { this.open = false; } });
+    const query = { matches: wide, addEventListener(type, fn) { this.change = fn; } };
+    const stored = { sidebar: saved };
+    const ctx = vm.createContext({ document: { getElementById: node }, window: { matchMedia: () => query }, CONFIG: { STORAGE: { sidebar: 'sidebar' } },
+        UserStore: { device: { get: k => stored[k], set: (k, v) => { stored[k] = v; } } }, signedInId: () => (signedIn ? 'u' : null), wireDialog() {}, loadHistory: () => log.push('load'),
+        elements: { questionPhase: { classList: { contains: () => ctx.onQuestion } }, questionInput: { focus: () => log.push('focus question') } }, onQuestion: false,
+        confirmDiscard: () => confirmed, resetApp: () => log.push('reset') });
+    vm.runInContext(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'sidebar.js'), 'utf8'), ctx);
+    ctx.initSidebar();
+    const press = id => nodes[id].on.click();
+    const seen = () => ({ rail: !nodes.sidebar.hidden, drawer: nodes.historyModal.open, panel: nodes['history-panel'].parentElement.id, button: !nodes['sidebar-toggle'].hidden, expanded: nodes['sidebar-toggle'].attrs['aria-expanded'] });
+    return { ctx, nodes, log, stored, press, seen, resize(to) { query.matches = to; query.change(); } };
+}
+
+test('sidebar.js: a rail on a wide screen, remembered; a drawer on a narrow one, never open at the start (change 101)', () => {
+    let page = loadSidebar({ wide: true });
+    assert.deepEqual(page.seen(), { rail: false, drawer: false, panel: 'sidebar', button: true, expanded: 'false' }, 'closed on a first visit');
+    page.press('sidebar-toggle');
+    assert.deepEqual(page.seen(), { rail: true, drawer: false, panel: 'sidebar', button: true, expanded: 'true' });
+    assert.equal(page.stored.sidebar, 'open');
+    assert.deepEqual(page.log, ['load']);
+    page.press('history-close');
+    assert.equal(page.seen().rail, false);
+    assert.equal(page.stored.sidebar, 'closed');
+    assert.equal(page.log.at(-1), 'focus sidebar-toggle', 'the pressed button is gone: the focus goes to the one that opens it');
+
+    page = loadSidebar({ wide: true, saved: 'open' });
+    assert.equal(page.seen().rail, true);
+    page.resize(false);
+    assert.deepEqual(page.seen(), { rail: false, drawer: false, panel: 'historyModal', button: true, expanded: 'false' }, 'no drawer pops up over the page');
+    page.press('sidebar-toggle');
+    assert.equal(page.seen().drawer, true);
+    page.nodes.historyModal.close(); // Escape
+    page.nodes.historyModal.on.close();
+    assert.equal(page.seen().expanded, 'false');
+    assert.equal(page.stored.sidebar, 'open', 'the drawer does not change what the rail remembers');
+    page.press('sidebar-toggle');
+    page.resize(true);
+    page.nodes.historyModal.on.close(); // the event comes late
+    assert.deepEqual(page.seen(), { rail: true, drawer: false, panel: 'sidebar', button: true, expanded: 'true' });
+
+    page = loadSidebar({ wide: true, saved: 'open', signedIn: false });
+    assert.deepEqual(page.seen(), { rail: false, drawer: false, panel: 'sidebar', button: false, expanded: 'false' }, 'signed out: nothing');
+});
+
+test('sidebar.js: New Inquiry asks first, and keeps what is typed when the question screen is already there (change 101)', () => {
+    let page = loadSidebar({ wide: false, confirmed: false });
+    page.press('sidebar-toggle');
+    page.press('sidebar-new');
+    assert.equal(page.seen().drawer, true, 'refused: nothing changes');
+    page = loadSidebar({ wide: false });
+    page.press('sidebar-toggle');
+    page.press('sidebar-new');
+    assert.equal(page.seen().drawer, false);
+    assert.equal(page.log.at(-1), 'reset');
+    page.ctx.onQuestion = true;
+    page.press('sidebar-new');
+    assert.deepEqual(page.log.slice(-2), ['reset', 'focus question']);
+    assert.equal(Number(/const SIDEBAR_WIDE = '\(width > (\d+)px\)'/.exec(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'sidebar.js'), 'utf8'))[1]) >= 272 + 720, true);
 });
 
 test('a run is read downwards: steps, banner, answer; the steps fold only for a reader who has not scrolled (change 100)', () => {
@@ -2800,12 +2890,12 @@ function loadHistoryPage(repository) {
     const node = () => {
         const n = { kids: [], on: {}, value: '', focus() {}, removeAttribute() {}, scrollIntoView() {}, append(...k) { n.kids.push(...k); }, appendChild(k) { n.kids.push(k); return k; },
             addEventListener(type, fn) { n.on[type] = fn; }, querySelector: () => n.kids.find(k => k.button) || null };
-        return Object.defineProperty(n, 'textContent', { get: () => n.kids.map(k => k.key ?? '').join(''), set: () => { n.kids = []; } });
+        return Object.defineProperty(n, 'textContent', { configurable: true, get: () => n.kids.map(k => k.key ?? '').join(''), set: () => { n.kids = []; } });
     };
     const said = [];
     const state = { run: { id: 1 }, question: 'q', jury: {}, verdictResult: {}, socratic: { turns: [], ended: false, busy: false } };
     const document = { getElementById: id => (nodes[id] ??= node()) };
-    const ctx = vm.createContext({ crypto: globalThis.crypto, MockInquiries: repository, state, document, elements: {}, window: { addEventListener() {} }, confirm: () => true, tr: k => k,
+    const ctx = vm.createContext({ crypto: globalThis.crypto, sidebarShown: () => false, closeDrawer() {}, MockInquiries: repository, state, document, elements: {}, window: { addEventListener() {} }, confirm: () => true, tr: k => k,
         Auth: { state: { status: 'authenticated', user: { id: 'u' } } }, SynnousEngine: { packInquiry: () => ({ result: state.socratic.turns.length }) },
         i18nEl: (tag, c, key) => Object.assign(node(), { key, button: tag === 'button' }), accountSay: key => said.push(key), wireDialog() {} });
     const debate = read('debate.js');
@@ -2876,13 +2966,94 @@ testAsync('history.js: opening an inquiry waits for its own last save (change 98
     const page = loadHistoryPage({ insert: async () => { await wait.promise; log.push('insert'); }, read: async () => { log.push('read'); return null; } });
     page.ctx.confirmDiscard = () => true;
     page.ctx.saveResult('debate');
-    page.nodes.historyModal = { open: true };
+    page.ctx.sidebarShown = () => true;
+    page.ctx.loadHistory = () => {};
     const opened = page.ctx.openSaved(page.evaluate('openInquiry.saver.id'), { closest: () => ({ remove() {} }) });
     await settle();
     assert.deepEqual(log, []);
     wait.done();
     await opened;
     assert.deepEqual(log, ['insert', 'read']);
+});
+
+testAsync('history.js: a slow answer never lands in a later list, and a failed read leaves no old rows (change 101)', async () => {
+    const waits = [];
+    const page = loadHistoryPage({ list: ask => { const w = later(); waits.push({ ask, ...w }); return w.promise.then(r => { if (r instanceof Error) throw r; return r; }); }, });
+    const { ctx, nodes } = page, drawn = [];
+    const list = page.evaluate("historyEl('history-list')");
+    list.children = { get length() { return drawn.length; } };
+    Object.defineProperty(list, 'textContent', { set() { drawn.length = 0; } });
+    ctx.appendRows = rows => { drawn.push(...rows); return []; };
+    ctx.historyMessage = key => page.said.push(key);
+    ctx.loadHistory();
+    page.evaluate("historyFind.text = 'work'");
+    ctx.loadHistory();
+    waits[1].done([{ id: 'b' }]);
+    await settle();
+    waits[0].done([{ id: 'a' }]);
+    await settle();
+    assert.deepEqual(drawn.map(r => r.id), ['b']);
+    assert.equal(waits[1].ask.text, 'work');
+    assert.equal(nodes['history-more'].disabled, false);
+    ctx.loadHistory();
+    waits[2].done([]);
+    await settle();
+    assert.equal(page.said.at(-1), 'history_no_match');
+    assert.equal(nodes['history-find'].hidden, false, 'the search stays, to be changed');
+    page.evaluate("historyFind.text = ''");
+    ctx.loadHistory();
+    waits[3].done([]);
+    await settle();
+    assert.equal(page.said.at(-1), 'history_empty');
+    assert.equal(nodes['history-find'].hidden, true);
+    drawn.push({ id: 'old' });
+    ctx.loadHistory();
+    waits[4].done(new Error('offline'));
+    await settle();
+    assert.deepEqual(drawn, []);
+    assert.equal(page.said.at(-1), 'history_load_failed');
+});
+
+testAsync('history.js: a row opens only if nothing newer came first, and what New Inquiry goes back to (change 101)', async () => {
+    const waits = {}, shown = [];
+    const page = loadHistoryPage({ read: id => { waits[id] = later(); return waits[id].promise; } });
+    const { ctx, state } = page, button = () => ({ closest: () => null });
+    ctx.sidebarShown = () => true;
+    ctx.SynnousEngine.unpackInquiry = row => ({ mode: 'debate', question: row.id });
+    ctx.confirmDiscard = () => true;
+    const real = ctx.showSaved;
+    ctx.showSaved = row => shown.push(row.id);
+    ctx.openSaved('a', button());
+    ctx.openSaved('b', button());
+    await settle();
+    waits.b.done({ id: 'b' });
+    waits.a.done({ id: 'a' });
+    await settle();
+    assert.deepEqual(shown, ['b'], 'the last row pressed');
+    ctx.openSaved('c', button());
+    await settle();
+    state.run = { id: 2 }; // a new run
+    waits.c.done({ id: 'c' });
+    await settle();
+    assert.deepEqual(shown, ['b']);
+    ctx.confirmDiscard = () => false;
+    ctx.openSaved('d', button());
+    await settle();
+    waits.d.done({ id: 'd' });
+    await settle();
+    assert.deepEqual(shown, ['b'], 'refused');
+
+    let onQuestion = true;
+    Object.assign(ctx, { clearRun() { state.run = { id: state.run.id, status: 'idle' }; }, applyMode: m => { state.mode = m; }, beginRun: () => (state.run = { id: state.run.id + 1 }),
+        REOPEN: { debate() { onQuestion = false; } }, scrollBehavior: () => 'auto', markOpenInquiry() {} });
+    ctx.window.scrollTo = () => {};
+    ctx.elements.questionPhase = { classList: { contains: () => onQuestion } };
+    state.mode = 'critique';
+    const open = () => { real({ id: 'x', revision: 'r' }, { mode: 'debate', question: 'q' }); return state.run.draftMode; };
+    assert.equal(open(), 'critique', 'from the question screen: its mode');
+    assert.equal(open(), 'critique', 'from another saved one: still that mode');
+    state.run = { id: 9, status: 'done' };
+    assert.equal(open(), undefined, 'from a new result: an empty box');
 });
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }

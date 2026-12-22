@@ -39,6 +39,7 @@ function setLanguage(lang) {
     document.documentElement.lang = lang === 'GR' ? 'el' : 'en';
 
     updateThemeToggle();
+    labelHistory(); // its dates and Delete names are not single strings
 }
 
 // A council seat's colour: ids 1-3 have a --color-<id> in style.css.
@@ -312,6 +313,7 @@ function showPhase(phaseName) {
     const byKeyboard = document.activeElement?.matches(':focus-visible');
     document.querySelectorAll('.phase').forEach(p => p.classList.toggle('active', p.id === `${phaseName}-phase`));
     if (phaseName === 'question') applyModes(); // a mode hidden while away is re-picked here (change 67)
+    markOpenInquiry();
     (document.querySelector(`#${phaseName}-phase h2[tabindex="-1"]`)
         || (byKeyboard || !matchMedia('(pointer: coarse)').matches ? elements.questionInput : document.getElementById('question-label')))?.focus();
 }
@@ -786,6 +788,7 @@ function init() {
     // Initialize Settings modal
     initSettingsModal();
     initAccountSection();
+    initSidebar();
     initHistory();
     
     // ============================================

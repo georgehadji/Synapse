@@ -19,9 +19,13 @@ function createInquiryRepository(request) {
         revision: async id => (await request(db => inquiries(db).select('revision').eq('id', id).maybeSingle()))?.revision ?? null,
         // Newest first, without the results. `after` is the last row already listed ({ id, created_at }, as it came), not a
         // count, so a row saved or deleted meanwhile does not shift the next page.
-        // With `full`, the rows come with their results (Download my data).
-        list: (after = null, limit = 20, full = false) => request(db => {
-            const rows = inquiries(db).select('id, mode, lang, question, created_at' + (full ? ', version, result' : ''));
+        // With `full`, the rows come with their results (Download my data). `mode` and `text` narrow the list; `text` is
+        // looked for as typed, anywhere in the question, whatever its capitals and accents (003_inquiry_search.sql).
+        list: ({ after = null, limit = 20, full = false, mode = null, text = '' } = {}) => request(db => {
+            let rows = inquiries(db).select('id, mode, lang, question, created_at' + (full ? ', version, result' : ''));
+            if (mode) rows = rows.eq('mode', mode);
+            // The service reads * as % and has no way to escape it, so a typed * stands for any one character.
+            if (text) rows = rows.like('search_text', `%${SynnousEngine.foldText(text).replace(/[\\%_]/g, '\\$&').replace(/\*/g, '_')}%`);
             return (after ? rows.or(`created_at.lt."${after.created_at}",and(created_at.eq."${after.created_at}",id.gt.${after.id})`) : rows)
                 .order('created_at', { ascending: false }).order('id').limit(limit);
         }),

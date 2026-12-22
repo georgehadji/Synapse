@@ -63,7 +63,8 @@ config.js                 settings every script reads (providers, tiers, storage
 engine.js                 pure logic: prompts, parsing, scoring (no DOM, no network)
 api.js                    chat client for the providers
 store.js, auth.js         per-user settings storage; accounts (optional sign-in)
-inquiries.js, history.js  saved inquiries: the database calls; History and saving on the page
+inquiries.js, history.js  saved inquiries: the database calls; the list and saving on the page
+sidebar.js                where that list is shown: beside the page or in a drawer
 userdata.js               what Download my data and Delete account walk
 supabase/                 SQL to run once in your Supabase project (not deployed)
 vendor/                   the Supabase sign-in library, loaded only when someone signs in

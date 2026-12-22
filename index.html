@@ -40,11 +40,16 @@
 </head>
 <body>
     <a class="skip-link" href="#main" data-i18n="skip_to_content"></a>
+    <!-- Saved questions beside the page, on a wide screen (changes/101_sidebar): sidebar.js moves #history-panel in -->
+    <aside id="sidebar" class="sidebar" aria-labelledby="history-title" hidden></aside>
     <div class="app-container">
         <!-- Header -->
         <header class="header">
             <div class="header-content">
                 <div class="brand-container">
+                    <button type="button" id="sidebar-toggle" class="header-link sidebar-toggle" data-i18n-aria="history_title" aria-expanded="false" aria-controls="history-panel" hidden>
+                        <svg class="link-icon" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg>
+                    </button>
                     <h1 class="brand-heading">
                         <button type="button" class="logo-container" id="logo-home" data-i18n-aria="home_label">
                             <img src="logo.svg" alt="" class="logo-img" id="logo-reset">
@@ -110,7 +115,7 @@
                     </div>
                     <p class="composer-hint" data-i18n="composer_hint"></p>
                     <!-- Saved inquiries (changes/98_saved-inquiries), signed in only (history.js) -->
-                    <p id="inquiry-note" class="inquiry-note" hidden><span id="inquiry-note-text"></span> <button type="button" id="history-open" class="link-button" data-i18n="history_title"></button></p>
+                    <p id="inquiry-note" class="inquiry-note" hidden><span id="inquiry-note-text"></span></p>
                     <!-- Source excerpts, Decide only (changes/79_evidence-grounded-answers): rows are built by app.js initSources -->
                     <details id="sources-box" class="sources">
                         <summary data-i18n="sources_summary"></summary>
@@ -461,20 +466,27 @@
         </div>
     </dialog>
 
-    <!-- Saved inquiries (changes/98_saved-inquiries; history.js) -->
-    <dialog id="historyModal" class="settings-modal" aria-labelledby="history-title">
-        <div class="settings-modal-content">
+    <!-- Saved inquiries (changes/98_saved-inquiries; history.js). A drawer on a narrow screen; on a wide one sidebar.js
+         moves the panel into #sidebar (changes/101_sidebar) -->
+    <dialog id="historyModal" class="settings-modal history-drawer" aria-labelledby="history-title">
+        <div id="history-panel" class="history-panel">
             <div class="settings-head">
                 <h2 id="history-title" class="settings-modal-title" data-i18n="history_title" tabindex="-1"></h2>
                 <button type="button" id="history-close" class="settings-close-btn" data-i18n-aria="close_label">×</button>
             </div>
-            <div class="settings-content">
-                <p id="history-message" class="settings-note" role="status"></p>
-                <ul id="history-list" class="history-list"></ul>
-                <div class="settings-actions">
-                    <button type="button" id="history-more" class="btn-settings btn-settings-secondary" data-i18n="history_more" hidden></button>
+            <button type="button" id="sidebar-new" class="btn-settings btn-settings-secondary" data-i18n="new_inquiry"></button>
+            <div id="history-find" class="history-find" hidden>
+                <input type="search" id="history-search" class="settings-input" data-i18n="history_search" data-i18n-aria="history_search" maxlength="200" autocomplete="off">
+                <div class="history-modes" role="group" data-i18n-aria="mode_label">
+                    <button type="button" class="history-mode" data-mode="debate" data-i18n="mode_decide" aria-pressed="false"></button>
+                    <button type="button" class="history-mode" data-mode="brainstorm" data-i18n="mode_brainstorm" aria-pressed="false"></button>
+                    <button type="button" class="history-mode" data-mode="critique" data-i18n="mode_critique" aria-pressed="false"></button>
+                    <button type="button" class="history-mode" data-mode="refine" data-i18n="mode_refine" aria-pressed="false"></button>
                 </div>
             </div>
+            <p id="history-message" class="settings-note" role="status"></p>
+            <div id="history-list" class="history-groups"></div>
+            <button type="button" id="history-more" class="btn-settings btn-settings-secondary" data-i18n="history_more" hidden></button>
         </div>
     </dialog>
 
@@ -493,6 +505,7 @@
     <script src="critique.js"></script>
     <script src="refine.js"></script>
     <script src="delphi.js"></script>
+    <script src="sidebar.js"></script>
     <script src="history.js"></script>
     <script src="app.js"></script>
 </body>

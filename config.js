@@ -81,7 +81,7 @@ const CONFIG = {
         },
     },
     // localStorage keys of the other settings (the provider keys are in PROVIDERS[...].storage).
-    STORAGE: { provider: 'synapse_provider', tier: 'synapse_tier', lang: 'selectedLang', theme: 'synapse_theme', auth: 'synapse_auth' },
+    STORAGE: { provider: 'synapse_provider', tier: 'synapse_tier', lang: 'selectedLang', theme: 'synapse_theme', sidebar: 'synapse_sidebar', auth: 'synapse_auth' },
     // Accounts (changes/94_accounts). Empty url or key: nobody can sign in and the app works as without accounts. A
     // Supabase project's address and its publishable key (sb_publishable_..., public by design; never a secret key) go
     // here. `sdkIntegrity` is the hash of vendor/supabase.js (supabase-js 2.120.1, jsDelivr dist/umd/supabase.js): the
