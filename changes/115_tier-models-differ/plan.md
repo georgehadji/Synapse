@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [f0ed568]
 ---
 
 # Standard and Premium never use the same model for the same task
