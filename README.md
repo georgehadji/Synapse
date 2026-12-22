@@ -17,6 +17,116 @@ Live: <https://synapse-beryl-nine.vercel.app>
 
 Modes the connected provider cannot run are hidden from the mode menu.
 
+## How each mode works
+
+The models below are those of `CONFIG.TIERS` in `config.js`; if the two differ, the code is right.
+
+### The council
+
+Every mode starts from a fixed council; you do not choose it. On OpenRouter and with Synnous credits there are two tiers, switched by the **Premium** button.
+
+| Seat | Standard | Premium |
+|---|---|---|
+| 1 | Claude Sonnet 5.6 | Claude Opus 5.6 |
+| 2 | Gemini 4 Neon | Gemini 4 Neon |
+| 3 | GPT-6.2 Sol | GPT-6.2 Sol |
+
+On OpenAI every seat is the model chosen in Settings (default `gpt-6.1-terra`), on FreeLLMAPI it is `auto` or the model chosen there.
+
+Each seat is shown under the name of a thinker who has died, never under its model's name. The name is only a label: no model is asked to imitate the person (Socrates, in the dialogue, is the one exception).
+
+| Mode | Names, in seat order |
+|---|---|
+| Decide | Aristotle, Hannah Arendt, Daniel Kahneman |
+| Brainstorm | Leonardo da Vinci, Ada Lovelace, Richard Feynman |
+| Critique | Charles Darwin, Karl Popper |
+| Refine | Benjamin Franklin |
+
+### Decide
+
+1. **Proposals.** The three council models answer at the same time, each with its key claims. At least two proposals are needed.
+2. **Critiques.** Each model that proposed scores the others' proposals, which carry letters, not names: factuality, reasoning, completeness and helpfulness (0 to 10 each), less a penalty for confident claims that are wrong.
+3. **Judge.** One model labels every key claim as sound, doubtful, wrong or unknown, and rates how reliable each critic was. A critic from the judge's own lab is not rated by it.
+4. **Ranking.** The app's code, not a model, ranks the proposals by score, weighted by each critic's reliability.
+5. **Verdict.** One model writes it from the whole record: recommendation, reasons, the strongest case for and against, where the council split, the next step, what would change the verdict, and the analytical dimensions.
+6. **Socratic dialogue** (optional). Socrates asks one question per turn and never gives an answer of its own, until you state your conclusion (at most 8 of your answers).
+
+You may add up to 5 source excerpts to a question. Only the judge reads them, and it marks the claims they support or contradict.
+
+| Step | Standard | Premium |
+|---|---|---|
+| Proposals and critiques | the council | the council |
+| Judge | Gemini 4 Hydrogen | Gemini 4 Neon |
+| Verdict and dialogue | Claude Sonnet 5.6 | Claude Opus 5.6 |
+
+A full run is 8 model calls before the dialogue, plus retries.
+
+### Brainstorm
+
+1. **Ideas.** The three council models work at the same time. Each gives four ideas, with the chance that a typical assistant would suggest each one; at least one must be unlikely (below 0.1).
+2. **Idea Map.** One model sees the ideas without their authors, groups them into themes, scores each for feasibility, novelty and impact (0 to 10), and writes a synthesis.
+3. **Shortlist.** The app's code picks the top three, one per author first.
+4. **Development.** One model gives each of the three a first step, a risk and a cheap test.
+
+| Step | Standard | Premium |
+|---|---|---|
+| Ideas | the council | the council |
+| Idea Map | Gemini 4 Neon | Gemini 4 Neon |
+| Development | Claude Sonnet 5.6 | Claude Opus 5.6 |
+
+A full run is 5 model calls, plus retries.
+
+### Critique
+
+1. The first model answers the question.
+2. The second model is told that another AI wrote that answer. It reviews it and writes an improved, complete answer.
+3. The first model does the same with the new answer, and so on.
+
+It stops when a model finds nothing to change, after 4 review steps, or when the next step would pass 5 minutes. The result is the last answer.
+
+| Role | Standard | Premium |
+|---|---|---|
+| Answers first | GPT-6.2 Sol | GPT-6.3 Astra |
+| Reviews first | Gemini 4 Hydrogen | Gemini 4 Neon |
+
+On other providers it uses the Model and Critic model of Settings; they must be two different models, and on OpenRouter from two labs. A full run is at most 5 model calls, plus retries.
+
+### Refine
+
+1. One model answers.
+2. An evaluator lists the flaws of the answer (high, medium or low) and grades it from 0 to 10. A grade of 9 or more does not stand while a high or medium flaw is listed.
+3. Below 9, the first model revises the answer against the flaws, and it is graded again.
+
+It stops at 9, after 5 rounds of grading, when the grades no longer improve, after two unreadable grades in a row, or when the next round would pass 5 minutes. The result is the best graded answer.
+
+| Role | Standard | Premium |
+|---|---|---|
+| Writes and revises | GPT-6.2 Sol | GPT-6.3 Astra |
+| Grades | Gemini 4 Hydrogen | Gemini 4 Neon |
+
+On OpenAI and FreeLLMAPI the same model writes and grades. A full run is at most 10 model calls, plus retries.
+
+### Stand-in models
+
+When a model is down, rate-limited or refuses, OpenRouter asks a second one instead.
+
+| Tier | Model | Stand-in |
+|---|---|---|
+| Standard | Claude Sonnet 5.6, as a council seat | Claude Sonnet 5.5 |
+| Standard | Claude Sonnet 5.6, in other steps | Gemini 4 Neon |
+| Standard | Gemini 4 Neon, as a council seat | Gemini 4 Hydrogen |
+| Standard | Gemini 4 Neon, in other steps | Claude Sonnet 5.6 |
+| Standard | Gemini 4 Hydrogen | Claude Sonnet 5.6 |
+| Premium | Claude Opus 5.6 | Claude Sonnet 5.6 |
+| Premium | Gemini 4 Neon, as a council seat | Gemini 4 Hydrogen |
+| Premium | Gemini 4 Neon, in other steps | Claude Opus 5.6 |
+| Premium | GPT-6.3 Astra | GPT-6.2 Sol |
+| Both | GPT-6.2 Sol | GPT-6.1 Sol |
+
+### Thinking level
+
+Models that think before they answer are given a level per step: low for the Socratic dialogue, medium for writing (proposals, ideas, answers, revisions, the verdict), high for judging (critiques, the judge, the Idea Map, reviews, grades). A retry after a cut-off reply goes one level lower, with more room.
+
 ## Providers
 
 Pick the provider in **Settings**. You bring your own API key, or, where your account is offered them, pay with Synnous credits.
