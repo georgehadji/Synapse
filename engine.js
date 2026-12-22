@@ -186,7 +186,8 @@ function createSseDecoder() {
         try { json = JSON.parse(payload); } catch (_) { return; }
         if (json.error) {
             const raw = json.error.metadata && json.error.metadata.raw; // OpenRouter: the provider's own words
-            out.push({ error: json.error.message || 'stream error', ...(raw ? { raw: JSON.stringify(raw) } : {}) });
+            const status = json.error.code; // OpenRouter: the HTTP status it would have sent had the reply not begun
+            out.push({ error: json.error.message || 'stream error', ...(Number.isInteger(status) ? { status } : {}), ...(raw ? { raw: JSON.stringify(raw) } : {}) });
             return;
         }
         if (json.model && json.model !== model) out.push({ model: model = json.model });

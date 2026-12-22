@@ -109,6 +109,13 @@ class ApiError extends Error {
 // The model's reply could not be held to the requested format: openaiText() asks again without it (changes/106_sonnet-5-6).
 const formatFailure = (detail) => Object.assign(new ApiError('unknown', detail), { formatFailed: true });
 
+// The provider failed after its reply had begun. A passing failure (5xx) is asked again by openaiText(): the retry in openaiStream() covers
+// only a reply that has not begun.
+function brokenReply({ error, status }) {
+    const code = SynnousEngine.classifyHttpError(status || 0, { error: { message: error } });
+    return Object.assign(new ApiError(code, error), { broken: code === 'server' });
+}
+
 // Yields text deltas. `onFinish(reason)` is called with the stream's finish_reason
 // ('stop', 'length', ...), so a truncated reply is reported, not thrown.
 // `effort` ('low', 'medium', 'high') is how hard a thinking model works on this step (SynnousEngine.modelParams).
@@ -222,7 +229,7 @@ async function* openaiStream({ messages, model: modelOverride, standIn, maxToken
             for (const event of events) {
                 if (event.error) {
                     const format = 'response_format' in request && /schema/i.test(event.error + ' ' + (event.raw || ''));
-                    throw format ? formatFailure(event.error) : new ApiError('unknown', event.error);
+                    throw format ? formatFailure(event.error) : brokenReply(event);
                 }
                 if (event.model) {
                     answered = event.model;
@@ -261,19 +268,19 @@ async function* openaiStream({ messages, model: modelOverride, standIn, maxToken
         });
         if (paid && typeof usage?.cost === 'number') Credits.spend(usage.cost);
         // Our server reads a reply to its end and charges it even when the page lost it: then no price came here
-        reportUsage(signal, usage !== null || (paid && Boolean(response?.ok)), usage && usage.cost);
+        reportUsage(signal, usage !== null || (paid && Boolean(response?.ok)), usage && usage.cost, provider);
     }
 }
 
 // Tells the page what a billed request cost, for the run's cost line (the synnous:usage event,
 // counted in app.js): `cost` in US dollars, or null when the request was billed but no price came
 // with it. A request that reported no usage (it failed, or was cancelled) is not counted.
-function reportUsage(signal, billed, cost) {
+function reportUsage(signal, billed, cost, provider) {
     if (!billed) return;
-    window.dispatchEvent(new CustomEvent('synnous:usage', { detail: { signal, cost: typeof cost === 'number' ? cost : null } }));
+    window.dispatchEvent(new CustomEvent('synnous:usage', { detail: { signal, provider, cost: typeof cost === 'number' ? cost : null } }));
 }
 
-// A reply that failed its format is asked once more without one: the prompts spell out the JSON and every reply is checked.
+// A reply that broke off at the provider is asked once more; one that failed its format, once more without one: the prompts spell out the JSON and every reply is checked.
 async function openaiText(request) {
     const read = async (sent) => {
         let text = '';
@@ -283,8 +290,8 @@ async function openaiText(request) {
     try {
         return await read(request);
     } catch (error) {
-        if (!error.formatFailed) throw error;
-        return read({ ...request, schema: undefined });
+        if (!error.formatFailed && !error.broken) throw error;
+        return read(error.broken ? request : { ...request, schema: undefined });
     }
 }
 

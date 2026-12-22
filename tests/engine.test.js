@@ -4192,5 +4192,53 @@ testAsync('Refine: the status line says who grades, the model itself or a second
     }
 });
 
+testAsync('openaiText: a reply that breaks off at the provider is asked once more after a 5xx, not after another error (change 120)', async () => {
+    const line = o => 'data: ' + JSON.stringify(o) + '\n\n';
+    const broke = code => line({ choices: [{ delta: { content: 'par' } }] }) + line({ error: { code, message: 'Provider disconnected' }, choices: [{ delta: { content: '' }, finish_reason: 'error' }] });
+    const whole = line({ choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }] }) + 'data: [DONE]\n\n';
+    for (const [replies, outcome, asked] of [[[broke(502), whole], 'ok', 2], [[broke(502), broke(503)], 'server', 2], [[broke(429)], 'rate_limit', 1], [[broke(402)], 'quota', 1], [[broke(undefined)], 'unknown', 1]]) {
+        let calls = 0;
+        const { ctx } = loadScripts(['i18n.js', 'api.js'], { AbortController, TextDecoder, setTimeout, clearTimeout, location: { protocol: 'https:', origin: 'https://x' }, console: { info() {} },
+            CustomEvent: class {}, window: { dispatchEvent() {} }, localStorage: { getItem: () => 'k' }, fetch: async () => new Response(replies[calls++]),
+            CONFIG: { REQUEST_IDLE_TIMEOUT_MS: 1000, STORAGE: { provider: 'provider', tier: 'tier' }, TIERS: { standard: { standIns: {} } }, PROVIDERS: { openai: { name: 'OpenAI', url: 'https://api.openai.com', storage: { key: 'k' } } } } });
+        assert.equal(await ctx.openaiText({ model: 'gpt-6.1-terra', messages: [] }).catch(e => e.code), outcome);
+        assert.equal(calls, asked, outcome);
+    }
+});
+
+test('The cost line counts only calls through the run\'s own provider (change 120)', () => {
+    const code = /window\.addEventListener\('synnous:usage', ([\s\S]*?\n\})\);/.exec(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8'))[1];
+    const signal = {}, cost = { usd: 0, priced: 0, unpriced: 0 };
+    let reread = 0;
+    const ctx = require('node:vm').createContext({ state: { run: { id: 1, provider: 'openrouter', cost, controller: { signal } }, socratic: {} }, document: { querySelectorAll: () => [] }, updateRunCost() {}, readCreditsLater: () => { reread++; } });
+    const hear = require('node:vm').runInContext('(' + code + ')', ctx);
+    for (const [provider, price] of [['openrouter', 0.01], ['openrouter', null], ['openai', 0.5], ['credits', null]]) hear({ detail: { signal, provider, cost: price } });
+    assert.deepEqual(cost, { usd: 0.01, priced: 1, unpriced: 1 });
+    assert.equal(reread, 1, 'an unpriced call paid with credits is read again, whatever the run used');
+});
+
+test('restoreDraft: the mode and sources come back when the browser has put the same question back itself (change 120)', () => {
+    for (const [inBox, mode] of [['', 'debate'], ['Q', 'debate'], ['another', 'refine']]) {
+        const input = { value: inBox, dispatchEvent() {} };
+        const ctx = require('node:vm').createContext({ DRAFT_KEY: 'd', Event: class {}, mode: 'refine', Auth: { state: { user: { id: 'u' } } }, elements: { questionInput: input },
+            sessionStorage: { getItem: () => JSON.stringify({ user: 'u', question: 'Q', mode: 'debate', sources: [] }), removeItem() {} } });
+        ctx.applyMode = m => { ctx.mode = m; };
+        require('node:vm').runInContext(functionOf('app.js', 'restoreDraft'), ctx);
+        ctx.restoreDraft();
+        assert.deepEqual([ctx.mode, input.value], [mode, inBox || 'Q']);
+    }
+});
+
+test('Settings: a key typed over the masked one stays when the provider changes; the mask itself does not (change 120)', () => {
+    const code = /providerInput\.addEventListener\('change', (\(\) => \{[\s\S]*?\n {8}\})\);/.exec(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'modals.js'), 'utf8'))[1];
+    for (const [value, left] of [['sk-or-new-key', 'sk-or-new-key'], ['sk-made...0000', ''], ['', '']]) {
+        const attributes = { 'data-has-key': 'true' };
+        const apiKeyInput = { value, getAttribute: n => attributes[n] ?? null, removeAttribute: n => { delete attributes[n]; } };
+        const ctx = require('node:vm').createContext({ apiKeyInput, providerInput: { value: 'openrouter' }, refuseProviderChange: () => false, saveModel() {}, saveAddress() {}, setProvider() { apiKeyInput.value = ''; } });
+        require('node:vm').runInContext('(' + code + ')()', ctx);
+        assert.equal(apiKeyInput.value, left);
+    }
+});
+
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');

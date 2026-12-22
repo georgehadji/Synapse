@@ -179,7 +179,8 @@ function initSettingsModal() {
             if (refuseProviderChange()) return;
             saveModel();
             saveAddress();
-            const typed = apiKeyInput && apiKeyInput.getAttribute('data-has-key') !== 'true' ? apiKeyInput.value : '';
+            const masked = apiKeyInput?.getAttribute('data-has-key') === 'true' && apiKeyInput.value.includes('...'); // as Save reads it
+            const typed = apiKeyInput && !masked ? apiKeyInput.value : '';
             setProvider(providerInput.value);
             if (typed) {
                 apiKeyInput.value = typed;

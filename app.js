@@ -142,10 +142,9 @@ function beginRun() {
 window.addEventListener('synnous:usage', ({ detail }) => {
     const run = state.run;
     if (!run.cost || (detail.signal !== run.controller.signal && detail.signal !== state.socratic.controller?.signal)) return;
-    if (detail.cost === null) {
-        run.cost.unpriced++;
-        if (getProvider() === 'credits') readCreditsLater(); // charged all the same: the server knows how much
-    }
+    if (detail.cost === null && detail.provider === 'credits') readCreditsLater(); // charged all the same: the server knows how much
+    if (detail.provider !== run.provider) return; // the dialogue goes on with another provider: the line names the run's
+    if (detail.cost === null) run.cost.unpriced++;
     else { run.cost.usd += detail.cost; run.cost.priced++; }
     document.querySelectorAll(`.run-cost[data-run="${run.id}"]`).forEach(updateRunCost);
 });
@@ -461,7 +460,7 @@ function restoreDraft() {
         draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY));
         sessionStorage.removeItem(DRAFT_KEY);
     } catch (err) { /* none */ }
-    if (draft?.user !== Auth.state.user.id || elements.questionInput.value) return;
+    if (draft?.user !== Auth.state.user.id || (elements.questionInput.value && elements.questionInput.value !== draft.question)) return; // the browser may have put the question back itself
     applyMode(draft.mode);
     elements.questionInput.value = draft.question;
     elements.questionInput.dispatchEvent(new Event('input')); // its height follows
