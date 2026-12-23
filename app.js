@@ -480,6 +480,20 @@ function restoreDraft() {
     }
 }
 
+// The question typed on the landing page (welcome.js), kept in this tab: put in the box once, in Decide. It is not sent,
+// and it never replaces what the box holds.
+function takeAskedQuestion() {
+    let asked = null;
+    try {
+        asked = sessionStorage.getItem('synnous_ask');
+        sessionStorage.removeItem('synnous_ask');
+    } catch (err) { /* storage blocked: the box stays empty */ }
+    if (!asked || elements.questionInput.value) return;
+    applyMode('debate');
+    elements.questionInput.value = asked;
+    elements.questionInput.dispatchEvent(new Event('input')); // its height follows
+}
+
 // Takes the rows into state.sources (none outside Decide). A broken limit shows its message, opens the box and
 // returns false, so the question does not go on. The field that broke it is marked and takes the focus.
 function collectSources() {
@@ -878,6 +892,7 @@ function init() {
     
     // Show initial phase
     showPhase('question');
+    takeAskedQuestion();
     
     // Development only: ?api_key=... is stored when no key is set, on file:// or localhost, so a
     // crafted link cannot plant someone else's key on a hosted copy. An "sk-or-" key is an

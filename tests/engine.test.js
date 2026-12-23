@@ -1197,7 +1197,7 @@ test('councilSeats: the tier\'s three seats on OpenRouter, three seats on the Se
 test('no thinker is named on the page, in a prompt or in the docs (change 122)', () => {
     const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
     const cast = /Aristotle|Arendt|Kahneman|da Vinci|Lovelace|Feynman|Darwin|Popper|Franklin|Fermi|Bayes|Nightingale|Αριστοτέλης|Άρεντ|Κάνεμαν|ντα Βίντσι|Λάβλεϊς|Φάινμαν|Δαρβίνος|Πόπερ|Φραγκλίνος|Φέρμι|Μπέιζ|Νάιτινγκεϊλ/i;
-    for (const f of ['index.html', 'i18n.js', 'config.js', 'api.js', 'engine.js', 'debate.js', 'brainstorm.js', 'critique.js', 'refine.js', 'delphi.js', 'pdf.js', 'privacy.html', 'terms.html', 'README.md']) {
+    for (const f of ['index.html', 'i18n.js', 'config.js', 'api.js', 'engine.js', 'debate.js', 'brainstorm.js', 'critique.js', 'refine.js', 'delphi.js', 'pdf.js', 'privacy.html', 'terms.html', 'welcome.html', 'README.md']) {
         assert.ok(!cast.test(read(f)), f + ': ' + (read(f).match(cast) || [''])[0]);
     }
     for (const f of ['i18n.js', 'index.html', 'privacy.html', 'terms.html']) assert.ok(!/(?<![\w-])Socrates|Σωκράτη/.test(read(f).replace(/<!--[\s\S]*?-->|\/\/.*$/gm, '')), f + ': Socrates');
@@ -4649,3 +4649,46 @@ test('chat: every way out of a result asks first and empties it; its cost counts
 
 if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
 console.log('\nall passed');
+
+test('welcome.html: its files exist, no inline script, no model named, and its numbers are the app\'s (change 129)', () => {
+    const fs = require('node:fs'), root = require('node:path').join(__dirname, '..') + '/';
+    const read = f => fs.readFileSync(root + f, 'utf8');
+    const html = read('welcome.html'), css = read('welcome.css'), CONFIG = require('node:vm').runInNewContext(read('config.js') + ';CONFIG');
+    const named = [...html.matchAll(/\s(?:src|href)="([^"]+)"/g)].map(m => m[1])
+        .concat([...html.matchAll(/srcset="([^"]+)"/g)].flatMap(m => m[1].split(',').map(part => part.trim().split(' ')[0])), [...css.matchAll(/url\(([^)]+)\)/g)].map(m => m[1]));
+    for (const f of named.filter(f => !/^(https:|#)/.test(f))) assert.ok(fs.existsSync(root + f), f);
+    for (const [, id] of html.matchAll(/(?:href="#|popovertarget="|for="|aria-labelledby=")([\w-]+)"/g)) assert.ok(html.includes(` id="${id}"`), '#' + id);
+    for (const f of fs.readdirSync(root + 'welcome').filter(f => f !== 'credits.json')) assert.ok(named.includes('welcome/' + f), f + ' is used');
+    assert.ok(!/<script(?![^>]*\bsrc=)|<style|\son[a-z]+="/.test(html), 'the Content-Security-Policy blocks inline scripts');
+    assert.ok(!/\b(Claude|Opus|Sonnet|Haiku|Fable|GPT|Gemini|Astra|DeepSeek)\b/i.test(html), 'labs are named, models are not');
+    assert.match(html, /<link rel="canonical" href="https:\/\/[^/]+\/welcome\.html">/);
+    assert.equal((html.match(/<details name="mode"/g) || []).length, 4);
+    assert.ok(CONFIG.SOURCES.max === 5 && html.includes('up to five source excerpts'));
+    assert.ok(CONFIG.CRITIQUE.maxRounds === 4 && html.includes('for four reviews at most'));
+    assert.ok(CONFIG.REFINE.maxRounds === 5 && CONFIG.REFINE.targetScore === 9 && html.includes('until it earns a 9, for five rounds at most'));
+});
+
+test('the question typed on welcome.html is put in the app\'s box once, in Decide, over nothing, and is not sent (change 129)', () => {
+    const vm = require('node:vm'), read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const store = {}, sessionStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } };
+    let submit, typed = ' move abroad? ';
+    const location = {};
+    vm.runInNewContext(read('welcome.js'), { sessionStorage, location, IntersectionObserver: class { observe() {} },
+        document: { documentElement: { classList: { add() {} } }, querySelectorAll: () => [], getElementById: id => ({ get value() { return typed; }, addEventListener: (type, run) => { if (id === 'ask') submit = run; } }) } });
+    const open = (inBox = '') => {
+        const input = { value: inBox, dispatchEvent() {} };
+        const ctx = vm.createContext({ sessionStorage, Event: class {}, mode: 'refine', elements: { questionInput: input }, applyMode: m => { ctx.mode = m; } });
+        vm.runInContext(functionOf('app.js', 'takeAskedQuestion') + ';takeAskedQuestion()', ctx);
+        return [input.value, ctx.mode];
+    };
+    submit({ preventDefault() {} });
+    assert.equal(location.href, './', 'the question is not in the address');
+    assert.deepEqual(open(), ['Should I move abroad?', 'debate']);
+    assert.deepEqual(open(), ['', 'refine'], 'once');
+    submit({ preventDefault() {} });
+    assert.deepEqual(open('mine'), ['mine', 'refine']);
+    assert.deepEqual(store, {});
+    typed = '  ';
+    submit({ preventDefault() {} });
+    assert.deepEqual(open(), ['', 'refine'], 'an empty box asks nothing');
+});

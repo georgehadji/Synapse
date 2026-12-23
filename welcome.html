@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synnous: three AIs argue, you get one verdict</title>
+<meta name="description" content="Put a hard question to three AI models from different labs. They score each other's answers without names, and you get a verdict with its reasons.">
+<link rel="canonical" href="https://synapse-beryl-nine.vercel.app/welcome.html">
+<!-- Link card: crawlers run no scripts, so the absolute URL is written out, as in index.html -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://synapse-beryl-nine.vercel.app/welcome.html">
+<meta property="og:site_name" content="Synnous">
+<meta property="og:title" content="Synnous: three AIs argue, you get one verdict">
+<meta property="og:description" content="Put a hard question to three AI models from different labs. They score each other's answers without names, and you get a verdict with its reasons.">
+<meta property="og:image" content="https://synapse-beryl-nine.vercel.app/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/commissioner-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="welcome.css">
+<script src="welcome.js" defer></script>
+</head>
+<body>
+<header class="ink" id="top">
+  <div class="wrap bar">
+    <a class="skip" href="#main">Skip to the page</a>
+    <a class="brand" href="#top"><img src="logo.svg" width="28" height="28" alt=""> Synnous</a>
+    <button type="button" class="menu-button" popovertarget="menu">Menu</button>
+    <nav aria-label="Main" id="menu" popover>
+      <a href="#how">How it works</a>
+      <a href="#modes">Modes</a>
+      <a href="#price">Price</a>
+      <a href="#questions">Questions</a>
+      <a href="./">Open Synnous</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="field ink first" aria-labelledby="title">
+    <div class="wrap">
+      <h1 id="title"><span class="line"><span data-line>Three AIs argue.</span></span> <span class="line"><span data-line style="--i:1">One verdict.</span></span></h1>
+      <div class="lead">
+        <p class="say" data-rise style="--i:4">Synnous puts your hard question to three models from different labs. They score each other’s answers without names, and you get a verdict with its reasons.</p>
+        <a class="button" data-rise style="--i:5" href="./">Ask a question</a>
+      </div>
+
+      <form class="vote" data-rise style="--i:6" aria-labelledby="vote-question">
+        <div class="vote-ask">
+          <p class="say" id="vote-question">Should I leave a stable job to open a small bakery with my sister?</p>
+          <p>Three answers, no names. Cast your vote, then see the council’s.</p>
+        </div>
+        <div class="ballots" role="radiogroup" aria-labelledby="vote-question">
+          <label class="ballot a"><input type="radio" name="vote" value="A"><span class="disc" aria-hidden="true"><b>A</b></span><span class="words"><span>Move now, while the site is free.</span> <strong class="score">4.8 out of 10</strong></span></label>
+          <label class="ballot b"><input type="radio" name="vote" value="B"><span class="disc" aria-hidden="true"><b>B</b></span><span class="words"><span>Test it at a market for six months.</span> <strong class="score">8.8 out of 10</strong></span></label>
+          <label class="ballot c"><input type="radio" name="vote" value="C"><span class="disc" aria-hidden="true"><b>C</b></span><span class="words"><span>Let her open it, and keep the job.</span> <strong class="score">7.3 out of 10</strong></span></label>
+        </div>
+        <p class="outcome" role="status">
+          <span class="wait">This is a written example of a Decide run.</span>
+          <span class="is-a">The council put B first. A lost points for a doubtful claim: six months of savings may be too short.</span>
+          <span class="is-b">You and the council agree. B turns a leap into a test with a clear end.</span>
+          <span class="is-c">The council put C second. B won because it tests the shop before anyone signs a lease.</span>
+          <a class="after" href="#result">Read the verdict</a>
+        </p>
+      </form>
+    </div>
+  </section>
+
+  <section class="unsigned" aria-labelledby="unsigned-title">
+    <div class="wrap grid">
+      <h2 id="unsigned-title" data-reveal>No names on the answers</h2>
+      <p class="say" data-reveal style="--i:1">Three models answer at the same time, each alone. Then each one scores the other two. Where a model’s name would be, it sees only a letter.</p>
+    </div>
+    <figure>
+      <div class="pan"><img src="welcome/athenian-secret-ballot.jpg" width="1920" height="824" alt="Seven bronze discs with short axles through their centres, some marked with a single raised letter, laid out in a museum case."></div>
+      <figcaption class="wrap">Bronze ballots of the jurors of ancient Athens. They covered the centre with their fingers as they voted, so nobody could see which way the vote went.</figcaption>
+    </figure>
+  </section>
+
+  <section class="wrap how" id="how" aria-labelledby="how-title">
+    <h2 id="how-title" data-reveal>Eight calls, one verdict</h2>
+    <ol class="stages">
+      <li style="--calls:3" class="a" data-reveal><span class="block">3 proposals</span><p>First, three models answer your question. Each lists the claims its answer rests on.</p></li>
+      <li style="--calls:3;--i:1" class="b" data-reveal><span class="block">3 score sheets</span><p>Next, each scores the other two on facts, reasoning, completeness and help. A confident claim that is wrong costs points.</p></li>
+      <li style="--calls:1;--i:2" class="c" data-reveal><span class="block">1 check</span><p>Then a judge marks every key claim sound, doubtful or wrong.</p></li>
+      <li style="--calls:1;--i:3" class="d" data-reveal><span class="block">1 verdict</span><p>Last, one model writes the verdict from the whole record.</p></li>
+    </ol>
+    <p class="aside say" data-reveal>The ranking in between is plain arithmetic, done by the app’s own code. No model decides who won.</p>
+  </section>
+
+  <section class="field tone" id="result" aria-labelledby="result-title">
+    <div class="wrap grid results">
+      <h2 id="result-title" data-reveal>What comes back</h2>
+      <div class="picks" role="radiogroup" aria-labelledby="result-title">
+        <label data-reveal><input type="radio" name="sheet" value="verdict" checked><span class="name">A verdict</span><span class="more">The recommendation and its reasons, the strongest case for and against, where the council split, your next step, and what would change the answer. It exports to PDF.</span></label>
+        <label data-reveal style="--i:1"><input type="radio" name="sheet" value="scores"><span class="name">The scores</span><span class="more">Every proposal, every score and every checked claim stays open to you, folded above the verdict.</span></label>
+        <label data-reveal style="--i:2"><input type="radio" name="sheet" value="dialogue"><span class="name">Harder questions</span><span class="more">Turn the verdict into a dialogue. Synnous asks one question at a time and offers no answer of its own, until you state your conclusion.</span></label>
+      </div>
+      <div class="sheets" data-reveal style="--i:2">
+        <picture class="sheet verdict"><source media="(max-width: 47.99em)" srcset="welcome/app-verdict-390.webp" width="605" height="1591"><img src="welcome/app-verdict-760.webp" width="1328" height="1014" alt="The verdict on the bakery question. Recommendation: keep the job for now, test the bakery at a weekend market for six months, and resign only after three paying months in a row. Below it, where the council split, why, the strongest case for and against, the next step and what would change this."></picture>
+        <picture class="sheet scores"><source media="(max-width: 47.99em)" srcset="welcome/app-scores-390.webp" width="568" height="1100"><img src="welcome/app-scores-760.webp" width="852" height="698" alt="How the models scored each other: Proposal B 8.8, Proposal C 7.3 and Proposal A 4.8 out of 10, each with one line on its best point."></picture>
+        <picture class="sheet dialogue"><source media="(max-width: 47.99em)" srcset="welcome/app-dialogue-390.webp" width="616" height="1230"><img src="welcome/app-dialogue-760.webp" width="1340" height="1026" alt="A dialogue on the verdict. Synnous asks what you would regret: the bakery, or the chance to work with your sister. You answer, and it asks the next question."></picture>
+      </div>
+    </div>
+  </section>
+
+  <section class="wrap modes" id="modes" aria-labelledby="modes-title">
+    <h2 id="modes-title" data-reveal>Four ways to ask</h2>
+    <details name="mode" open data-reveal>
+      <summary>Decide <span class="say">“Which way should I go?”</span></summary>
+      <div class="mode"><div><p>Three models propose, score each other and deliver a verdict. You can add up to five source excerpts for the judge to check the claims against.</p></div>
+      <picture><source media="(max-width: 47.99em)" srcset="welcome/app-proposals-390.webp"><img src="welcome/app-proposals-760.webp" width="1408" height="1522" alt="Three proposals from the council, headed Proposal A, B and C, each with its answer and its own confidence."></picture></div>
+    </details>
+    <details name="mode" data-reveal>
+      <summary>Brainstorm <span class="say">“What could I try?”</span></summary>
+      <div class="mode"><div><p>The council gives twelve ideas, at least three of them unlikely ones, and maps them by feasibility, novelty and impact. The best three come with a first step, a risk and a cheap test.</p></div>
+      <picture><source media="(max-width: 47.99em)" srcset="welcome/app-brainstorm-390.webp"><img src="welcome/app-brainstorm-760.webp" width="1340" height="922" alt="A shortlist of ideas for a bakery’s quiet afternoon, each with scores, a first step, a risk and a cheap test."></picture></div>
+    </details>
+    <details name="mode" data-reveal>
+      <summary>Critique <span class="say">“What does this answer miss?”</span></summary>
+      <div class="mode"><div><p>One model answers. A second, from another lab, reviews and improves it. They take turns until one finds nothing to change, for four reviews at most.</p></div>
+      <picture><source media="(max-width: 47.99em)" srcset="welcome/app-critique-390.webp"><img src="welcome/app-critique-760.webp" width="1291" height="1276" alt="A first answer on leasing an oven, then two reviews that each improve it, then a third that found nothing to improve."></picture></div>
+    </details>
+    <details name="mode" data-reveal>
+      <summary>Refine <span class="say">“How good can this answer get?”</span></summary>
+      <div class="mode"><div><p>One model answers, another grades it out of ten and lists the flaws. The answer is revised until it earns a 9, for five rounds at most.</p></div>
+      <picture><source media="(max-width: 47.99em)" srcset="welcome/app-refine-390.webp"><img src="welcome/app-refine-760.webp" width="1291" height="1294" alt="Three rounds of one answer, graded 6, then 8, then 9.2 out of 10."></picture></div>
+    </details>
+  </section>
+
+  <section class="field ink why" aria-labelledby="why-title">
+    <div class="wrap grid">
+      <div class="why-head">
+        <h2 id="why-title" data-reveal>Why not ask just one?</h2>
+        <p class="say" data-reveal style="--i:1">One assistant tends to agree with you, and to like its own work. That is what these studies found.</p>
+      </div>
+      <figure data-reveal style="--i:2">
+        <img src="welcome/kleroterion-agma-225287.jpg" srcset="welcome/kleroterion-agma-225287-1200.webp 1200w, welcome/kleroterion-agma-225287.jpg 1920w" sizes="(min-width: 64em) 40vw, 100vw" width="1920" height="1278" loading="lazy" alt="A block of marble cut with eleven columns of narrow slots, in a museum.">
+        <figcaption>Athens picked its jurors by lot, with stones like this one.</figcaption>
+      </figure>
+      <table data-reveal>
+        <thead class="sr-only"><tr><th>Year</th><th>Finding</th><th>Study</th></tr></thead>
+        <tbody>
+          <tr><td>2026</td><td>Across 11 models, AI sided with the person asking 49% more often than other people did.</td><td><a href="https://doi.org/10.1126/science.aec8352">Cheng and others, Science</a></td></tr>
+          <tr><td>2024</td><td>Models scored their own texts above others’, where human readers saw equal quality.</td><td><a href="https://arxiv.org/abs/2404.13076">Panickssery and others, arXiv</a></td></tr>
+          <tr><td>2024</td><td>A panel of models from different families judged better than one large model, with less bias.</td><td><a href="https://arxiv.org/abs/2404.18796">Verga and others, arXiv</a></td></tr>
+        </tbody>
+      </table>
+      <p data-reveal>These studies tested the problem and the method. None of them tested Synnous.</p>
+    </div>
+  </section>
+
+  <section class="wrap grid price" id="price" aria-labelledby="price-title">
+    <div class="price-text">
+      <h2 id="price-title" data-reveal>Synnous is free</h2>
+      <p class="say" data-reveal style="--i:1">The models are not.</p>
+      <p data-reveal style="--i:2">You bring your own OpenRouter key and pay OpenRouter for what the models use. The price depends on the question, and every result shows what its run cost.</p>
+    </div>
+    <div class="price-figure">
+      <p class="figure" data-reveal style="--i:1"><span class="amount">$0</span><span class="coin" role="img" aria-label="A bronze ballot from ancient Athens, marked with a raised letter"></span></p>
+      <ul data-reveal style="--i:2">
+        <li>All four modes, in English and Greek</li>
+        <li>A Standard and a Premium council</li>
+        <li>No account needed</li>
+      </ul>
+      <a class="button" data-reveal style="--i:3" href="./">Ask a question</a>
+    </div>
+  </section>
+
+  <section class="field tone" id="questions" aria-labelledby="questions-title">
+    <div class="wrap grid faq">
+      <h2 id="questions-title" data-reveal>Before you ask</h2>
+      <figure data-reveal style="--i:1">
+        <img src="welcome/bronze-pinakia-agma-225284.jpg" srcset="welcome/bronze-pinakia-agma-225284-1200.webp 1200w, welcome/bronze-pinakia-agma-225284.jpg 1920w" sizes="(min-width: 64em) 40vw, 100vw" width="1920" height="1277" loading="lazy" alt="Four thin bronze plates engraved with Greek names, and a bronze ball.">
+        <figcaption>Name plates of Athenian jurors. The name got you into the court, never onto the ballot.</figcaption>
+      </figure>
+      <div class="answers">
+        <details open data-reveal><summary>What do I need to start?</summary><p>An OpenRouter key, pasted once in Settings. Set a spend limit on it. An OpenAI key works too, for Brainstorm and Refine.</p></details>
+        <details data-reveal><summary>Do I need an account?</summary><p>No. An account only keeps your questions and answers, so that you can open them again. You can delete them, or turn saving off.</p></details>
+        <details data-reveal><summary>Where does my key go?</summary><p>It stays in this browser and is sent only to the provider you chose, never to a server of ours.</p></details>
+        <details data-reveal><summary>Who sees my question?</summary><p>With your own key it goes from your browser to your provider, which passes it to the models. If you are signed in with saving on, it is also stored in your account.</p></details>
+        <details data-reveal><summary>Which models sit on the council?</summary><p>One each from Anthropic, Google and OpenAI. Standard and Premium never use the same model for the same task.</p></details>
+        <details data-reveal><summary>Can the verdict be wrong?</summary><p>Yes. Models can share a mistake, and a score is a judgement, not proof. For health, law or money, ask a professional as well.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="field now" aria-labelledby="ask-title">
+    <form class="wrap ask" id="ask">
+      <h2 id="ask-title" data-reveal><label for="ask-input">Should I</label></h2>
+      <div class="ask-row" data-reveal style="--i:1">
+        <input id="ask-input" name="question" type="text" autocomplete="off" maxlength="300" placeholder="take the job in Lisbon?">
+        <button type="submit" class="button">Ask</button>
+      </div>
+      <p data-reveal style="--i:2">Opens Synnous with your question in the box. Nothing goes to a model until you press send there.</p>
+    </form>
+  </section>
+</main>
+
+<footer class="field ink foot">
+  <div class="wrap">
+    <p class="wordmark" aria-hidden="true">Synnous</p>
+    <div class="grid foot-row">
+      <p class="say"><span lang="grc">σύννους</span>, an old Greek word: deep in thought.</p>
+      <ul>
+        <li><a href="#how">How it works</a></li>
+        <li><a href="#modes">Modes</a></li>
+        <li><a href="#price">Price</a></li>
+        <li><a href="#questions">Questions</a></li>
+      </ul>
+      <ul>
+        <li><a href="./">Open Synnous</a></li>
+        <li><a href="privacy.html">Privacy</a></li>
+        <li><a href="terms.html">Terms</a></li>
+        <li><a href="https://polytonik.co">Made by Polytonik</a></li>
+      </ul>
+    </div>
+    <p class="credits">Photographs, all taken in the Museum of the Ancient Agora, Athens, via Wikimedia Commons:
+      <a href="https://commons.wikimedia.org/wiki/File:Athenian_Secret_Ballot.jpg">Athenian Secret Ballot</a> by Sharon Mollerus, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>;
+      <a href="https://commons.wikimedia.org/wiki/File:Ballots,_ca_300_BC,_AGMA,_225285.jpg">Ballots</a>, <a href="https://commons.wikimedia.org/wiki/File:Kleroterion,_AGMA,_225287.jpg">Kleroterion</a> and <a href="https://commons.wikimedia.org/wiki/File:Bronze_pinakia,_AGMA,_225284.jpg">Bronze pinakia</a> by Zde, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>. Shown cropped.</p>
+    <p class="legal"><span>© 2026 Polytonik</span> <a href="#top">Back to top</a></p>
+  </div>
+</footer>
+</body>
+</html>

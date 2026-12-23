@@ -21,6 +21,7 @@ One job: answer "what is X" and "what else changes if I change X" for Synnous. T
 | Paid credits: server functions, Stripe | Credit packs, server |
 | Quality eval of the Socratic prompt | Evals |
 | Anything Decide hides or changes | Reset |
+| The landing page, or a fact it states about the app | Landing page |
 
 Every entry names its coupled files (for example the prompt and `tests/mock-fetch.js`). Open those before editing.
 
