@@ -4701,7 +4701,33 @@ test('the question typed on welcome.html is put in the app\'s box once, in Decid
     assert.deepEqual(open(), ['', 'debate'], 'an empty box asks nothing, and opens the mode the page shows (change 136)');
     submit({ preventDefault() {} });
     assert.deepEqual(open('', ['refine']), ['', 'refine'], 'a provider with one model has no council');
-    assert.match(read('welcome.js'), /a\[href="\.\/"\]'\)\.forEach\(a => a\.addEventListener\('click', \(\) => enterApp\(''\)\)\)/, 'every button too');
+    assert.match(read('welcome.js'), /a\[href="\.\/"\]'\)\.forEach\(a => a\.addEventListener\('click', \(\) => enterApp\(a\.dataset\.mode\)\)\)/, 'every button too');
+});
+
+test('the landing page opens with the four modes, and each link opens the app in its own (change 137)', () => {
+    const vm = require('node:vm'), read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const store = {}, sessionStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } };
+    const order = [...read('index.html').matchAll(/data-mode="(\w+)"/g)].map(m => m[1]);
+    for (const page of ['welcome.html', 'welcome-el.html']) {
+        const html = read(page), first = html.slice(html.indexOf('<h1'), html.indexOf('id="modes"')), at = id => html.indexOf(`id="${id}"`);
+        const ways = [...first.matchAll(/<a href="\.\/" data-mode="(\w+)"><b>([^<]+)<\/b> <span>([^<]+)</g)];
+        assert.deepEqual(ways.map(m => m[1]), order, page + ': the order of the app\'s menu');
+        assert.deepEqual(ways.map(m => m[2] + m[3]), [...html.matchAll(/<summary>(\S+) <span class="say">([^<]+)</g)].slice(0, 4).map(m => m[1] + m[2]), 'the words of the section below');
+        assert.ok(at('modes') < at('example') && at('example') < html.indexOf('class="vote"') && at('how') < at('result') && at('result') < at('why-title'), 'Decide follows as the example');
+        const links = [...html.matchAll(/<a[^>]* href="\.\/"([^>]*)>|<a href="\.\/"([^>]*)>/g)].map(m => (m[1] ?? m[2]).match(/data-mode="(\w+)"/)?.[1]);
+        const clicks = links.map(mode => ({ dataset: { mode }, addEventListener(type, go) { this.go = go; } })), other = { addEventListener() {} };
+        vm.runInNewContext(read('welcome.js'), { sessionStorage, location: {}, IntersectionObserver: class { observe() {} },
+            document: { documentElement: { lang: 'en', classList: { add() {} } }, querySelectorAll: s => s.startsWith('a[') ? clicks : [], querySelector: () => other, getElementById: () => other } });
+        const opened = clicks.map(a => {
+            a.go();
+            const ctx = vm.createContext({ sessionStorage, mode: 'default', shownModes: () => order, elements: { questionInput: { value: '' } }, applyMode: m => { ctx.mode = m; } });
+            vm.runInContext(functionOf('app.js', 'takeAskedQuestion') + ';takeAskedQuestion()', ctx);
+            assert.deepEqual(Object.keys(store), ['synnous_lang'], 'read once');
+            return ctx.mode;
+        });
+        assert.deepEqual(opened, links.map(m => m ?? 'default'), page + ': a link without a mode leaves the app\'s own');
+        assert.deepEqual(links.filter(Boolean), [...order, 'debate'], 'and the button inside the example opens Decide');
+    }
 });
 
 test('the app keeps the landing page\'s promise: ballots, the answer first, Greek terms from Greek pages, one name for the council (change 136)', () => {
@@ -4746,19 +4772,19 @@ test('welcome.html: letters are spoken, focus is never hidden, the title may wra
 
 test('welcome.html: rows open by themselves, presses answer, words come first, the key is named, pictures wait, and the theme is the app\'s (change 132)', () => {
     const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
-    const html = read('welcome.html'), css = read('welcome.css'), modes = html.slice(html.indexOf('id="modes"'), html.indexOf('id="why-title"'));
+    const html = read('welcome.html'), css = read('welcome.css'), modes = html.slice(html.indexOf('id="modes"'), html.indexOf('id="example"'));
     assert.ok(!/<details name=/.test(html), 'opening one closes no other, so the row pressed stays where it was');
-    for (const part of ['.picks label:active', 'summary:active', '.menu-button:active', 'a:not(.button):active']) assert.ok(css.includes(part), part);
+    for (const part of ['.picks label:active', 'summary:active', '.menu-button:active', 'a:not(.button, .ways a):active', '.ways a:active']) assert.ok(css.includes(part), part);
     assert.ok(!html.includes('data-rise') && !css.includes('data-rise'), 'only the title moves on the first screen');
     assert.match(html, /id="ask-note"[^>]*>[^<]*OpenRouter key/);
-    for (const [img] of (modes + html.slice(html.indexOf('class="sheets"'), html.indexOf('id="modes"'))).matchAll(/<img[^>]*>/g)) assert.ok(img.includes('loading="lazy"'), img);
+    for (const [img] of (modes + html.slice(html.indexOf('class="sheets"'), html.indexOf('id="why-title"'))).matchAll(/<img[^>]*>/g)) assert.ok(img.includes('loading="lazy"'), img);
     assert.match(read('welcome.js'), /img\[loading=lazy\]/); // they load as their section enters, before a press asks for them
-    assert.ok(html.slice(html.indexOf('class="sheets"'), html.indexOf('id="modes"')).includes('<a class="button"'), 'a way to ask halfway');
+    assert.ok(html.slice(html.indexOf('class="sheets"'), html.indexOf('id="why-title"')).includes('<a class="button"'), 'a way to ask halfway');
     const at = f => html.indexOf(f);
     assert.ok(at('src="config.js"') > 0 && at('src="config.js"') < at('src="theme.js"') && at('src="theme.js"') < at('href="welcome.css"'), 'as in privacy.html');
     for (const pin of ['light', 'dark']) assert.match(css, new RegExp(`:root\\[data-theme="${pin}"\\] \\{[^}]*color-scheme: ${pin};`));
     for (const token of ['ground', 'tone', 'sheet', 'ink', 'muted', 'mark']) assert.match(css, new RegExp(`--${token}: light-dark\\(`), token);
-    assert.match(css.slice(css.indexOf('@media print')), /color-scheme: light;/);
+    assert.match(css.slice(css.indexOf('@media print')), /color-scheme: light;[^}]*--night-muted: var\(--muted\); --night-raised: var\(--tone\);/); // no light grey on paper (change 137)
 });
 
 test('the landing page and the app cross-fade, only where motion is welcome, and About links to the page (change 132)', () => {
@@ -4921,7 +4947,7 @@ test('the pages that hold no key run under a policy of their own that connects n
 
 test('every page has its address and a whole link card; security.txt, robots.txt and the sitemap are there (change 134)', () => {
     const fs = require('node:fs'), root = require('node:path').join(__dirname, '..') + '/', read = f => fs.readFileSync(root + f, 'utf8');
-    const site = 'https://synapse-beryl-nine.vercel.app/', cards = { 'index.html': 'og-image.png', 'welcome.html': 'og-welcome.png', 'welcome-el.html': 'og-welcome-el.png', 'privacy.html': 'og-image.png', 'terms.html': 'og-image.png' };
+    const site = 'https://synapse-beryl-nine.vercel.app/', cards = { 'index.html': 'og-image.png', 'welcome.html': 'og-ways.png', 'welcome-el.html': 'og-ways-el.png', 'privacy.html': 'og-image.png', 'terms.html': 'og-image.png' };
     const sitemap = read('sitemap.xml'), locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
     for (const [page, picture] of Object.entries(cards)) {
         const html = read(page), meta = name => html.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]+)"`))?.[1], address = site + (page === 'index.html' ? '' : page);

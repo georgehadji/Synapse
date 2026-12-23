@@ -20,7 +20,9 @@
     --out: cubic-bezier(0.16, 1, 0.3, 1);
     color-scheme: light dark; --dark: 0;
   }
-  :root:lang(el) { --headline: min(10.6vw, 24svh, 10rem); } /* the Greek title has longer lines */
+  /* the title stands on two lines at every width; the Greek one has longer lines */
+  :root { --headline: min(11.2vw, 24svh, 11.5rem); }
+  :root:lang(el) { --headline: min(9.6vw, 24svh, 10rem); }
   @media (prefers-color-scheme: dark) { :root { --dark: 1; } }
   :root[data-theme="light"] { color-scheme: light; --dark: 0; }
   :root[data-theme="dark"] { color-scheme: dark; --dark: 1; }
@@ -64,13 +66,20 @@
   .bar nav:popover-open { display: grid; }
   .bar nav::backdrop { background: rgb(0 0 0 / 0.6); }
   .bar nav a, .foot li a { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: none; }
-  h1 { font-size: var(--headline, var(--display)); line-height: 0.92; letter-spacing: -0.045em; padding-top: 0.1em; margin-inline-start: -0.05em; }
-  .line { display: block; overflow: hidden; padding: 0 0.05em 0.16em; margin-bottom: -0.16em; }
+  h1 { font-size: var(--headline); line-height: 0.92; letter-spacing: -0.045em; padding-top: 0.1em; margin-inline-start: -0.05em; }
+  .line { display: block; overflow: hidden; padding-block-end: 0.16em; padding-inline: 0.2em 0.05em; margin-block-end: -0.16em; margin-inline-start: -0.15em; } /* room for the accent before a Greek capital */
   .line > span { display: block; }
   .lead { display: grid; gap: 1.75rem; margin-top: 1.75rem; }
   .lead .say { max-width: 38em; }
   .lead .button { justify-self: start; }
 
+  /* the four modes: each opens the app in it */
+  .ways { display: grid; gap: 0.5rem; margin-top: 2.25rem; }
+  .ways a { display: grid; align-content: start; gap: 0.35rem; height: 100%; padding: 1rem 1.25rem; background: var(--night-raised); text-decoration: none; }
+  .ways b { font-size: var(--name); font-weight: 600; letter-spacing: -0.035em; line-height: 1.1; }
+  .ways span { color: var(--night-muted); line-height: 1.35; }
+
+  /* the worked example */
   .vote { display: grid; gap: 1.25rem; margin-top: 2.25rem; }
   .vote-ask { display: grid; gap: 0.35rem; }
   .vote-ask .say { font-weight: 600; }
@@ -212,11 +221,18 @@
     .bar nav a:hover, .foot li a:hover { text-decoration: underline; }
     .button:hover { background: var(--now); color: var(--white); }
     .ink .button:hover, .now .button:hover { background: var(--white); color: var(--black); }
+    .ways a:hover { background: var(--now-light); color: var(--black); }
+    .ways a:hover span { color: inherit; }
     .vote:not(:has(:checked)) .ballot:hover .disc { background: var(--white); }
     .picks label:hover:not(:has(:checked)), .answers details:not([open]):hover { background: var(--ground); }
     .modes details:not([open]):hover { background: var(--tone); }
   }
 
+  /* from here two by two, and four in a row from 75em, where each question fits on one line */
+  @media (width >= 37.5em) {
+    .ways { grid-template-columns: repeat(2, 1fr); gap: 0.75rem; }
+    .ways a { padding: 1.25rem 1.25rem 1.75rem; }
+  }
   @media (width >= 48em) {
     .menu-button { display: none; }
     .bar nav { display: flex; gap: 2rem; position: static; height: auto; padding: 0; background: none; font-size: inherit; overflow: visible; }
@@ -259,6 +275,7 @@
     .answers details { margin-inline-end: 0; }
   }
   @media (width >= 75em) {
+    .ways { grid-template-columns: repeat(4, 1fr); }
     .stages { display: flex; }
     .stages li { display: block; flex: var(--calls) 1 0; min-width: 0; }
     .block { min-height: clamp(9rem, 21vh, 14rem); font-size: 1.25rem; }
@@ -267,14 +284,14 @@
 
   /* Paper is always light, and browsers leave the dark fields out, so their light text turns dark */
   @media print {
-    :root { color-scheme: light; --dark: 0; }
+    :root { color-scheme: light; --dark: 0; --night-muted: var(--muted); --night-raised: var(--tone); }
     .ink, .now, .tone, .button, .now .button, .modes details[open], .stages .d .block { background: none; color: var(--ink); }
     .brand img { filter: none; }
   }
 
   /* Windows high contrast paints every background alike: edges come back as borders, a choice takes the system's highlight */
   @media (forced-colors: active) {
-    .button, .menu-button, .disc, .block, .picks label, .ask input { border: 2px solid; }
+    .button, .menu-button, .disc, .block, .ways a, .picks label, .ask input { border: 2px solid; }
     .vote .ballot:has(:checked) .disc, .picks label:has(:checked) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
     .picks::before { display: none; }
   }
@@ -282,12 +299,12 @@
 }
 
 @layer motion {
-  .button, .menu-button, .disc, .picks label, .modes details, .answers details { transition: background-color 160ms ease, color 160ms ease, scale 260ms var(--out); }
-  .button:active, .menu-button:active, .vote:not(:has(:checked)) .ballot:active .disc { scale: 0.96; }
+  .button, .menu-button, .ways a, .disc, .picks label, .modes details, .answers details { transition: background-color 160ms ease, color 160ms ease, scale 260ms var(--out); }
+  .button:active, .menu-button:active, .ways a:active, .vote:not(:has(:checked)) .ballot:active .disc { scale: 0.96; }
   .vote:has(:checked) .ballot:not(:has(:checked)):active .disc { scale: 0.78; }
   /* a press answers at once and lets go slowly */
   .picks label:active, .menu-button:active, details:not([open]):has(> summary:active), details[open] > summary:active { background-color: color-mix(in oklab, currentColor 14%, transparent); transition-duration: 0s; }
-  a:not(.button):active { opacity: 0.6; }
+  a:not(.button, .ways a):active { opacity: 0.6; }
   /* On a screen only: a printed page is never scrolled, so nothing on it may wait to enter. The entrances are animations,
      not transitions, so a part keeps the transitions it has of its own. */
   @media screen and (prefers-reduced-motion: no-preference) {

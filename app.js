@@ -499,13 +499,14 @@ function takePageLanguage() {
 // Who comes from the landing page (welcome.js) came for Decide, the mode it shows; the question typed there, if any, is put
 // in the box once. It is not sent, and it never replaces what the box holds.
 function takeAskedQuestion() {
-    let asked = null;
+    let asked = null, mode = '';
     try {
         asked = sessionStorage.getItem('synnous_ask');
-        sessionStorage.removeItem('synnous_ask');
+        mode = sessionStorage.getItem('synnous_mode');
+        for (const key of ['synnous_ask', 'synnous_mode']) sessionStorage.removeItem(key);
     } catch (err) { /* storage blocked: the box stays empty */ }
     if (asked === null || elements.questionInput.value) return;
-    if (shownModes().includes('debate')) applyMode('debate');
+    if (shownModes().includes(mode)) applyMode(mode);
     if (!asked) return;
     elements.questionInput.value = asked;
     elements.questionInput.dispatchEvent(new Event('input')); // its height follows
