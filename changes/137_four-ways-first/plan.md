@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done  # planned | approved | done
+commits: [8c8d8f7]
 ---
 
 # The landing page opens with all four modes
