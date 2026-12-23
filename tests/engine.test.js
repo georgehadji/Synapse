@@ -4404,7 +4404,7 @@ function loadChat(reply) {
     page.document.createElement = tag => Object.defineProperty(Object.assign(create(tag), { scrollIntoView() {} }), 'lastChild', { get() { return this.kids.at(-1); } });
     const state = { question: 'Q', run: { id: 1 }, refine: { rounds: [{ answer: 'BEST', score: 9 }], lang: 'EN' } };
     const ctx = vm.createContext({ document: page.document, state, SynnousEngine: require('../engine.js'), AbortController, ApiError: class extends Error {}, currentLang: 'EN', saved: true, MODES: { refine: { savedLine: 'refine-saved', text: () => 'Best\n\nBEST\n\nDone' } },
-        tr: k => k, langTag: () => 'en', decideModel: () => 'm', scrollBehavior: () => 'auto', matchMedia: () => ({ matches: false }), requestAnimationFrame: () => 0, cancelAnimationFrame() {},
+        tr: k => k, langTag: () => 'en', decideModel: () => 'm', scrollBehavior: () => 'auto', matchMedia: () => ({ matches: false }), setTimeout, clearTimeout,
         window: { addEventListener() {} }, showNotice: t => log.push('notice ' + t), errorMessage: e => e.message, announceInquiry: m => log.push('saved ' + m), inquirySaved: () => ctx.saved, socraticInProgress: () => ctx.dialogue, dialogue: false, elements: { questionInput: { value: '' } }, sourceRows: () => [], confirm: t => { log.push('confirm ' + t); return ctx.agrees; }, resetApp: again => log.push(again),
         openaiText: async request => { ctx.sent = request; return reply(request); } });
     vm.runInContext([elSource(), functionOf('app.js', 'i18nEl'), functionOf('app.js', 'markdownBlock'), 'const trusted = { createHTML: t => SynnousEngine.markdownToHtml(t) };', require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'chat.js'), 'utf8')].join('\n'), ctx);
@@ -4414,6 +4414,23 @@ function loadChat(reply) {
     const ask = text => { page.get('chat-input').value = text; return ctx.askChat({ preventDefault() {} }); };
     return { ctx, page, state, log, ask, turns: () => JSON.parse(JSON.stringify(state.chat.turns)) };
 }
+
+testAsync('chat: a reply that streams is redrawn a few times, not at each piece; a timer left behind draws nothing after its end', async () => {
+    const pause = ms => new Promise(done => setTimeout(done, ms)), drawn = [];
+    const t = loadChat(async request => {
+        for (let i = 1; i <= 100; i++) request.onText('x'.repeat(i));
+        await pause(200);
+        assert.deepEqual(drawn.slice(1), ['x'.repeat(100)], 'one redraw, of the newest text'); // the first is the empty reply
+        request.onText('late');
+        return 'Done.';
+    });
+    t.ctx.drawn = drawn;
+    require('node:vm').runInContext('{ const real = trusted.createHTML; trusted.createHTML = text => { drawn.push(text); return real(text); }; }', t.ctx);
+    await t.ask('Why?');
+    await pause(200);
+    assert.equal(drawn.at(-1), 'Done.');
+    assert.equal(t.turns().length, 2);
+});
 
 testAsync('chat: a question gets its reply, both are kept and saved; "Run again" carries only what the person wrote (change 123)', async () => {
     const t = loadChat(() => 'Because **so**.');

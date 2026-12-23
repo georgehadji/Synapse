@@ -67,7 +67,7 @@ async function askChat(event) {
     paintChatForm();
     if (!matchMedia('(pointer: coarse)').matches) input.focus(); // Send is off now; on a phone the keyboard would cover the reply
     asked.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
-    let frame = 0;
+    let timer = null, latest = ''; // each redraw formats the whole reply: one per frame blocks a slow phone
     const show = text => { pending.remove(); body.innerHTML = trusted.createHTML(text); };
     try {
         let cut = false;
@@ -78,18 +78,18 @@ async function askChat(event) {
             effort: 'low', // a chat: speed first
             maxTokens: lang === 'GR' ? 4000 : 2500,
             signal,
-            onText: sofar => { cancelAnimationFrame(frame); frame = requestAnimationFrame(() => show(sofar)); },
+            onText: sofar => { latest = sofar; timer ??= setTimeout(() => { timer = null; show(latest); }, 150); },
             onFinish: reason => { cut = reason === 'length'; },
         })).trim();
         if (!text) throw new ApiError('format');
         const reply = { role: 'model', text: cut ? text + ' …' : text };
-        cancelAnimationFrame(frame);
+        clearTimeout(timer);
         show(reply.text);
         c.turns.push(question, reply);
         chatEl('chat-ready').textContent = tr('chat_ready');
         announceInquiry(c.mode);
     } catch (error) {
-        cancelAnimationFrame(frame);
+        clearTimeout(timer);
         if (signal.aborted) return; // resetChat() has emptied the block
         asked.remove(); // failed: give the question back so it can be sent again
         answer.remove();
