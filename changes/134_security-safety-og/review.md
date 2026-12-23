@@ -14,7 +14,7 @@ Review of the working tree on 2026-12-23, before the commit. Browser: Chrome, wi
 
 | # | Severity | Where | Finding | Outcome |
 |---|---|---|---|---|
-| 1 | Low | `README.md`, foot of the pages | The maker's link says `utm_source=tourkikanea`, here and in `CONFIG.CREDIT`: visits from Synnous count as another site's | open: the owner's choice |
+| 1 | Low | `README.md`, foot of the pages | The maker's link says `utm_source=tourkikanea`, here and in `CONFIG.CREDIT`: visits from Synnous count as another site's | fixed: `utm_source=synnous`, in `CONFIG.CREDIT` and on both landing pages |
 | 2 | Medium | `engine.js` | The new safety lines change prompts; what the models do with them is not measured | open: a paid eval, with its own yes |
 
 Also in this change, asked for on the same day: the landing pages' foot carries the app's own credit line.

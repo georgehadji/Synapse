@@ -105,7 +105,7 @@ const CONFIG = {
         sdkIntegrity: 'sha256-zWssIBVNVpoGsY8+c0k9sOLVmyrkTdgxegRqhhPKUkY=',
     },
     // Linked from the page footer, the About box and the PDF footer.
-    CREDIT: { name: 'Polytonik', url: 'https://polytonik.co/el/?utm_source=tourkikanea&utm_medium=footer&utm_campaign=polytonik&utm_content=site-credit' }, // design and development credit: footer, About, PDF, print
+    CREDIT: { name: 'Polytonik', url: 'https://polytonik.co/el/?utm_source=synnous&utm_medium=footer&utm_campaign=polytonik&utm_content=site-credit' }, // design and development credit: footer, About, PDF, print
     // Source excerpts a user may paste with a Decide question (changes/79_evidence-grounded-answers). Over a limit, the composer refuses.
     SOURCES: { max: 5, excerptChars: 4000, totalChars: 12000, titleChars: 120 },
     // A request is abandoned when no response or stream chunk arrives for this long.
