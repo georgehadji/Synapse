@@ -1,6 +1,6 @@
 ---
 status: done  # planned | approved | done
-commits: []
+commits: [4ec6117]
 ---
 
 # The landing page answers the hand, loads less, and follows the theme
