@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done  # planned | approved | done
+commits: [a7b8713]
 ---
 
 # Security, safety and link cards, completed
