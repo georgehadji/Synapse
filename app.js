@@ -41,8 +41,10 @@ function setLanguage(lang) {
         a.href = a.getAttribute('href').split('#')[0] + (lang === 'GR' ? '#el' : '');
     });
     // The landing page is one page per language
-    const tour = document.getElementById('about-tour-link');
-    if (tour) { tour.href = lang === 'GR' ? 'welcome-el.html' : 'welcome.html'; tour.hreflang = langTag(lang); }
+    document.querySelectorAll('a[href^="welcome"]').forEach(a => {
+        a.href = lang === 'GR' ? 'welcome-el.html' : 'welcome.html';
+        a.hreflang = langTag(lang);
+    });
 
     showStartError(null); // written in the other language
     updateThemeToggle();
@@ -496,8 +498,8 @@ function takePageLanguage() {
     } catch (err) { return null; } // storage blocked
 }
 
-// Who comes from the landing page (welcome.js) came for Decide, the mode it shows; the question typed there, if any, is put
-// in the box once. It is not sent, and it never replaces what the box holds.
+// Who comes from the landing page (welcome.js) finds the mode picked there; the question typed there, if any, is put in the
+// box once. It is not sent, and it never replaces what the box holds.
 function takeAskedQuestion() {
     let asked = null, mode = '';
     try {

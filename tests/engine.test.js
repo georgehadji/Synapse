@@ -4791,9 +4791,10 @@ test('the landing page and the app cross-fade, only where motion is welcome, and
     const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
     for (const f of ['welcome.css', 'style.css']) assert.match(read(f), /@media (?:screen and )?\(prefers-reduced-motion: no-preference\) \{\s*(?:\/\*[^*]*\*\/\s*)?@view-transition \{ navigation: auto; \}/, f);
     const about = read('index.html').split('id="aboutModal"')[1].split('</dialog>')[0];
-    assert.match(about, /<a id="about-tour-link" href="welcome\.html" target="_blank" hreflang="en"[^>]*data-i18n="about_tour_link">/);
-    assert.match(functionOf('app.js', 'setLanguage'), /tour\.href = lang === 'GR' \? 'welcome-el\.html' : 'welcome\.html'/);
-    assert.equal((read('i18n.js').match(/about_tour_link: "/g) || []).length, 2);
+    assert.match(about, /<a href="welcome\.html" target="_blank" hreflang="en"[^>]*data-i18n="tour_link">/);
+    assert.match(read('index.html').split('<footer')[1], /<a href="welcome\.html" target="_blank" hreflang="en"[^>]*data-i18n="tour_link">/, 'in sight on the start screen too');
+    assert.match(functionOf('app.js', 'setLanguage'), /a\[href\^="welcome"\][^}]*a\.href = lang === 'GR' \? 'welcome-el\.html' : 'welcome\.html'/);
+    assert.equal((read('i18n.js').match(/ tour_link: "/g) || []).length, 2);
 });
 
 test('welcome-el.html is welcome.html in Greek: the same markup, its own words and pictures, the app\'s names and numbers (change 129, step C)', () => {
