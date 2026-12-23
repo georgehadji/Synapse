@@ -4054,7 +4054,7 @@ test('Send without a key says so under the box and starts nothing; credits and a
 test('Decide: how the jury got here, the same after a run and from a saved inquiry, closed at first (change 110)', () => {
     const vm = require('node:vm'), page = plainDocument(), E = require('../engine.js');
     const ctx = vm.createContext({ document: page.document, SynnousEngine: E, ApiError: class {}, tr: k => k, delphiCard: m => { const n = page.document.createElement('article'); n.textContent = m.thinker.name; return n; } });
-    vm.runInContext([elSource(), ...['juryBlock', 'juryDropped', 'namedSummary', 'juryScoreText', 'renderJuryProposals', 'renderJuryCritiques', 'renderJuryRanking', 'renderJurySteps'].map(f => functionOf('debate.js', f))].join('\n'), ctx);
+    vm.runInContext([elSource(), ...['juryBlock', 'juryDropped', 'namedSummary', 'juryScoreText', 'renderJuryProposals', 'renderJuryCritiques', 'renderJuryRanking', 'renderJurySteps'].map(f => functionOf('debate.js', f)), 'const ballotDisc = seat => el("span", "", seat.letter);'].join('\n'), ctx);
     const member = (id, letter) => ({ letter, model: 'm' + id, thinker: { id, name: 'T' + id } });
     const a = member(1, 'A'), b = member(2, 'B');
     const scores = letter => [{ letter, factuality: 8, completeness: 7, reasoning: 9, helpfulness: 8, steelMan: 'good' }];
@@ -4679,9 +4679,9 @@ test('the question typed on welcome.html is put in the app\'s box once, in Decid
     const location = {};
     vm.runInNewContext(read('welcome.js'), { sessionStorage, location, IntersectionObserver: class { observe() {} },
         document: { documentElement: { lang: 'en', classList: { add() {} } }, querySelectorAll: () => [], querySelector: () => ({ textContent: 'Should I', addEventListener() {} }), getElementById: id => ({ get value() { return typed; }, addEventListener: (type, run) => { if (id === 'ask') submit = run; } }) } });
-    const open = (inBox = '') => {
+    const open = (inBox = '', shown = ['refine', 'debate']) => {
         const input = { value: inBox, dispatchEvent() {} };
-        const ctx = vm.createContext({ sessionStorage, Event: class {}, mode: 'refine', elements: { questionInput: input }, applyMode: m => { ctx.mode = m; } });
+        const ctx = vm.createContext({ sessionStorage, Event: class {}, mode: 'refine', shownModes: () => shown, elements: { questionInput: input }, applyMode: m => { ctx.mode = m; } });
         vm.runInContext(functionOf('app.js', 'takeAskedQuestion') + ';takeAskedQuestion()', ctx);
         return [input.value, ctx.mode];
     };
@@ -4698,7 +4698,24 @@ test('the question typed on welcome.html is put in the app\'s box once, in Decid
     assert.deepEqual(store, {});
     typed = '  ';
     submit({ preventDefault() {} });
-    assert.deepEqual(open(), ['', 'refine'], 'an empty box asks nothing');
+    assert.deepEqual(open(), ['', 'debate'], 'an empty box asks nothing, and opens the mode the page shows (change 136)');
+    submit({ preventDefault() {} });
+    assert.deepEqual(open('', ['refine']), ['', 'refine'], 'a provider with one model has no council');
+    assert.match(read('welcome.js'), /a\[href="\.\/"\]'\)\.forEach\(a => a\.addEventListener\('click', \(\) => enterApp\(''\)\)\)/, 'every button too');
+});
+
+test('the app keeps the landing page\'s promise: ballots, the answer first, Greek terms from Greek pages, one name for the council (change 136)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const strings = read('i18n.js').split('\n').map(l => l.replace(/^\s*\w+:/, '')).join('\n');
+    assert.ok(!/\bjury\b(?!_)|[έε]ν[οό]ρκ/i.test(strings), 'the models are the council, never a jury too');
+    const { ballotDisc } = (() => { const ctx = require('node:vm').createContext({ el: (tag, className, text) => ({ tag, className, textContent: text, style: { set: {}, setProperty(k, v) { this.set[k] = v; } }, setAttribute(k, v) { this[k] = v; } }) }); require('node:vm').runInContext(functionOf('critique.js', 'ballotDisc'), ctx); return ctx; })();
+    const disc = ballotDisc({ letter: 'B', color: 'var(--color-2)' });
+    assert.deepEqual([disc.textContent, disc['aria-hidden'], disc.style.set['--thinker-color']], ['B', 'true', 'var(--color-2)']);
+    const debate = read('debate.js');
+    assert.equal((debate.match(/letter: [pc]\.letter[ ,}]/g) || []).length >= 3, true, 'proposals, scores and ranking');
+    assert.ok(debate.indexOf('content.appendChild(actionsBar)') > debate.indexOf('content.appendChild(body)'), 'the buttons close the sheet');
+    for (const f of ['privacy.html', 'terms.html']) { assert.ok(read('welcome-el.html').includes(`href="${f}#el"`), f); assert.match(read(f), /<article id="el" lang="el">/); }
+    assert.match(functionOf('app.js', 'setLanguage'), /lang === 'GR' \? '#el' : ''/);
 });
 
 test('welcome.css: what waits to rise is hidden on a screen only, a choice shows in high contrast, one ballot looks chosen (change 130)', () => {
@@ -4756,11 +4773,11 @@ test('the landing page and the app cross-fade, only where motion is welcome, and
 test('welcome-el.html is welcome.html in Greek: the same markup, its own words and pictures, the app\'s names and numbers (change 129, step C)', () => {
     const fs = require('node:fs'), root = require('node:path').join(__dirname, '..') + '/', read = f => fs.readFileSync(root + f, 'utf8');
     const en = read('welcome.html'), el = read('welcome-el.html');
-    // What a translation may change: text, the words in attributes, the pictures of the app with their sizes, and where the language link leads.
+    // What a translation may change: text, the words in attributes, the pictures of the app with their sizes, where the language link leads, and the Greek half of privacy and terms.
     const bones = html => [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<[^>]+>/g)].map(([tag]) => tag
         .replace(/ (?:alt|aria-label|placeholder|content|lang|hreflang)="[^"]*"/g, '')
         .replace(/ (?:src|srcset)="welcome\/app-(\w+)-(?:el-)?(\d+)\.webp"(?: width="\d+" height="\d+")?/g, ' app-$1-$2')
-        .replace(/welcome(?:-el)?\.html/g, 'PAGE')).filter(tag => !/^<\/?span>$/.test(tag));
+        .replace(/welcome(?:-el)?\.html/g, 'PAGE').replace(/(privacy|terms)\.html#el/g, '$1.html')).filter(tag => !/^<\/?span>$/.test(tag));
     assert.deepEqual(bones(el), bones(en));
     assert.match(el, /<html lang="el">/);
     for (const [, f] of el.matchAll(/"(welcome\/[\w.-]+)/g)) assert.ok(fs.existsSync(root + f), f);

@@ -25,17 +25,19 @@ document.querySelector('.picks').addEventListener('click', (e) => {
     if (e.detail && top > 0) scrollBy({ top });
 });
 
-// The app opens in the language of the page it is entered from (app.js, takePageLanguage).
-function takeLanguage() {
-    try { sessionStorage.setItem('synnous_lang', document.documentElement.lang === 'el' ? 'GR' : 'EN'); } catch (err) { /* storage blocked: the app keeps its own */ }
+// The app opens in this page's language and in Decide, the mode it shows (app.js, takePageLanguage and takeAskedQuestion).
+// A question goes with it through this tab's storage, never through the address, which servers log.
+function enterApp(asked) {
+    try {
+        sessionStorage.setItem('synnous_lang', document.documentElement.lang === 'el' ? 'GR' : 'EN');
+        sessionStorage.setItem('synnous_ask', asked);
+    } catch (err) { /* storage blocked: the app opens as it would on its own */ }
 }
-document.querySelectorAll('a[href="./"]').forEach(a => a.addEventListener('click', takeLanguage));
+document.querySelectorAll('a[href="./"]').forEach(a => a.addEventListener('click', () => enterApp('')));
 
-// The question reaches the app (app.js, takeAskedQuestion) through this tab's storage, never through the address, which servers log.
 document.getElementById('ask').addEventListener('submit', (e) => {
     e.preventDefault();
     const typed = document.getElementById('ask-input').value.trim();
-    try { if (typed) sessionStorage.setItem('synnous_ask', `${document.querySelector('label[for="ask-input"]').textContent} ${typed}`); } catch (err) { /* storage blocked: the app opens empty */ }
-    takeLanguage();
+    enterApp(typed && `${document.querySelector('label[for="ask-input"]').textContent} ${typed}`);
     location.href = './';
 });

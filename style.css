@@ -1020,6 +1020,39 @@ body {
     background: var(--thinker-color, var(--error));
 }
 
+/* A proposal's ballot (Decide), in the place of the dot */
+.debate-speaker:has(> .ballot-disc) {
+    display: flex;
+    align-items: center; /* a name on two lines stays beside it */
+}
+
+.debate-speaker:has(> .ballot-disc)::before {
+    content: none;
+}
+
+.ballot-disc {
+    display: inline-grid;
+    flex: none;
+    place-items: center;
+    width: 1.75rem;
+    height: 1.75rem;
+    margin-inline-end: var(--space-2);
+    border: 1px solid transparent; /* seen in forced colours, where the fill goes */
+    border-radius: 50%;
+    background: var(--thinker-color);
+    color: #0a0a0a;
+    font-size: var(--fs-sm);
+    font-weight: 600;
+    line-height: 1;
+}
+
+/* The landing page's ballots: the seat's hue, a step lighter under the black letter */
+@supports (color: oklch(from red l c h)) {
+    .ballot-disc {
+        background: oklch(from var(--thinker-color) calc(l + 0.14) c h);
+    }
+}
+
 /* Rounds are a sequence, so they are numbered headings */
 .debate-round {
     margin: var(--space-5) 0 var(--space-3);
@@ -1156,10 +1189,10 @@ body {
     display: flex;
     justify-content: flex-end;
     gap: var(--space-2);
-    margin-bottom: 1rem;
+    margin-top: var(--space-4);
 }
 
-/* Copy stands on the line of the sheet's heading (change 118); in Decide, which has none, on its own */
+/* Copy stands on the line of the sheet's heading (change 118); in Decide, which has none, at the foot (change 136) */
 :is(.critique-result, .idea-map) > .verdict-header-actions {
     float: inline-end;
     margin: 0 0 0 var(--space-3);
@@ -1245,9 +1278,15 @@ body {
 }
 
 .verdict-lead {
+    font-size: var(--fs-xl);
+    font-weight: 600;
+    line-height: 1.35;
+    text-wrap: pretty;
+}
+
+/* The answer is the largest text of its page, not the title above it (change 136) */
+#verdict-phase .phase-title {
     font-size: var(--fs-lg);
-    font-weight: 500;
-    line-height: 1.45;
 }
 
 .verdict-safety p {

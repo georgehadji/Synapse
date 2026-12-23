@@ -93,11 +93,20 @@ function clearCritiquePhase() {
 const savedCritiqueRun = () => ({ critique: state.critique });
 const critiqueText = () => SynnousEngine.formatCritiqueText(state.critique, critiqueLabels(state.critique));
 
+// A proposal's ballot: its letter on a disc in its seat's colour, as on the landing page. The name beside it says the same.
+function ballotDisc(seat) {
+    const disc = el('span', 'ballot-disc', seat.letter);
+    disc.setAttribute('aria-hidden', 'true');
+    disc.style.setProperty('--thinker-color', seat.color);
+    return disc;
+}
+
 // A turn card in the colour of the model that wrote it, headed by the seat's name when it has one (a proposal, an estimate).
 function critiqueTurn(seat, className = '', tag = 'div') {
     const turn = el('article', ('critique-turn ' + className).trim());
     turn.style.setProperty('--thinker-color', seat.color);
     if (seat.name) turn.appendChild(el(tag, 'debate-speaker', seat.name)); // 'h4' where the card sits under an h3 (the Jury)
+    if (seat.letter) turn.lastChild.prepend(ballotDisc(seat));
     return turn;
 }
 

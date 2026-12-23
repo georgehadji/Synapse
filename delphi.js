@@ -154,7 +154,7 @@ function clearDelphiPhase() {
 
 // A card headed by its member's name: the letter of its answer.
 function delphiCard(member, className = '', tag = 'div') {
-    return critiqueTurn({ name: member.label, color: member.color }, className, tag);
+    return critiqueTurn({ name: member.label, color: member.color, letter: member.letter }, className, tag);
 }
 
 // "Median 42 · middle half 30 to 55", or the model's centre and spread in words.

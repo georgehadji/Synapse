@@ -175,7 +175,7 @@ function renderJuryProposals(jury, round) {
     const t = (key) => tr(key, jury.lang);
     const block = juryBlock('jury_proposals', jury.lang);
     for (const p of jury.proposals) {
-        const card = delphiCard(p.member, '', 'h4');
+        const card = delphiCard({ ...p.member, letter: p.letter }, '', 'h4');
         if (p.approach) card.appendChild(el('p', 'critique-note', p.approach));
         card.appendChild(el('p', 'critique-answer', p.answer));
         if (p.confidence !== null) card.appendChild(el('p', 'critique-note', t('jury_confidence').replace('{n}', Math.round(p.confidence * 100))));
@@ -197,7 +197,7 @@ function renderJuryCritiques(jury, round) {
     const block = juryBlock('jury_critiques', jury.lang);
     const nameOf = (letter) => jury.proposals.find(p => p.letter === letter).name;
     for (const c of jury.critiques) {
-        const card = delphiCard({ ...c.member, label: tr('jury_scores_from', jury.lang).replace('{name}', c.name) }, '', 'h4');
+        const card = delphiCard({ ...c.member, letter: c.letter, label: tr('jury_scores_from', jury.lang).replace('{name}', c.name) }, '', 'h4');
         const list = el('ul', 'refine-flaws');
         for (const s of c.scores) {
             const item = el('li', '');
@@ -221,7 +221,7 @@ function renderJuryRanking(jury) {
     for (const r of jury.ranking) {
         const p = jury.proposals.find(x => x.letter === r.letter);
         const item = el('li', '');
-        item.append(el('strong', '', p.name), ' ', r.score === null ? t('jury_not_scored')
+        item.append(ballotDisc({ ...p.member, letter: p.letter }), el('strong', '', p.name), ' ', r.score === null ? t('jury_not_scored')
             : t('jury_score').replace('{score}', juryScoreText(r.score, jury.lang)).replace('{n}', r.critics));
         const checks = jury.judge ? jury.judge.claims.filter(k => k.letter === r.letter) : [];
         if (checks.length) {
@@ -556,7 +556,6 @@ function renderVerdict(result) {
     pdf.type = 'button';
     pdf.id = 'verdict-export';
     actionsBar.append(verdictCopy, pdf);
-    content.appendChild(actionsBar);
 
     const body = el('div', 'verdict-text');
     if (verdict) {
@@ -596,6 +595,7 @@ function renderVerdict(result) {
     }
     content.appendChild(body);
     content.appendChild(runCostLine(lang));
+    content.appendChild(actionsBar); // the recommendation leads the sheet, so they close it (change 136)
 
     const verdictQuestion = document.getElementById('verdict-question');
     if (verdictQuestion) verdictQuestion.textContent = state.question;

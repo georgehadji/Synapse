@@ -36,6 +36,10 @@ function setLanguage(lang) {
         if (el.tagName === 'BUTTON') el.title = text; // not the mode fieldset: its name is not shown (change 67)
     });
     document.documentElement.lang = langTag(lang);
+    // Privacy and Terms hold both languages in one page, the Greek under #el
+    document.querySelectorAll('a[href^="privacy.html"], a[href^="terms.html"]').forEach(a => {
+        a.href = a.getAttribute('href').split('#')[0] + (lang === 'GR' ? '#el' : '');
+    });
     // The landing page is one page per language
     const tour = document.getElementById('about-tour-link');
     if (tour) { tour.href = lang === 'GR' ? 'welcome-el.html' : 'welcome.html'; tour.hreflang = langTag(lang); }
@@ -492,16 +496,17 @@ function takePageLanguage() {
     } catch (err) { return null; } // storage blocked
 }
 
-// The question typed on the landing page (welcome.js), kept in this tab: put in the box once, in Decide. It is not sent,
-// and it never replaces what the box holds.
+// Who comes from the landing page (welcome.js) came for Decide, the mode it shows; the question typed there, if any, is put
+// in the box once. It is not sent, and it never replaces what the box holds.
 function takeAskedQuestion() {
     let asked = null;
     try {
         asked = sessionStorage.getItem('synnous_ask');
         sessionStorage.removeItem('synnous_ask');
     } catch (err) { /* storage blocked: the box stays empty */ }
-    if (!asked || elements.questionInput.value) return;
-    applyMode('debate');
+    if (asked === null || elements.questionInput.value) return;
+    if (shownModes().includes('debate')) applyMode('debate');
+    if (!asked) return;
     elements.questionInput.value = asked;
     elements.questionInput.dispatchEvent(new Event('input')); // its height follows
 }
