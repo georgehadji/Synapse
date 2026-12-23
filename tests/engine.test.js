@@ -872,7 +872,7 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
     test('scripts: every script exists, the mode files load before app.js, no top-level name is declared twice', () => {
         const fs = require('node:fs');
         const path = require('node:path');
-        const local = [...read('index.html').matchAll(/<script src="([^":]+)"/g)].map(m => m[1]);
+        const local = [...read('index.html').matchAll(/<script src="([^"\/:][^":]*)"/g)].map(m => m[1]); // a leading "/" is Vercel's own file (change 138)
         for (const f of local) assert.ok(fs.existsSync(path.join(__dirname, '..', f)), f);
         const app = local.indexOf('app.js');
         for (const f of ['debate.js', 'brainstorm.js', 'critique.js', 'refine.js']) {
@@ -4660,7 +4660,7 @@ test('welcome.html: its files exist, no inline script, no model named, and its n
     const html = read('welcome.html'), css = read('welcome.css'), CONFIG = require('node:vm').runInNewContext(read('config.js') + ';CONFIG');
     const named = [...html.matchAll(/\s(?:src|href)="([^"]+)"/g)].map(m => m[1])
         .concat([...html.matchAll(/srcset="([^"]+)"/g)].flatMap(m => m[1].split(',').map(part => part.trim().split(' ')[0])), [...css.matchAll(/url\(([^)]+)\)/g)].map(m => m[1]));
-    for (const f of named.filter(f => !/^(https:|#)/.test(f))) assert.ok(fs.existsSync(root + f), f);
+    for (const f of named.filter(f => !/^(https:|#|\/_vercel\/)/.test(f))) assert.ok(fs.existsSync(root + f), f);
     for (const [, id] of html.matchAll(/(?:href="#|popovertarget="|for="|aria-labelledby="|aria-describedby=")([\w-]+)"/g)) assert.ok(html.includes(` id="${id}"`), '#' + id);
     for (const f of fs.readdirSync(root + 'welcome').filter(f => f !== 'credits.json')) assert.ok(named.includes('welcome/' + f) || read('welcome-el.html').includes('welcome/' + f), f + ' is used');
     assert.ok(!/<script(?![^>]*\bsrc=)|<style|\son[a-z]+="/.test(html), 'the Content-Security-Policy blocks inline scripts');
@@ -4935,15 +4935,38 @@ test('trusted types: markup and scripts go through named policies only, and the 
     assert.match(csp, /; require-trusted-types-for 'script'; trusted-types synnous synnous-pdf;/);
 });
 
-test('the pages that hold no key run under a policy of their own that connects nowhere (change 134)', () => {
+test('the pages that hold no key run under a policy of their own that connects to our site only, for the visit counter (changes 134, 138)', () => {
     const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
     const rule = JSON.parse(read('vercel.json')).headers.find(r => r.source === '/(welcome|welcome-el|privacy|terms).html');
     const csp = Object.fromEntries(rule.headers.find(h => h.key === 'Content-Security-Policy').value.split(';').map(d => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v.join(' ')]));
     assert.equal(csp['default-src'], "'none'");
-    assert.equal(csp['connect-src'], undefined);
+    assert.equal(csp['connect-src'], "'self'");
     assert.equal(csp['script-src'], "'self'");
     assert.equal(csp['trusted-types'], "'none'");
     for (const k of ['base-uri', 'form-action', 'frame-ancestors', 'object-src']) assert.equal(csp[k], "'none'", k);
+});
+
+test('visits are counted without the address\'s secrets, and not at all for who asks; the privacy page says so (change 138)', () => {
+    const fs = require('node:fs'), vm = require('node:vm'), root = require('node:path').join(__dirname, '..') + '/', read = f => fs.readFileSync(root + f, 'utf8');
+    const sent = (url, navigator = {}) => {
+        const window = {};
+        vm.runInNewContext(read('stats.js'), { window, navigator });
+        const [[name, rule]] = window.vaq;
+        assert.equal(name, 'beforeSend');
+        return rule({ type: 'pageview', url })?.url ?? null;
+    };
+    for (const rest of ['', '?code=secret', '?credits=done#x', '#access_token=secret', '?api_key=secret']) assert.equal(sent('https://synnous.test/' + rest), 'https://synnous.test/', rest);
+    assert.equal(sent('https://synnous.test/welcome-el.html?utm_source=x'), 'https://synnous.test/welcome-el.html');
+    assert.equal(sent('https://synnous.test/', { globalPrivacyControl: true }), null);
+    assert.equal(sent('https://synnous.test/', { doNotTrack: '1' }), null);
+    const pair = /<script src="stats\.js" defer><\/script>\s*<script src="\/_vercel\/insights\/script\.js" defer><\/script>/;
+    for (const page of ['index.html', 'welcome.html', 'welcome-el.html']) assert.match(read(page), pair, page + ': the rule stands before the counter');
+    for (const page of ['privacy.html', 'terms.html']) assert.ok(!/stats\.js|_vercel/.test(read(page)), page);
+    for (const f of fs.readdirSync(root).filter(f => f.endsWith('.js') && f !== 'stats.js')) assert.ok(!/\bvaq?\(|window\.vaq?\b/.test(read(f)), f + ' never names a person to the counter');
+    const [en, el] = read('privacy.html').split('id="el"');
+    for (const [half, words] of [[en, ['Visit statistics', 'It uses no cookies', '24 hours']], [el, ['Στατιστικά επισκέψεων', 'Δεν χρησιμοποιεί cookies', '24 ώρες']]])
+        for (const w of [...words, 'Vercel Web Analytics', 'Global Privacy Control', 'Do Not Track']) assert.ok(half.includes(w), w);
+    assert.ok(!/no analytics|jsDelivr|στατιστικά επισκεψιμότητας/.test(en + el));
 });
 
 test('every page has its address and a whole link card; security.txt, robots.txt and the sitemap are there (change 134)', () => {

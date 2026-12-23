@@ -186,6 +186,7 @@ config.js                 settings every script reads (providers, tiers, storage
 engine.js                 pure logic: prompts, parsing, scoring (no DOM, no network)
 trusted.js                the only way for text to become markup, and for a library to load
 theme.js                  sets the saved light or dark theme before the first paint
+stats.js                  what the visit counter may send: the page, never what follows ? or #
 api.js                    chat client for the providers
 api/, credits.js          credits: the server functions; the balance and purchases on the page
 privacy.html, terms.html  what the site promises, in English and Greek
