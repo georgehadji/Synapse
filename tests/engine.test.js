@@ -1784,6 +1784,8 @@ test('screen styles place things by writing direction, not by screen side', () =
     const found = screen.match(/^\s*(?:(?:margin|padding|border)-(?:left|right)[\w-]*|right):|text-align: (?:left|right)|100vh;/gm) || [];
     assert.deepEqual(found, []);
     assert.equal((screen.match(/^\s*left:/gm) || []).length, 1, 'only the consensus fill, a quantity read left to right');
+    const landing = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'welcome.css'), 'utf8');
+    assert.deepEqual(landing.match(/(?:margin|padding|border)-(?:left|right)[\w-]*:|[{;\s]right:|text-align: (?:left|right)|\b100vh/g) || [], [], 'welcome.css (change 130)');
 });
 
 // ---------- change 69: no second retry after a rate limit or a 5xx ----------
@@ -4657,12 +4659,12 @@ test('welcome.html: its files exist, no inline script, no model named, and its n
     const named = [...html.matchAll(/\s(?:src|href)="([^"]+)"/g)].map(m => m[1])
         .concat([...html.matchAll(/srcset="([^"]+)"/g)].flatMap(m => m[1].split(',').map(part => part.trim().split(' ')[0])), [...css.matchAll(/url\(([^)]+)\)/g)].map(m => m[1]));
     for (const f of named.filter(f => !/^(https:|#)/.test(f))) assert.ok(fs.existsSync(root + f), f);
-    for (const [, id] of html.matchAll(/(?:href="#|popovertarget="|for="|aria-labelledby=")([\w-]+)"/g)) assert.ok(html.includes(` id="${id}"`), '#' + id);
+    for (const [, id] of html.matchAll(/(?:href="#|popovertarget="|for="|aria-labelledby="|aria-describedby=")([\w-]+)"/g)) assert.ok(html.includes(` id="${id}"`), '#' + id);
     for (const f of fs.readdirSync(root + 'welcome').filter(f => f !== 'credits.json')) assert.ok(named.includes('welcome/' + f), f + ' is used');
     assert.ok(!/<script(?![^>]*\bsrc=)|<style|\son[a-z]+="/.test(html), 'the Content-Security-Policy blocks inline scripts');
     assert.ok(!/\b(Claude|Opus|Sonnet|Haiku|Fable|GPT|Gemini|Astra|DeepSeek)\b/i.test(html), 'labs are named, models are not');
     assert.match(html, /<link rel="canonical" href="https:\/\/[^/]+\/welcome\.html">/);
-    assert.equal((html.match(/<details name="mode"/g) || []).length, 4);
+    assert.equal((html.match(/<summary>(Decide|Brainstorm|Critique|Refine) /g) || []).length, 4);
     assert.ok(CONFIG.SOURCES.max === 5 && html.includes('up to five source excerpts'));
     assert.ok(CONFIG.CRITIQUE.maxRounds === 4 && html.includes('for four reviews at most'));
     assert.ok(CONFIG.REFINE.maxRounds === 5 && CONFIG.REFINE.targetScore === 9 && html.includes('until it earns a 9, for five rounds at most'));
@@ -4691,4 +4693,55 @@ test('the question typed on welcome.html is put in the app\'s box once, in Decid
     typed = '  ';
     submit({ preventDefault() {} });
     assert.deepEqual(open(), ['', 'refine'], 'an empty box asks nothing');
+});
+
+test('welcome.css: what waits to rise is hidden on a screen only, a choice shows in high contrast, one ballot looks chosen (change 130)', () => {
+    const css = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'welcome.css'), 'utf8');
+    const block = head => { const from = css.indexOf(head); assert.ok(from > 0, head); let depth = 0, i = css.indexOf('{', from); do { depth += { '{': 1, '}': -1 }[css[i]] || 0; i++; } while (depth); return css.slice(from, i); };
+    const moving = block('@media screen and (prefers-reduced-motion: no-preference)');
+    const still = css.replace(moving, '').replace(/@media \(width < 48em\) and[\s\S]*?\n  \}\n/, '');
+    assert.equal((still.match(/opacity: 0;/g) || []).length - (still.match(/(?:position: absolute; inset: 0;[^}]*|from \{ )opacity: 0;/g) || []).length, 0, 'nothing is hidden outside the motion rules');
+    assert.ok(moving.includes('.js [data-reveal]:not(.is-in, :focus-within) { opacity: 0; }'));
+    assert.ok(!/data-reveal[^}]*transition/.test(css), 'an entrance never replaces the transitions a part has');
+    const forced = block('@media (forced-colors: active)');
+    assert.match(forced, /\.vote \.ballot:has\(:checked\) \.disc, \.picks label:has\(:checked\) \{[^}]*Highlight/);
+    assert.match(css, /\.vote:not\(:has\(:checked\)\) \.ballot:hover \.disc/);
+});
+
+test('welcome.html: letters are spoken, focus is never hidden, the title may wrap, the chosen row has an edge, names are short (change 131)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const html = read('welcome.html'), css = read('welcome.css');
+    assert.deepEqual([...html.matchAll(/<span class="disc"([^>]*)><b>(\w)<\/b>/g)].map(m => m[1] + m[2]), ['A', 'B', 'C']);
+    assert.ok(!/\.line \{[^}]*nowrap/.test(css));
+    assert.match(css, /\.picks label:has\(:checked\) \{[^}]*border-inline-start-color: var\(--mark\)/);
+    for (const sign of ['+', '−']) assert.ok(css.includes(`content: '${sign}'; content: '${sign}' / '';`), sign);
+    const picks = [...html.matchAll(/name="sheet" value="(\w+)" aria-labelledby="([\w-]+)" aria-describedby="([\w-]+)"/g)];
+    assert.equal(picks.length, 3);
+    for (const [, , name, more] of picks) assert.ok(html.includes(`<span class="name" id="${name}">`) && html.includes(`<span class="more" id="${more}">`));
+    assert.match(html, /<input id="ask-input"[^>]*aria-describedby="ask-note"/);
+});
+
+test('welcome.html: rows open by themselves, presses answer, words come first, the key is named, pictures wait, and the theme is the app\'s (change 132)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const html = read('welcome.html'), css = read('welcome.css'), modes = html.slice(html.indexOf('id="modes"'), html.indexOf('id="why-title"'));
+    assert.ok(!/<details name=/.test(html), 'opening one closes no other, so the row pressed stays where it was');
+    for (const part of ['.picks label:active', 'summary:active', '.menu-button:active', 'a:not(.button):active']) assert.ok(css.includes(part), part);
+    assert.ok(!html.includes('data-rise') && !css.includes('data-rise'), 'only the title moves on the first screen');
+    assert.match(html, /id="ask-note"[^>]*>[^<]*OpenRouter key/);
+    for (const [img] of (modes + html.slice(html.indexOf('class="sheets"'), html.indexOf('id="modes"'))).matchAll(/<img[^>]*>/g)) assert.ok(img.includes('loading="lazy"'), img);
+    assert.match(read('welcome.js'), /img\[loading=lazy\]/); // they load as their section enters, before a press asks for them
+    assert.ok(html.slice(html.indexOf('class="sheets"'), html.indexOf('id="modes"')).includes('<a class="button"'), 'a way to ask halfway');
+    const at = f => html.indexOf(f);
+    assert.ok(at('src="config.js"') > 0 && at('src="config.js"') < at('src="theme.js"') && at('src="theme.js"') < at('href="welcome.css"'), 'as in privacy.html');
+    for (const pin of ['light', 'dark']) assert.match(css, new RegExp(`:root\\[data-theme="${pin}"\\] \\{[^}]*color-scheme: ${pin};`));
+    for (const token of ['ground', 'tone', 'sheet', 'ink', 'muted', 'mark']) assert.match(css, new RegExp(`--${token}: light-dark\\(`), token);
+    assert.match(css.slice(css.indexOf('@media print')), /color-scheme: light;/);
+});
+
+test('the landing page and the app cross-fade, only where motion is welcome, and About links to the page (change 132)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    for (const f of ['welcome.css', 'style.css']) assert.match(read(f), /@media (?:screen and )?\(prefers-reduced-motion: no-preference\) \{\s*(?:\/\*[^*]*\*\/\s*)?@view-transition \{ navigation: auto; \}/, f);
+    const about = read('index.html').split('id="aboutModal"')[1].split('</dialog>')[0];
+    assert.match(about, /<a href="welcome\.html" target="_blank" hreflang="en"[^>]*data-i18n="about_tour_link">/);
+    assert.equal((read('i18n.js').match(/about_tour_link: "/g) || []).length, 2);
 });

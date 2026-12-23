@@ -19,6 +19,9 @@
 <meta name="theme-color" content="#111111">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/commissioner-latin.woff2" as="font" type="font/woff2" crossorigin>
+<!-- As on privacy.html: the theme picked in the app, set before the first paint -->
+<script src="config.js"></script>
+<script src="theme.js"></script>
 <link rel="stylesheet" href="welcome.css">
 <script src="welcome.js" defer></script>
 </head>
@@ -43,19 +46,19 @@
     <div class="wrap">
       <h1 id="title"><span class="line"><span data-line>Three AIs argue.</span></span> <span class="line"><span data-line style="--i:1">One verdict.</span></span></h1>
       <div class="lead">
-        <p class="say" data-rise style="--i:4">Synnous puts your hard question to three models from different labs. They score each other’s answers without names, and you get a verdict with its reasons.</p>
-        <a class="button" data-rise style="--i:5" href="./">Ask a question</a>
+        <p class="say">Synnous puts your hard question to three models from different labs. They score each other’s answers without names, and you get a verdict with its reasons.</p>
+        <a class="button" href="./">Ask a question</a>
       </div>
 
-      <form class="vote" data-rise style="--i:6" aria-labelledby="vote-question">
+      <form class="vote" aria-labelledby="vote-question">
         <div class="vote-ask">
           <p class="say" id="vote-question">Should I leave a stable job to open a small bakery with my sister?</p>
           <p>Three answers, no names. Cast your vote, then see the council’s.</p>
         </div>
         <div class="ballots" role="radiogroup" aria-labelledby="vote-question">
-          <label class="ballot a"><input type="radio" name="vote" value="A"><span class="disc" aria-hidden="true"><b>A</b></span><span class="words"><span>Move now, while the site is free.</span> <strong class="score">4.8 out of 10</strong></span></label>
-          <label class="ballot b"><input type="radio" name="vote" value="B"><span class="disc" aria-hidden="true"><b>B</b></span><span class="words"><span>Test it at a market for six months.</span> <strong class="score">8.8 out of 10</strong></span></label>
-          <label class="ballot c"><input type="radio" name="vote" value="C"><span class="disc" aria-hidden="true"><b>C</b></span><span class="words"><span>Let her open it, and keep the job.</span> <strong class="score">7.3 out of 10</strong></span></label>
+          <label class="ballot a"><input type="radio" name="vote" value="A"><span class="disc"><b>A</b></span><span class="words"><span>Move now, while the site is free.</span> <strong class="score">4.8 out of 10</strong></span></label>
+          <label class="ballot b"><input type="radio" name="vote" value="B"><span class="disc"><b>B</b></span><span class="words"><span>Test it at a market for six months.</span> <strong class="score">8.8 out of 10</strong></span></label>
+          <label class="ballot c"><input type="radio" name="vote" value="C"><span class="disc"><b>C</b></span><span class="words"><span>Let her open it, and keep the job.</span> <strong class="score">7.3 out of 10</strong></span></label>
         </div>
         <p class="outcome" role="status">
           <span class="wait">This is a written example of a Decide run.</span>
@@ -74,7 +77,7 @@
       <p class="say" data-reveal style="--i:1">Three models answer at the same time, each alone. Then each one scores the other two. Where a model’s name would be, it sees only a letter.</p>
     </div>
     <figure>
-      <div class="pan"><img src="welcome/athenian-secret-ballot.jpg" width="1920" height="824" alt="Seven bronze discs with short axles through their centres, some marked with a single raised letter, laid out in a museum case."></div>
+      <div class="pan"><img src="welcome/athenian-secret-ballot.jpg" srcset="welcome/athenian-secret-ballot-1200.webp 1200w, welcome/athenian-secret-ballot.webp 1920w" sizes="(min-width: 48em) 120vw, 835px" loading="lazy" width="1920" height="824" alt="Seven bronze discs with short axles through their centres, some marked with a single raised letter, laid out in a museum case."></div>
       <figcaption class="wrap">Bronze ballots of the jurors of ancient Athens. They covered the centre with their fingers as they voted, so nobody could see which way the vote went.</figcaption>
     </figure>
   </section>
@@ -94,39 +97,40 @@
     <div class="wrap grid results">
       <h2 id="result-title" data-reveal>What comes back</h2>
       <div class="picks" role="radiogroup" aria-labelledby="result-title">
-        <label data-reveal><input type="radio" name="sheet" value="verdict" checked><span class="name">A verdict</span><span class="more">The recommendation and its reasons, the strongest case for and against, where the council split, your next step, and what would change the answer. It exports to PDF.</span></label>
-        <label data-reveal style="--i:1"><input type="radio" name="sheet" value="scores"><span class="name">The scores</span><span class="more">Every proposal, every score and every checked claim stays open to you, folded above the verdict.</span></label>
-        <label data-reveal style="--i:2"><input type="radio" name="sheet" value="dialogue"><span class="name">Harder questions</span><span class="more">Turn the verdict into a dialogue. Synnous asks one question at a time and offers no answer of its own, until you state your conclusion.</span></label>
+        <label data-reveal><input type="radio" name="sheet" value="verdict" aria-labelledby="pick-verdict" aria-describedby="more-verdict" checked><span class="name" id="pick-verdict">A verdict</span><span class="more" id="more-verdict">The recommendation and its reasons, the strongest case for and against, where the council split, your next step, and what would change the answer. It exports to PDF.</span></label>
+        <label data-reveal style="--i:1"><input type="radio" name="sheet" value="scores" aria-labelledby="pick-scores" aria-describedby="more-scores"><span class="name" id="pick-scores">The scores</span><span class="more" id="more-scores">Every proposal, every score and every checked claim stays open to you, folded above the verdict.</span></label>
+        <label data-reveal style="--i:2"><input type="radio" name="sheet" value="dialogue" aria-labelledby="pick-dialogue" aria-describedby="more-dialogue"><span class="name" id="pick-dialogue">Harder questions</span><span class="more" id="more-dialogue">Turn the verdict into a dialogue. Synnous asks one question at a time and offers no answer of its own, until you state your conclusion.</span></label>
       </div>
       <div class="sheets" data-reveal style="--i:2">
-        <picture class="sheet verdict"><source media="(max-width: 47.99em)" srcset="welcome/app-verdict-390.webp" width="605" height="1591"><img src="welcome/app-verdict-760.webp" width="1328" height="1014" alt="The verdict on the bakery question. Recommendation: keep the job for now, test the bakery at a weekend market for six months, and resign only after three paying months in a row. Below it, where the council split, why, the strongest case for and against, the next step and what would change this."></picture>
-        <picture class="sheet scores"><source media="(max-width: 47.99em)" srcset="welcome/app-scores-390.webp" width="568" height="1100"><img src="welcome/app-scores-760.webp" width="852" height="698" alt="How the models scored each other: Proposal B 8.8, Proposal C 7.3 and Proposal A 4.8 out of 10, each with one line on its best point."></picture>
-        <picture class="sheet dialogue"><source media="(max-width: 47.99em)" srcset="welcome/app-dialogue-390.webp" width="616" height="1230"><img src="welcome/app-dialogue-760.webp" width="1340" height="1026" alt="A dialogue on the verdict. Synnous asks what you would regret: the bakery, or the chance to work with your sister. You answer, and it asks the next question."></picture>
+        <picture class="sheet verdict"><source media="(max-width: 47.99em)" srcset="welcome/app-verdict-390.webp" width="605" height="1591"><img loading="lazy" src="welcome/app-verdict-760.webp" width="1328" height="1014" alt="The verdict on the bakery question. Recommendation: keep the job for now, test the bakery at a weekend market for six months, and resign only after three paying months in a row. Below it, where the council split, why, the strongest case for and against, the next step and what would change this."></picture>
+        <picture class="sheet scores"><source media="(max-width: 47.99em)" srcset="welcome/app-scores-390.webp" width="568" height="1100"><img loading="lazy" src="welcome/app-scores-760.webp" width="852" height="698" alt="How the models scored each other: Proposal B 8.8, Proposal C 7.3 and Proposal A 4.8 out of 10, each with one line on its best point."></picture>
+        <picture class="sheet dialogue"><source media="(max-width: 47.99em)" srcset="welcome/app-dialogue-390.webp" width="616" height="1230"><img loading="lazy" src="welcome/app-dialogue-760.webp" width="1340" height="1026" alt="A dialogue on the verdict. Synnous asks what you would regret: the bakery, or the chance to work with your sister. You answer, and it asks the next question."></picture>
       </div>
+      <a class="button" href="./" data-reveal>Ask a question</a>
     </div>
   </section>
 
   <section class="wrap modes" id="modes" aria-labelledby="modes-title">
     <h2 id="modes-title" data-reveal>Four ways to ask</h2>
-    <details name="mode" open data-reveal>
+    <details open data-reveal>
       <summary>Decide <span class="say">“Which way should I go?”</span></summary>
       <div class="mode"><div><p>Three models propose, score each other and deliver a verdict. You can add up to five source excerpts for the judge to check the claims against.</p></div>
-      <picture><source media="(max-width: 47.99em)" srcset="welcome/app-proposals-390.webp"><img src="welcome/app-proposals-760.webp" width="1408" height="1522" alt="Three proposals from the council, headed Proposal A, B and C, each with its answer and its own confidence."></picture></div>
+      <picture><source media="(max-width: 47.99em)" srcset="welcome/app-proposals-390.webp"><img loading="lazy" src="welcome/app-proposals-760.webp" width="1408" height="1522" alt="Three proposals from the council, headed Proposal A, B and C, each with its answer and its own confidence."></picture></div>
     </details>
-    <details name="mode" data-reveal>
+    <details data-reveal>
       <summary>Brainstorm <span class="say">“What could I try?”</span></summary>
       <div class="mode"><div><p>The council gives twelve ideas, at least three of them unlikely ones, and maps them by feasibility, novelty and impact. The best three come with a first step, a risk and a cheap test.</p></div>
-      <picture><source media="(max-width: 47.99em)" srcset="welcome/app-brainstorm-390.webp"><img src="welcome/app-brainstorm-760.webp" width="1340" height="922" alt="A shortlist of ideas for a bakery’s quiet afternoon, each with scores, a first step, a risk and a cheap test."></picture></div>
+      <picture><source media="(max-width: 47.99em)" srcset="welcome/app-brainstorm-390.webp"><img loading="lazy" src="welcome/app-brainstorm-760.webp" width="1340" height="922" alt="A shortlist of ideas for a bakery’s quiet afternoon, each with scores, a first step, a risk and a cheap test."></picture></div>
     </details>
-    <details name="mode" data-reveal>
+    <details data-reveal>
       <summary>Critique <span class="say">“What does this answer miss?”</span></summary>
       <div class="mode"><div><p>One model answers. A second, from another lab, reviews and improves it. They take turns until one finds nothing to change, for four reviews at most.</p></div>
-      <picture><source media="(max-width: 47.99em)" srcset="welcome/app-critique-390.webp"><img src="welcome/app-critique-760.webp" width="1291" height="1276" alt="A first answer on leasing an oven, then two reviews that each improve it, then a third that found nothing to improve."></picture></div>
+      <picture><source media="(max-width: 47.99em)" srcset="welcome/app-critique-390.webp"><img loading="lazy" src="welcome/app-critique-760.webp" width="1291" height="1276" alt="A first answer on leasing an oven, then two reviews that each improve it, then a third that found nothing to improve."></picture></div>
     </details>
-    <details name="mode" data-reveal>
+    <details data-reveal>
       <summary>Refine <span class="say">“How good can this answer get?”</span></summary>
       <div class="mode"><div><p>One model answers, another grades it out of ten and lists the flaws. The answer is revised until it earns a 9, for five rounds at most.</p></div>
-      <picture><source media="(max-width: 47.99em)" srcset="welcome/app-refine-390.webp"><img src="welcome/app-refine-760.webp" width="1291" height="1294" alt="Three rounds of one answer, graded 6, then 8, then 9.2 out of 10."></picture></div>
+      <picture><source media="(max-width: 47.99em)" srcset="welcome/app-refine-390.webp"><img loading="lazy" src="welcome/app-refine-760.webp" width="1291" height="1294" alt="Three rounds of one answer, graded 6, then 8, then 9.2 out of 10."></picture></div>
     </details>
   </section>
 
@@ -191,10 +195,10 @@
     <form class="wrap ask" id="ask">
       <h2 id="ask-title" data-reveal><label for="ask-input">Should I</label></h2>
       <div class="ask-row" data-reveal style="--i:1">
-        <input id="ask-input" name="question" type="text" autocomplete="off" maxlength="300" placeholder="take the job in Lisbon?">
+        <input id="ask-input" aria-describedby="ask-note" name="question" type="text" autocomplete="off" maxlength="300" placeholder="take the job in Lisbon?">
         <button type="submit" class="button">Ask</button>
       </div>
-      <p data-reveal style="--i:2">Opens Synnous with your question in the box. Nothing goes to a model until you press send there.</p>
+      <p id="ask-note" data-reveal style="--i:2">Opens Synnous with your question in the box. Nothing goes to a model until you press send there, and that takes your own OpenRouter key.</p>
     </form>
   </section>
 </main>

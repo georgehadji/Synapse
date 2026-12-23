@@ -5,6 +5,7 @@ const seen = new IntersectionObserver((entries) => {
     for (const { isIntersecting, target } of entries) {
         if (!isIntersecting) continue;
         target.classList.add('is-in');
+        target.querySelectorAll('img[loading=lazy]').forEach(img => { img.loading = 'eager'; }); // folded ones too: no wait when they open
         seen.unobserve(target);
     }
 }, { rootMargin: '0px 0px -8% 0px' });

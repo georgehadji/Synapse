@@ -2771,6 +2771,12 @@ body:has(> .sidebar:not([hidden])) {
     font-style: normal;
 }
 
+.about-tour {
+    margin: var(--space-4) 0 0;
+    font-size: var(--fs-sm);
+}
+
+.about-tour .about-signature-link,
 .about-privacy .about-signature-link,
 .settings-note .about-signature-link {
     text-decoration: underline; /* inside a sentence, color alone does not show a link */
@@ -3486,6 +3492,11 @@ summary:focus-visible {
         forced-color-adjust: none;
         background: Highlight;
     }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    /* From the landing page into the app and back: a cross-fade, not a cut. welcome.css has the other half (change 132) */
+    @view-transition { navigation: auto; }
 }
 
 @media (prefers-reduced-motion: reduce) {
