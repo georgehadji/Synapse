@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done  # planned | approved | done
+commits: [b7e9929]
 ---
 
 # The app keeps the landing page's promise
