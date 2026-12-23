@@ -13,7 +13,7 @@
     /* these do not: the dark and blue sections look the same in both */
     --white: #ffffff; --black: #0a0a0a; --night: #111111; --night-raised: #262626; --night-muted: #b4b4b4; --now: #1d5fbf; --now-light: #6ea8fe;
     /* the app's three seat hues, a step lighter: Proposal A, B, C */
-    --a: oklch(0.72 0.12 92); --b: oklch(0.72 0.12 200); --c: oklch(0.72 0.12 26);
+    --a: oklch(0.74 0.12 72); --b: oklch(0.80 0.10 216); --c: oklch(0.68 0.12 288);
     --display: min(13vw, 24svh, 11.5rem); --giant: min((100vw - 2 * var(--margin)) / 3.52, 30rem); --name: clamp(1.75rem, 3vw, 2.9rem); --title: clamp(2.5rem, 6vw, 6rem); --say: clamp(1.25rem, 1.75vw, 1.625rem); --body: 1.0625rem; --small: 0.9375rem;
     --margin: clamp(1.25rem, 2.2vw, 2rem); --gutter: clamp(0.75rem, 1.4vw, 1.5rem); --section: clamp(6rem, 11vw, 10rem);
     --columns: repeat(12, minmax(0, 1fr)); --bar: 4.75rem;

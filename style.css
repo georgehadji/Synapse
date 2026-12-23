@@ -55,12 +55,12 @@
     --raised: light-dark(#eeeeee, #262626);    /* segmented track, secondary pill, selected row */
     --border: light-dark(#e6e6e6, #2e2e2e);    /* sheet edges */
     --rule: light-dark(#f0f0f0, #222222);      /* row rules inside a sheet */
-    --control: light-dark(#949494, #6b6b6b);   /* control edges: 3:1 on white, so every field and button is findable */
+    --control: light-dark(#878787, #707070);   /* control edges: 3:1 on the page, a sheet and --raised, so every field and button is findable */
     --text: light-dark(#0a0a0a, #ececec);
-    --muted: light-dark(#6b6b6b, #9a9a9a);     /* labels and meta: 4.9:1 on --ground, 5.3:1 on white */
+    --muted: light-dark(#6b6b6b, #b4b4b4);     /* labels and meta: 4.5:1 or more on every ground */
     --now: light-dark(#1d5fbf, #6ea8fe);       /* the one hue: progress, agreement, the Insight Map */
     --negative: light-dark(#c4242a, #ff7a73);  /* errors and the safety note */
-    --positive: light-dark(#2e7d32, #6cc579);  /* copy done */
+    --positive: light-dark(#2b762f, #6cc579);  /* copy done */
     --on-accent: light-dark(#ffffff, #111111); /* label on the near-black primary */
     --bg-primary: var(--ground);
     --bg-secondary: var(--ground);
@@ -127,14 +127,14 @@
     --ease-spring: linear(0, 0.141, 0.399, 0.639, 0.813, 0.922, 0.981, 1.007, 1.015, 1.014, 1.01, 1.007, 1.004, 1.002, 1.001, 1.0, 1); /* spring, damping 0.8: the press release overshoots 1.5%, once (change 77) */
     --transition-magic: background-color var(--dur-fast) ease, border-color var(--dur-fast) ease, color var(--dur-fast) ease, opacity var(--dur-fast) ease, outline-color var(--dur-fast) ease, scale var(--dur-base) var(--ease-spring);
     
-    /* The council's three seat colours (a seat's id is its number): one lightness and chroma; identity on the seat dot and tint only. */
-    --color-1: oklch(0.62 0.12 92);
-    --color-2: oklch(0.62 0.12 200);
-    --color-3: oklch(0.62 0.12 26);
+    /* The council's three seat colours (a seat's id is its number): amber, cyan, violet, each with its own lightness, so they stay apart for colour-blind eyes too (a test measures it, change 135); identity on the seat dot and tint only. */
+    --color-1: oklch(0.60 0.11 72);
+    --color-2: oklch(0.66 0.10 216);
+    --color-3: oklch(0.54 0.12 288);
     --color-socrates: oklch(0.62 0.05 78); /* the dialogue's voice: marble */
-    /* Critique's two models, in the seat colours' lightness and chroma */
-    --critique-first: oklch(0.62 0.12 255);
-    --critique-second: oklch(0.62 0.12 40);
+    /* Critique's two models: never the blue of --now */
+    --critique-first: var(--color-3);
+    --critique-second: var(--color-1);
 }
 
 /* Higher contrast asked for: sheet edges and secondary text move towards the ink */

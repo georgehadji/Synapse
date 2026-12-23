@@ -4828,6 +4828,34 @@ test('the landing pages\' foot credits the maker with the app\'s own words and l
     }
 });
 
+test('colours: seats stay apart, also for colour-blind eyes, and off the hues of status; edges and small text have contrast (change 135)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), css = read('style.css'), page = read('welcome.css');
+    const linear = c => c <= .04045 ? c / 12.92 : ((c + .055) / 1.055) ** 2.4, hex = h => [1, 3, 5].map(i => linear(parseInt(h.slice(i, i + 2), 16) / 255));
+    const oklch = (L, C, h) => { const a = C * Math.cos(h * Math.PI / 180), b = C * Math.sin(h * Math.PI / 180), [l, m, s] = [[.3963377774, .2158037573], [-.1055613458, -.0638541728], [-.0894841775, -1.291485548]].map(([x, y]) => (L + x * a + y * b) ** 3);
+        return [4.0767416621 * l - 3.3077115913 * m + .2309699292 * s, -1.2684380046 * l + 2.6097574011 * m - .3413193965 * s, -.0041960863 * l - .7034186147 * m + 1.707614701 * s]; };
+    const times = (m, c) => m.map(r => Math.min(1, Math.max(0, r.reduce((sum, v, i) => sum + v * c[i], 0))));
+    const lab = c => { const [l, m, s] = [[.4122214708, .5363325363, .0514459929], [.2119034982, .6806995451, .1073969566], [.0883024619, .2817188376, .6299787005]].map(r => Math.cbrt(r.reduce((sum, v, i) => sum + v * c[i], 0)));
+        return [.2104542553 * l + .793617785 * m - .0040720468 * s, 1.9779984951 * l - 2.428592205 * m + .4505937099 * s, .0259040371 * l + .7827717662 * m - .808675766 * s]; };
+    const apart = (a, b) => Math.hypot(...lab(a).map((v, i) => v - lab(b)[i]));
+    const light = c => .2126 * c[0] + .7152 * c[1] + .0722 * c[2], contrast = (a, b) => (Math.max(light(a), light(b)) + .05) / (Math.min(light(a), light(b)) + .05);
+    const eyes = [[[1, 0, 0], [0, 1, 0], [0, 0, 1]], [[.152286, 1.052583, -.204868], [.114503, .786281, .099216], [-.003882, -.048116, 1.051998]], [[.367322, .860646, -.227968], [.280085, .672501, .047413], [-.01182, .04294, .968881]], [[1.255528, -.076749, -.178779], [-.078411, .930809, .147602], [.004733, .691367, .3039]]]; // all cones; without red, green, blue (Machado 2009)
+    const seat = (text, name) => oklch(...text.match(new RegExp('--' + name + ': oklch\\(([\\d.]+) ([\\d.]+) ([\\d.]+)\\)')).slice(1).map(Number));
+    const both = name => css.match(new RegExp('--' + name + ': light-dark\\((#\\w{6}), (#\\w{6})\\)')).slice(1).map(hex);
+    for (const [text, names] of [[css, ['color-1', 'color-2', 'color-3']], [page, ['a', 'b', 'c']]]) {
+        const seats = names.map(n => seat(text, n));
+        seats.forEach((c, i) => assert.ok(c.every(v => v >= 0 && v <= 1), names[i] + ' is a colour every screen has'));
+        for (const eye of eyes) for (const [i, j] of [[0, 1], [0, 2], [1, 2]]) assert.ok(apart(times(eye, seats[i]), times(eye, seats[j])) >= .12, names[i] + ' and ' + names[j]);
+        for (const status of ['now', 'negative', 'positive']) for (const s of both(status)) for (const c of seats) assert.ok(apart(c, s) >= .08, 'a seat is not ' + status);
+    }
+    assert.match(css, /--critique-first: var\(--color-3\);/);
+    assert.match(css, /--critique-second: var\(--color-1\);/);
+    for (const ground of ['ground', 'surface', 'raised']) [0, 1].forEach(theme => {
+        assert.ok(contrast(both('control')[theme], both(ground)[theme]) >= 3, 'control on ' + ground);
+        for (const text of ['muted', 'positive']) assert.ok(contrast(both(text)[theme], both(ground)[theme]) >= 4.5, text + ' on ' + ground);
+    });
+    assert.ok(contrast(both('muted')[1], both('surface')[1]) >= 8, 'small grey text on dark');
+});
+
 test('safety: every text a mode writes for the person points someone in danger to help, and says AI can be wrong (change 134)', () => {
     const E = require('../engine.js'), danger = /person may be in danger/, topics = /medical, legal, financial or personal-crisis/;
     const idea = { id: 'x-1', title: 'T', description: 'D' }, q = { question: 'Q', lang: 'EN' };
