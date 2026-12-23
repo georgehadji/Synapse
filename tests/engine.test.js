@@ -5007,3 +5007,28 @@ test('every page has its address and a whole link card; security.txt, robots.txt
     assert.ok(expires - Date.now() > 0, 'security.txt has expired: check its contact and set a new date, at most a year ahead');
     assert.ok(expires - Date.now() < 366 * 864e5);
 });
+
+test('a saved Decide run leaves out an answer still waiting for its reply (a failed one goes back to the box)', () => {
+    const line = require('node:fs').readFileSync(require('node:path').join(__dirname, '../debate.js'), 'utf8').match(/^const savedDebateRun = .*$/m)[0];
+    const saved = turns => {
+        const ctx = { state: { jury: 'j', verdictResult: 'v', socratic: { turns } } };
+        return JSON.parse(require('node:vm').runInNewContext(line + '\nJSON.stringify(savedDebateRun())', ctx));
+    };
+    const asked = { role: 'socrates', text: 'q', close: 'no' }, answer = { role: 'person', text: 'a' };
+    assert.deepEqual(saved([asked, answer]).turns, [asked]);
+    assert.deepEqual(saved([asked, answer, asked, answer]).turns, [asked, answer, asked], 'only the last one waits');
+    assert.deepEqual(saved([asked, answer, asked]), { jury: 'j', verdict: 'v', turns: [asked, answer, asked] });
+    assert.deepEqual(saved([]).turns, []);
+});
+
+test('clearDebatePhase: Send under the dialogue works again after a run was left while a reply was awaited', () => {
+    const nodes = {}, node = id => (nodes[id] ??= { disabled: id === 'socratic-send', replaceChildren() {} });
+    const ctx = { document: { getElementById: node, querySelector: node }, elements: { verdictContent: node('v'), arena: node('a'), currentSpeaker: node('s') }, updateConsensus() {}, dropInsightChart() {} };
+    node('socratic-send');
+    require('node:vm').createContext(ctx);
+    require('node:vm').runInContext(functionOf('debate.js', 'clearDebatePhase'), ctx);
+    ctx.clearDebatePhase();
+    assert.equal(nodes['socratic-send'].disabled, false);
+    assert.equal(nodes['socratic-form'].hidden, true);
+    assert.equal(nodes['socratic-start'].hidden, false);
+});

@@ -340,6 +340,7 @@ function clearDebatePhase() {
     document.getElementById('socratic-dialogue').hidden = true;
     document.getElementById('socratic-form').hidden = true;
     document.getElementById('socratic-start').hidden = false;
+    document.getElementById('socratic-send').disabled = false; // off while a reply was awaited
     document.getElementById('jury-steps').hidden = true;
     document.getElementById('jury-steps-body').textContent = '';
     document.querySelector('.analytical-dimensions').hidden = true;
@@ -349,7 +350,8 @@ function clearDebatePhase() {
 }
 
 // What is saved of a run, and its result as text for the chat: also what came before and after the verdict (MODES in app.js).
-const savedDebateRun = () => ({ jury: state.jury, verdict: state.verdictResult, turns: state.socratic.turns });
+// An answer still waiting for its reply is not saved: if the reply fails, it goes back to the box (answerSocrates).
+const savedDebateRun = () => ({ jury: state.jury, verdict: state.verdictResult, turns: state.socratic.turns.filter((t, i, all) => t.role !== 'person' || i < all.length - 1) });
 function debateText() {
     const dialogue = state.socratic.turns.map(t => `${t.role === 'person' ? 'Person' : 'Question'}: ${t.text}`);
     return [state.verdict, state.evidenceText, ...state.jury.proposals.map(p => `${p.name}:\n${p.answer}`),
