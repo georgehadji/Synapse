@@ -188,7 +188,7 @@ theme.js                  sets the saved light or dark theme before the first pa
 api.js                    chat client for the providers
 api/, credits.js          credits: the server functions; the balance and purchases on the page
 privacy.html, terms.html  what the site promises, in English and Greek
-welcome.html, .css, .js   the landing page, with its pictures in welcome/
+welcome.html, .css, .js   the landing page (welcome-el.html in Greek), with its pictures in welcome/
 store.js, auth.js         per-user settings storage; accounts (optional sign-in)
 inquiries.js, history.js  saved inquiries: the database calls; the list and saving on the page
 sidebar.js, drag.js       the sidebar with that list and Settings: beside the page, or in a drawer that a finger can push away

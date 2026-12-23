@@ -124,7 +124,7 @@ function refineText() {
 
 // "graded 8.5/10" ("self-graded" when no second model did), or a note that the grade could not be read.
 function refineGrade(round, { lang, independent }) {
-    return round.degraded ? tr('grade_unavailable', lang) : tr(independent ? 'second_grade' : 'self_grade', lang).replace('{score}', round.score);
+    return round.degraded ? tr('grade_unavailable', lang) : tr(independent ? 'second_grade' : 'self_grade', lang).replace('{score}', juryScoreText(round.score, lang));
 }
 
 // The flaws a grade listed, most serious first as the model gave them.

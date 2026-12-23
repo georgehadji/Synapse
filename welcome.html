@@ -6,10 +6,16 @@
 <title>Synnous: three AIs argue, you get one verdict</title>
 <meta name="description" content="Put a hard question to three AI models from different labs. They score each other's answers without names, and you get a verdict with its reasons.">
 <link rel="canonical" href="https://synapse-beryl-nine.vercel.app/welcome.html">
+<!-- The two languages are two pages with the same markup (a test compares them): change one, change the other -->
+<link rel="alternate" hreflang="en" href="https://synapse-beryl-nine.vercel.app/welcome.html">
+<link rel="alternate" hreflang="el" href="https://synapse-beryl-nine.vercel.app/welcome-el.html">
+<link rel="alternate" hreflang="x-default" href="https://synapse-beryl-nine.vercel.app/welcome.html">
 <!-- Link card: crawlers run no scripts, so the absolute URL is written out, as in index.html -->
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://synapse-beryl-nine.vercel.app/welcome.html">
 <meta property="og:site_name" content="Synnous">
+<meta property="og:locale" content="en_US">
+<meta property="og:locale:alternate" content="el_GR">
 <meta property="og:title" content="Synnous: three AIs argue, you get one verdict">
 <meta property="og:description" content="Put a hard question to three AI models from different labs. They score each other's answers without names, and you get a verdict with its reasons.">
 <meta property="og:image" content="https://synapse-beryl-nine.vercel.app/og-image.png">
@@ -36,6 +42,7 @@
       <a href="#modes">Modes</a>
       <a href="#price">Price</a>
       <a href="#questions">Questions</a>
+      <a href="welcome-el.html" hreflang="el" lang="el">Ελληνικά</a>
       <a href="./">Open Synnous</a>
     </nav>
   </div>
@@ -56,9 +63,9 @@
           <p>Three answers, no names. Cast your vote, then see the council’s.</p>
         </div>
         <div class="ballots" role="radiogroup" aria-labelledby="vote-question">
-          <label class="ballot a"><input type="radio" name="vote" value="A"><span class="disc"><b>A</b></span><span class="words"><span>Move now, while the site is free.</span> <strong class="score">4.8 out of 10</strong></span></label>
-          <label class="ballot b"><input type="radio" name="vote" value="B"><span class="disc"><b>B</b></span><span class="words"><span>Test it at a market for six months.</span> <strong class="score">8.8 out of 10</strong></span></label>
-          <label class="ballot c"><input type="radio" name="vote" value="C"><span class="disc"><b>C</b></span><span class="words"><span>Let her open it, and keep the job.</span> <strong class="score">7.3 out of 10</strong></span></label>
+          <label class="ballot a" style="--score:4.8"><input type="radio" name="vote" value="A"><span class="disc"><b>A</b><svg class="ring" aria-hidden="true"><circle pathLength="10"/></svg></span><span class="words"><span>Move now, while the site is free.</span> <strong class="score">4.8 out of 10</strong></span></label>
+          <label class="ballot b" style="--score:8.8"><input type="radio" name="vote" value="B"><span class="disc"><b>B</b><svg class="ring" aria-hidden="true"><circle pathLength="10"/></svg></span><span class="words"><span>Test it at a market for six months.</span> <strong class="score">8.8 out of 10</strong></span></label>
+          <label class="ballot c" style="--score:7.3"><input type="radio" name="vote" value="C"><span class="disc"><b>C</b><svg class="ring" aria-hidden="true"><circle pathLength="10"/></svg></span><span class="words"><span>Let her open it, and keep the job.</span> <strong class="score">7.3 out of 10</strong></span></label>
         </div>
         <p class="outcome" role="status">
           <span class="wait">This is a written example of a Decide run.</span>
@@ -113,22 +120,22 @@
   <section class="wrap modes" id="modes" aria-labelledby="modes-title">
     <h2 id="modes-title" data-reveal>Four ways to ask</h2>
     <details open data-reveal>
-      <summary>Decide <span class="say">“Which way should I go?”</span></summary>
+      <summary>Decide <span class="say">“Which way should I go?”</span><span class="sign"></span></summary>
       <div class="mode"><div><p>Three models propose, score each other and deliver a verdict. You can add up to five source excerpts for the judge to check the claims against.</p></div>
       <picture><source media="(max-width: 47.99em)" srcset="welcome/app-proposals-390.webp"><img loading="lazy" src="welcome/app-proposals-760.webp" width="1408" height="1522" alt="Three proposals from the council, headed Proposal A, B and C, each with its answer and its own confidence."></picture></div>
     </details>
     <details data-reveal>
-      <summary>Brainstorm <span class="say">“What could I try?”</span></summary>
+      <summary>Brainstorm <span class="say">“What could I try?”</span><span class="sign"></span></summary>
       <div class="mode"><div><p>The council gives twelve ideas, at least three of them unlikely ones, and maps them by feasibility, novelty and impact. The best three come with a first step, a risk and a cheap test.</p></div>
       <picture><source media="(max-width: 47.99em)" srcset="welcome/app-brainstorm-390.webp"><img loading="lazy" src="welcome/app-brainstorm-760.webp" width="1340" height="922" alt="A shortlist of ideas for a bakery’s quiet afternoon, each with scores, a first step, a risk and a cheap test."></picture></div>
     </details>
     <details data-reveal>
-      <summary>Critique <span class="say">“What does this answer miss?”</span></summary>
+      <summary>Critique <span class="say">“What does this answer miss?”</span><span class="sign"></span></summary>
       <div class="mode"><div><p>One model answers. A second, from another lab, reviews and improves it. They take turns until one finds nothing to change, for four reviews at most.</p></div>
       <picture><source media="(max-width: 47.99em)" srcset="welcome/app-critique-390.webp"><img loading="lazy" src="welcome/app-critique-760.webp" width="1291" height="1276" alt="A first answer on leasing an oven, then two reviews that each improve it, then a third that found nothing to improve."></picture></div>
     </details>
     <details data-reveal>
-      <summary>Refine <span class="say">“How good can this answer get?”</span></summary>
+      <summary>Refine <span class="say">“How good can this answer get?”</span><span class="sign"></span></summary>
       <div class="mode"><div><p>One model answers, another grades it out of ten and lists the flaws. The answer is revised until it earns a 9, for five rounds at most.</p></div>
       <picture><source media="(max-width: 47.99em)" srcset="welcome/app-refine-390.webp"><img loading="lazy" src="welcome/app-refine-760.webp" width="1291" height="1294" alt="Three rounds of one answer, graded 6, then 8, then 9.2 out of 10."></picture></div>
     </details>
@@ -181,12 +188,12 @@
         <figcaption>Name plates of Athenian jurors. The name got you into the court, never onto the ballot.</figcaption>
       </figure>
       <div class="answers">
-        <details open data-reveal><summary>What do I need to start?</summary><p>An OpenRouter key, pasted once in Settings. Set a spend limit on it. An OpenAI key works too, for Brainstorm and Refine.</p></details>
-        <details data-reveal><summary>Do I need an account?</summary><p>No. An account only keeps your questions and answers, so that you can open them again. You can delete them, or turn saving off.</p></details>
-        <details data-reveal><summary>Where does my key go?</summary><p>It stays in this browser and is sent only to the provider you chose, never to a server of ours.</p></details>
-        <details data-reveal><summary>Who sees my question?</summary><p>With your own key it goes from your browser to your provider, which passes it to the models. If you are signed in with saving on, it is also stored in your account.</p></details>
-        <details data-reveal><summary>Which models sit on the council?</summary><p>One each from Anthropic, Google and OpenAI. Standard and Premium never use the same model for the same task.</p></details>
-        <details data-reveal><summary>Can the verdict be wrong?</summary><p>Yes. Models can share a mistake, and a score is a judgement, not proof. For health, law or money, ask a professional as well.</p></details>
+        <details open data-reveal><summary>What do I need to start?<span class="sign"></span></summary><p>An OpenRouter key, pasted once in Settings. Set a spend limit on it. An OpenAI key works too, for Brainstorm and Refine.</p></details>
+        <details data-reveal><summary>Do I need an account?<span class="sign"></span></summary><p>No. An account only keeps your questions and answers, so that you can open them again. You can delete them, or turn saving off.</p></details>
+        <details data-reveal><summary>Where does my key go?<span class="sign"></span></summary><p>It stays in this browser and is sent only to the provider you chose, never to a server of ours.</p></details>
+        <details data-reveal><summary>Who sees my question?<span class="sign"></span></summary><p>With your own key it goes from your browser to your provider, which passes it to the models. If you are signed in with saving on, it is also stored in your account.</p></details>
+        <details data-reveal><summary>Which models sit on the council?<span class="sign"></span></summary><p>One each from Anthropic, Google and OpenAI. Standard and Premium never use the same model for the same task.</p></details>
+        <details data-reveal><summary>Can the verdict be wrong?<span class="sign"></span></summary><p>Yes. Models can share a mistake, and a score is a judgement, not proof. For health, law or money, ask a professional as well.</p></details>
       </div>
     </div>
   </section>

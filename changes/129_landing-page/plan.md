@@ -1,6 +1,6 @@
 ---
 status: approved  # planned | approved | done
-commits: [1bfff82]   # steps A and B; step C is open
+commits: [1bfff82]   # steps A and B; step C is implemented, not committed
 ---
 
 # A landing page

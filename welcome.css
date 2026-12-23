@@ -1,4 +1,4 @@
-/* The landing page, welcome.html (change 129). It loads no app file: its colours are the app's (style.css), written again
+/* The landing page, welcome.html and, in Greek, welcome-el.html (change 129). It loads no app file: its colours are the app's (style.css), written again
    here; theme.js sets the theme, as in the app. Phone first: the base rules are the phone's, the min-width blocks add to them. */
 @layer base, page, motion;
 
@@ -20,6 +20,7 @@
     --out: cubic-bezier(0.16, 1, 0.3, 1);
     color-scheme: light dark; --dark: 0;
   }
+  :root:lang(el) { --headline: min(10.6vw, 24svh, 10rem); } /* the Greek title has longer lines */
   @media (prefers-color-scheme: dark) { :root { --dark: 1; } }
   :root[data-theme="light"] { color-scheme: light; --dark: 0; }
   :root[data-theme="dark"] { color-scheme: dark; --dark: 1; }
@@ -63,7 +64,7 @@
   .bar nav:popover-open { display: grid; }
   .bar nav::backdrop { background: rgb(0 0 0 / 0.6); }
   .bar nav a, .foot li a { display: inline-flex; align-items: center; min-height: 2.75rem; text-decoration: none; }
-  h1 { font-size: var(--display); line-height: 0.92; letter-spacing: -0.045em; padding-top: 0.1em; margin-inline-start: -0.05em; }
+  h1 { font-size: var(--headline, var(--display)); line-height: 0.92; letter-spacing: -0.045em; padding-top: 0.1em; margin-inline-start: -0.05em; }
   .line { display: block; overflow: hidden; padding: 0 0.05em 0.16em; margin-bottom: -0.16em; }
   .line > span { display: block; }
   .lead { display: grid; gap: 1.75rem; margin-top: 1.75rem; }
@@ -80,6 +81,11 @@
   .ballot.a, .stages .a { --seat: var(--a); } .ballot.b, .stages .b { --seat: var(--b); } .ballot.c, .stages .c { --seat: var(--c); }
   .disc { display: grid; place-items: center; width: var(--disc, 5rem); aspect-ratio: 1; border-radius: 50%; background: var(--seat); color: var(--black); }
   .disc b { font-size: calc(var(--disc, 5rem) * 0.74); font-weight: 600; line-height: 1; translate: 0 -5%; }
+  /* after the vote a ring round each letter is as full as its score, of the circle's length of 10 */
+  .disc { position: relative; }
+  .ring { position: absolute; inset: -0.55rem; width: calc(100% + 1.1rem); height: calc(100% + 1.1rem); rotate: -90deg; }
+  .ring circle { cx: 50%; cy: 50%; r: calc(50% - 0.15rem); fill: none; stroke: var(--seat); stroke-width: 0.25rem; stroke-dasharray: 0 10; }
+  .vote:has(:checked) .ring circle { stroke-dasharray: var(--score) 10; }
   .ballot:has(:focus-visible) .disc { outline: 3px solid var(--white); outline-offset: 4px; }
   .words { display: grid; gap: 0.15rem; max-width: 17em; }
   .score { display: none; font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -119,6 +125,12 @@
   .picks .more { max-width: 40ch; padding-top: 0.6rem; }
   .picks label:has(:checked) { background: var(--sheet); border-inline-start-color: var(--mark); }
   .picks label:has(:focus-visible) { outline: 3px solid var(--ink); outline-offset: 3px; }
+  /* one marking that slides to the picked row; without anchors each row marks itself, as above */
+  @supports (anchor-name: --picked) {
+    .picks { position: relative; }
+    .picks label:has(:checked) { anchor-name: --picked; background: none; border-inline-start-color: transparent; }
+    .picks::before { content: ''; position: absolute; position-anchor: --picked; top: anchor(top); left: anchor(left); width: anchor-size(width); height: anchor-size(height); background: var(--sheet); border-inline-start: 0.5rem solid var(--mark); }
+  }
   .results .button { justify-self: start; }
   .sheets { background: var(--sheet); padding: clamp(1.25rem, 3vw, 2.75rem); align-self: start; }
   .sheet { display: none; }
@@ -133,11 +145,16 @@
   .modes h2 { margin-bottom: clamp(2rem, 4vw, 3.5rem); }
   .modes details { margin-inline: calc(var(--margin) * -1); padding-inline: var(--margin); }
   .modes details + details { margin-top: 0.5rem; }
-  .modes summary { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; column-gap: 2rem; padding-block: 0.12em; font-size: var(--title); font-weight: 600; letter-spacing: -0.04em; line-height: 1.12; }
-  .modes summary .say { font-weight: 400; }
+  .modes summary { display: grid; grid-template-columns: 1fr auto; align-items: center; column-gap: 2rem; padding-block: 0.12em; font-size: var(--title); font-weight: 600; letter-spacing: -0.04em; line-height: 1.12; }
+  .modes summary .say { grid-row: 2; font-weight: 400; }
   .modes details[open] { background: var(--now); color: var(--white); --focus: var(--white); }
   summary { cursor: pointer; list-style: none; }
   summary::-webkit-details-marker { display: none; }
+  /* a plus; open, its upright stroke lies on the other. Borders, not backgrounds: they stay on paper and in high contrast */
+  .sign { display: grid; flex: none; place-items: center; width: 1.125rem; aspect-ratio: 1; }
+  .sign::before, .sign::after { content: ''; grid-area: 1 / 1; width: 100%; border-block-start: 2px solid; }
+  .sign::after { rotate: 90deg; }
+  [open] > summary .sign::after { rotate: 0deg; }
   .mode { display: grid; gap: 1.5rem; padding-top: 0.6rem; }
   .mode p { max-width: 42ch; }
   .mode img { width: 100%; height: clamp(24rem, 29vw, 28rem); object-fit: cover; object-position: left top; background: var(--white); border: solid var(--white); border-width: 1.25rem 1.25rem 0; }
@@ -174,8 +191,6 @@
   .answers details { padding-inline: var(--margin); margin-inline: calc(var(--margin) * -1); }
   .answers details[open] { background: var(--ground); }
   .answers summary { display: flex; justify-content: space-between; align-items: center; gap: 1rem; min-height: 3.5rem; font-size: var(--say); line-height: 1.25; }
-  .answers summary::after { content: '+'; content: '+' / ''; font-size: 1.5em; line-height: 1; }
-  .answers [open] summary::after { content: '−'; content: '−' / ''; }
   .answers p { max-width: 58ch; padding-bottom: 1.25rem; }
 
   /* ask */
@@ -215,6 +230,8 @@
     .ballots { grid-template-columns: repeat(3, 1fr); gap: 1.25rem; }
     .figure { font-size: var(--giant); }
     .price-text, .foot-row .say { padding-inline-end: 1.5rem; }
+    .modes summary { grid-template-columns: 1fr auto auto; } .modes summary .say { grid-row: auto; }
+    .modes .sign { width: 1.5rem; }
     .ask input { font-size: var(--name); }
     .outcome { min-height: 1.6em; }
     /* tablets: each bar keeps its share of the eight calls, its sentence beside it */
@@ -261,6 +278,7 @@
   @media (forced-colors: active) {
     .button, .menu-button, .disc, .block, .picks label, .ask input { border: 2px solid; }
     .vote .ballot:has(:checked) .disc, .picks label:has(:checked) { forced-color-adjust: none; background: Highlight; color: HighlightText; }
+    .picks::before { display: none; }
   }
   @media (forced-colors: active) and (prefers-color-scheme: light) { .brand img { filter: none; } }
 }
@@ -283,10 +301,21 @@
     /* modes and questions unfold and fold; a browser without ::details-content opens them at once */
     details::details-content { height: 0; opacity: 0; overflow: clip; transition: height 300ms var(--out), opacity 200ms ease, content-visibility 300ms allow-discrete; }
     details[open]::details-content { height: auto; opacity: 1; }
+    .ring circle { transition: stroke-dasharray 700ms var(--out) calc(var(--i, 0) * 110ms); }
+    .ballot.b { --i: 1; } .ballot.c { --i: 2; }
+    .sign::after { transition: rotate 300ms var(--out); }
+    .picks::before { transition: top 280ms var(--out), height 280ms var(--out), opacity 200ms ease; }
+    .js .picks:not(:has(.is-in, :focus-within))::before { opacity: 0; } /* it comes in with the rows */
+    /* the calls run in this order; side by side the bars fill one after the other, stacked each fills as it comes into sight */
+    .js .stages .is-in { --rise: 0px; }
+    .js .stages .is-in .block { animation: fill 650ms var(--out) backwards; }
     .sheet, .outcome span { --rise: 14px; animation: in 420ms var(--out); }
     @supports (animation-timeline: view()) {
       .pan img { animation: drift linear both; animation-timeline: view(); }
     }
+  }
+  @media screen and (width >= 48em) and (prefers-reduced-motion: no-preference) {
+    .js .stages .is-in, .js .stages .is-in .block { animation-delay: calc(var(--i, 0) * 260ms); }
   }
   /* the phone's menu grows out of its button and goes back into it (from 48em the same nav stands in the bar) */
   @media (width < 48em) and (prefers-reduced-motion: no-preference) {
@@ -297,5 +326,6 @@
   }
   @keyframes up { from { translate: 0 110%; } }
   @keyframes in { from { opacity: 0; translate: 0 var(--rise); } }
+  @keyframes fill { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
   @keyframes drift { from { translate: 0 0; scale: 1.08; } to { translate: 0 -10.5%; scale: 1; } }
 }

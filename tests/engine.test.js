@@ -3,6 +3,11 @@ const assert = require('node:assert/strict');
 const { modelParams, classifyHttpError, createSseDecoder } = require('../engine.js');
 
 let failed = 0;
+// At the exit, not on a line at the foot of the file: a test added below such a line could fail without failing the run
+process.on('exit', () => {
+    if (failed) process.exitCode = 1;
+    console.log(process.exitCode ? `\n${failed || 'async test'} failed` : '\nall passed');
+});
 function test(name, fn) {
     try { fn(); console.log('ok   ' + name); }
     catch (e) { failed++; console.log('FAIL ' + name + '\n     ' + e.message); }
@@ -1197,7 +1202,7 @@ test('councilSeats: the tier\'s three seats on OpenRouter, three seats on the Se
 test('no thinker is named on the page, in a prompt or in the docs (change 122)', () => {
     const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
     const cast = /Aristotle|Arendt|Kahneman|da Vinci|Lovelace|Feynman|Darwin|Popper|Franklin|Fermi|Bayes|Nightingale|Αριστοτέλης|Άρεντ|Κάνεμαν|ντα Βίντσι|Λάβλεϊς|Φάινμαν|Δαρβίνος|Πόπερ|Φραγκλίνος|Φέρμι|Μπέιζ|Νάιτινγκεϊλ/i;
-    for (const f of ['index.html', 'i18n.js', 'config.js', 'api.js', 'engine.js', 'debate.js', 'brainstorm.js', 'critique.js', 'refine.js', 'delphi.js', 'pdf.js', 'privacy.html', 'terms.html', 'welcome.html', 'README.md']) {
+    for (const f of ['index.html', 'i18n.js', 'config.js', 'api.js', 'engine.js', 'debate.js', 'brainstorm.js', 'critique.js', 'refine.js', 'delphi.js', 'pdf.js', 'privacy.html', 'terms.html', 'welcome.html', 'welcome-el.html', 'README.md']) {
         assert.ok(!cast.test(read(f)), f + ': ' + (read(f).match(cast) || [''])[0]);
     }
     for (const f of ['i18n.js', 'index.html', 'privacy.html', 'terms.html']) assert.ok(!/(?<![\w-])Socrates|Σωκράτη/.test(read(f).replace(/<!--[\s\S]*?-->|\/\/.*$/gm, '')), f + ': Socrates');
@@ -4649,9 +4654,6 @@ test('chat: every way out of a result asks first and empties it; its cost counts
     for (const [, key] of (read('chat.js') + read('index.html')).matchAll(/['"](chat_[a-z_]+)['"]/g)) assert.ok(translations.EN[key], key);
 });
 
-if (failed) { console.log('\n' + failed + ' failed'); process.exit(1); }
-console.log('\nall passed');
-
 test('welcome.html: its files exist, no inline script, no model named, and its numbers are the app\'s (change 129)', () => {
     const fs = require('node:fs'), root = require('node:path').join(__dirname, '..') + '/';
     const read = f => fs.readFileSync(root + f, 'utf8');
@@ -4660,7 +4662,7 @@ test('welcome.html: its files exist, no inline script, no model named, and its n
         .concat([...html.matchAll(/srcset="([^"]+)"/g)].flatMap(m => m[1].split(',').map(part => part.trim().split(' ')[0])), [...css.matchAll(/url\(([^)]+)\)/g)].map(m => m[1]));
     for (const f of named.filter(f => !/^(https:|#)/.test(f))) assert.ok(fs.existsSync(root + f), f);
     for (const [, id] of html.matchAll(/(?:href="#|popovertarget="|for="|aria-labelledby="|aria-describedby=")([\w-]+)"/g)) assert.ok(html.includes(` id="${id}"`), '#' + id);
-    for (const f of fs.readdirSync(root + 'welcome').filter(f => f !== 'credits.json')) assert.ok(named.includes('welcome/' + f), f + ' is used');
+    for (const f of fs.readdirSync(root + 'welcome').filter(f => f !== 'credits.json')) assert.ok(named.includes('welcome/' + f) || read('welcome-el.html').includes('welcome/' + f), f + ' is used');
     assert.ok(!/<script(?![^>]*\bsrc=)|<style|\son[a-z]+="/.test(html), 'the Content-Security-Policy blocks inline scripts');
     assert.ok(!/\b(Claude|Opus|Sonnet|Haiku|Fable|GPT|Gemini|Astra|DeepSeek)\b/i.test(html), 'labs are named, models are not');
     assert.match(html, /<link rel="canonical" href="https:\/\/[^/]+\/welcome\.html">/);
@@ -4676,7 +4678,7 @@ test('the question typed on welcome.html is put in the app\'s box once, in Decid
     let submit, typed = ' move abroad? ';
     const location = {};
     vm.runInNewContext(read('welcome.js'), { sessionStorage, location, IntersectionObserver: class { observe() {} },
-        document: { documentElement: { classList: { add() {} } }, querySelectorAll: () => [], getElementById: id => ({ get value() { return typed; }, addEventListener: (type, run) => { if (id === 'ask') submit = run; } }) } });
+        document: { documentElement: { lang: 'en', classList: { add() {} } }, querySelectorAll: () => [], querySelector: () => ({ textContent: 'Should I', addEventListener() {} }), getElementById: id => ({ get value() { return typed; }, addEventListener: (type, run) => { if (id === 'ask') submit = run; } }) } });
     const open = (inBox = '') => {
         const input = { value: inBox, dispatchEvent() {} };
         const ctx = vm.createContext({ sessionStorage, Event: class {}, mode: 'refine', elements: { questionInput: input }, applyMode: m => { ctx.mode = m; } });
@@ -4685,10 +4687,14 @@ test('the question typed on welcome.html is put in the app\'s box once, in Decid
     };
     submit({ preventDefault() {} });
     assert.equal(location.href, './', 'the question is not in the address');
+    const language = () => vm.runInNewContext(functionOf('app.js', 'takePageLanguage') + ';takePageLanguage()', { sessionStorage });
+    assert.deepEqual([language(), language() || null], ['EN', null], 'the app opens in the page\'s language, once');
+    assert.match(functionOf('app.js', 'init'), /currentLang = takePageLanguage\(\) \|\| currentLang;\s*applyMode\(state\.mode\);/);
     assert.deepEqual(open(), ['Should I move abroad?', 'debate']);
     assert.deepEqual(open(), ['', 'refine'], 'once');
     submit({ preventDefault() {} });
     assert.deepEqual(open('mine'), ['mine', 'refine']);
+    language();
     assert.deepEqual(store, {});
     typed = '  ';
     submit({ preventDefault() {} });
@@ -4714,7 +4720,7 @@ test('welcome.html: letters are spoken, focus is never hidden, the title may wra
     assert.deepEqual([...html.matchAll(/<span class="disc"([^>]*)><b>(\w)<\/b>/g)].map(m => m[1] + m[2]), ['A', 'B', 'C']);
     assert.ok(!/\.line \{[^}]*nowrap/.test(css));
     assert.match(css, /\.picks label:has\(:checked\) \{[^}]*border-inline-start-color: var\(--mark\)/);
-    for (const sign of ['+', '−']) assert.ok(css.includes(`content: '${sign}'; content: '${sign}' / '';`), sign);
+    assert.match(css, /\.sign::before, \.sign::after \{ content: '';/, 'the plus is drawn, so it is not read out (change 133)');
     const picks = [...html.matchAll(/name="sheet" value="(\w+)" aria-labelledby="([\w-]+)" aria-describedby="([\w-]+)"/g)];
     assert.equal(picks.length, 3);
     for (const [, , name, more] of picks) assert.ok(html.includes(`<span class="name" id="${name}">`) && html.includes(`<span class="more" id="${more}">`));
@@ -4742,6 +4748,72 @@ test('the landing page and the app cross-fade, only where motion is welcome, and
     const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
     for (const f of ['welcome.css', 'style.css']) assert.match(read(f), /@media (?:screen and )?\(prefers-reduced-motion: no-preference\) \{\s*(?:\/\*[^*]*\*\/\s*)?@view-transition \{ navigation: auto; \}/, f);
     const about = read('index.html').split('id="aboutModal"')[1].split('</dialog>')[0];
-    assert.match(about, /<a href="welcome\.html" target="_blank" hreflang="en"[^>]*data-i18n="about_tour_link">/);
+    assert.match(about, /<a id="about-tour-link" href="welcome\.html" target="_blank" hreflang="en"[^>]*data-i18n="about_tour_link">/);
+    assert.match(functionOf('app.js', 'setLanguage'), /tour\.href = lang === 'GR' \? 'welcome-el\.html' : 'welcome\.html'/);
     assert.equal((read('i18n.js').match(/about_tour_link: "/g) || []).length, 2);
+});
+
+test('welcome-el.html is welcome.html in Greek: the same markup, its own words and pictures, the app\'s names and numbers (change 129, step C)', () => {
+    const fs = require('node:fs'), root = require('node:path').join(__dirname, '..') + '/', read = f => fs.readFileSync(root + f, 'utf8');
+    const en = read('welcome.html'), el = read('welcome-el.html');
+    // What a translation may change: text, the words in attributes, the pictures of the app with their sizes, and where the language link leads.
+    const bones = html => [...html.replace(/<!--[\s\S]*?-->/g, '').matchAll(/<[^>]+>/g)].map(([tag]) => tag
+        .replace(/ (?:alt|aria-label|placeholder|content|lang|hreflang)="[^"]*"/g, '')
+        .replace(/ (?:src|srcset)="welcome\/app-(\w+)-(?:el-)?(\d+)\.webp"(?: width="\d+" height="\d+")?/g, ' app-$1-$2')
+        .replace(/welcome(?:-el)?\.html/g, 'PAGE')).filter(tag => !/^<\/?span>$/.test(tag));
+    assert.deepEqual(bones(el), bones(en));
+    assert.match(el, /<html lang="el">/);
+    for (const [, f] of el.matchAll(/"(welcome\/[\w.-]+)/g)) assert.ok(fs.existsSync(root + f), f);
+    assert.ok(!/app-\w+-\d+\.webp/.test(el), 'no English picture');
+    for (const [, words] of el.replace(/<!--[\s\S]*?-->/g, '').matchAll(/>([^<]+)</g)) assert.ok(!/\b(the|and|your|with|question|model)\b/i.test(words), words.trim());
+    for (const [html, page] of [[en, 'welcome.html'], [el, 'welcome-el.html']]) {
+        assert.match(html, new RegExp(`rel="canonical" href="https://[^/]+/${page}"`));
+        for (const [code, to] of [['en', 'welcome.html'], ['el', 'welcome-el.html'], ['x-default', 'welcome.html']]) assert.match(html, new RegExp(`rel="alternate" hreflang="${code}" href="https://[^/]+/${to}"`));
+    }
+    const { GR } = require('node:vm').runInNewContext(read('config.js') + read('i18n.js') + ';translations', { localStorage: { getItem: () => null } });
+    for (const key of ['mode_decide', 'mode_brainstorm', 'mode_critique', 'mode_refine']) assert.ok(el.includes(`<summary>${GR[key]} <span`), key);
+    for (const words of ['έως πέντε αποσπάσματα', 'με τέσσερις κριτικές το πολύ', 'ώσπου να πάρει 9, το πολύ για πέντε γύρους', '4,8 στα 10', '8,8 στα 10', '7,3 στα 10', 'κλειδί OpenRouter']) assert.ok(el.includes(words), words);
+    assert.ok(!/\b(Claude|Opus|Sonnet|Haiku|Fable|GPT|Gemini|Astra|DeepSeek)\b/i.test(el), 'labs are named, models are not');
+});
+
+test('Refine writes a grade with the language\'s decimal mark, as Decide does (change 129, step C)', () => {
+    const grade = lang => require('node:vm').runInNewContext(functionOf('debate.js', 'juryScoreText') + functionOf('refine.js', 'refineGrade')
+        + `;refineGrade({ score: 9.2 }, { lang: '${lang}', independent: true })`, { tr: () => '{score}/10' });
+    assert.deepEqual([grade('GR'), grade('EN')], ['9,2/10', '9.2/10']);
+});
+
+test('the landing pages show what a choice did: signs, rings, and motion only for those who take it (change 133)', () => {
+    const fs = require('node:fs'), root = require('node:path').join(__dirname, '..') + '/', read = f => fs.readFileSync(root + f, 'utf8');
+    for (const page of ['welcome.html', 'welcome-el.html']) {
+        const html = read(page), summaries = html.match(/<summary>.*?<\/summary>/g);
+        assert.equal(summaries.length, 10, page);
+        for (const s of summaries) assert.ok(s.endsWith('<span class="sign"></span></summary>'), s);
+        const ballots = [...html.matchAll(/<label class="ballot \w" style="--score:([\d.]+)">.*?class="score">([\d.,]+) /g)];
+        assert.deepEqual(ballots.map(([, ring]) => ring), ballots.map(([, , words]) => words.replace(',', '.')), page + ': a ring is as full as its words say');
+        assert.equal(ballots.length, 3);
+    }
+    const css = read('welcome.css').replace(/\/\*[\s\S]*?\*\//g, ''), start = css.indexOf('@media screen and (prefers-reduced-motion: no-preference)');
+    let end = css.indexOf('{', start), depth = 0;
+    do { depth += { '{': 1, '}': -1 }[css[end]] || 0; end++; } while (depth);
+    const outside = css.slice(0, start) + css.slice(end);
+    for (const move of ['transition: stroke-dasharray', 'transition: rotate', 'transition: top', 'animation: fill']) {
+        assert.ok(css.includes(move), move);
+        assert.ok(!outside.includes(move), move + ' waits for no-preference');
+    }
+});
+
+test('welcome.js: "Read the verdict" shows the verdict, and a tap brings its picture into sight, an arrow key does not (change 133)', () => {
+    const fs = require('node:fs'), root = require('node:path').join(__dirname, '..') + '/', handlers = {}, scrolled = [];
+    const node = (name, more = {}) => ({ addEventListener: (type, f) => { handlers[name] = f; }, ...more });
+    const verdict = { checked: false }, sheets = { getBoundingClientRect: () => ({ top: sheets.top }) };
+    const known = { '.after': node('after'), '[name="sheet"][value="verdict"]': verdict, '.picks': node('picks'), '.sheets': sheets };
+    require('node:vm').runInNewContext(fs.readFileSync(root + 'welcome.js', 'utf8'), { innerHeight: 800, scrollBy: o => scrolled.push(o.top), sessionStorage: {}, location: {}, IntersectionObserver: class { observe() {} },
+        document: { documentElement: { classList: { add() {} } }, querySelectorAll: () => [], querySelector: s => known[s], getElementById: id => node(id) } });
+    handlers.after();
+    assert.equal(verdict.checked, true);
+    const tap = (top, rowTop, detail = 1) => { sheets.top = top; scrolled.length = 0; handlers.picks({ detail, target: { closest: () => ({ getBoundingClientRect: () => ({ top: rowTop }) }) } }); return scrolled[0]; };
+    assert.equal(tap(300, 100), undefined, 'in sight: the page stays');
+    assert.equal(tap(900, 500), 500, 'half a screen of it shows');
+    assert.equal(tap(900, 120), 120, 'the row just tapped stays on the screen');
+    assert.equal(tap(900, 500, 0), undefined, 'an arrow key');
 });

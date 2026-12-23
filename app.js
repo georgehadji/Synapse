@@ -36,6 +36,9 @@ function setLanguage(lang) {
         if (el.tagName === 'BUTTON') el.title = text; // not the mode fieldset: its name is not shown (change 67)
     });
     document.documentElement.lang = langTag(lang);
+    // The landing page is one page per language
+    const tour = document.getElementById('about-tour-link');
+    if (tour) { tour.href = lang === 'GR' ? 'welcome-el.html' : 'welcome.html'; tour.hreflang = langTag(lang); }
 
     showStartError(null); // written in the other language
     updateThemeToggle();
@@ -480,6 +483,15 @@ function restoreDraft() {
     }
 }
 
+// The language of the landing page this tab came from (welcome.js), read once; null when it came from elsewhere.
+function takePageLanguage() {
+    try {
+        const lang = sessionStorage.getItem('synnous_lang');
+        sessionStorage.removeItem('synnous_lang');
+        return lang;
+    } catch (err) { return null; } // storage blocked
+}
+
 // The question typed on the landing page (welcome.js), kept in this tab: put in the box once, in Decide. It is not sent,
 // and it never replaces what the box holds.
 function takeAskedQuestion() {
@@ -888,6 +900,7 @@ function init() {
     });
     
     // The question screen's mode, and with it the page language
+    currentLang = takePageLanguage() || currentLang;
     applyMode(state.mode);
     
     // Show initial phase

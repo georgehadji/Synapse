@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="el">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Synnous: τρία AI διαφωνούν, μία ετυμηγορία</title>
+<meta name="description" content="Θέστε ένα δύσκολο ερώτημα σε τρία μοντέλα AI από διαφορετικά εργαστήρια. Βαθμολογούν το ένα τις απαντήσεις του άλλου χωρίς να βλέπουν ονόματα, και παίρνετε μια αιτιολογημένη ετυμηγορία.">
+<link rel="canonical" href="https://synapse-beryl-nine.vercel.app/welcome-el.html">
+<!-- The two languages are two pages with the same markup (a test compares them): change one, change the other -->
+<link rel="alternate" hreflang="en" href="https://synapse-beryl-nine.vercel.app/welcome.html">
+<link rel="alternate" hreflang="el" href="https://synapse-beryl-nine.vercel.app/welcome-el.html">
+<link rel="alternate" hreflang="x-default" href="https://synapse-beryl-nine.vercel.app/welcome.html">
+<!-- Link card: as in welcome.html -->
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://synapse-beryl-nine.vercel.app/welcome-el.html">
+<meta property="og:site_name" content="Synnous">
+<meta property="og:locale" content="el_GR">
+<meta property="og:locale:alternate" content="en_US">
+<meta property="og:title" content="Synnous: τρία AI διαφωνούν, μία ετυμηγορία">
+<meta property="og:description" content="Θέστε ένα δύσκολο ερώτημα σε τρία μοντέλα AI από διαφορετικά εργαστήρια. Βαθμολογούν το ένα τις απαντήσεις του άλλου χωρίς να βλέπουν ονόματα, και παίρνετε μια αιτιολογημένη ετυμηγορία.">
+<meta property="og:image" content="https://synapse-beryl-nine.vercel.app/og-image.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#111111">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/commissioner-latin.woff2" as="font" type="font/woff2" crossorigin>
+<!-- As on privacy.html: the theme picked in the app, set before the first paint -->
+<script src="config.js"></script>
+<script src="theme.js"></script>
+<link rel="stylesheet" href="welcome.css">
+<script src="welcome.js" defer></script>
+</head>
+<body>
+<header class="ink" id="top">
+  <div class="wrap bar">
+    <a class="skip" href="#main">Μετάβαση στο περιεχόμενο</a>
+    <a class="brand" href="#top"><img src="logo.svg" width="28" height="28" alt=""> Synnous</a>
+    <button type="button" class="menu-button" popovertarget="menu">Μενού</button>
+    <nav aria-label="Κύριο μενού" id="menu" popover>
+      <a href="#how">Πώς λειτουργεί</a>
+      <a href="#modes">Λειτουργίες</a>
+      <a href="#price">Κόστος</a>
+      <a href="#questions">Ερωτήσεις</a>
+      <a href="welcome.html" hreflang="en" lang="en">English</a>
+      <a href="./">Άνοιγμα του Synnous</a>
+    </nav>
+  </div>
+</header>
+
+<main id="main">
+  <section class="field ink first" aria-labelledby="title">
+    <div class="wrap">
+      <h1 id="title"><span class="line"><span data-line>Τρία AI διαφωνούν.</span></span> <span class="line"><span data-line style="--i:1">Μία ετυμηγορία.</span></span></h1>
+      <div class="lead">
+        <p class="say">Το Synnous δίνει το δύσκολο ερώτημά σας σε τρία μοντέλα από διαφορετικά εργαστήρια. Βαθμολογούν το ένα τις απαντήσεις του άλλου χωρίς να βλέπουν ονόματα, και παίρνετε μια αιτιολογημένη ετυμηγορία.</p>
+        <a class="button" href="./">Κάντε μια ερώτηση</a>
+      </div>
+
+      <form class="vote" aria-labelledby="vote-question">
+        <div class="vote-ask">
+          <p class="say" id="vote-question">Να αφήσω μια σταθερή δουλειά για να ανοίξω έναν μικρό φούρνο με την αδελφή μου;</p>
+          <p>Τρεις απαντήσεις, χωρίς ονόματα. Ψηφίστε και δείτε μετά τι ψήφισε το συμβούλιο.</p>
+        </div>
+        <div class="ballots" role="radiogroup" aria-labelledby="vote-question">
+          <label class="ballot a" style="--score:4.8"><input type="radio" name="vote" value="A"><span class="disc"><b>A</b><svg class="ring" aria-hidden="true"><circle pathLength="10"/></svg></span><span class="words"><span>Τώρα, όσο το μαγαζί είναι ελεύθερο.</span> <strong class="score">4,8 στα 10</strong></span></label>
+          <label class="ballot b" style="--score:8.8"><input type="radio" name="vote" value="B"><span class="disc"><b>B</b><svg class="ring" aria-hidden="true"><circle pathLength="10"/></svg></span><span class="words"><span>Δοκιμή με πάγκο για έξι μήνες.</span> <strong class="score">8,8 στα 10</strong></span></label>
+          <label class="ballot c" style="--score:7.3"><input type="radio" name="vote" value="C"><span class="disc"><b>C</b><svg class="ring" aria-hidden="true"><circle pathLength="10"/></svg></span><span class="words"><span>Ας ανοίξει εκείνη, κρατήστε τη δουλειά.</span> <strong class="score">7,3 στα 10</strong></span></label>
+        </div>
+        <p class="outcome" role="status">
+          <span class="wait">Παράδειγμα της λειτουργίας Απόφαση, που το γράψαμε εμείς.</span>
+          <span class="is-a">Το συμβούλιο έβαλε πρώτη τη B. Η A έχασε βαθμούς για έναν αμφίβολο ισχυρισμό: τα έξοδα έξι μηνών ίσως δεν φτάνουν.</span>
+          <span class="is-b">Συμφωνείτε με το συμβούλιο. Η B μετατρέπει ένα άλμα σε δοκιμή με σαφές τέλος.</span>
+          <span class="is-c">Το συμβούλιο έβαλε τη C δεύτερη. Κέρδισε η B, γιατί δοκιμάζει το μαγαζί πριν υπογράψει κανείς μισθωτήριο.</span>
+          <a class="after" href="#result">Διαβάστε την ετυμηγορία</a>
+        </p>
+      </form>
+    </div>
+  </section>
+
+  <section class="unsigned" aria-labelledby="unsigned-title">
+    <div class="wrap grid">
+      <h2 id="unsigned-title" data-reveal>Απαντήσεις χωρίς ονόματα</h2>
+      <p class="say" data-reveal style="--i:1">Τρία μοντέλα απαντούν ταυτόχρονα, το καθένα μόνο του. Μετά, το καθένα βαθμολογεί τα άλλα δύο. Στη θέση του ονόματος βλέπει μόνο ένα γράμμα.</p>
+    </div>
+    <figure>
+      <div class="pan"><img src="welcome/athenian-secret-ballot.jpg" srcset="welcome/athenian-secret-ballot-1200.webp 1200w, welcome/athenian-secret-ballot.webp 1920w" sizes="(min-width: 48em) 120vw, 835px" loading="lazy" width="1920" height="824" alt="Επτά χάλκινοι δίσκοι με κοντό άξονα στο κέντρο, μερικοί με ένα ανάγλυφο γράμμα, σε προθήκη μουσείου."></div>
+      <figcaption class="wrap">Χάλκινες ψήφοι των δικαστών της αρχαίας Αθήνας. Κάλυπταν το κέντρο με τα δάχτυλα την ώρα που ψήφιζαν, ώστε κανείς να μη βλέπει τι ψηφίζουν.</figcaption>
+    </figure>
+  </section>
+
+  <section class="wrap how" id="how" aria-labelledby="how-title">
+    <h2 id="how-title" data-reveal>Οκτώ αιτήματα, μία ετυμηγορία</h2>
+    <ol class="stages">
+      <li style="--calls:3" class="a" data-reveal><span class="block">3 προτάσεις</span><p>Πρώτα απαντούν στην ερώτησή σας τρία μοντέλα. Το καθένα γράφει σε ποιους ισχυρισμούς στηρίζεται.</p></li>
+      <li style="--calls:3;--i:1" class="b" data-reveal><span class="block">3 βαθμολογίες</span><p>Έπειτα το καθένα βαθμολογεί τα άλλα δύο για ακρίβεια, συλλογισμό, πληρότητα και χρησιμότητα. Όποιο είναι βέβαιο για κάτι λάθος χάνει βαθμούς.</p></li>
+      <li style="--calls:1;--i:2" class="c" data-reveal><span class="block">1 έλεγχος</span><p>Ύστερα ένας κριτής χαρακτηρίζει κάθε βασικό ισχυρισμό βάσιμο, αμφίβολο ή λάθος.</p></li>
+      <li style="--calls:1;--i:3" class="d" data-reveal><span class="block">1 ετυμηγορία</span><p>Τέλος, ένα μοντέλο γράφει την ετυμηγορία από όλα τα παραπάνω.</p></li>
+    </ol>
+    <p class="aside say" data-reveal>Η κατάταξη βγαίνει με απλή αριθμητική, από τον κώδικα της εφαρμογής. Κανένα μοντέλο δεν αποφασίζει ποια πρόταση κέρδισε.</p>
+  </section>
+
+  <section class="field tone" id="result" aria-labelledby="result-title">
+    <div class="wrap grid results">
+      <h2 id="result-title" data-reveal>Τι παίρνετε</h2>
+      <div class="picks" role="radiogroup" aria-labelledby="result-title">
+        <label data-reveal><input type="radio" name="sheet" value="verdict" aria-labelledby="pick-verdict" aria-describedby="more-verdict" checked><span class="name" id="pick-verdict">Μια ετυμηγορία</span><span class="more" id="more-verdict">Η σύσταση και οι λόγοι της, το ισχυρότερο επιχείρημα υπέρ και κατά, πού διχάστηκε το συμβούλιο, το επόμενο βήμα σας και τι θα άλλαζε την απάντηση. Εξάγεται σε PDF.</span></label>
+        <label data-reveal style="--i:1"><input type="radio" name="sheet" value="scores" aria-labelledby="pick-scores" aria-describedby="more-scores"><span class="name" id="pick-scores">Οι βαθμοί</span><span class="more" id="more-scores">Όλες τις προτάσεις, τους βαθμούς και τους ελέγχους των ισχυρισμών τα ανοίγετε όποτε θέλετε, πάνω από την ετυμηγορία.</span></label>
+        <label data-reveal style="--i:2"><input type="radio" name="sheet" value="dialogue" aria-labelledby="pick-dialogue" aria-describedby="more-dialogue"><span class="name" id="pick-dialogue">Δυσκολότερες ερωτήσεις</span><span class="more" id="more-dialogue">Συζητήστε την ετυμηγορία. Το Synnous σας κάνει μία ερώτηση τη φορά και δεν δίνει δική του απάντηση, ώσπου να διατυπώσετε το συμπέρασμά σας.</span></label>
+      </div>
+      <div class="sheets" data-reveal style="--i:2">
+        <picture class="sheet verdict"><source media="(max-width: 47.99em)" srcset="welcome/app-verdict-el-390.webp" width="611" height="1810"><img loading="lazy" src="welcome/app-verdict-el-760.webp" width="1327" height="1176" alt="Η ετυμηγορία για τον φούρνο. Σύσταση: κρατήστε προς το παρόν τη δουλειά, δοκιμάστε με πάγκο σε αγορά του Σαββάτου για έξι μήνες και παραιτηθείτε μόνο μετά από τρεις κερδοφόρους μήνες στη σειρά. Από κάτω, πού διχάστηκε το συμβούλιο, η αιτιολόγηση, το ισχυρότερο επιχείρημα υπέρ και κατά, το επόμενο βήμα και τι θα άλλαζε την ετυμηγορία."></picture>
+        <picture class="sheet scores"><source media="(max-width: 47.99em)" srcset="welcome/app-scores-el-390.webp" width="572" height="1154"><img loading="lazy" src="welcome/app-scores-el-760.webp" width="944" height="700" alt="Πώς βαθμολόγησε το κάθε μοντέλο τα άλλα: Πρόταση B 8,8, Πρόταση C 7,3 και Πρόταση A 4,8 στα 10, με μία γραμμή για το καλύτερο σημείο της καθεμίας."></picture>
+        <picture class="sheet dialogue"><source media="(max-width: 47.99em)" srcset="welcome/app-dialogue-el-390.webp" width="616" height="1282"><img loading="lazy" src="welcome/app-dialogue-el-760.webp" width="1340" height="1026" alt="Διάλογος για την ετυμηγορία. Το Synnous ρωτά τι θα μετανιώνατε: τον φούρνο ή την ευκαιρία να δουλέψετε με την αδελφή σας. Απαντάτε, και κάνει την επόμενη ερώτηση."></picture>
+      </div>
+      <a class="button" href="./" data-reveal>Κάντε μια ερώτηση</a>
+    </div>
+  </section>
+
+  <section class="wrap modes" id="modes" aria-labelledby="modes-title">
+    <h2 id="modes-title" data-reveal>Τέσσερις λειτουργίες</h2>
+    <details open data-reveal>
+      <summary>Απόφαση <span class="say">«Ποιον δρόμο να πάρω;»</span><span class="sign"></span></summary>
+      <div class="mode"><div><p>Τρία μοντέλα προτείνουν, βαθμολογούν το ένα το άλλο και καταλήγουν σε ετυμηγορία. Μπορείτε να προσθέσετε έως πέντε αποσπάσματα από πηγές, ώστε ο κριτής να ελέγξει με αυτά τους ισχυρισμούς.</p></div>
+      <picture><source media="(max-width: 47.99em)" srcset="welcome/app-proposals-el-390.webp"><img loading="lazy" src="welcome/app-proposals-el-760.webp" width="1306" height="1100" alt="Προτάσεις του συμβουλίου, με επικεφαλίδες Πρόταση A, B και C, η καθεμία με την απάντηση και τη βεβαιότητα του μοντέλου."></picture></div>
+    </details>
+    <details data-reveal>
+      <summary>Ιδέες <span class="say">«Τι να δοκιμάσω;»</span><span class="sign"></span></summary>
+      <div class="mode"><div><p>Το συμβούλιο δίνει δώδεκα ιδέες, τουλάχιστον τρεις από αυτές απρόσμενες, και τις βάζει σε χάρτη με κριτήρια την εφικτότητα, την πρωτοτυπία και τον αντίκτυπο. Οι τρεις καλύτερες συνοδεύονται από πρώτο βήμα, κίνδυνο και φθηνή δοκιμή.</p></div>
+      <picture><source media="(max-width: 47.99em)" srcset="welcome/app-brainstorm-el-390.webp"><img loading="lazy" src="welcome/app-brainstorm-el-760.webp" width="1343" height="1100" alt="Οι καλύτερες ιδέες για τα ήσυχα απογεύματα ενός φούρνου, η καθεμία με βαθμούς, πρώτο βήμα, κίνδυνο και φθηνή δοκιμή."></picture></div>
+    </details>
+    <details data-reveal>
+      <summary>Κριτική <span class="say">«Τι λείπει από την απάντηση;»</span><span class="sign"></span></summary>
+      <div class="mode"><div><p>Ένα μοντέλο απαντά. Ένα δεύτερο, από άλλο εργαστήριο, ελέγχει και βελτιώνει την απάντηση. Εναλλάσσονται ώσπου ένα από τα δύο να μη βρει τίποτα να αλλάξει, με τέσσερις κριτικές το πολύ.</p></div>
+      <picture><source media="(max-width: 47.99em)" srcset="welcome/app-critique-el-390.webp"><img loading="lazy" src="welcome/app-critique-el-760.webp" width="1281" height="1100" alt="Μια πρώτη απάντηση για το αν συμφέρει η ενοικίαση φούρνου, και κριτικές που τη βελτιώνουν."></picture></div>
+    </details>
+    <details data-reveal>
+      <summary>Βελτίωση <span class="say">«Πόσο καλύτερη γίνεται;»</span><span class="sign"></span></summary>
+      <div class="mode"><div><p>Ένα μοντέλο απαντά, ένα άλλο βαθμολογεί με άριστα το δέκα και σημειώνει τις αδυναμίες. Η απάντηση αναθεωρείται ώσπου να πάρει 9, το πολύ για πέντε γύρους.</p></div>
+      <picture><source media="(max-width: 47.99em)" srcset="welcome/app-refine-el-390.webp"><img loading="lazy" src="welcome/app-refine-el-760.webp" width="1274" height="1100" alt="Τρεις γύροι της ίδιας απάντησης, με βαθμούς 6, 8 και 9,2 στα 10."></picture></div>
+    </details>
+  </section>
+
+  <section class="field ink why" aria-labelledby="why-title">
+    <div class="wrap grid">
+      <div class="why-head">
+        <h2 id="why-title" data-reveal>Γιατί όχι μόνο ένα;</h2>
+        <p class="say" data-reveal style="--i:1">Ένας μόνος βοηθός τείνει να συμφωνεί μαζί σας και να προτιμά τη δική του δουλειά. Αυτό βρήκαν οι παρακάτω μελέτες.</p>
+      </div>
+      <figure data-reveal style="--i:2">
+        <img src="welcome/kleroterion-agma-225287.jpg" srcset="welcome/kleroterion-agma-225287-1200.webp 1200w, welcome/kleroterion-agma-225287.jpg 1920w" sizes="(min-width: 64em) 40vw, 100vw" width="1920" height="1278" loading="lazy" alt="Μαρμάρινος λίθος με έντεκα στήλες από στενές σχισμές, σε μουσείο.">
+        <figcaption>Στην Αθήνα οι δικαστές κληρώνονταν με λίθους σαν αυτόν.</figcaption>
+      </figure>
+      <table data-reveal>
+        <thead class="sr-only"><tr><th>Έτος</th><th>Εύρημα</th><th>Μελέτη</th></tr></thead>
+        <tbody>
+          <tr><td>2026</td><td>Σε 11 μοντέλα, το AI πήρε το μέρος όποιου ρωτούσε κατά 49% συχνότερα από ό,τι άλλοι άνθρωποι.</td><td><a href="https://doi.org/10.1126/science.aec8352">Cheng κ.ά., Science</a></td></tr>
+          <tr><td>2024</td><td>Τα μοντέλα βαθμολόγησαν τα δικά τους κείμενα πάνω από των άλλων, ενώ οι άνθρωποι που τα διάβασαν τα έβρισκαν εξίσου καλά.</td><td><a href="https://arxiv.org/abs/2404.13076">Panickssery κ.ά., arXiv</a></td></tr>
+          <tr><td>2024</td><td>Μια ομάδα μοντέλων από διαφορετικές οικογένειες έκρινε καλύτερα από ένα μεγάλο μοντέλο, με λιγότερη μεροληψία.</td><td><a href="https://arxiv.org/abs/2404.18796">Verga κ.ά., arXiv</a></td></tr>
+        </tbody>
+      </table>
+      <p data-reveal>Οι μελέτες αυτές εξέτασαν το πρόβλημα και τη μέθοδο. Καμία δεν δοκίμασε το Synnous.</p>
+    </div>
+  </section>
+
+  <section class="wrap grid price" id="price" aria-labelledby="price-title">
+    <div class="price-text">
+      <h2 id="price-title" data-reveal>Το Synnous είναι δωρεάν</h2>
+      <p class="say" data-reveal style="--i:1">Τα μοντέλα όχι.</p>
+      <p data-reveal style="--i:2">Χρησιμοποιείτε δικό σας κλειδί OpenRouter και πληρώνετε στο OpenRouter ό,τι χρησιμοποιούν τα μοντέλα. Το κόστος εξαρτάται από την ερώτηση, και κάθε αποτέλεσμα δείχνει πόσο κόστισε.</p>
+    </div>
+    <div class="price-figure">
+      <p class="figure" data-reveal style="--i:1"><span class="amount">$0</span><span class="coin" role="img" aria-label="Χάλκινη ψήφος από την αρχαία Αθήνα, με ένα ανάγλυφο γράμμα"></span></p>
+      <ul data-reveal style="--i:2">
+        <li>Και οι τέσσερις λειτουργίες, στα ελληνικά και στα αγγλικά</li>
+        <li>Συμβούλιο Standard και Premium</li>
+        <li>Δεν χρειάζεται λογαριασμός</li>
+      </ul>
+      <a class="button" data-reveal style="--i:3" href="./">Κάντε μια ερώτηση</a>
+    </div>
+  </section>
+
+  <section class="field tone" id="questions" aria-labelledby="questions-title">
+    <div class="wrap grid faq">
+      <h2 id="questions-title" data-reveal>Πριν ρωτήσετε</h2>
+      <figure data-reveal style="--i:1">
+        <img src="welcome/bronze-pinakia-agma-225284.jpg" srcset="welcome/bronze-pinakia-agma-225284-1200.webp 1200w, welcome/bronze-pinakia-agma-225284.jpg 1920w" sizes="(min-width: 64em) 40vw, 100vw" width="1920" height="1277" loading="lazy" alt="Τέσσερις λεπτές χάλκινες πινακίδες με χαραγμένα ελληνικά ονόματα και μια χάλκινη σφαίρα.">
+        <figcaption>Πινακίδες με ονόματα Αθηναίων δικαστών. Με το όνομα έμπαινε κανείς στο δικαστήριο· στην ψήφο δεν γραφόταν ποτέ.</figcaption>
+      </figure>
+      <div class="answers">
+        <details open data-reveal><summary>Τι χρειάζομαι για να ξεκινήσω;<span class="sign"></span></summary><p>Ένα κλειδί OpenRouter, που το επικολλάτε μία φορά στις Ρυθμίσεις. Βάλτε του όριο δαπάνης. Για τις Ιδέες και τη Βελτίωση αρκεί και ένα κλειδί OpenAI.</p></details>
+        <details data-reveal><summary>Χρειάζομαι λογαριασμό;<span class="sign"></span></summary><p>Όχι. Ο λογαριασμός κρατά μόνο τις ερωτήσεις και τις απαντήσεις σας, για να τις ανοίγετε ξανά. Μπορείτε να τις διαγράψετε ή να κλείσετε την αποθήκευση.</p></details>
+        <details data-reveal><summary>Πού πηγαίνει το κλειδί μου;<span class="sign"></span></summary><p>Μένει σε αυτόν τον browser και στέλνεται μόνο στον πάροχο που επιλέξατε, ποτέ σε δικό μας διακομιστή.</p></details>
+        <details data-reveal><summary>Ποιος βλέπει την ερώτησή μου;<span class="sign"></span></summary><p>Με δικό σας κλειδί, πηγαίνει από τον browser σας στον πάροχό σας, που τη δίνει στα μοντέλα. Αν έχετε συνδεθεί και η αποθήκευση είναι ανοιχτή, αποθηκεύεται και στον λογαριασμό σας.</p></details>
+        <details data-reveal><summary>Ποια μοντέλα έχει το συμβούλιο;<span class="sign"></span></summary><p>Ένα της Anthropic, ένα της Google και ένα της OpenAI. Το Standard και το Premium δεν χρησιμοποιούν ποτέ το ίδιο μοντέλο για την ίδια εργασία.</p></details>
+        <details data-reveal><summary>Μπορεί η ετυμηγορία να είναι λάθος;<span class="sign"></span></summary><p>Ναι. Τα μοντέλα μπορεί να κάνουν το ίδιο λάθος, και ο βαθμός είναι κρίση, όχι απόδειξη. Για θέματα υγείας, νομικά ή οικονομικά, ρωτήστε και έναν ειδικό.</p></details>
+      </div>
+    </div>
+  </section>
+
+  <section class="field now" aria-labelledby="ask-title">
+    <form class="wrap ask" id="ask">
+      <h2 id="ask-title" data-reveal><label for="ask-input">Να</label></h2>
+      <div class="ask-row" data-reveal style="--i:1">
+        <input id="ask-input" aria-describedby="ask-note" name="question" type="text" autocomplete="off" maxlength="300" placeholder="δεχτώ τη δουλειά στη Λισαβόνα;">
+        <button type="submit" class="button">Ρωτήστε</button>
+      </div>
+      <p id="ask-note" data-reveal style="--i:2">Ανοίγει το Synnous με την ερώτησή σας στο πεδίο. Τίποτα δεν πηγαίνει σε μοντέλο πριν πατήσετε εκεί αποστολή. Για την αποστολή χρειάζεται δικό σας κλειδί OpenRouter.</p>
+    </form>
+  </section>
+</main>
+
+<footer class="field ink foot">
+  <div class="wrap">
+    <p class="wordmark" aria-hidden="true">Synnous</p>
+    <div class="grid foot-row">
+      <p class="say"><span lang="grc">σύννους</span>, αρχαία λέξη: βυθισμένος σε σκέψη.</p>
+      <ul>
+        <li><a href="#how">Πώς λειτουργεί</a></li>
+        <li><a href="#modes">Λειτουργίες</a></li>
+        <li><a href="#price">Κόστος</a></li>
+        <li><a href="#questions">Ερωτήσεις</a></li>
+      </ul>
+      <ul>
+        <li><a href="./">Άνοιγμα του Synnous</a></li>
+        <li><a href="privacy.html">Απόρρητο</a></li>
+        <li><a href="terms.html">Όροι</a></li>
+        <li><a href="https://polytonik.co">Από την Polytonik</a></li>
+      </ul>
+    </div>
+    <p class="credits">Φωτογραφίες, όλες από το Μουσείο της Αρχαίας Αγοράς στην Αθήνα, μέσω Wikimedia Commons:
+      <a href="https://commons.wikimedia.org/wiki/File:Athenian_Secret_Ballot.jpg">Athenian Secret Ballot</a>, Sharon Mollerus, <a href="https://creativecommons.org/licenses/by/2.0">CC BY 2.0</a>;
+      <a href="https://commons.wikimedia.org/wiki/File:Ballots,_ca_300_BC,_AGMA,_225285.jpg">Ballots</a>, <a href="https://commons.wikimedia.org/wiki/File:Kleroterion,_AGMA,_225287.jpg">Kleroterion</a> και <a href="https://commons.wikimedia.org/wiki/File:Bronze_pinakia,_AGMA,_225284.jpg">Bronze pinakia</a>, Zde, <a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>. Έχουν περικοπεί.</p>
+    <p class="legal"><span>© 2026 Polytonik</span> <a href="#top">Επιστροφή στην αρχή</a></p>
+  </div>
+</footer>
+</body>
+</html>
