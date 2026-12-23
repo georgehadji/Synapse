@@ -1,2 +1,4 @@
 # Bash needs these line endings, on Windows too.
 *.sh text eol=lf
+# Pinned by hash (config.js): byte for byte, on Windows too.
+vendor/** -text

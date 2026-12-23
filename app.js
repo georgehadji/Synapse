@@ -569,7 +569,7 @@ function copyButton(getText, lang) {
     const label = el('span', 'copy-text', tr('copy', lang));
     const icon = el('span', 'copy-icon');
     icon.setAttribute('aria-hidden', 'true');
-    icon.innerHTML = '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>';
+    icon.append(document.getElementById('copy-icon').content.cloneNode(true));
     button.append(icon, label);
     button.addEventListener('click', async () => {
         const text = getText();
@@ -640,11 +640,11 @@ function endRun(boxId, listId, lang, finalStep = -1) {
     document.querySelectorAll(`#${listId} .draft-tag`).forEach(n => { n.textContent = tr('draft_done', lang); n.classList.add('is-done'); });
 }
 
-// A model's answer as formatted text (SynnousEngine.markdownToHtml escapes it all; change 81).
+// A model's answer as formatted text (trusted.js; change 134).
 function markdownBlock(text, className = '') {
     const node = document.createElement('div');
     node.className = ('md-answer critique-answer ' + className).trim();
-    node.innerHTML = SynnousEngine.markdownToHtml(text);
+    node.innerHTML = trusted.createHTML(text);
     return node;
 }
 

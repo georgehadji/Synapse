@@ -233,7 +233,7 @@ const SupabaseAuth = createSupabaseAdapter({
     returned: authReturn.returned,
     loadSdk: () => new Promise((resolve, reject) => {
         const script = document.createElement('script');
-        script.src = 'vendor/supabase.js';
+        script.src = trusted.createScriptURL('vendor/supabase.js');
         script.integrity = CONFIG.AUTH.sdkIntegrity; // the browser refuses a file that is not the pinned one
         script.onload = () => resolve(window.supabase);
         script.onerror = () => reject(new Error('sdk'));

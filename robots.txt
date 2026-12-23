@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://synapse-beryl-nine.vercel.app/sitemap.xml

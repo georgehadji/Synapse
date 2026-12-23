@@ -116,6 +116,7 @@ function buildReportHtml(d, escape) {
         ${evidence}
     </main>
     <footer class="fine">
+        <p>${esc(L.aiNote)}</p>
         <p>© ${esc(d.year)} ${esc(d.credit.text)} <a href="${esc(d.credit.url)}">${esc(d.credit.name)}</a></p>
     </footer>
 </body>
@@ -153,7 +154,7 @@ function exportToPDF(event) {
         }
 
         const verdict = state.verdictData;
-        const html = buildReportHtml({
+        const report = {
             lang,
             title: `${(state.question || 'Synnous').slice(0, 70)} – Synnous`,
             question: state.question || '',
@@ -162,7 +163,7 @@ function exportToPDF(event) {
             logoUrl: new URL('logo.svg', location.href).href, // logo.svg is the only copy of the logo; the print step waits for it
             year: new Date().getFullYear(),
             labels: { ...verdictLabels(), dimensions: t('dimensions_title'), agreement: t('consensusLabel'), jury: t('pdf_jury').replace(/:$/, ''), noJury: t('pdf_no_jury'),
-                fallback: t('verdict_fallback_note') },
+                fallback: t('verdict_fallback_note'), aiNote: tr('ai_note', lang) },
             verdict,
             fallbackText: state.verdict.trim() || t('pdf_no_verdict'),
             dimensions: verdict ? SynnousEngine.DIMENSIONS.map(k => ({ name: t('dim_' + k), score: verdict.dimensions[k].score, reason: verdict.dimensions[k].reason })) : [],
@@ -171,14 +172,14 @@ function exportToPDF(event) {
             sources: a.hasSources ? jury.sources : [],
             evidence: { title: t('jury_src_list'), lines },
             credit: { text: tr('footer_credit'), name: CONFIG.CREDIT.name, url: CONFIG.CREDIT.url },
-        }, escapeHtml);
+        };
 
         const printWindow = window.open('', '_blank');
         if (!printWindow) {
             showNotice(tr('notice_allow_popups'));
             return;
         }
-        printWindow.document.write(html);
+        printWindow.document.write(trustedReport.createHTML('', report));
         printWindow.document.close();
 
         // Print once the document has rendered and the logo has loaded (or failed to).

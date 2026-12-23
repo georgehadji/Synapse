@@ -159,7 +159,7 @@ python -m http.server 8000
 - What the site tells its users: [privacy.html](privacy.html), [terms.html](terms.html).
 - An account is optional. If you sign in (an emailed code, or Google), your email address (with Google, also your name and photo) is stored with Supabase (EU region); your key and settings stay on this device and are removed from it when you sign out. While you are signed in, your questions and the answers are saved to your account, where History opens them again; you can delete them or turn saving off. Without an account nothing changes. To run your own copy with accounts, create a Supabase project, enable Email and Google sign-in, put its address and publishable key in `CONFIG.AUTH` (`config.js`), add the project address to `connect-src` in `vercel.json`, and run `supabase/migrations/001_accounts.sql` (it lets a person delete their own account) and the files after it, in order, once in the SQL editor. A signed-in person can download their data or delete their account from Settings.
 - Because the key lives in the browser, use a key with a spend limit, never a shared or production key.
-- The Content-Security-Policy in `vercel.json` allows connections only to the site itself, OpenAI, OpenRouter, Supabase and `localhost`, and pictures only from the site and Google's profile photos.
+- The Content-Security-Policy in `vercel.json` allows connections only to the site itself, OpenAI, OpenRouter, Supabase and `localhost`, and pictures only from the site and Google's profile photos. No script from another site runs, and text can become markup only through `trusted.js`. To report a weakness: [security.txt](.well-known/security.txt).
 
 ## Tests
 
@@ -184,6 +184,7 @@ To sell credits on your own copy: run the SQL files above, set `OPENROUTER_API_K
 index.html, style.css     the page and its styles
 config.js                 settings every script reads (providers, tiers, storage keys)
 engine.js                 pure logic: prompts, parsing, scoring (no DOM, no network)
+trusted.js                the only way for text to become markup, and for a library to load
 theme.js                  sets the saved light or dark theme before the first paint
 api.js                    chat client for the providers
 api/, credits.js          credits: the server functions; the balance and purchases on the page
@@ -194,7 +195,7 @@ inquiries.js, history.js  saved inquiries: the database calls; the list and savi
 sidebar.js, drag.js       the sidebar with that list and Settings: beside the page, or in a drawer that a finger can push away
 userdata.js               what Download my data and Delete account walk
 supabase/                 SQL to run once in your Supabase project (not deployed)
-vendor/                   the Supabase sign-in library, loaded only when someone signs in
+vendor/                   two libraries, pinned by hash: Supabase sign-in, loaded when someone signs in, and Chart.js for the verdict's chart
 app.js                    start-up, modes, shared state
 debate.js, brainstorm.js, critique.js, refine.js    one file per mode
 chat.js                   questions about a finished result, and running it again with them

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url><loc>https://synapse-beryl-nine.vercel.app/</loc></url>
+  <url>
+    <loc>https://synapse-beryl-nine.vercel.app/welcome.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://synapse-beryl-nine.vercel.app/welcome.html"/>
+    <xhtml:link rel="alternate" hreflang="el" href="https://synapse-beryl-nine.vercel.app/welcome-el.html"/>
+  </url>
+  <url>
+    <loc>https://synapse-beryl-nine.vercel.app/welcome-el.html</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://synapse-beryl-nine.vercel.app/welcome.html"/>
+    <xhtml:link rel="alternate" hreflang="el" href="https://synapse-beryl-nine.vercel.app/welcome-el.html"/>
+  </url>
+  <url><loc>https://synapse-beryl-nine.vercel.app/privacy.html</loc></url>
+  <url><loc>https://synapse-beryl-nine.vercel.app/terms.html</loc></url>
+</urlset>

@@ -79,7 +79,7 @@ async function startDebate() {
         jury.ranking = SynnousEngine.juryRanking(jury.proposals.map(p => p.letter), jury.critiques, jury.judge?.reliability);
         elements.arena.appendChild(renderJuryRanking(jury));
 
-        if (elements.verdictContent) elements.verdictContent.innerHTML = '';
+        elements.verdictContent?.replaceChildren();
         // The Insight Map stays hidden until renderVerdict() has scores for it
         document.querySelector('.analytical-dimensions').hidden = true;
         elements.currentSpeaker.textContent = tr('status_verdict', lang);
@@ -332,8 +332,8 @@ async function requestVerdict(signal, lang) {
 
 // The jury's screen and the verdict's, with the dialogue.
 function clearDebatePhase() {
-    elements.verdictContent.innerHTML = '';
-    elements.arena.innerHTML = '';
+    elements.verdictContent.replaceChildren();
+    elements.arena.replaceChildren();
     document.getElementById('verdict-actions').hidden = true;
     document.getElementById('socratic-log').textContent = '';
     document.getElementById('socratic-input').value = '';
@@ -381,9 +381,8 @@ let chartFor = null; // the dimensions whose chart waits for the file; null once
 function loadChart() {
     chartLoad ??= new Promise(resolve => {
         const script = document.createElement('script');
-        script.src = CONFIG.CHART.src;
+        script.src = trusted.createScriptURL(CONFIG.CHART.src);
         script.integrity = CONFIG.CHART.integrity;
-        script.crossOrigin = 'anonymous';
         script.onload = () => resolve(true);
         script.onerror = () => { chartLoad = null; resolve(false); }; // the next verdict tries again
         document.head.appendChild(script);

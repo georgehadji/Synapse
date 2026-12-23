@@ -1,0 +1,4 @@
+Contact: mailto:privacy@polytonik.co
+Expires: 2027-12-20T00:00:00.000Z
+Preferred-Languages: el, en
+Canonical: https://synapse-beryl-nine.vercel.app/.well-known/security.txt

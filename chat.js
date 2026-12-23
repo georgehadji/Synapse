@@ -68,7 +68,7 @@ async function askChat(event) {
     if (!matchMedia('(pointer: coarse)').matches) input.focus(); // Send is off now; on a phone the keyboard would cover the reply
     asked.scrollIntoView({ behavior: scrollBehavior(), block: 'start' });
     let frame = 0;
-    const show = text => { pending.remove(); body.innerHTML = SynnousEngine.markdownToHtml(text); };
+    const show = text => { pending.remove(); body.innerHTML = trusted.createHTML(text); };
     try {
         let cut = false;
         const text = (await openaiText({

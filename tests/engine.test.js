@@ -837,9 +837,9 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
             for (const a of p.addresses || []) assert.ok(allows(csp['connect-src'], new URL(a)), a + ' is in connect-src');
         }
         const html = read('index.html');
-        // The one script from outside the site, loaded at verdict time, is allowed by its full URL alone.
-        assert.deepEqual(csp['script-src'], ["'self'", CONFIG.CHART.src]);
-        assert.match(CONFIG.CHART.integrity, /^sha(256|384|512)-[A-Za-z0-9+/]+=*$/, 'the CDN file is pinned by hash');
+        assert.deepEqual(csp['script-src'], ["'self'"], 'no script from another site runs beside the key (change 134)');
+        const chart = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', CONFIG.CHART.src));
+        assert.equal('sha256-' + require('node:crypto').createHash('sha256').update(chart).digest('base64'), CONFIG.CHART.integrity, 'vendor/chart.umd.js is the pinned file');
         assert.ok(!/<script src="https:/.test(html), 'no script tag loads from another site');
         assert.ok(!/<script(?![^>]*\bsrc=)[^>]*>/.test(html), 'no inline <script>: the policy blocks it');
         assert.ok(!/\son[a-z]+="/.test(html), 'no on*= handlers: the policy blocks them');
@@ -4393,7 +4393,7 @@ function loadChat(reply) {
         tr: k => k, langTag: () => 'en', decideModel: () => 'm', scrollBehavior: () => 'auto', matchMedia: () => ({ matches: false }), requestAnimationFrame: () => 0, cancelAnimationFrame() {},
         window: { addEventListener() {} }, showNotice: t => log.push('notice ' + t), errorMessage: e => e.message, announceInquiry: m => log.push('saved ' + m), inquirySaved: () => ctx.saved, socraticInProgress: () => ctx.dialogue, dialogue: false, elements: { questionInput: { value: '' } }, sourceRows: () => [], confirm: t => { log.push('confirm ' + t); return ctx.agrees; }, resetApp: again => log.push(again),
         openaiText: async request => { ctx.sent = request; return reply(request); } });
-    vm.runInContext([elSource(), functionOf('app.js', 'i18nEl'), functionOf('app.js', 'markdownBlock'), require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'chat.js'), 'utf8')].join('\n'), ctx);
+    vm.runInContext([elSource(), functionOf('app.js', 'i18nEl'), functionOf('app.js', 'markdownBlock'), 'const trusted = { createHTML: t => SynnousEngine.markdownToHtml(t) };', require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'chat.js'), 'utf8')].join('\n'), ctx);
     page.get('refine-saved').before = node => { log.push('moved'); node.moved = true; };
     state.chat = ctx.newChat();
     ctx.openChat('refine');
@@ -4816,4 +4816,85 @@ test('welcome.js: "Read the verdict" shows the verdict, and a tap brings its pic
     assert.equal(tap(900, 500), 500, 'half a screen of it shows');
     assert.equal(tap(900, 120), 120, 'the row just tapped stays on the screen');
     assert.equal(tap(900, 500, 0), undefined, 'an arrow key');
+});
+
+test('the landing pages\' foot credits the maker with the app\'s own words and link (CONFIG.CREDIT)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const { translations, CONFIG } = require('node:vm').runInNewContext(read('config.js') + read('i18n.js') + ';({ translations, CONFIG })', { localStorage: { getItem: () => null } });
+    for (const [page, lang] of [['welcome.html', 'EN'], ['welcome-el.html', 'GR']]) {
+        const html = read(page);
+        assert.ok(html.includes(`${translations[lang].footer_credit} <a href="${CONFIG.CREDIT.url.replace(/&/g, '&amp;')}">${CONFIG.CREDIT.name}</a>`), page);
+        assert.equal(html.split('https://polytonik.co').length, 2, page + ': one link to the maker');
+    }
+});
+
+test('safety: every text a mode writes for the person points someone in danger to help, and says AI can be wrong (change 134)', () => {
+    const E = require('../engine.js'), danger = /person may be in danger/, topics = /medical, legal, financial or personal-crisis/;
+    const idea = { id: 'x-1', title: 'T', description: 'D' }, q = { question: 'Q', lang: 'EN' };
+    const prompts = {
+        first: E.buildCritiqueAnswerMessages(q), relay: E.buildCritiqueRelayMessages({ ...q, answer: 'A' }),
+        grade: E.buildRefineEvalMessages({ ...q, answer: 'A', target: 9 }), revise: E.buildRefineReviseMessages({ ...q, answer: 'A', flaws: [], score: 5 }),
+        ideas: E.buildIdeaMessages({ ...q, thinker: { id: 'x', name: 'X' } }), converge: E.buildConvergeMessages({ ...q, ideas: [idea] }), develop: E.buildDevelopMessages({ ...q, ideas: [idea] }),
+    };
+    for (const [name, [{ content }]] of Object.entries(prompts)) { assert.match(content, danger, name); assert.match(content, topics, name); }
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
+    assert.match(translations.EN.ai_note, /can be wrong/);
+    assert.match(translations.GR.ai_note, /κάνουν λάθος/);
+    assert.match(read('pdf.js'), /aiNote: tr\('ai_note', lang\)/);
+});
+
+test('trusted types: markup and scripts go through named policies only, and the policy enforces it (change 134)', () => {
+    const fs = require('node:fs'), root = require('node:path').join(__dirname, '..') + '/', read = f => fs.readFileSync(root + f, 'utf8');
+    const all = fs.readdirSync(root).filter(f => f.endsWith('.js')).map(f => [f, read(f).replace(/^\s*\/\/.*$/gm, '')]);
+    for (const [f, code] of all) {
+        for (const [, value] of code.matchAll(/\.(?:innerHTML|outerHTML|srcdoc)\s*=\s*([^;]+);/g)) assert.match(value, /^trusted\.createHTML\(/, f);
+        for (const [, value] of code.matchAll(/document\.write\(([^;]+)\);/g)) assert.match(value, /^trustedReport\.createHTML\(/, f);
+        for (const [, value] of code.matchAll(/script\.src = ([^;]+);/g)) assert.match(value, /^trusted\.createScriptURL\(/, f);
+        assert.ok(!/insertAdjacentHTML|new Function|\beval\(/.test(code), f);
+    }
+    const E = require('../engine.js'), CONFIG = require('node:vm').runInNewContext(read('config.js') + ';CONFIG', {});
+    const rules = {}, trustedTypes = { createPolicy: (name, r) => (rules[name] = r) };
+    require('node:vm').runInNewContext(read('trusted.js'), { trustedTypes, CONFIG, SynnousEngine: E });
+    assert.equal(rules.synnous.createHTML('<img src=x onerror=alert(1)>').includes('<img'), false, 'markup in a text stays text');
+    assert.equal(rules.synnous.createScriptURL(CONFIG.CHART.src), CONFIG.CHART.src);
+    assert.throws(() => rules.synnous.createScriptURL('https://evil.example/x.js'));
+    const csp = JSON.parse(read('vercel.json')).headers[0].headers.find(h => h.key === 'Content-Security-Policy').value;
+    assert.match(csp, /; require-trusted-types-for 'script'; trusted-types synnous synnous-pdf;/);
+});
+
+test('the pages that hold no key run under a policy of their own that connects nowhere (change 134)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const rule = JSON.parse(read('vercel.json')).headers.find(r => r.source === '/(welcome|welcome-el|privacy|terms).html');
+    const csp = Object.fromEntries(rule.headers.find(h => h.key === 'Content-Security-Policy').value.split(';').map(d => d.trim().split(/\s+/)).map(([k, ...v]) => [k, v.join(' ')]));
+    assert.equal(csp['default-src'], "'none'");
+    assert.equal(csp['connect-src'], undefined);
+    assert.equal(csp['script-src'], "'self'");
+    assert.equal(csp['trusted-types'], "'none'");
+    for (const k of ['base-uri', 'form-action', 'frame-ancestors', 'object-src']) assert.equal(csp[k], "'none'", k);
+});
+
+test('every page has its address and a whole link card; security.txt, robots.txt and the sitemap are there (change 134)', () => {
+    const fs = require('node:fs'), root = require('node:path').join(__dirname, '..') + '/', read = f => fs.readFileSync(root + f, 'utf8');
+    const site = 'https://synapse-beryl-nine.vercel.app/', cards = { 'index.html': 'og-image.png', 'welcome.html': 'og-welcome.png', 'welcome-el.html': 'og-welcome-el.png', 'privacy.html': 'og-image.png', 'terms.html': 'og-image.png' };
+    const sitemap = read('sitemap.xml'), locs = [...sitemap.matchAll(/<loc>([^<]+)<\/loc>/g)].map(m => m[1]);
+    for (const [page, picture] of Object.entries(cards)) {
+        const html = read(page), meta = name => html.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]+)"`))?.[1], address = site + (page === 'index.html' ? '' : page);
+        assert.ok(html.includes(`<link rel="canonical" href="${address}">`), page);
+        assert.equal(meta('og:url'), address, page);
+        for (const name of ['description', 'og:type', 'og:site_name', 'og:locale', 'og:title', 'og:description', 'og:image:alt', 'twitter:title', 'twitter:description']) assert.ok(meta(name), page + ' ' + name);
+        assert.equal(meta('twitter:card'), 'summary_large_image');
+        for (const name of ['og:image', 'twitter:image']) assert.equal(meta(name), site + picture, page + ' ' + name);
+        assert.deepEqual([meta('og:image:type'), meta('og:image:width'), meta('og:image:height')], ['image/png', '1200', '630'], page);
+        const png = fs.readFileSync(root + picture);
+        assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [1200, 630], picture);
+        assert.ok(png.length < 300_000, picture + ': some apps refuse a heavier picture');
+        assert.ok(locs.includes(address), page + ' is in the sitemap');
+    }
+    assert.equal(locs.length, 5);
+    assert.ok(read('robots.txt').includes(`Sitemap: ${site}sitemap.xml`));
+    const security = read('.well-known/security.txt'), expires = new Date(security.match(/^Expires: (.+)$/m)[1]);
+    assert.match(security, /^Contact: mailto:privacy@polytonik\.co$/m);
+    assert.ok(expires - Date.now() > 0, 'security.txt has expired: check its contact and set a new date, at most a year ahead');
+    assert.ok(expires - Date.now() < 366 * 864e5);
 });
