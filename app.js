@@ -821,9 +821,10 @@ const MODES = {
 };
 
 // The modes the active provider's key can run, in the table's order. Until a key is saved, all of them: the run asks for one.
+// Also while the account is unknown: the key read then may be another owner's, and the refresh that follows hides the rest.
 function shownModes() {
     const provider = getProvider();
-    const llms = getApiKey(provider) ? CONFIG.PROVIDERS[provider].llms ?? Infinity : Infinity;
+    const llms = Auth.state.status !== 'loading' && getApiKey(provider) ? CONFIG.PROVIDERS[provider].llms ?? Infinity : Infinity;
     return Object.keys(MODES).filter(mode => (MODES[mode].minLlms || 1) <= llms);
 }
 

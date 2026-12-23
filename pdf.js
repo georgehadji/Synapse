@@ -171,7 +171,7 @@ function exportToPDF(event) {
             notes,
             sources: a.hasSources ? jury.sources : [],
             evidence: { title: t('jury_src_list'), lines },
-            credit: { text: tr('footer_credit'), name: CONFIG.CREDIT.name, url: CONFIG.CREDIT.url },
+            credit: { text: t('footer_credit'), name: CONFIG.CREDIT.name, url: CONFIG.CREDIT.url },
         };
 
         const printWindow = window.open('', '_blank');

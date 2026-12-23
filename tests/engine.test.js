@@ -4281,6 +4281,20 @@ test('The cost line counts only calls through the run\'s own provider (change 12
     assert.equal(reread, 1, 'an unpriced call paid with credits is read again, whatever the run used');
 });
 
+test('shownModes: while the account is unknown every mode shows, so the one picked on the landing page is not judged by another owner\'s key', () => {
+    const shown = status => {
+        const ctx = require('node:vm').createContext({ Auth: { state: { status } }, CONFIG, MODES: { debate: { minLlms: 2 }, refine: {} }, getProvider: () => 'openai', getApiKey: () => 'k' });
+        return [...require('node:vm').runInContext('(' + functionOf('app.js', 'shownModes') + ')', ctx)()];
+    };
+    assert.deepEqual(shown('loading'), ['debate', 'refine']);
+    for (const known of ['authenticated', 'anonymous', 'off']) assert.deepEqual(shown(known), ['refine'], known);
+});
+
+test('PDF: the credit line is in the language of the verdict, as the rest of the report', () => {
+    const src = functionOf('pdf.js', 'exportToPDF');
+    assert.match(src, /credit: \{ text: t\('footer_credit'\)/);
+});
+
 test('restoreDraft: the mode and sources come back when the browser has put the same question back itself (change 120)', () => {
     for (const [inBox, mode] of [['', 'debate'], ['Q', 'debate'], ['another', 'refine']]) {
         const input = { value: inBox, dispatchEvent() {} };
