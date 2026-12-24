@@ -45,7 +45,7 @@ Not chosen (the owner's answers, 2026-12-24): a Trusted Web Activity of the depl
 - Android cannot draw SVG by itself, so the app uses the AndroidSVG library for `logo.svg`, instead of a second drawing of the logo.
 - The current Compose libraries need `compileSdk` 37.2 (`targetSdk` stays 36). The Gradle wrapper is 9.9.3.
 - The PC already had an SDK, in `C:\Users\tesse\Android\Sdk`. The check before the plan had looked only in the default place.
-- 2026-12-24: built and checked on an emulator (`synnous_api36`, Android 16): PC tests 2/2, device test 1/1, EN and GR, light and dark. Not yet on the phone, which refused the install (`INSTALL_FAILED_USER_RESTRICTED`).
+- 2026-12-24: built and checked on an emulator (`synnous_api36`, Android 16): PC tests 2/2, device test 1/1, EN and GR, light and dark. Then installed and opened on the owner's phone (24095PCADG, Android 16): Greek and dark, following the phone.
 
 ## How it is checked
 - Here: `node tests/engine.test.js` passes, including the new test (scope 6).
