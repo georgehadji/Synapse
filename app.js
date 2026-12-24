@@ -256,17 +256,6 @@ const elements = {
 // Utility Functions
 // ============================================
 
-function escapeHtml(text) {
-    const map = {
-        '&': '&amp;',
-        '<': '&lt;',
-        '>': '&gt;',
-        '"': '&quot;',
-        "'": '&#039;'
-    };
-    return text.replace(/[&<>"']/g, m => map[m]);
-}
-
 function updateConsensus(progress) {
     // Clamp progress between 0 and 100
     const clampedProgress = Math.min(100, Math.max(0, progress));

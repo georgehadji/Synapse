@@ -1745,8 +1745,22 @@ function parseJuryJudge(text, { proposalLetters, criticLetters, sourceIds = [] }
 // Source excerpts the user pasted (changes/79_evidence-grounded-answers). `rows`: [{ title, url, excerpt }].
 // A row without an excerpt is dropped (a link alone is no evidence). Resolves to { sources, error }: ids S1.. by code;
 // `error` is the first limit broken ('too_many', 'title_long', 'excerpt_long', 'total_long', 'bad_url'), then sources is [].
+// The Android app's sandbox has no URL (change 139): there a stricter pattern decides.
 function isHttpsUrl(text) {
+    if (typeof URL !== 'function') return /^https:\/\/[^\s/?#\\<>"@]+(?:[/?#]\S*)?$/i.test(text);
     try { return new URL(text).protocol === 'https:'; } catch { return false; }
+}
+
+// For text going into markup. Here, not in app.js, so the Android app has it for buildReportHtml().
+function escapeHtml(text) {
+    const map = {
+        '&': '&amp;',
+        '<': '&lt;',
+        '>': '&gt;',
+        '"': '&quot;',
+        "'": '&#039;'
+    };
+    return text.replace(/[&<>"']/g, m => map[m]);
 }
 function normalizeSources(rows, limits) {
     const kept = (Array.isArray(rows) ? rows : []).map((r, row) => ({

@@ -2380,7 +2380,7 @@ test('config: Brainstorm converge and develop models per tier (change 83)', () =
 test('buildReportHtml: every model or user string is escaped; verdict, dimensions and sources are laid out', () => {
     const vm = require('node:vm');
     const fs = require('node:fs');
-    const escapeHtml = vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8').match(/function escapeHtml[\s\S]*?\n}\n/)[0] + '; escapeHtml');
+    const escapeHtml = vm.runInNewContext(fs.readFileSync(require('node:path').join(__dirname, '..', 'engine.js'), 'utf8') + ';escapeHtml');
     global.SynnousEngine = require('../engine.js'); // a global script on the page
     const { buildReportHtml } = require('../pdf.js');
     const x = '<script>alert(1)</script> $& "q"';
@@ -5111,4 +5111,18 @@ test('clearDebatePhase: Send under the dialogue works again after a run was left
     assert.equal(nodes['socratic-send'].disabled, false);
     assert.equal(nodes['socratic-form'].hidden, true);
     assert.equal(nodes['socratic-start'].hidden, false);
+});
+
+// The Android app (repository synnous-android, change 139) runs these files as they are, in a JavaScript
+// sandbox with no DOM, no fetch and no Node: a vm context with nothing added is the same kind of place.
+test('android: the shared files load with only a localStorage stub', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const vm = require('node:vm');
+    const ctx = vm.createContext({ localStorage: { getItem: () => null } });
+    for (const file of ['config.js', 'engine.js', 'i18n.js', 'pdf.js']) vm.runInContext(read(file), ctx, { filename: file });
+    const found = vm.runInContext('[typeof CONFIG.PROVIDERS, typeof SynnousEngine.requestBody, typeof translations.EN, typeof translations.GR, typeof buildReportHtml]', ctx);
+    assert.deepEqual([...found], ['object', 'function', 'object', 'object', 'function']);
+    const links = vm.runInContext("['https://a.example/x?y=1', 'HTTPS://a.example', 'http://a.example', 'https://', 'https://a b', 'javascript:alert(1)'].map(SynnousEngine.isHttpsUrl)", ctx);
+    assert.deepEqual([...links], [true, true, false, false, false, false]);
+    assert.equal(vm.runInContext("escapeHtml('<a>')", ctx), '&lt;a&gt;');
 });
