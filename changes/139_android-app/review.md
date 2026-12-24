@@ -5,7 +5,7 @@ Review of the uncommitted work of 2026-12-24 (repository `synnous-android`, and 
 | # | Severity | Where | Finding | Outcome |
 |---|---|---|---|---|
 | 1 | medium | app `app/build.gradle.kts`, `SharedFilesTest` | The test task does not declare `web/style.css` or the copied assets as inputs, so after a web change the PC tests can report UP-TO-DATE and not run. Fix: declare both as inputs. | fixed |
-| 2 | medium | app `web` submodule, `CLAUDE.md` | The pin (`9948b29`) has no plan 139, no load test and no map paragraph. Fix: commit and push here first, then move the pin, then make the app's first commit. | open: needs the commit and push here, on the owner's word |
+| 2 | medium | app `web` submodule, `CLAUDE.md` | The pin (`9948b29`) has no plan 139, no load test and no map paragraph. Fix: commit and push here first, then move the pin, then make the app's first commit. | fixed (pin moved to `2d43c21`; a fresh clone needs that commit pushed) |
 | 3 | medium | app `SynnousJs.create` | If anything throws after the connect, the sandbox is never closed, and later tries in the same process should fail. Fix: close it on failure. | fixed |
 | 4 | medium (later work) | `engine.js` `isHttpsUrl` | In the sandbox `URL` does not exist, so it is always false: source links would be refused in Decide, and saved inquiries with links would fail. Fix: a check with built-ins only, and a test in a bare `vm` context that calls it. | fixed (with a test) |
 | 5 | low (later work) | `app.js` `escapeHtml` | `buildReportHtml` needs it, and the app cannot load `app.js`. Fix: move it to `engine.js`. | fixed |

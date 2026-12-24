@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [2d43c21]   # and 726835d in synnous-android
 ---
 
 # Synnous for Android: a native app, first the skeleton
