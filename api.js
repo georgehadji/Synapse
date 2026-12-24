@@ -331,11 +331,11 @@ async function askTwice({ messages, temperature, effort, schema, parse, rethrow 
 }
 
 // In `lang`, the run's language, so a run's error box matches the run after a language switch (change 71).
-function errorMessage(error, lang = currentLang) {
+function errorMessage(error, lang = currentLang, provider = getProvider()) {
     if (error instanceof ApiError) {
         // Error texts name the provider ("{provider}") and, for a server on this computer, its address.
         // With credits some errors mean something else (there is no key, and we sell the credit): error_credits_<code>.
-        const provider = getProvider(), { name, storage } = CONFIG.PROVIDERS[provider];
+        const { name, storage } = CONFIG.PROVIDERS[provider];
         const url = storage.address && getUrl(provider);
         const base = ((provider === 'credits' && tr('error_credits_' + error.code, lang)) || tr('error_' + error.code, lang))
             .replace('{provider}', name)

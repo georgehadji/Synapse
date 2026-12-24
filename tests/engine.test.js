@@ -33,6 +33,7 @@ test('classifyHttpError: status table', () => {
     assert.equal(classifyHttpError(429, { error: { type: 'insufficient_quota' } }), 'quota');
     assert.equal(classifyHttpError(429, { error: { code: 'rate_limit_exceeded' } }), 'rate_limit');
     assert.equal(classifyHttpError(429, null), 'rate_limit');
+    assert.equal(classifyHttpError(408, null), 'timeout');
     assert.equal(classifyHttpError(404, null), 'model_unavailable');
     assert.equal(classifyHttpError(400, { error: { code: 'model_not_found' } }), 'model_unavailable');
     assert.equal(classifyHttpError(400, { error: { message: 'The model `gpt-9` does not exist' } }), 'model_unavailable');
@@ -3392,7 +3393,7 @@ test('an error that names Settings has a button for it, in both languages (chang
     const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8'), app = read('app.js');
     const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
     let opened = 0;
-    const ctx = { currentLang: 'EN', langTag: () => 'en', elements: { apiKeyBtn: { click() { opened++; } } }, tr: (key, lang) => translations[lang][key], errorMessage: (key, lang) => translations[lang][key],
+    const ctx = { state: { run: {} }, currentLang: 'EN', langTag: () => 'en', elements: { apiKeyBtn: { click() { opened++; } } }, tr: (key, lang) => translations[lang][key], errorMessage: (key, lang) => translations[lang][key],
         el: (tag, c, text) => ({ tag, text, kids: [], append(...k) { this.kids.push(...k); }, setAttribute() {}, addEventListener(type, fn) { this.press = fn; } }) };
     require('node:vm').runInNewContext(app.slice(app.indexOf('function errorBox('), app.indexOf('\n}', app.indexOf('function settingsButton(')) + 2), ctx);
     for (const lang of ['EN', 'GR']) {
@@ -3587,6 +3588,37 @@ function loadHistoryPage(repository) {
 const later = () => { let done; const promise = new Promise(resolve => { done = resolve; }); return { promise, done }; };
 const settle = () => new Promise(resolve => setTimeout(resolve));
 
+testAsync('A 408, before or inside the stream, is a timeout and the step is asked again', async () => {
+    const line = o => 'data: ' + JSON.stringify(o) + '\n\n';
+    const whole = () => new Response(line({ choices: [{ delta: { content: 'ok' }, finish_reason: 'stop' }] }) + 'data: [DONE]\n\n');
+    const before = () => new Response(JSON.stringify({ error: { code: 408, message: 'Your request timed out' } }), { status: 408 });
+    const inside = () => new Response(line({ choices: [{ delta: { content: 'pa' } }] }) + line({ error: { code: 408, message: 'Your request timed out' } }));
+    for (const [name, bad] of [['before', before], ['inside', inside]]) {
+        let calls = 0;
+        const { ctx } = loadScripts(['i18n.js', 'api.js'], { AbortController, TextDecoder, setTimeout, clearTimeout, location: { protocol: 'https:', origin: 'https://x' }, console: { info() {} },
+            CustomEvent: class {}, window: { dispatchEvent() {} }, localStorage: { getItem: () => 'k' }, fetch: async () => (calls++ ? whole() : bad()),
+            CONFIG: { REQUEST_IDLE_TIMEOUT_MS: 1000, STORAGE: { provider: 'provider', tier: 'tier' }, TIERS: { standard: { standIns: {} } }, PROVIDERS: { openai: { name: 'OpenAI', url: 'https://api.openai.com', storage: { key: 'k' } } } } });
+        const got = await ctx.askTwice({ messages: [], parse: t => t, rethrow: true }, { seat: { model: 'gpt-6.1-terra' }, lang: 'EN' }).catch(e => 'threw ' + e.code);
+        assert.equal(got + ' ' + calls, 'ok 2', name);
+    }
+});
+testAsync('The last row deleted while a page is on its way: that page is asked for and listed once', async () => {
+    const waits = [], page = loadHistoryPage({ list: ask => { const w = later(); waits.push({ ask, ...w }); return w.promise; } }), { ctx, nodes } = page, drawn = [];
+    const list = page.evaluate("historyEl('history-list')");
+    list.children = { get length() { return drawn.length; } };
+    Object.defineProperty(list, 'textContent', { set() { drawn.length = 0; } });
+    list.contains = () => true; list.querySelectorAll = () => [];
+    Object.assign(ctx, { appendRows: rows => { drawn.push(...rows.map(r => r.id)); return []; }, historyMessage() {}, dropRow: () => { drawn.length = 0; }, scrollBehavior: () => 'auto' });
+    const rows = n => Array.from({ length: 20 }, (_, i) => ({ id: n + i }));
+    ctx.loadHistory(); waits[0].done(rows(0)); await settle();
+    ctx.loadHistory(true);
+    await ctx.closeRow({}, () => false);
+    waits.slice(1).forEach(w => w.done(rows(100))); await settle();
+    assert.equal(drawn.length, new Set(drawn).size, `${drawn.length} rows for ${new Set(drawn).size} questions`);
+    // and with nothing on its way the next page still comes by itself
+    await ctx.closeRow({}, () => false);
+    assert.equal(waits.length, 3);
+});
 test('history.js: the line under the question box is there only while saving is off', () => {
     const page = loadHistoryPage({}), note = page.evaluate("historyEl('inquiry-note')");
     for (const [saving, hidden] of [['null', true], ['true', true], ['false', false]]) {
@@ -4270,6 +4302,17 @@ testAsync('openaiText: a reply that breaks off at the provider is asked once mor
     }
 });
 
+test('After a failed run the error box and the cost line name the run\'s provider, not one chosen in another tab', () => {
+    const vm = require('node:vm'), P = { openai: { name: 'OpenAI', storage: {} }, openrouter: { name: 'OpenRouter', storage: {} }, credits: { name: 'Synnous', storage: {}, perDollar: 100 } };
+    const { ctx, get } = loadScripts(['i18n.js', 'api.js'], { CONFIG: { STORAGE: { provider: 'provider', lang: 'lang' }, PROVIDERS: P }, localStorage: { getItem: k => (/provider/.test(k) ? 'openai' : null) } });
+    const node = () => ({ dataset: {}, kids: [], setAttribute() {}, addEventListener() {}, append(...k) { this.kids.push(...k); } });
+    Object.assign(ctx, { state: { run: { id: 1, status: 'error', provider: 'openrouter', cost: { usd: 0.02, priced: 1, unpriced: 0 } } }, runInFlight: () => false, langTag: l => l,
+        el: (t, c, text) => Object.assign(node(), { textContent: text }), i18nEl: () => node(), document: { createDocumentFragment: node }, updateRunCost() {} });
+    vm.runInContext(functionOf('app.js', 'runCostLine') + '\n' + functionOf('app.js', 'errorBox'), ctx);
+    const cost = ctx.runCostLine('EN').kids[1].dataset.provider;
+    let text = ''; try { text = ctx.errorBox(new (get('ApiError'))('server'), 'EN').kids[1].textContent; } catch (e) { text = String(e); }
+    assert.deepEqual([cost, text.split(' ')[0]], ['openrouter', 'OpenRouter']);
+});
 test('The cost line counts only calls through the run\'s own provider (change 120)', () => {
     const code = /window\.addEventListener\('synnous:usage', ([\s\S]*?\n\})\);/.exec(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8'))[1];
     const signal = {}, cost = { usd: 0, priced: 0, unpriced: 0 };

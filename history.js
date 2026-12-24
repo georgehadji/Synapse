@@ -366,7 +366,7 @@ async function closeRow(item, focusLost) {
     if (focused) ((items[at + 1] || items[at - 1])?.querySelector('button:not(:disabled)') || historyEl('history-title')).focus();
     if (list.children.length) return;
     if (historyEl('history-more').hidden) paintEmptyList(true);
-    else loadHistory(true);
+    else if (!historyEl('history-more').disabled) loadHistory(true); // a read on its way fills the list
 }
 
 // Settings, Manage account: the saving switch and Delete all history.

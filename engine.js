@@ -159,6 +159,7 @@ function classifyHttpError(status, body) {
     const err = (body && body.error) || {};
     if (status === 401) return 'invalid_key';
     if (status === 402) return 'quota'; // OpenRouter: out of credits
+    if (status === 408) return 'timeout';
     if (status === 429) {
         return err.code === 'insufficient_quota' || err.type === 'insufficient_quota' ? 'quota' : 'rate_limit';
     }

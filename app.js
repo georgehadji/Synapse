@@ -167,7 +167,7 @@ window.addEventListener('synnous:usage', ({ detail }) => {
 // "at least" when some request reported none.
 function runCostLine(lang) {
     const line = el('p', 'ai-disclaimer run-cost');
-    Object.assign(line.dataset, { run: state.run.id, lang, provider: getProvider() });
+    Object.assign(line.dataset, { run: state.run.id, lang, provider: state.run.provider });
     updateRunCost(line);
     const notes = document.createDocumentFragment();
     notes.append(el('p', 'ai-disclaimer', tr('ai_note', lang)), line);
@@ -668,9 +668,9 @@ function errorBox(error, lang = currentLang) {
     const box = el('div', 'debate-message is-error');
     box.setAttribute('role', 'alert');
     box.lang = langTag(lang);
-    box.append(el('div', 'debate-speaker', tr('error_label', lang)), el('div', 'debate-text', errorMessage(error, lang)));
+    box.append(el('div', 'debate-speaker', tr('error_label', lang)), el('div', 'debate-text', errorMessage(error, lang, state.run.provider)));
     // A message that sends one to Settings brings it along (change 103); its texts call it by its title
-    if (errorMessage(error, lang).includes(tr('settings_title', lang))) {
+    if (errorMessage(error, lang, state.run.provider).includes(tr('settings_title', lang))) {
         box.append(settingsButton(lang));
     }
     return box;
