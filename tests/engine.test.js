@@ -1527,6 +1527,26 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
         assert.deepEqual(E.juryRanking(['A'], [{ letter: 'B', scores: [score('Z', 9), score('A', 3)] }]), [{ letter: 'A', score: 3, critics: 1 }]);
     });
 
+    test('juryRanking ranks by the mean itself, not by the one decimal it shows; equal means keep pick order', () => {
+        const by = (letter, scores) => ({ letter, scores });
+        // Both means show 7; C's is higher and A is first in pick order.
+        const ranked = E.juryRanking(['A', 'C'], [by('B', [score('A', 6.96), score('C', 7.04)])]);
+        assert.deepEqual(ranked, [{ letter: 'C', score: 7, critics: 1 }, { letter: 'A', score: 7, critics: 1 }]);
+        // 7 three times, weighted by 0.1, 0.2 and 0.3, is 7 less the last bits: still a tie with a plain 7.
+        const tie = E.juryRanking(['A', 'B'], [by('B', [score('A', 7)]), by('C', [score('A', 7), score('B', 7)]), by('D', [score('A', 7)])],
+            { B: { score: 0.1 }, C: { score: 0.2 }, D: { score: 0.3 } });
+        assert.deepEqual(tie.map(r => r.letter), ['A', 'B']);
+    });
+
+    test('a critic that writes the third letter in Greek ("Γ") still scores Proposal C', () => {
+        const entry = proposal => ({ proposal, factuality: 8, reasoning: 8, completeness: 8, helpfulness: 8, confidence_penalty: 0, steel_man: 'x' });
+        for (const third of ['Γ', 'Πρόταση Γ']) {
+            const { scores } = E.parseJuryCritique(JSON.stringify({ scores: [entry('Πρόταση Α'), entry(third)], note: '' }), ['A', 'C']);
+            assert.deepEqual(scores.map(s => s.letter), ['A', 'C']);
+        }
+        assert.throws(() => E.parseJuryCritique(JSON.stringify({ scores: [entry('Γενικά καλή')], note: '' }), ['A', 'C']), E.JuryFormatError);
+    });
+
     test('parseJuryProposal: answer required; confidence 0-1, read from percent; claims capped at four', () => {
         const p = E.parseJuryProposal('```json\n{"approach":" a ","answer":" x ","confidence":80,"key_claims":["1"," ","2","3","4","5"]}\n```');
         assert.deepEqual(p, { approach: 'a', answer: 'x', confidence: 0.8, claims: ['1', '2', '3', '4'] });

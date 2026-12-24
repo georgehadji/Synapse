@@ -1671,11 +1671,11 @@ function juryScore(value, max = 10) {
 // The letter at the start of what a model wrote, after an optional bracket and one of `words` (accents
 // dropped), itself after an optional Greek article: "B", "Proposal B", "Proposal: B", "(B)", "Πρόταση B",
 // "Η πρόταση Β" (the article is not read as the letter H), or a Greek capital that looks like the
-// Latin one ("Β"). Only the start counts: a later "a" or "I" is a word (changes 67, 70, 71). null otherwise.
-const GREEK_LOOKALIKES = { 'Α': 'A', 'Β': 'B', 'Ε': 'E', 'Η': 'H', 'Ι': 'I' };
+// Latin one ("Β"), or "Γ", the third letter in Greek. Only the start counts: a later "a" or "I" is a word (changes 67, 70, 71). null otherwise.
+const GREEK_LOOKALIKES = { 'Α': 'A', 'Β': 'B', 'Γ': 'C', 'Ε': 'E', 'Η': 'H', 'Ι': 'I' };
 function leadingLetter(value, words) {
     const text = String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-    const found = new RegExp(`^\\s*[(\\[]?\\s*(?:(?:(?:η|ο|το)\\s+)?(?:${words.join('|')})\\s*[:#.]?\\s*)?[(\\[]?\\s*([A-JΑΒΕΗΙ])(?![\\p{L}\\p{N}])`, 'iu').exec(text);
+    const found = new RegExp(`^\\s*[(\\[]?\\s*(?:(?:(?:η|ο|το)\\s+)?(?:${words.join('|')})\\s*[:#.]?\\s*)?[(\\[]?\\s*([A-JΑΒΓΕΗΙ])(?![\\p{L}\\p{N}])`, 'iu').exec(text);
     if (!found) return null;
     const letter = found[1].toUpperCase();
     return GREEK_LOOKALIKES[letter] || letter;
@@ -1826,10 +1826,12 @@ function juryRanking(letters, critiques, reliability = {}) {
     }
     const ranked = letters.map(letter => {
         const t = sums[letter];
-        const score = !t.n ? null : Math.round((t.weight ? t.weighted / t.weight : t.plain / t.n) * 10) / 10;
-        return { letter, score, critics: t.n };
+        // To six decimals: equal means that differ only in the last bits are a tie
+        const mean = !t.n ? null : Math.round((t.weight ? t.weighted / t.weight : t.plain / t.n) * 1e6) / 1e6;
+        return { letter, mean, critics: t.n };
     });
-    return ranked.sort((a, b) => (b.score ?? -1) - (a.score ?? -1));
+    return ranked.sort((a, b) => (b.mean ?? -1) - (a.mean ?? -1)) // by the mean itself: 7.04 is ahead of 6.96, though both show 7
+        .map(({ letter, mean, critics }) => ({ letter, score: mean === null ? null : Math.round(mean * 10) / 10, critics }));
 }
 
 // The judge's reply without its rating of a critic from its own lab, when the jury has more than one lab: a model
