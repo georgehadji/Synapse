@@ -1,4 +1,4 @@
-# Bash needs these line endings, on Windows too.
-*.sh text eol=lf
+# The tests and Bash read these files with LF. Without this, a new worktree on Windows gets CRLF and tests fail.
+* text=auto eol=lf
 # Pinned by hash (config.js): byte for byte, on Windows too.
 vendor/** -text
