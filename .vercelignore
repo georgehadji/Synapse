@@ -6,6 +6,7 @@ tests/
 evals/
 _archive/
 .github/
+.claude/
 .taste-skill/
 *.md
 api key.txt

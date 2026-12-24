@@ -19,6 +19,9 @@ Synnous is a static single-page web app: the user asks a question and AI models 
 | Any change (feature, fix, refactor) | `CONTEXT.md` — the development method |
 | What a part of the app is, what else moves with it | `map/CONTEXT.md` |
 | Visual or layout change | `map/design.md` |
+| Deciding what the app should do or say | `map/product.md` |
+| Keys, accounts, payments, stored data, or a security review | `map/security.md` |
+| Checking that a change works | the `verify` skill (`.claude/skills/verify/`) |
 | Running the app, writing or running tests | `tests/CONTEXT.md` |
 | Measuring prompt quality with a real model (paid) | `evals/CONTEXT.md` |
 | Past changes, their plans and reviews | `changes/` (one folder per change) |

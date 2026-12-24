@@ -5,6 +5,8 @@ One job: answer "what is X" and "what else changes if I change X" for Synnous. T
 ## Files
 - `architecture.md` — runtime (script order, global scope, CDN pins) and one entry per part of the app.
 - `design.md` — rules for `style.css` and markup.
+- `product.md` — the principles that settle a product question.
+- `security.md` — what we protect, from whom, and the risks we accept.
 
 ## Which entry to read
 | Changing… | Read in `architecture.md` |
