@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [3a913a3]
 ---
 
 # A verify skill, product principles and a threat model
