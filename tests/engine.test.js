@@ -2313,6 +2313,18 @@ test('privacy and terms pages: linked from the footer, both languages with the s
     }
 });
 
+test('privacy page: the Android app, its reports and how to delete an account, in both languages (change 141)', () => {
+    const fs = require('node:fs'), path = require('node:path'), root = path.join(__dirname, '..');
+    const [en, el] = fs.readFileSync(path.join(root, 'privacy.html'), 'utf8').split('id="el"');
+    // Google Play is given these two addresses
+    for (const [half, id, words] of [[en, 'delete-account', ['In the Android app', 'If you report an answer']], [el, 'delete-account-el', ['Στην εφαρμογή Android', 'Αν αναφέρετε μια απάντηση']]]) {
+        assert.ok(half.includes(`<h2 id="${id}">`) && half.includes(`href="#${id}"`), id);
+        for (const w of words) assert.ok(half.includes(`<h2>${w}</h2>`), w);
+    }
+    const kept = Number(fs.readFileSync(path.join(root, 'supabase', 'migrations', '006_answer_reports.sql'), 'utf8').match(/interval '(\d+) days'/)[1]);
+    assert.ok(en.includes(`within ${kept + 1} days`) && el.includes(`μέσα σε ${kept + 1} ημέρες`), 'the nightly job keeps the promise with a day to spare');
+});
+
 test('terms page: what a credit is worth is what the code charges; the packs name both pages (change 109)', () => {
     const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
     const worth = String(1 / CONFIG.PROVIDERS.credits.perDollar), terms = read('terms.html');

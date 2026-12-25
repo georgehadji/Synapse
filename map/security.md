@@ -12,6 +12,7 @@ One job: tell a change that needs care from one that does not. How each guard wo
 | Who | Tries to | What stops them |
 |---|---|---|
 | Any visitor | call the server functions, or read the tables with the publishable key | the sign-in's token is checked on the server; row-level security on every table; the page may only read its own credit rows |
+| Any visitor | fill the database with reports on answers, the one table that takes rows from strangers | size limits, a limit in an hour and in all (`006_answer_reports.sql`); nobody but the owner can read them |
 | A signed-in person | spend more than they have, or start many calls at once | the hold before each call, taken with the account's row locked, and a limit on open calls (`004_credits.sql`); allowed models and size limits (`api/chat.mjs`) |
 | Someone posing as Stripe, or an event sent twice | add credits | the webhook's signature and its age; one purchase per checkout session (`api/stripe.mjs`) |
 | Text from a model, a pasted source or a saved inquiry | run a script in the page | Trusted Types: `trusted.js` is the only way for text to become markup; the Content-Security-Policy in `vercel.json` |
@@ -31,6 +32,7 @@ Do not add guards for these, and do not report them as findings.
 - A provider key is stored in the browser, unencrypted. Whoever controls the device or its extensions can read it.
 - Saved inquiries are not encrypted against us; `privacy.html` says so.
 - The Supabase address and publishable key are public by design.
+- Someone can use up the room for reports on purpose; real ones are then refused until it is free again. Accounts and saved inquiries are not touched.
 - Inline styles are allowed, because the PDF window needs them.
 - A model can be talked into a bad answer by the text it is given. It has no tools and can do nothing but answer, so this harms only the person who asked.
 
