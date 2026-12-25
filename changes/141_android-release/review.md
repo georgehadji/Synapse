@@ -22,7 +22,7 @@ A flood on purpose can also keep real reports out for longer than the plan says:
 - The page at 375 pixels, light in English and dark in Greek, and one part at desktop width in light: no sideways scrolling, and both addresses open at their section.
 
 ## Not checked
-- The migration in the real Supabase project, its nightly job there, and a report sent from the app. All three need the owner to run the file first.
+- The first night of the deletion job in the real project. The owner ran the file there on 25 December 2026, the job was made, and a report sent from the owner's phone arrived in the table.
 
 ## After the fixes
 The three web and database tests pass, and so do all 130 tests of the app on the debug build. The two changed sections of the page were looked at again: reports in English (dark, 375 pixels) and in Greek (light, desktop).
