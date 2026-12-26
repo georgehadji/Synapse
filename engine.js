@@ -158,6 +158,7 @@ function formatCost(usd) {
 function classifyHttpError(status, body) {
     const err = (body && body.error) || {};
     if (status === 401) return 'invalid_key';
+    if (err.metadata?.limit_source === 'openrouter_key_limit') return 'key_limit'; // a 403: the spending limit of that key
     if (status === 402) return 'quota'; // OpenRouter: out of credits
     if (status === 408) return 'timeout';
     if (status === 429) {

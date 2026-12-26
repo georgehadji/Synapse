@@ -17,6 +17,7 @@ One job: tell a change that needs care from one that does not. How each guard wo
 | Someone posing as Stripe, or an event sent twice | add credits | the webhook's signature and its age; one purchase per checkout session (`api/stripe.mjs`) |
 | Text from a model, a pasted source or a saved inquiry | run a script in the page | Trusted Types: `trusted.js` is the only way for text to become markup; the Content-Security-Policy in `vercel.json` |
 | The next person on the same browser | find the last one's key or history | per-account storage, wiped at sign-out (`UserStore`, `Auth`) |
+| Another site or a stranger's link | make the page save a key of theirs as the person's, so that the questions reach their OpenRouter account | the `state` and the proof kept in the tab that asked; a return without them gives no key (`connect.js`) |
 | A changed library | run in our page | the hash pinned in `config.js` |
 
 ## Rules a change may not break

@@ -87,6 +87,11 @@ function getApiKey(provider = getProvider()) {
     return null;
 }
 
+// Whether OpenRouter's account can be connected here (connect.js): for one who chose OpenRouter, or has no key of any provider yet.
+function canConnect(provider = getProvider()) {
+    return Connect.available && (provider === 'openrouter' || (provider === 'openai' && !Object.keys(CONFIG.PROVIDERS).some(id => getApiKey(id))));
+}
+
 // ---------- OpenAI gateway ----------
 // One place for headers, SSE decoding and error mapping. Callers show tr('error_' + code).
 
@@ -190,7 +195,8 @@ async function* openaiStream({ messages, model: modelOverride, standIn, maxToken
             const body = await response.json().catch(() => null);
             if (timedOut || (signal && signal.aborted)) throw fail(new DOMException('Aborted', 'AbortError'));
             const detail = (body && body.error && body.error.message) || `HTTP ${response.status}`;
-            const code = paid && response.status === 413 ? 'too_large' : SynnousEngine.classifyHttpError(response.status, body);
+            const said = SynnousEngine.classifyHttpError(response.status, body);
+            const code = paid && response.status === 413 ? 'too_large' : paid && said === 'key_limit' ? 'unknown' : said; // with credits the key is ours
             if ((code === 'rate_limit' || code === 'server') && !transientRetried) {
                 transientRetried = true;
                 clearTimeout(timer);

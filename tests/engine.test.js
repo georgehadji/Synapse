@@ -3766,7 +3766,7 @@ testAsync('history.js: empty rows hold the place only on a first, slow read (cha
 test('messages: a problem stays until closed, a note leaves; Critique says why under the chat box (change 104)', () => {
     const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
     const leaving = ['debate.js', 'modals.js', 'pdf.js', 'critique.js', 'app.js'].flatMap(f => [...read(f).matchAll(/showNotice\(tr\('([a-z_]+)'.*, true\);/g)].map(m => m[1]));
-    assert.deepEqual(leaving.sort(), ['error_truncated', 'notice_switched_provider', 'notice_wait_verdict']);
+    assert.deepEqual(leaving.sort(), ['connect_done', 'error_truncated', 'notice_switched_provider', 'notice_wait_verdict']);
     assert.match(read('critique.js'), /showStartError\(tr\('critique_pair_'/);
     const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
     for (const lang of ['EN', 'GR']) for (const [key, text] of Object.entries(translations[lang])) if (key.startsWith('critique_pair_')) assert.ok(text.includes(translations[lang].settings_title), key);
@@ -4102,9 +4102,9 @@ const elSource = () => functionOf('app.js', 'el');
 
 test('Send without a key says so under the box and starts nothing; credits and a saved key start (change 110)', () => {
     const vm = require('node:vm'), page = plainDocument(), said = [], started = [];
-    let provider, key;
-    const ctx = vm.createContext({ document: page.document, elements: { questionInput: Object.assign(page.get('q'), { value: ' Q ' }), questionSubmit: page.get('send') }, state: { mode: 'refine' },
-        collectSources: () => true, getProvider: () => provider, getApiKey: () => key, showStartError: m => said.push(m), errorMessage: e => e.code, ApiError: class { constructor(code) { this.code = code; } }, MODES: { refine: { start: () => started.push(provider) } } });
+    let provider, key, connects = false;
+    const ctx = vm.createContext({ document: page.document, canConnect: () => connects, dropDraft() {}, tr: k => k, elements: { questionInput: Object.assign(page.get('q'), { value: ' Q ' }), questionSubmit: page.get('send') }, state: { mode: 'refine' },
+        collectSources: () => true, getProvider: () => provider, getApiKey: () => key, showStartError: (m, connect) => said.push(connect ? m + '+button' : m), errorMessage: e => e.code, ApiError: class { constructor(code) { this.code = code; } }, MODES: { refine: { start: () => started.push(provider) } } });
     const src = functionOf('app.js', 'initQuestionPhase'), at = src.indexOf("elements.questionSubmit.addEventListener('click'");
     vm.runInContext(src.slice(at, src.indexOf('\n    });', at) + 8), ctx);
     const send = (p, k) => { provider = p; key = k; page.get('send').on.click(); };
@@ -4113,6 +4113,9 @@ test('Send without a key says so under the box and starts nothing; credits and a
     send('openai', 'k');
     send('credits', null);
     assert.deepEqual([said.length, started], [3, ['openai', 'credits']]);
+    connects = true;
+    send('openrouter', null);
+    assert.deepEqual([said.at(-1), started.length], ['connect_intro+button', 2], 'change 142');
 });
 
 test('Decide: how the jury got here, the same after a run and from a saved inquiry, closed at first (change 110)', () => {
@@ -4373,7 +4376,7 @@ test('PDF: the credit line is in the language of the verdict, as the rest of the
 test('restoreDraft: the mode and sources come back when the browser has put the same question back itself (change 120)', () => {
     for (const [inBox, mode] of [['', 'debate'], ['Q', 'debate'], ['another', 'refine']]) {
         const input = { value: inBox, dispatchEvent() {} };
-        const ctx = require('node:vm').createContext({ DRAFT_KEY: 'd', Event: class {}, mode: 'refine', Auth: { state: { user: { id: 'u' } } }, elements: { questionInput: input },
+        const ctx = require('node:vm').createContext({ DRAFT_KEY: 'd', Event: class {}, mode: 'refine', awaitsAccount: () => false, Auth: { state: { user: { id: 'u' } } }, elements: { questionInput: input },
             sessionStorage: { getItem: () => JSON.stringify({ user: 'u', question: 'Q', mode: 'debate', sources: [] }), removeItem() {} } });
         ctx.applyMode = m => { ctx.mode = m; };
         require('node:vm').runInContext(functionOf('app.js', 'restoreDraft'), ctx);
@@ -4685,6 +4688,194 @@ test('change 128: Back from a saved inquiry: the draft in its own mode, else the
     assert.deepEqual(back({ reopened: true }, 'the last question'), ['SAVED', 'critique', true], 'opened from a new result');
     assert.deepEqual(back({}, 'Q'), ['Q', 'critique', false], 'a run of its own');
 });
+// ---------- change 142: connect with OpenRouter (connect.js, modals.js) ----------
+// The page opened at `search`, in a tab with `tab` as its storage; `user` is who is signed in, `unavailable` a sign-in service that did not answer.
+function loadConnect(search, tab, { user = null, unavailable = false, answer, protocol = 'https:', subtle = true, seed = {} } = {}) {
+    const vm = require('node:vm'), read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const log = { asked: [], notices: [], line: null, went: null, address: null }, page = { search, pathname: '/', hash: '', origin: 'https://a', protocol, assign: url => { log.went = url; } };
+    const webcrypto = require('node:crypto').webcrypto, localStorage = fakeStorage(seed);
+    const ctx = vm.createContext({ CONFIG, localStorage, URLSearchParams, TextEncoder, AbortSignal, btoa, SynnousEngine: require('../engine.js'), URL, currentLang: 'EN',
+        crypto: subtle ? webcrypto : { getRandomValues: a => webcrypto.getRandomValues(a) }, location: page, history: { replaceState: (a, b, url) => { log.address = url; } }, sessionStorage: tab,
+        Auth: { unavailable, state: { user: user && { id: user } } }, state: { run: { status: 'idle' } }, document: { querySelectorAll: () => [] },
+        fetch: async (url, init) => { log.asked.push({ url, body: JSON.parse(init.body) }); return answer(); }, tr: k => k, confirm: () => ctx.yes, confirmDiscard: () => true, keepDraft: () => { log.kept = true; },
+        elements: { settingsModal: { open: false } }, showNotice: m => log.notices.push(m), showStartError: (m, connect) => { log.line = connect ? m + '+button' : m; }, refreshSettingsFields() {}, applyTier() {} });
+    vm.runInContext([read('store.js'), read('api.js'), read('connect.js'), /const awaitsAccount = .*/.exec(read('app.js'))[0], 'async ' + functionOf('modals.js', 'connectOpenRouter'), 'async ' + functionOf('modals.js', 'finishConnect')].join('\n'), ctx);
+    return { ctx, log, saved: localStorage.data, get: name => vm.runInContext(name, ctx) };
+}
+const KEY_SLOT = CONFIG.PROVIDERS.openrouter.storage.key;
+const newKey = () => jsonReply({ key: ' sk-or-made-up ', user_id: 'u' });
+
+testAsync('change 142: connecting: the proof stays in the tab, and only its hash goes to OpenRouter; back, the key is asked for with it and saved', async () => {
+    const tab = fakeStorage(), out = loadConnect('', tab);
+    await out.ctx.connectOpenRouter();
+    const url = new URL(out.log.went), sent = Object.fromEntries(url.searchParams), { secret, state } = JSON.parse(tab.data.synapse_connect);
+    assert.equal(url.origin + url.pathname, 'https://openrouter.ai/auth');
+    assert.match(secret, /^[\w-]{43}$/);
+    assert.ok(!out.log.went.includes(secret), 'the proof itself never travels');
+    assert.deepEqual(sent, { callback_url: 'https://a/?connect=openrouter', code_challenge: require('node:crypto').createHash('sha256').update(secret).digest('base64url'),
+        code_challenge_method: 'S256', state, key_label: 'Synnous web', limit: '5' });
+    assert.ok(out.log.kept);
+    for (const search of [`?connect=openrouter&code=C&state=${state}`, `?code=C&state=${state}`]) { // whether or not OpenRouter keeps our mark
+        const back = loadConnect(search, fakeStorage(tab.data), { answer: newKey });
+        assert.equal(back.log.address, '/', 'out of the address before auth.js reads it');
+        await back.ctx.finishConnect();
+        assert.deepEqual(back.log.asked, [{ url: 'https://openrouter.ai/api/v1/auth/keys', body: { code: 'C', code_verifier: secret, code_challenge_method: 'S256' } }]);
+        assert.deepEqual([back.saved[KEY_SLOT], back.saved[CONFIG.STORAGE.provider]], ['sk-or-made-up', 'openrouter']);
+        assert.deepEqual([back.log.line, back.log.notices.at(-1)], [null, 'connect_done']);
+        await back.ctx.finishConnect();
+        assert.equal(back.log.asked.length, 1, 'a code is used once');
+    }
+});
+testAsync('change 142: a return that is not ours to use gives no key, and says so with the button; a sign-in is left alone', async () => {
+    const open = (more = {}) => fakeStorage({ synapse_connect: JSON.stringify({ secret: 'S', state: 'T', user: null, at: Date.now(), ...more }) });
+    const nothing = async (search, tab, options) => {
+        const page = loadConnect(search, tab, { answer: newKey, ...options });
+        await page.ctx.finishConnect();
+        assert.deepEqual([page.log.asked, page.saved[KEY_SLOT], page.log.line], [[], undefined, 'connect_failed+button'], search);
+    };
+    await nothing('?connect=openrouter', open()); // denied: no code, no state
+    await nothing('?code=C&connect=openrouter&state=other', open());
+    await nothing('?code=C&connect=openrouter', open());
+    await nothing('?code=C&connect=openrouter&state=T', fakeStorage()); // another tab
+    await nothing('?code=C&connect=openrouter&state=T', open({ at: Date.now() - 61 * 60 * 1000 }));
+    await nothing('?code=C&connect=openrouter&state=T', open({ user: 'a' }), { user: 'b' });
+    await nothing('?code=C&connect=openrouter&state=T', open({ user: 'a' }));
+    await nothing('?code=C&connect=openrouter&state=T', open(), { user: 'b' });
+    const refused = loadConnect('?code=C&state=T', open(), { answer: () => jsonReply({ error: { message: 'no' } }, 403) });
+    await refused.ctx.finishConnect();
+    assert.deepEqual([refused.saved[KEY_SLOT], refused.log.line], [undefined, 'connect_failed+button']);
+    const signIn = loadConnect('?code=GOOGLE', open());
+    await signIn.ctx.finishConnect();
+    assert.deepEqual([signIn.log.address, signIn.log.line], [null, null], 'the sign-in service reads its own code');
+});
+testAsync('change 142: who left signed in, and comes back while the sign-in service is silent, loses nothing: it waits in the tab', async () => {
+    const tab = fakeStorage({ synapse_connect: JSON.stringify({ secret: 'S', state: 'T', user: 'a', at: Date.now() }) });
+    const silent = loadConnect('?code=C&state=T', tab, { unavailable: true });
+    await silent.ctx.finishConnect();
+    assert.deepEqual([silent.log.line, silent.log.asked, silent.log.notices], [null, [], ['connect_waits']]);
+    const again = loadConnect('', tab, { user: 'a', answer: newKey });
+    await again.ctx.finishConnect();
+    assert.equal(again.saved[KEY_SLOT], 'sk-or-made-up');
+});
+testAsync('change 142: while the key is fetched: no connection, another person, Settings open, a reload', async () => {
+    const open = () => fakeStorage({ synapse_connect: JSON.stringify({ secret: 'S', state: 'T', user: null, at: Date.now() }) });
+    const offline = loadConnect('?code=C&state=T', open(), { answer: () => { throw new TypeError('offline'); } });
+    offline.ctx.elements.settingsModal.open = true;
+    await offline.ctx.finishConnect();
+    assert.deepEqual([offline.saved[KEY_SLOT], offline.log.line, offline.log.notices.at(-1)], [undefined, 'connect_failed+button', 'connect_failed'], 'said over the open window too');
+    const other = loadConnect('?code=C&state=T', open(), { answer: () => { other.ctx.Auth.state.user = { id: 'b' }; return newKey(); } });
+    await other.ctx.finishConnect();
+    assert.equal(other.saved[KEY_SLOT], undefined, 'the key is not theirs');
+    const tab = open(), wait = later(), slow = loadConnect('?code=C&state=T', tab, { answer: () => wait.promise.then(newKey) }), first = slow.ctx.finishConnect();
+    await slow.ctx.finishConnect(); // the account is told again meanwhile
+    assert.deepEqual([slow.log.line, slow.log.asked.length], [null, 1]);
+    const reloaded = loadConnect('', fakeStorage(tab.data));
+    await reloaded.ctx.finishConnect();
+    assert.equal(reloaded.log.line, 'connect_failed+button', 'a reload in the middle says so');
+    wait.done();
+    await first;
+    assert.deepEqual([slow.saved[KEY_SLOT], tab.data], ['sk-or-made-up', {}]);
+});
+testAsync('change 142: approving again on an old page, with the first key saved, is not called a failure', async () => {
+    const page = loadConnect('?connect=openrouter&code=C&state=OLD', fakeStorage(), { seed: { [KEY_SLOT]: 'sk-or-first' } });
+    await page.ctx.finishConnect();
+    assert.deepEqual([page.log.line, page.log.asked, page.saved[KEY_SLOT]], [null, [], 'sk-or-first']);
+});
+test('change 142: the parts are wired: the return is read for a visitor too, once the account is known, and both buttons connect', () => {
+    const vm = require('node:vm'), read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    const app = read('app.js'), log = [], nothing = () => {};
+    const ctx = vm.createContext({ elements: { questionSubmit: {}, apiKeyBtn: {} }, renderAccount: nothing, renderHistoryAccess: nothing, applyTier: nothing, applyModes: nothing,
+        restoreDraft: () => log.push('draft'), finishConnect: () => log.push('connect'), Credits: { takeReturn: () => null }, getProvider: () => 'openai' });
+    const at = app.indexOf('refresh: (account) => {'), refresh = vm.runInContext('(' + app.slice(at + 9, app.indexOf('\n        },', at)) + '\n})', ctx);
+    refresh({ status: 'loading' });
+    assert.deepEqual(log, []);
+    for (const status of ['anonymous', 'off', 'authenticated']) refresh({ status });
+    assert.deepEqual(log, ['draft', 'connect', 'draft', 'connect', 'draft', 'connect']);
+
+    const page = plainDocument(), line = page.get('start-error'), classes = {};
+    Object.assign(line, { contains: () => false, classList: { toggle: (name, on) => { classes[name] = on; } } });
+    const lineCtx = vm.createContext({ document: page.document, elements: {}, tr: k => k, connectOpenRouter: () => log.push('left'), settingsButton: () => 'settings' });
+    vm.runInContext([elSource(), functionOf('modals.js', 'connectButton'), functionOf('app.js', 'showStartError')].join('\n'), lineCtx);
+    lineCtx.showStartError('why', true, true);
+    assert.deepEqual([line.kids.length, line.kids[1], classes['sources-error']], [2, 'settings', false], 'an explanation is no error');
+    line.kids[0].on.click();
+    assert.equal(log.at(-1), 'left');
+    lineCtx.showStartError('wrong');
+    assert.deepEqual([line.kids, classes['sources-error']], [['settings'], true]);
+
+    const modals = read('modals.js');
+    assert.match(modals, /getElementById\('connect-openrouter'\)\.addEventListener\('click', connectOpenRouter\);/);
+    assert.match(modals, /function updateApiKeyStatus\(\) \{[^}]*getElementById\('connect-field'\)\.hidden = !canConnect\(\);/);
+    assert.match(read('index.html'), /<div id="connect-field"[^>]* hidden>[\s\S]{0,200}id="connect-openrouter"/);
+});
+testAsync('change 142: a saved key is replaced only after a yes; a blocked tab storage says to paste one', async () => {
+    const page = loadConnect('', fakeStorage(), { seed: { [KEY_SLOT]: 'sk-or-old' } });
+    page.ctx.yes = false;
+    await page.ctx.connectOpenRouter();
+    assert.equal(page.log.went, null);
+    page.ctx.yes = true;
+    await page.ctx.connectOpenRouter();
+    assert.ok(page.log.went);
+    const blocked = loadConnect('', { getItem() { throw new Error('blocked'); }, setItem() { throw new Error('blocked'); }, removeItem() {} });
+    await blocked.ctx.connectOpenRouter();
+    assert.deepEqual([blocked.log.went, blocked.log.notices], [null, ['connect_blocked']]);
+});
+test('change 142: connecting is offered with OpenRouter chosen or no key at all, and only where it can work', () => {
+    const offered = (seed, options) => loadConnect('', fakeStorage(), { seed, ...options }).ctx.canConnect();
+    const provider = CONFIG.STORAGE.provider, openai = CONFIG.PROVIDERS.openai.storage.key;
+    assert.equal(offered({}), true);
+    assert.equal(offered({ [provider]: 'openrouter', [KEY_SLOT]: 'k' }), true, 'a new key for an old one');
+    assert.equal(offered({ [provider]: 'openrouter', [openai]: 'k' }), true);
+    assert.equal(offered({ [openai]: 'k' }), false);
+    assert.equal(offered({ [KEY_SLOT]: 'k' }), false, 'has a key: today\'s message, which names Settings');
+    assert.equal(offered({ [provider]: 'freellmapi' }), false);
+    assert.equal(offered({ [provider]: 'credits' }), false);
+    assert.equal(offered({}, { protocol: 'file:' }), false);
+    assert.equal(offered({}, { subtle: false }), false);
+});
+test('change 142: connect.js stands before auth.js; a used-up spending limit has its own words, with the way to Settings', () => {
+    const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'index.html'), 'utf8');
+    const at = ['store.js', 'connect.js', 'auth.js'].map(f => html.indexOf(`src="${f}"`));
+    assert.ok(at[0] > 0 && at[0] < at[1] && at[1] < at[2]);
+    const used = { error: { message: 'Key limit exceeded', code: 403, metadata: { limit_source: 'openrouter_key_limit' } } };
+    assert.equal(classifyHttpError(403, used), 'key_limit');
+    assert.equal(classifyHttpError(403, { error: { message: 'no', metadata: null } }), classifyHttpError(403, null));
+    const { translations } = loadScripts(['i18n.js'], {}).get('({ translations })');
+    for (const lang of ['EN', 'GR']) {
+        assert.ok(translations[lang].error_key_limit.includes(translations[lang].settings_title), lang);
+        for (const key of Object.keys(translations.EN).filter(k => /^connect_|leave_to_connect/.test(k))) assert.ok(translations[lang][key], lang + ' ' + key);
+    }
+});
+testAsync('change 142: with credits a used-up key is ours, so the person is not sent to their own', async () => {
+    const t = loadPaid(() => jsonReply({ error: { message: 'Key limit exceeded', metadata: { limit_source: 'openrouter_key_limit' } } }, 403));
+    await assert.rejects(t.ctx.openaiText({ messages: [], model: 'm', maxTokens: 10 }), e => e.code === 'unknown');
+});
+test('change 142: a draft goes with a visitor too, and comes back only to a visitor', () => {
+    const vm = require('node:vm');
+    const back = (left, returned, unavailable = false) => {
+        const sessionStorage = fakeStorage(), Auth = { unavailable, state: { user: left && { id: left } } };
+        const elements = { questionPhase: { classList: { contains: () => true } }, questionInput: { value: 'Q', dispatchEvent() {} } };
+        const ctx = vm.createContext({ DRAFT_KEY: 'd', Event: class {}, state: { run: {}, mode: 'debate' }, sourceRows: () => [], Auth, elements, sessionStorage, applyMode() {} });
+        vm.runInContext(functionOf('app.js', 'keepDraft') + functionOf('app.js', 'restoreDraft') + /const awaitsAccount = .*/.exec(require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'app.js'), 'utf8'))[0], ctx);
+        ctx.keepDraft();
+        elements.questionInput.value = '';
+        Auth.state.user = returned && { id: returned };
+        ctx.restoreDraft();
+        return [elements.questionInput.value, 'd' in sessionStorage.data];
+    };
+    assert.deepEqual(back(null, null), ['Q', false]);
+    assert.deepEqual(back('a', 'a'), ['Q', false]);
+    assert.deepEqual(back('a', 'b'), ['', false]);
+    assert.deepEqual(back(null, 'a'), ['', false]);
+    assert.deepEqual(back('a', null), ['', false], 'signed out meanwhile');
+    assert.deepEqual(back('a', null, true), ['', true], 'the sign-in service is silent: kept for them');
+    const sessionStorage = fakeStorage({ d: '{}' }), asked = vm.createContext({ DRAFT_KEY: 'd', sessionStorage });
+    vm.runInContext(functionOf('app.js', 'dropDraft'), asked);
+    asked.dropDraft();
+    assert.deepEqual(sessionStorage.data, {}, 'another question was asked');
+    assert.match(functionOf('app.js', 'initQuestionPhase'), /dropDraft\(\);\n\s+state\.question = question;/);
+});
+
 test('change 128: keepDraft: a question waiting behind a saved inquiry goes along to the payment page, in its own mode', () => {
     const kept = (active, run, box) => {
         let draft = null;

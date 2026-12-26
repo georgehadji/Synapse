@@ -70,7 +70,7 @@
 //   every request that names one (change 111).
 //   mode 'rejecteffort'        a request with reasoning_effort gets a 400 (any gpt-5+/o model)
 //   mode 'network'             fetch rejects
-//   mode '401' | '402' | '429quota' | '429rate' | '404' | '400model' | '403model' | '500' | '403'   HTTP errors
+//   mode '401' | '402' | '429quota' | '429rate' | '404' | '400model' | '403model' | '403limit' | '500' | '403'   HTTP errors
 //   mode 'html403'             403 with a non-JSON body
 // Credits (change 109): /api/chat is answered as OpenRouter is, with the same cost, taken from window.__mock.credits
 //   { open, balance, buy, settling }. /api/credits gives that balance and three packs; buying one leads to buy, by default this
@@ -175,6 +175,7 @@ window.MockInquiries ??= (() => {
         '404': [404, { error: { message: 'Not found' } }],
         '400model': [400, { error: { message: 'The model `gpt-4` does not exist', code: 'model_not_found' } }],
         '403model': [403, { error: { message: 'Project `proj_x` does not have access to model `gpt-4`', code: 'model_not_found' } }],
+        '403limit': [403, { error: { message: 'Key limit exceeded', code: 403, metadata: { limit_source: 'openrouter_key_limit' } } }],
         '500': [500, { error: { message: 'The server had an error' } }],
         '403': [403, { error: { message: 'Country not supported' } }],
     };
@@ -292,6 +293,12 @@ window.MockInquiries ??= (() => {
     window.fetch = async (url, init = {}) => {
         if (String(url) === '/api/credits') return creditsReply(init);
         if (!/^\/api\/chat$|api\.openai\.com|openrouter\.ai|\/\/(localhost|127\.0\.0\.1):\d+\/v1\//.test(String(url))) return realFetch(url, init);
+        // Connecting an OpenRouter account (change 142): any code gets a key, the code "bad" is refused
+        if (/\/auth\/keys$/.test(String(url))) {
+            const { code } = JSON.parse(init.body);
+            mock.calls.push({ kind: 'connect', body: init.body, aborted: false });
+            return new Response(JSON.stringify(code === 'bad' ? { error: { code: 403, message: 'Invalid code' } } : { key: 'mock-connected-key' }), { status: code === 'bad' ? 403 : 200 });
+        }
         // The /models list (Settings suggestions, FreeLLMAPI and OpenRouter): two named models from two labs, and an id
         // the config already lists (auto)
         if (/\/v1\/models$/.test(String(url))) {

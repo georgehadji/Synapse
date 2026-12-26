@@ -41,6 +41,7 @@ function initSettingsModal() {
     function updateApiKeyStatus() {
         applyModes(); // the key decides which modes are shown (change 65)
         renderAccount(); // ... and whether the account offers this browser's settings
+        document.getElementById('connect-field').hidden = !canConnect(); // ... and whether connecting is offered
         if (!apiKeyStatus) return;
         const storedKey = UserStore.get(storage().key);
         if (clearApiKeyBtn) clearApiKeyBtn.hidden = !storedKey?.trim(); // nothing to clear
@@ -81,6 +82,7 @@ function initSettingsModal() {
         document.getElementById('own-key-fields').hidden = credits;
         if (credits) { // no key, model or address of its own
             if (addressField) addressField.hidden = true;
+            document.getElementById('connect-field').hidden = true;
             applyModes();
             renderAccount();
             return;
@@ -341,6 +343,8 @@ function initSettingsModal() {
         });
     }
     
+    document.getElementById('connect-openrouter').addEventListener('click', connectOpenRouter);
+
     // Clear API key
     if (clearApiKeyBtn && apiKeyInput) {
         clearApiKeyBtn.addEventListener('click', () => {
@@ -361,6 +365,60 @@ function initSettingsModal() {
     
     // Initialize status on page load
     updateApiKeyStatus();
+}
+
+// ============================================
+// Connecting OpenRouter (changes/142_connect-openrouter; connect.js)
+// ============================================
+
+function connectButton() {
+    const button = el('button', 'btn-settings', tr('connect_button'));
+    button.type = 'button';
+    button.addEventListener('click', connectOpenRouter);
+    return button;
+}
+
+// Leaves for OpenRouter's page. The question comes back with the person (keepDraft).
+async function connectOpenRouter() {
+    if (state.run.status === 'error' ? !confirm(tr('confirm_leave_to_connect')) : !confirmDiscard()) return;
+    if (getApiKey('openrouter') && !confirm(tr('connect_replace'))) return;
+    let url;
+    try { url = await Connect.page(Auth.state.user?.id ?? null); }
+    catch (err) { showNotice(tr('connect_blocked')); return; }
+    keepDraft();
+    location.assign(url);
+}
+
+// Back from there, once the person is known: the key is theirs only if they are the one who left.
+async function finishConnect() {
+    const me = Auth.state.user?.id ?? null;
+    const back = Connect.take(me);
+    if (!back) return;
+    if (back.waits) return showNotice(tr('connect_waits'));
+    if (!back.secret && getApiKey('openrouter')) return; // approved again on an old page: the first key is here and works
+    let key = null;
+    if (back.code) {
+        showNotice(tr('connect_working'));
+        key = await Connect.key(back).catch(() => null);
+        if ((Auth.state.user?.id ?? null) !== me) return; // another person now: the page starts over
+    }
+    document.querySelectorAll('.notice-toast').forEach(old => old.remove());
+    if (!key) {
+        showStartError(tr('connect_failed'), true);
+        if (elements.settingsModal.open) showNotice(tr('connect_failed')); // the line is behind it, and goes when it closes
+        return;
+    }
+    try {
+        UserStore.set(CONFIG.PROVIDERS.openrouter.storage.key, key);
+        UserStore.set(CONFIG.STORAGE.provider, 'openrouter');
+    } catch (err) {
+        showNotice(tr('notice_save_failed'));
+        return;
+    }
+    refreshSettingsFields();
+    applyTier();
+    showStartError(null);
+    showNotice(tr('connect_done'), true);
 }
 
 // ============================================

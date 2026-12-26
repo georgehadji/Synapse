@@ -48,6 +48,8 @@ const CONFIG = {
             name: 'OpenRouter',
             url: 'https://openrouter.ai/api/v1/chat/completions',
             title: 'Synnous', // sent as X-Title: OpenRouter's app attribution
+            // Connecting the person's own account (connect.js): what stands filled in on OpenRouter's page; they can change it there
+            connect: { page: 'https://openrouter.ai/auth', keys: 'https://openrouter.ai/api/v1/auth/keys', label: 'Synnous web', limit: 5 }, // limit: US dollars the key may spend
             storage: { key: 'synapse_openrouter_key', model: 'synapse_openrouter_model', criticModel: 'synapse_openrouter_critic_model' },
             model: 'openai/gpt-6.1-terra', // the same model as OpenAI's default
             criticModel: 'mistralai/mistral-5-flash', // Reasoner's critic, another lab than the default model

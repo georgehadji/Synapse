@@ -409,6 +409,13 @@
                         <option value="openrouter">OpenRouter</option>
                     </select>
                 </div>
+                <!-- A key without copying one (changes/142_connect-openrouter); modals.js shows it -->
+                <div id="connect-field" class="settings-group" hidden>
+                    <div class="settings-actions">
+                        <button type="button" id="connect-openrouter" class="btn-settings" data-i18n="connect_button" aria-describedby="connect-note"></button>
+                    </div>
+                    <p class="settings-note" id="connect-note" data-i18n="connect_note"></p>
+                </div>
                 <!-- In place of the key and the models while the provider is credits (changes/109_credit-packs) -->
                 <div id="credits-field" class="settings-group" hidden>
                     <div class="account-row">
@@ -530,7 +537,8 @@
     <script src="engine.js"></script>
     <script src="trusted.js"></script>
     <script src="store.js"></script>
-    <script src="auth.js"></script>
+    <script src="connect.js"></script>
+<script src="auth.js"></script>
     <script src="inquiries.js"></script>
     <script src="userdata.js"></script>
     <script src="i18n.js"></script>

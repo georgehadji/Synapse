@@ -381,7 +381,10 @@ function initQuestionPhase() {
         const question = elements.questionInput.value.trim();
         if (question && collectSources()) {
             const provider = getProvider();
-            if (provider !== 'credits' && !getApiKey(provider)) return showStartError(errorMessage(new ApiError('no_key'))); // credits: the server asks for the sign-in
+            if (provider !== 'credits' && !getApiKey(provider)) { // credits: the server asks for the sign-in
+                return canConnect(provider) ? showStartError(tr('connect_intro'), true, true) : showStartError(errorMessage(new ApiError('no_key')));
+            }
+            dropDraft();
             state.question = question; // as typed: every sink escapes it (textContent, escapeHtml, fenceSafe)
             MODES[state.mode].start(); // fixed models, no council to pick (change 84)
         }
@@ -447,23 +450,28 @@ function sourceRows() {
     }));
 }
 
-// The question, its mode and sources, kept in this tab while the person is on Stripe's page (modals.js buyCredits()): the
-// one in the box, or the one a run that did not finish was about. Put back, once, when the same person returns.
+// The question, its mode and sources, kept in this tab while the person is on Stripe's page (modals.js buyCredits()) or
+// OpenRouter's (connectOpenRouter()): the one in the box, or the one a run that did not finish was about. Put back, once, when the same person returns.
 const DRAFT_KEY = 'synapse_draft';
 function keepDraft() {
     const { draftMode, status } = state.run, typed = elements.questionInput.value; // draftMode: it waits behind a saved inquiry (history.js)
     const [question, mode] = elements.questionPhase.classList.contains('active') ? [typed, state.mode] : draftMode ? [typed, draftMode] : [status === 'done' ? '' : state.question, state.mode];
     if (!question.trim()) return;
-    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ user: Auth.state.user.id, question, mode, sources: sourceRows() })); }
-    catch (err) { /* storage blocked or full: the question is lost, the payment is not */ }
+    try { sessionStorage.setItem(DRAFT_KEY, JSON.stringify({ user: Auth.state.user?.id ?? null, question, mode, sources: sourceRows() })); }
+    catch (err) { /* storage blocked or full: the question is lost, what they went for is not */ }
+}
+// Another question is asked: one still kept from a trip that ended with the browser's Back is old.
+function dropDraft() {
+    try { sessionStorage.removeItem(DRAFT_KEY); } catch (err) { /* storage blocked: nothing is kept */ }
 }
 function restoreDraft() {
     let draft = null;
     try {
         draft = JSON.parse(sessionStorage.getItem(DRAFT_KEY));
+        if (awaitsAccount(draft?.user)) return;
         sessionStorage.removeItem(DRAFT_KEY);
     } catch (err) { /* none */ }
-    if (draft?.user !== Auth.state.user.id || (elements.questionInput.value && elements.questionInput.value !== draft.question)) return; // the browser may have put the question back itself
+    if (!draft || draft.user !== (Auth.state.user?.id ?? null) || (elements.questionInput.value && elements.questionInput.value !== draft.question)) return; // the browser may have put the question back itself
     applyMode(draft.mode);
     elements.questionInput.value = draft.question;
     elements.questionInput.dispatchEvent(new Event('input')); // its height follows
@@ -477,6 +485,9 @@ function restoreDraft() {
         document.getElementById('sources-box').open = true;
     }
 }
+
+// Something kept in the tab belongs to `user`, and the sign-in service has not answered: it may still be them, and then the page starts over.
+const awaitsAccount = user => Boolean(user) && Auth.unavailable && !Auth.state.user;
 
 // The language of the landing page this tab came from (welcome.js), read once; null when it came from elsewhere.
 function takePageLanguage() {
@@ -697,12 +708,14 @@ function showNotice(message, leaves = false) {
     if (leaves) setTimeout(close, 4000);
 }
 
-// Under the chat box: why Send started nothing, with the way to Settings. null clears it.
-function showStartError(message) {
+// Under the chat box: why Send started nothing, with the way to Settings and, with `connect`, to OpenRouter first. A `note` explains, nothing went wrong. null clears it.
+function showStartError(message, connect = false, note = false) {
     const line = document.getElementById('start-error');
     if (line.contains(document.activeElement)) elements.questionSubmit.focus(); // its button goes: Send is the next step
     line.hidden = !message;
+    line.classList.toggle('sources-error', !note);
     line.textContent = message || '';
+    if (message && connect) line.append(connectButton());
     if (message) line.append(settingsButton());
 }
 
@@ -949,8 +962,10 @@ function init() {
             renderHistoryAccess();
             applyTier();
             applyModes();
-            if (account.status !== 'authenticated') return;
+            if (waiting) return;
             restoreDraft();
+            finishConnect();
+            if (account.status !== 'authenticated') return;
             const how = Credits.takeReturn();
             if (how) showPurchase(how);
             else if (getProvider() === 'credits') readCredits(); // the line under a result says what is left
