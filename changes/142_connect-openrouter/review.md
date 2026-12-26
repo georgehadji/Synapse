@@ -12,7 +12,7 @@ An independent reading of the change against its plan, the security notes and th
 | 4 | low | `Connect.take()` in `connect.js` | A reload while the key is being fetched loses it without a word. Keep the record without its code until the exchange ends, so that the reload says it failed. | Fixed: after such a reload the page says that OpenRouter was not connected. |
 | 5 | low | `connect.js`, `restoreDraft()` in `app.js` | Who left signed in and returns while the sign-in service is silent sees an empty page: the key and the question wait in the tab, but nothing says so. Show a notice. | Fixed: a notice says that it is not connected yet and to reload in a minute. |
 | 6 | low | `keepDraft()`, `restoreDraft()` | After the browser's Back from OpenRouter the kept question stays in the tab and can reappear at a later reload. And approving a second time on the old page says "not connected" although a working key is saved. | Fixed: sending another question drops the kept one, and a second approval with a key saved says nothing. |
-| 7 | low | `connect.js` | Suspected, it depends on OpenRouter: if our mark in the return address does not survive and a refusal comes back as an error, the page says that the sign-in failed. The try with a real account answers it. | Open: the owner published before a try with a real account. Try it on the live site, a refusal too. |
+| 7 | low | `connect.js` | Suspected, it depends on OpenRouter: if our mark in the return address does not survive and a refusal comes back as an error, the page says that the sign-in failed. The try with a real account answers it. | Half answered: after publishing, the owner connected a real account on the live site and it said connected. What a refusal shows was not reported. |
 | 8 | low | `map/architecture.md` | It says that connecting is offered to anyone without a key; who chose FreeLLMAPI or credits is not offered it, which is right. Correct the sentence. | Fixed. |
 
 ## Checked
@@ -21,7 +21,7 @@ An independent reading of the change against its plan, the security notes and th
 - `sweep.js`: 15 of 15.
 
 ## Not checked
-- A real OpenRouter account. In the browser inside the Claude app OpenRouter's check for robots fails, so it has to be tried in an ordinary browser. The local server's log never showed a return from OpenRouter.
+- A refusal on the real OpenRouter page. Approving was tried by the owner on the live site, after publishing. In the browser inside the Claude app OpenRouter's check for robots fails, so it has to be tried in an ordinary browser. The local server's log never showed a return from OpenRouter.
 - A screen reader.
 
 ## After the fixes
