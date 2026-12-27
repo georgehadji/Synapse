@@ -113,6 +113,8 @@ const CONFIG = {
     // A request is abandoned when no response or stream chunk arrives for this long.
     // shortcut: one value for all models; raise it if slow reasoning models time out.
     REQUEST_IDLE_TIMEOUT_MS: 90000,
+    // And after this long in all: OpenRouter's keep-alive lines count as something arriving, so a model that hangs would never end.
+    REQUEST_MAX_MS: 600000,
     // Chart.js for the verdict's Insight Map, loaded the first time a verdict is drawn (loadChart() in
     // debate.js). Version 4.4.0, served by the site itself and pinned by hash: this page holds
     // the user's API key, so no script from another site runs here (change 134).

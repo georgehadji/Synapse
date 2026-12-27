@@ -121,7 +121,7 @@ function brokenReply({ error, status }) {
 // `model` overrides the model from Settings (Critique mode's critic speaks through its own). On OpenRouter `standIn`
 // answers when it cannot: a council seat's own, else the tier's for that model. `onModel(id)` is told which one answers.
 // Every request is bounded: it is abandoned with ApiError('timeout') when nothing arrives for
-// CONFIG.REQUEST_IDLE_TIMEOUT_MS (or the provider's idleTimeoutMs; twice that at high effort), retried once after a 429 rate limit or a 5xx (honouring
+// CONFIG.REQUEST_IDLE_TIMEOUT_MS (or the provider's idleTimeoutMs; twice that at high effort) or it lasts CONFIG.REQUEST_MAX_MS in all, retried once after a 429 rate limit or a 5xx (honouring
 // Retry-After), and logged once to the console with model, outcome, time and token usage.
 async function* openaiStream({ messages, model: modelOverride, standIn, maxTokens, temperature, effort, schema, signal, onFinish, onModel }) {
     const provider = getProvider();
@@ -148,7 +148,7 @@ async function* openaiStream({ messages, model: modelOverride, standIn, maxToken
     let timedOut = false;
     const arm = () => {
         clearTimeout(timer);
-        timer = setTimeout(() => { timedOut = true; controller.abort(); }, idleMs);
+        timer = setTimeout(() => { timedOut = true; controller.abort(); }, Math.min(idleMs, started + CONFIG.REQUEST_MAX_MS - Date.now()));
     };
     // An abort from the idle timer is a timeout; one from the caller stays an AbortError.
     const fail = (error, fallback) => {
@@ -221,7 +221,9 @@ async function* openaiStream({ messages, model: modelOverride, standIn, maxToken
             try {
                 chunk = await reader.read();
             } catch (error) {
-                throw fail(error, 'network');
+                // Only the end of the stream was lost, not the reply: asking again would pay for it twice
+                if (!finished || signal?.aborted) throw fail(error, 'network');
+                chunk = { done: true };
             }
             const events = chunk.done
                 ? [...sse.push(decoder.decode()), ...sse.flush()]

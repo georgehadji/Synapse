@@ -3629,7 +3629,7 @@ testAsync('A 408, before or inside the stream, is a timeout and the step is aske
         let calls = 0;
         const { ctx } = loadScripts(['i18n.js', 'api.js'], { AbortController, TextDecoder, setTimeout, clearTimeout, location: { protocol: 'https:', origin: 'https://x' }, console: { info() {} },
             CustomEvent: class {}, window: { dispatchEvent() {} }, localStorage: { getItem: () => 'k' }, fetch: async () => (calls++ ? whole() : bad()),
-            CONFIG: { REQUEST_IDLE_TIMEOUT_MS: 1000, STORAGE: { provider: 'provider', tier: 'tier' }, TIERS: { standard: { standIns: {} } }, PROVIDERS: { openai: { name: 'OpenAI', url: 'https://api.openai.com', storage: { key: 'k' } } } } });
+            CONFIG: { REQUEST_IDLE_TIMEOUT_MS: 1000, REQUEST_MAX_MS: 10000, STORAGE: { provider: 'provider', tier: 'tier' }, TIERS: { standard: { standIns: {} } }, PROVIDERS: { openai: { name: 'OpenAI', url: 'https://api.openai.com', storage: { key: 'k' } } } } });
         const got = await ctx.askTwice({ messages: [], parse: t => t, rethrow: true }, { seat: { model: 'gpt-6.1-terra' }, lang: 'EN' }).catch(e => 'threw ' + e.code);
         assert.equal(got + ' ' + calls, 'ok 2', name);
     }
@@ -4251,7 +4251,7 @@ testAsync('a run keeps the provider and tier it began with when another tab chan
     const saved = { provider: 'openrouter', tier: 'standard', ka: 'A', kb: 'B' }, urls = [];
     const { ctx, get } = loadScripts(['i18n.js', 'api.js'], { localStorage: { getItem: k => saved[k] ?? null }, location: { protocol: 'https:', origin: 'https://x' }, window: { dispatchEvent() {} }, CustomEvent: class {},
         console: { info() {} }, AbortController, TextDecoder, setTimeout, clearTimeout, currentLang: 'EN',
-        CONFIG: { REQUEST_IDLE_TIMEOUT_MS: 1000, STORAGE: { provider: 'provider', tier: 'tier' }, TIERS: { standard: { standIns: {} }, premium: { standIns: {} } }, PROVIDERS: {
+        CONFIG: { REQUEST_IDLE_TIMEOUT_MS: 1000, REQUEST_MAX_MS: 10000, STORAGE: { provider: 'provider', tier: 'tier' }, TIERS: { standard: { standIns: {} }, premium: { standIns: {} } }, PROVIDERS: {
             openrouter: { name: 'OpenRouter', url: 'https://openrouter.ai', storage: { key: 'ka' } }, openai: { name: 'OpenAI', url: 'https://api.openai.com', storage: { key: 'kb' } } } },
         fetch: async url => { urls.push(url); return new Response('data: {"choices":[{"delta":{"content":"a"},"finish_reason":"stop"}]}\n\ndata: [DONE]\n\n'); },
         state: { run: { status: 'idle' } } });
@@ -4331,9 +4331,41 @@ testAsync('openaiText: a reply that breaks off at the provider is asked once mor
         let calls = 0;
         const { ctx } = loadScripts(['i18n.js', 'api.js'], { AbortController, TextDecoder, setTimeout, clearTimeout, location: { protocol: 'https:', origin: 'https://x' }, console: { info() {} },
             CustomEvent: class {}, window: { dispatchEvent() {} }, localStorage: { getItem: () => 'k' }, fetch: async () => new Response(replies[calls++]),
-            CONFIG: { REQUEST_IDLE_TIMEOUT_MS: 1000, STORAGE: { provider: 'provider', tier: 'tier' }, TIERS: { standard: { standIns: {} } }, PROVIDERS: { openai: { name: 'OpenAI', url: 'https://api.openai.com', storage: { key: 'k' } } } } });
+            CONFIG: { REQUEST_IDLE_TIMEOUT_MS: 1000, REQUEST_MAX_MS: 10000, STORAGE: { provider: 'provider', tier: 'tier' }, TIERS: { standard: { standIns: {} } }, PROVIDERS: { openai: { name: 'OpenAI', url: 'https://api.openai.com', storage: { key: 'k' } } } } });
         assert.equal(await ctx.openaiText({ model: 'gpt-6.1-terra', messages: [] }).catch(e => e.code), outcome);
         assert.equal(calls, asked, outcome);
+    }
+});
+
+testAsync('openaiText: a provider that only says it is still working is given up at the longest time', async () => {
+    let calls = 0;
+    const { ctx } = loadScripts(['i18n.js', 'api.js'], { AbortController, TextDecoder, setTimeout, clearTimeout, location: { protocol: 'https:', origin: 'https://x' }, console: { info() {} },
+        CustomEvent: class {}, window: { dispatchEvent() {} }, localStorage: { getItem: () => 'k' },
+        fetch: async (_, { signal }) => (calls++, new Response(new ReadableStream({ start(c) {
+            const says = setInterval(() => c.enqueue(new TextEncoder().encode(': OPENROUTER PROCESSING\n\n')), 10), ends = setTimeout(() => { clearInterval(says); c.close(); }, 1500);
+            signal.addEventListener('abort', () => { clearInterval(says); clearTimeout(ends); c.error(new DOMException('Aborted', 'AbortError')); });
+        } }))),
+        CONFIG: { REQUEST_IDLE_TIMEOUT_MS: 100, REQUEST_MAX_MS: 300, STORAGE: { provider: 'provider', tier: 'tier' }, TIERS: { standard: { standIns: {} } }, PROVIDERS: { openai: { name: 'OpenAI', url: 'https://api.openai.com', storage: { key: 'k' } } } } });
+    assert.equal(await ctx.openaiText({ model: 'gpt-6.1-terra', messages: [] }).catch(e => e.code), 'timeout');
+    assert.equal(calls, 1);
+});
+
+testAsync('openaiText: a reply that came whole stands when only the end of the stream is lost', async () => {
+    const line = o => 'data: ' + JSON.stringify(o) + '\n\n', delta = line({ choices: [{ delta: { content: 'ok' } }] }), finish = line({ choices: [{ delta: {}, finish_reason: 'stop' }] });
+    const breaks = c => setTimeout(() => c.error(new TypeError('network error')), 5), silent = () => {};
+    for (const [name, sent, end, stop, outcome] of [['breaks after the finish', delta + finish, breaks, false, 'ok'], ['silent after the finish', delta + finish, silent, false, 'ok'],
+        ['breaks before the finish', delta, breaks, false, 'network'], ['silent before the finish', delta, silent, false, 'timeout'], ['stopped by the person', delta + finish, silent, true, 'AbortError']]) {
+        const { ctx } = loadScripts(['i18n.js', 'api.js'], { AbortController, TextDecoder, setTimeout, clearTimeout, location: { protocol: 'https:', origin: 'https://x' }, console: { info() {} },
+            CustomEvent: class {}, window: { dispatchEvent() {} }, localStorage: { getItem: () => 'k' },
+            fetch: async (_, { signal }) => new Response(new ReadableStream({ start(c) {
+                signal.addEventListener('abort', () => c.error(new DOMException('Aborted', 'AbortError')));
+                c.enqueue(new TextEncoder().encode(sent));
+                end(c);
+            } })),
+            CONFIG: { REQUEST_IDLE_TIMEOUT_MS: 50, REQUEST_MAX_MS: 10000, STORAGE: { provider: 'provider', tier: 'tier' }, TIERS: { standard: { standIns: {} } }, PROVIDERS: { openai: { name: 'OpenAI', url: 'https://api.openai.com', storage: { key: 'k' } } } } });
+        const person = new AbortController();
+        if (stop) setTimeout(() => person.abort(), 10);
+        assert.equal(await ctx.openaiText({ model: 'gpt-6.1-terra', messages: [], signal: person.signal }).catch(e => e.code && typeof e.code === 'string' ? e.code : e.name), outcome, name);
     }
 });
 
