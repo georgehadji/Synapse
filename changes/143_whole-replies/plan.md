@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done   # planned | approved | done
+commits: [9a1fac3]
 ---
 
 # Keep a reply that came whole, and end one that never comes
