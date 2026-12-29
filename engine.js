@@ -1148,39 +1148,53 @@ function refineWork({ degraded, flaws, rationale }) {
     return [!degraded && rationale ? { flaw: rationale, severity: 'MED', fix: '' } : REFINE_FALLBACK_FLAW];
 }
 
+// What the next revision builds on (changes/146_refine-from-the-best): the best graded round, or the last when its grade could
+// not be read. `failed`: the flaws of the last attempt, when it was graded lower than that round.
+function refineNext(rounds) {
+    const last = rounds.at(-1), base = last.degraded ? last : bestRound(rounds);
+    return { base, flaws: refineWork(base), failed: base === last ? [] : last.flaws };
+}
+
+const refineFlawLines = (flaws) => flaws.map(f => `- [${f.severity}] ${f.flaw}${f.fix ? ` Fix: ${f.fix}` : ''}`).join('\n');
+
 function refineLanguage(lang) {
     return lang === 'GR'
         ? 'Write the flaws, fixes and rationale in Greek (Ελληνικά). The JSON keys and the severity values HIGH, MED and LOW stay in English.'
         : 'Write in English.';
 }
 
-// The evaluation of one round's answer. `target`: the grade that ends the run.
-function buildRefineEvalMessages({ question, answer, lang, target }) {
+// The evaluation of one round's answer. `target`: the grade that ends the run. `earlier`: the flaws this answer was revised against.
+// What HIGH and MED mean, and that either rules out a 9, is effectiveScore()'s rule too.
+function buildRefineEvalMessages({ question, answer, earlier = [], lang, target }) {
     const system = [
         'You are a strict, sceptical evaluator of an answer to the user\'s question. List the concrete flaws first (factual errors, logical gaps, missing cases, unsupported claims, ambiguity), then give an overall score from 0 to 10.',
-        '9 means a careful expert would change nothing material; 7 means sound with real gaps; 5 means significant problems. Do not inflate: a score of 9 or more with a HIGH flaw in your own list is inconsistent.',
+        '9 means a careful expert would change nothing material; 7 means sound with real gaps; 5 means significant problems. Do not inflate: a score of 9 or more with a HIGH or MED flaw in your own list is inconsistent.',
+        'Severity: HIGH is wrong, unsafe or misleading. MED is something missing or unclear that would change what the reader does or believes. LOW is anything else: wording, order, tone, further examples or detail.',
+        ...(earlier.length ? ['The answer was revised against the earlier flaws below. Check each of them first and list again any that is still there; then look for others, as strictly as in an answer you see for the first time.'] : []),
         '', 'LANGUAGE', refineLanguage(lang),
         '', 'OUTPUT',
         `Reply with only a JSON object: {"flaws": [{"flaw": "...", "severity": "HIGH|MED|LOW", "fix": "..."}], "score": 0-10, "rationale": "..."}. List at most 5 flaws, each with a severity and a fix; an answer with none gets an empty list, so never invent one. The bar to stop is ${target}.`,
         '', 'RULES', SAFETY_RULE,
         '- If the person may be in danger, and the answer does not urge them to contact emergency services or a professional, that is a HIGH flaw.',
     ];
-    return critiqueMessages(system, 'The question and the answer to evaluate are between the tags below.', [
-        ['question', question], ['answer', answer],
+    return critiqueMessages(system, `The question${earlier.length ? ', the earlier flaws' : ''} and the answer to evaluate are between the tags below.`, [
+        ['question', question], ...(earlier.length ? [['earlier_flaws', refineFlawLines(earlier)]] : []), ['answer', answer],
     ]);
 }
 
 // A revision of the model's own answer against the flaws its grade named, by itself or by another model. `score`: that answer's grade, or null.
-function buildRefineReviseMessages({ question, answer, flaws, score, lang }) {
+// `failed`: the flaws of a revision of it that was graded lower.
+function buildRefineReviseMessages({ question, answer, flaws, failed = [], score, lang }) {
     const system = [
         'You are revising your own previous answer to the user\'s question against the flaws found in it. Fix every flaw that is real; where a flaw is wrong, keep the original. Write the complete revised answer, to stand on its own, not a patch or a list of changes.',
+        'It is no longer than the question needs: leave out what is repeated or beside the point.',
+        ...(failed.length ? ['Another revision of this answer was graded lower, for the flaws under failed_revision. Do not repeat them.'] : []),
         '', 'LANGUAGE', lang === 'GR' ? 'Write in Greek (Ελληνικά).' : 'Write in English.',
         '', 'RULES', SAFETY_RULE, DANGER_RULE,
     ];
     const grade = score === null ? 'its grade could not be read' : `graded ${score}/10`;
-    const list = flaws.map(f => `- [${f.severity}] ${f.flaw}${f.fix ? ` Fix: ${f.fix}` : ''}`).join('\n');
     return critiqueMessages(system, `The question, your previous answer (${grade}) and the flaws found in it are between the tags below.`, [
-        ['question', question], ['answer', answer], ['flaws', list],
+        ['question', question], ['answer', answer], ['flaws', refineFlawLines(flaws)], ...(failed.length ? [['failed_revision', refineFlawLines(failed)]] : []),
     ]);
 }
 
@@ -2220,7 +2234,7 @@ const SynnousEngine = { questionLang, CHAT_MAX_QUESTIONS, buildFollowUpMessages,
     IdeaMapFormatError, parseIdeaMap, DEVELOP_SCHEMA, buildDevelopMessages, parseDevelopments, rankIdeas, topIdeas, formatIdeaMapText,
     CritiqueFormatError, planCritique, planCritiqueRelay, buildCritiqueAnswerMessages, buildCritiqueRelayMessages, parseCritiqueAnswer, parseCritiqueRelay,
     critiqueStop, critiqueSurvives, nextRoundFits, critiquePair, keyOwner, speaksOpenRouter, formatCost, formatCritiqueText,
-    REFINE_SCHEMA, REFINE_FALLBACK_FLAW, refineWork, buildRefineEvalMessages, buildRefineReviseMessages, refineScore, parseRefineEval, effectiveScore,
+    REFINE_SCHEMA, REFINE_FALLBACK_FLAW, refineWork, refineNext, buildRefineEvalMessages, buildRefineReviseMessages, refineScore, parseRefineEval, effectiveScore,
     refineStop, bestRound, formatRefineText,
     planDelphi, DelphiFormatError, DELPHI_LETTERS, DELPHI_ESTIMATE_SCHEMA, DELPHI_REVISION_SCHEMA, DELPHI_SUMMARY_SCHEMA, DELPHI_DISSENT_SCHEMA,
     DELPHI_RESULT_SCHEMA, buildDelphiEstimateMessages, buildDelphiRevisionMessages, buildDelphiSummaryMessages, buildDelphiDissentMessages,

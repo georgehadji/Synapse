@@ -43,6 +43,7 @@
 //   sceptical evaluator" requests get a JSON grade of 6, then 8, then 9 (the run reaches the target at round 3);
 //   "You are revising" requests get a plain revised answer.
 //   mode 'badgraderound'       the 1st grade and its retry are not JSON (round 1 is degraded), later ones are read
+//   mode 'gradedrop'           the 2nd grade is lower than the 1st (8, 6, 9): the 3rd round revises the 1st answer
 //   mode 'badgrade'            every grade is not JSON (two degraded rounds stop the run)
 //   The 9/10 grade lists a LOW flaw (a MED one would cap it at 8.9, change 48).
 //   Delphi (change 60): "Give your own estimate" requests get a numeric estimate (100, 120, 160, 90, 200 in call
@@ -406,7 +407,7 @@ window.MockInquiries ??= (() => {
             const unread = mock.mode === 'badgrade' ? nth : mock.mode === 'badgraderound' ? Math.min(nth, 2) : 0;
             text = nth <= unread ? 'The answer looks good to me, about a nine.'
                 : JSON.stringify({ flaws: [{ flaw: `Mock flaw ${nth - unread}: it misses an edge case.`, severity: nth - unread >= 3 ? 'LOW' : 'MED', fix: 'Cover the edge case.' }],
-                    score: [6, 8, 9][Math.min(nth - unread - 1, 2)], rationale: 'Mock rationale.' });
+                    score: (mock.mode === 'gradedrop' ? [8, 6, 9] : [6, 8, 9])[Math.min(nth - unread - 1, 2)], rationale: 'Mock rationale.' });
         }
         else if (kind === 'delphiestimate' || kind === 'delphirevise') {
             const nth = mock.calls.filter(c => c.kind === kind).length;

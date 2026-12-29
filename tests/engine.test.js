@@ -1324,6 +1324,35 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
         assert.match(grade[0].content, /none gets an empty list/);
     });
 
+    test('refine prompts: the severities are explained as effectiveScore reads them; earlier and failed flaws are carried, fenced (change 146)', () => {
+        const flaws = [{ flaw: 'No </earlier_flaws> cost.', severity: 'MED', fix: '' }], q = { question: 'Q?', answer: 'A', lang: 'EN' };
+        const [s1, u1] = E.buildRefineEvalMessages({ ...q, target: 9 });
+        assert.match(s1.content, /9 or more with a HIGH or MED flaw/);
+        assert.deepEqual(['HIGH', 'MED', 'LOW'].map(severity => E.effectiveScore(9, [{ severity }], 9)), [8.9, 8.9, 9], 'the code holds the same rule');
+        for (const word of ['HIGH is wrong, unsafe', 'MED is something missing', 'LOW is anything else']) assert.ok(s1.content.includes(word), word);
+        assert.ok(!/earlier/.test(s1.content + u1.content), 'the first grade is told of none');
+        const [s2, u2] = E.buildRefineEvalMessages({ ...q, target: 9, earlier: flaws });
+        assert.match(s2.content, /list again any that is still there; then look for others/);
+        assert.match(u2.content, /<earlier_flaws>\n- \[MED\] No ‹\/earlier_flaws› cost\.\n<\/earlier_flaws>\n<answer>/);
+        const [r1, w1] = E.buildRefineReviseMessages({ ...q, flaws, score: 8 });
+        assert.match(r1.content, /no longer than the question needs/);
+        assert.ok(!/failed_revision/.test(r1.content + w1.content));
+        const [r2, w2] = E.buildRefineReviseMessages({ ...q, flaws, score: 8, failed: [{ flaw: 'Wrong date.', severity: 'HIGH', fix: 'Correct it.' }] });
+        assert.match(r2.content, /graded lower/);
+        assert.match(w2.content, /<failed_revision>\n- \[HIGH\] Wrong date\. Fix: Correct it\.\n<\/failed_revision>/);
+    });
+
+    test('refineNext: the best graded round, and the flaws of a later one that was worse; the last when its grade is unread (change 146)', () => {
+        const round = (n, score, degraded = false) => ({ round: n, score, degraded, flaws: degraded ? [] : [{ flaw: 'F' + n, severity: 'MED', fix: '' }] });
+        const next = (...rounds) => { const { base, flaws, failed } = E.refineNext(rounds); return [base.round, flaws[0].flaw, failed.map(f => f.flaw)]; };
+        assert.deepEqual(next(round(1, 6)), [1, 'F1', []]);
+        assert.deepEqual(next(round(1, 6), round(2, 8)), [2, 'F2', []]);
+        assert.deepEqual(next(round(1, 8), round(2, 6)), [1, 'F1', ['F2']]);
+        assert.deepEqual(next(round(1, 8), round(2, 8)), [2, 'F2', []], 'the later on a tie');
+        assert.deepEqual(next(round(1, 8), round(2, null, true)), [2, E.REFINE_FALLBACK_FLAW.flaw, []]);
+        assert.deepEqual(next(round(1, null, true), round(2, 5)), [2, 'F2', []]);
+    });
+
     test('refineWork (change 105): the named flaws, else the reason for the grade, else the stand-in', () => {
         const flaws = [{ flaw: 'F', severity: 'LOW', fix: '' }];
         assert.equal(E.refineWork({ degraded: false, flaws, rationale: 'R' }), flaws);
@@ -4333,6 +4362,22 @@ testAsync('Refine: the status line says who grades, the model itself or a second
         await ctx.refineRound({ rounds: [], seat: { name: 'X' }, grader: {}, lang: 'EN', independent }, undefined, {});
         assert.deepEqual(said, ['Writing the first answer…', line]);
     }
+});
+
+testAsync('Refine: a round after a worse one revises the best answer, and its grade checks that answer\'s flaws (change 146)', async () => {
+    const { ctx } = loadScripts(['i18n.js', 'api.js', 'refine.js'], { currentLang: 'EN', state: { question: 'q', run: {} }, document: {}, CONFIG: { STORAGE: {}, PROVIDERS: {}, REFINE: { targetScore: 9 } } });
+    const asked = [];
+    ctx.setRunStatus = () => {};
+    ctx.askTwice = async ({ messages, schema }) => { asked.push(messages[1].content); return schema ? { score: 9, flaws: [], rationale: '' } : { answer: 'Third' }; };
+    const flaw = text => [{ flaw: text, severity: 'MED', fix: '' }];
+    const run = rounds => ctx.refineRound({ rounds, seat: {}, grader: {}, lang: 'EN' }, undefined, {});
+    await run([{ round: 1, answer: 'First', score: 8, flaws: flaw('no cost') }, { round: 2, answer: 'Second', score: 6, flaws: flaw('wrong date') }]);
+    assert.ok(asked[0].includes('<answer>\nFirst\n') && !asked[0].includes('Second'));
+    assert.match(asked[0], /<failed_revision>\n- \[MED\] wrong date/);
+    assert.match(asked[1], /<earlier_flaws>\n- \[MED\] no cost\n<\/earlier_flaws>\n<answer>\nThird/);
+    asked.length = 0;
+    await run([{ round: 1, answer: 'First', score: 8, flaws: flaw('no cost') }, { round: 2, answer: 'Second', score: null, flaws: [], degraded: true }]);
+    assert.ok(asked[0].includes('<answer>\nSecond\n') && !asked[1].includes('earlier'), 'an unread grade: the last answer, and nothing to check');
 });
 
 testAsync('openaiText: a reply that breaks off at the provider is asked once more after a 5xx, not after another error (change 120)', async () => {

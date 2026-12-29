@@ -21,7 +21,7 @@ function refineGrader(provider = getProvider()) {
     return { model: SynnousEngine.speaksOpenRouter(provider) ? CONFIG.TIERS[getTier(provider)].grader : refineSeat(provider).model };
 }
 
-// Round 1 answers and grades; each later round revises the last answer and grades it again, until
+// Round 1 answers and grades; each later round revises the best answer so far and grades it again, until
 // SynnousEngine.refineStop ends the run or the next round would overrun CONFIG.REFINE.timeBudgetMs.
 // Uses state.run like the other modes, so Back, the logo and New Inquiry cancel it.
 async function startRefine() {
@@ -74,32 +74,32 @@ async function startRefine() {
     }
 }
 
-// One round: the first answer or a revision of the last, then its grade. Returns
+// One round: the first answer or a revision of the best one so far (SynnousEngine.refineNext), then its grade. Returns
 // { round, answer, score, flaws, rationale, degraded }, or null when a revision failed twice. A grade that
 // fails twice makes a degraded round (score null); a first answer that fails twice ends the run.
 async function refineRound(r, signal, status) {
     const { rounds, seat, lang } = r;
     const n = rounds.length + 1;
     const say = (key) => { setRunStatus(status, tr(key, lang).replace('{n}', n), lang); };
-    const last = rounds.at(-1);
-    say(last ? 'status_revising' : 'status_answering');
-    const messages = last
+    const next = n > 1 ? SynnousEngine.refineNext(rounds) : null;
+    say(next ? 'status_revising' : 'status_answering');
+    const messages = next
         ? SynnousEngine.buildRefineReviseMessages({
-            question: state.question, answer: last.answer, lang, score: last.score,
-            flaws: SynnousEngine.refineWork(last),
+            question: state.question, answer: next.base.answer, lang, score: next.base.score, flaws: next.flaws, failed: next.failed,
         })
         : SynnousEngine.buildCritiqueAnswerMessages({ question: state.question, lang });
-    const draft = await askTwice({ messages, temperature: 0.7, effort: 'medium', parse: SynnousEngine.parseCritiqueAnswer, rethrow: !last,
-        budget: last ? SynnousEngine.planCritiqueRelay(last.answer, lang) : undefined }, r, signal);
+    const draft = await askTwice({ messages, temperature: 0.7, effort: 'medium', parse: SynnousEngine.parseCritiqueAnswer, rethrow: !next,
+        budget: next ? SynnousEngine.planCritiqueRelay(next.base.answer, lang) : undefined }, r, signal);
     if (!draft) {
-        if (last) return null;
+        if (next) return null;
         throw new Error(tr('error_refine_no_answer', lang));
     }
     say(r.independent ? 'status_second_grading' : 'status_grading');
     const target = CONFIG.REFINE.targetScore;
+    const earlier = next && !next.base.degraded ? next.flaws : []; // the stand-in flaw of an unread grade is nothing to check
     const ungraded = { round: n, answer: draft.answer, score: null, flaws: [], degraded: true };
     const grade = await askTwice({
-        messages: SynnousEngine.buildRefineEvalMessages({ question: state.question, answer: draft.answer, lang, target }),
+        messages: SynnousEngine.buildRefineEvalMessages({ question: state.question, answer: draft.answer, earlier, lang, target }),
         temperature: 0.2, effort: 'high', schema: { name: 'refine_eval', schema: SynnousEngine.REFINE_SCHEMA }, parse: SynnousEngine.parseRefineEval,
     }, { seat: r.grader, lang }, signal).catch(error => {
         if (error.name !== 'AbortError' && !signal?.aborted) rounds.push(ungraded); // the run ends here, but the answer is written and paid for
