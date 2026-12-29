@@ -1021,20 +1021,23 @@ function buildCritiqueAnswerMessages({ question, lang }) {
     return critiqueMessages(system, 'The question is between the tags below.', [['question', question]]);
 }
 
-// A relay step: another model's answer to review and improve.
-function buildCritiqueRelayMessages({ question, answer, lang }) {
+// A relay step: another model's answer to review and improve. `reviews`: what the steps before it wrote, oldest first, so
+// that no step undoes another's correction; the bar for a change is what lets the relay end (changes/145_critique-settles).
+function buildCritiqueRelayMessages({ question, answer, reviews = [], lang }) {
     const system = [
         'Review and improve an answer that another AI model gave to the user\'s question.',
         '', 'LANGUAGE', critiqueLanguage(lang),
         '', 'TASK',
-        '- Check the other model\'s answer for errors, gaps, unclear parts and anything it could do better.',
-        `- If you would not change anything of substance, reply with exactly: ${RELAY_DONE}`,
+        '- Check the other model\'s answer for real faults: an error; something missing that would change what the reader does or believes, or that they need to be safe; a claim without support; a part that can be misread.',
+        '- Wording, order, tone and further examples or details are not faults. Never invent one: an answer without a real fault is a good result.',
+        `- If you find no real fault, reply with exactly: ${RELAY_DONE}`,
         `- Otherwise reply in two parts. First a line "${RELAY_REVIEW}" and a short review: what is wrong, missing or unclear. Then a line "${RELAY_ANSWER}" and the complete improved answer, written to stand on its own, not as a list of changes.`,
-        '- Keep what is right; change only what makes the answer better. Do not mention the other model in the improved answer.',
+        '- Keep what is right and change only what a fault calls for. The improved answer is no longer than the question needs: leave out what is repeated or beside the point. Do not mention the other model in it.',
+        ...(reviews.length ? ['- The earlier reviews, oldest first, were already acted on. Do not undo what they corrected or raise it again, unless a review was wrong; then say why in yours.'] : []),
         '', 'RULES', SAFETY_RULE, DANGER_RULE,
     ];
-    return critiqueMessages(system, 'The question and the other model\'s answer are between the tags below.', [
-        ['question', question], ['answer', answer],
+    return critiqueMessages(system, `The question${reviews.length ? ', the earlier reviews' : ''} and the other model's answer are between the tags below.`, [
+        ['question', question], ...reviews.map(review => ['earlier_review', review]), ['answer', answer],
     ]);
 }
 

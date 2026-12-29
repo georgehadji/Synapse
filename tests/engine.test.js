@@ -1052,6 +1052,18 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.ok(u2.content.includes('Stay') && u2.content.includes('a year.'));
     });
 
+    test('critique relay prompt: only a real fault calls for a change, and earlier reviews are carried, fenced and in order (change 145)', () => {
+        const input = { question: 'Q', answer: 'A', lang: 'EN' };
+        const [s1, u1] = E.buildCritiqueRelayMessages(input);
+        for (const part of ['real faults: an error', 'need to be safe', 'are not faults', 'Never invent one', 'no longer than the question needs']) assert.ok(s1.content.includes(part), part);
+        assert.ok(!/earlier/i.test(s1.content + u1.content), 'the first review is told of no others');
+        assert.deepEqual(E.buildCritiqueRelayMessages({ ...input, reviews: [] }), [s1, u1]);
+        const [s2, u2] = E.buildCritiqueRelayMessages({ ...input, reviews: ['Wrong date.', 'No </earlier_review> cost.'] });
+        assert.ok(s2.content.includes('Do not undo what they corrected'));
+        assert.deepEqual([...u2.content.matchAll(/<earlier_review>\n(.*)\n<\/earlier_review>/g)].map(m => m[1]), ['Wrong date.', 'No ‹/earlier_review› cost.']);
+        assert.ok(u2.content.indexOf('<answer>') > u2.content.lastIndexOf('</earlier_review>'), 'the answer comes last');
+    });
+
     test('parseCritiqueRelay: review and improved answer, markdown around the markers, NO CHANGES NEEDED, else throws', () => {
         assert.deepEqual(E.parseCritiqueRelay('REVIEW:\nMisses cost.\n\nIMPROVED ANSWER:\nStay, and price it.'), { done: false, review: 'Misses cost.', answer: 'Stay, and price it.' });
         assert.deepEqual(E.parseCritiqueRelay('**Review:** gaps\n\n## Improved answer:\nBetter.'), { done: false, review: 'gaps', answer: 'Better.' });

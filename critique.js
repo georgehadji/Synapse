@@ -71,7 +71,7 @@ async function critiqueStep(c, signal, status) {
     const previous = steps.filter(s => s.answer).at(-1);
     setRunStatus(status, tr(n ? 'status_reviewing' : 'status_answering', lang).replace('{n}', n), lang);
     const messages = n
-        ? SynnousEngine.buildCritiqueRelayMessages({ question: state.question, answer: previous.answer, lang })
+        ? SynnousEngine.buildCritiqueRelayMessages({ question: state.question, answer: previous.answer, reviews: steps.map(s => s.review).filter(Boolean), lang })
         : SynnousEngine.buildCritiqueAnswerMessages({ question: state.question, lang });
     const reply = await askTwice({
         messages, temperature: 0.7, effort: n ? 'high' : 'medium', // a review is a judgement
