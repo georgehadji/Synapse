@@ -5424,6 +5424,20 @@ test('visits are counted without the address\'s secrets, and not at all for who 
     assert.ok(!/no analytics|jsDelivr|στατιστικά επισκεψιμότητας/.test(en + el));
 });
 
+test('an iPhone home screen gets our icon and name, from every page people add (change 149)', () => {
+    const fs = require('node:fs'), root = require('node:path').join(__dirname, '..') + '/';
+    for (const page of ['index.html', 'welcome.html', 'welcome-el.html']) {
+        const html = fs.readFileSync(root + page, 'utf8');
+        assert.ok(html.includes('<link rel="apple-touch-icon" href="apple-touch-icon.png">'), page);
+        assert.ok(html.includes('<meta name="apple-mobile-web-app-title" content="Synnous">'), page);
+    }
+    const png = fs.readFileSync(root + 'apple-touch-icon.png');
+    assert.equal(png.toString('latin1', 1, 4), 'PNG');
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [180, 180]);
+    assert.equal(png[25], 2, 'colour without alpha: iOS paints what is transparent black');
+    assert.ok(!png.includes('tRNS'), 'no transparent colour either');
+});
+
 test('every page has its address and a whole link card; security.txt, robots.txt and the sitemap are there (change 134)', () => {
     const fs = require('node:fs'), root = require('node:path').join(__dirname, '..') + '/', read = f => fs.readFileSync(root + f, 'utf8');
     const site = 'https://synapse-beryl-nine.vercel.app/', cards = { 'index.html': 'og-image.png', 'welcome.html': 'og-ways.png', 'welcome-el.html': 'og-ways-el.png', 'privacy.html': 'og-image.png', 'terms.html': 'og-image.png' };
