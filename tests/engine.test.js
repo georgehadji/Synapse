@@ -731,6 +731,25 @@ test('config: every provider complete; the OpenRouter list is vendor/name, uniqu
         assert.deepEqual(E.topIdeas(twoThinkers).map(r => r.idea.id), [a1, a2, b1], 'rank order kept after top-up');
     });
 
+    test('ideaShortlist: ideas alike in one theme take one place; without themes the thinkers decide; a saved run keeps its ideas (change 147)', () => {
+        const ideas = ['x', 'y', 'z'].flatMap(t => [1, 2].map(n => ({ id: t + n, thinkerId: t, title: t + n, description: 'd' })));
+        const scores = Object.fromEntries(ideas.map((i, k) => [i.id, i.id.endsWith('1') ? s(9, 9, 9) : s(6, 6, 6 - k / 2)]));
+        const alike = { name: 'Same', ids: ['x1', 'y1', 'z1'] };
+        const list = (themes, developments = {}) => E.ideaShortlist(ideas, { scores, themes, developments }).map(r => r.idea.id);
+        assert.deepEqual(list([alike, { name: 'P', ids: ['x2'] }, { name: 'Q', ids: ['y2'] }, { name: 'R', ids: ['z2'] }]), ['x1', 'y2', 'z2'], 'a new theme and a new thinker each');
+        assert.deepEqual(list([alike, { name: 'P', ids: ['x2', 'y2', 'z2'] }]), ['x1', 'z1', 'y2'], 'two themes: both first, then the thinker left');
+        assert.deepEqual(list([{ name: 'One', ids: ideas.map(i => i.id) }]), ['x1', 'y1', 'z1'], 'one theme: one per thinker, as before');
+        assert.deepEqual(list([{ name: null, ids: ideas.map(i => i.id) }]), ['x1', 'y1', 'z1'], 'no theme named: the same');
+        const d = { first_step: 'f', risk: 'r', test: 't' };
+        assert.deepEqual(list([alike, { name: 'P', ids: ['x2'] }, { name: 'Q', ids: ['y2'] }], { x1: d, y1: d, z1: d }), ['x1', 'y1', 'z1'], 'a run saved under the old rule');
+    });
+
+    test('Brainstorm prompts: the scores are explained, limits are respected, ideas go by title (change 147)', () => {
+        const converge = E.buildConvergeMessages({ question: 'q', ideas: pool, lang: 'EN' })[0].content;
+        for (const part of ['feasibility: 0 cannot', 'novelty: 0 almost', 'impact: 0 changes', 'breaks a limit the challenge states', 'by its title, never by its id']) assert.ok(converge.includes(part), part);
+        assert.match(E.buildIdeaMessages({ question: 'q', thinker: { id: 1 }, lang: 'EN' })[0].content, /Respect every limit the challenge states/);
+    });
+
     test('formatIdeaMapText: map and fallback list', () => {
         const labels = { top: 'TOP', themes: 'THEMES', other: 'Other', first_step: 'Step', risk: 'Risk', test: 'Test', synthesis: 'SYN', ideas: 'IDEAS' };
         const map = { themes: [{ name: 'T1', ids: [a1, b1] }, { name: null, ids: [a2, c1] }],
@@ -1554,12 +1573,12 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
             { letter: 'B', scores: [score('A', 6), score('C', 6)] },
             { letter: 'C', scores: [score('A', 9), score('B', 2)] },
         ];
-        // Equal weights (no judge): A 7.5, B 5, C 5 (B before C: pick order).
-        assert.deepEqual(E.juryRanking(['A', 'B', 'C'], critiques), [
+        // The weights alone, without the correction for strictness (change 148). Equal weights (no judge): A 7.5, B 5, C 5 (B before C: pick order).
+        assert.deepEqual(E.juryRanking(['A', 'B', 'C'], critiques, {}, false), [
             { letter: 'A', score: 7.5, critics: 2 }, { letter: 'B', score: 5, critics: 2 }, { letter: 'C', score: 5, critics: 2 }]);
         // C is unreliable (1), A reliable (9), B unscored: it weighs the mean, 5.
         // B = (8*9 + 2*1) / 10 = 7.4; A = (6*5 + 9*1) / 6 = 6.5; C = (4*9 + 6*5) / 14 = 4.7.
-        const ranked = E.juryRanking(['A', 'B', 'C'], critiques, { A: { score: 9 }, C: { score: 1 } });
+        const ranked = E.juryRanking(['A', 'B', 'C'], critiques, { A: { score: 9 }, C: { score: 1 } }, false);
         assert.deepEqual(ranked.map(r => [r.letter, r.score]), [['B', 7.4], ['A', 6.5], ['C', 4.7]]);
         // Every critic of a proposal weighs 0: its plain mean counts. Nobody scored D: null, last.
         const zero = E.juryRanking(['A', 'D'], [{ letter: 'B', scores: [score('A', 4)] }], { B: { score: 0 } });
@@ -1577,6 +1596,44 @@ test('getTier, judgeModel, decideModel: Premium on OpenRouter only', () => {
         const tie = E.juryRanking(['A', 'B'], [by('B', [score('A', 7)]), by('C', [score('A', 7), score('B', 7)]), by('D', [score('A', 7)])],
             { B: { score: 0.1 }, C: { score: 0.2 }, D: { score: 0.3 } });
         assert.deepEqual(tie.map(r => r.letter), ['A', 'B']);
+    });
+
+    test('juryRanking takes out how strictly each critic scores: no proposal wins because its own model is strict (change 148)', () => {
+        const LETTERS = ['A', 'B', 'C'];
+        const jury = (worth, strict, weights) => { // every total is the proposal's worth less its critic's strictness
+            const critiques = LETTERS.filter(l => l in strict).map(l => ({ letter: l, scores: LETTERS.filter(x => x !== l && x in worth).map(x => score(x, worth[x] - strict[l])) }));
+            return E.juryRanking(LETTERS.filter(l => l in worth), critiques, Object.fromEntries(Object.entries(weights || {}).map(([l, w]) => [l, { score: w }])));
+        };
+        const show = ranked => ranked.map(r => r.letter + r.score).join(' ');
+        assert.equal(show(jury({ A: 7, B: 7, C: 7 }, { A: 3, B: 0, C: 0 })), 'A6 B6 C6', 'equal proposals tie');
+        assert.equal(show(jury({ A: 7, B: 8, C: 7 }, { A: 3, B: 0, C: 0 })), 'B7 A6 C6', 'the better one wins against the strict critic\'s own');
+        for (const weights of [{ A: 5, B: 8, C: 8 }, { A: 10, B: 0.1, C: 0.1 }, { A: 9 }]) {
+            const ranked = jury({ A: 7, B: 8, C: 7 }, { A: 3, B: 0, C: 1 }, weights);
+            assert.deepEqual(ranked.map(r => r.letter), ['B', 'A', 'C'], JSON.stringify(weights));
+            assert.ok(Math.abs(ranked[0].score - ranked[1].score - 1) < 0.11, 'one point apart, whatever the weights');
+        }
+        assert.equal(show(jury({ A: 7, B: 8, C: 7 }, { A: 3, B: 0 })), 'B6.5 A5.5 C5.5', 'one critic dropped out');
+        assert.equal(show(jury({ A: 7, B: 6 }, { A: 3, B: 0 })), 'A7 B3', 'two proposals: no two critics share one, so the scores stay');
+        const all = jury({ A: 10, B: 0, C: 5 }, { A: 0, B: 0, C: 0 });
+        assert.ok(all.every(r => r.score >= 0 && r.score <= 10), 'within the scale');
+        const far = E.juryRanking(LETTERS, [{ letter: 'A', scores: [score('B', 10), score('C', 0)] }, { letter: 'B', scores: [score('A', 10), score('C', 0)] }, { letter: 'C', scores: [score('A', 0), score('B', 10)] }]);
+        assert.ok(far.every(r => r.score >= 0 && r.score <= 10), 'within the scale: ' + show(far));
+        // The page explains a corrected ranking only
+        const critiques = [{ letter: 'A', scores: [score('B', 5), score('C', 4)] }, { letter: 'B', scores: [score('A', 7), score('C', 7)] }, { letter: 'C', scores: [score('A', 7), score('B', 8)] }];
+        const saved = { proposals: LETTERS.map(letter => ({ letter })), critiques, judge: null };
+        assert.equal(E.rankingCorrected({ ...saved, ranking: E.juryRanking(LETTERS, critiques) }), true);
+        assert.equal(E.rankingCorrected({ ...saved, ranking: E.juryRanking(LETTERS, critiques, {}, false) }), false, 'a run saved before the change');
+    });
+
+    test('jury prompts: the scale is explained, with the words of Refine; a close result is named in the record (change 148)', () => {
+        const proposals = ['A', 'B'].map(letter => ({ letter, name: 'Proposal ' + letter, approach: '', answer: 'x', confidence: null, claims: [] }));
+        const [system] = E.buildJuryCritiqueMessages({ question: 'q', proposals, lang: 'EN' });
+        const scale = '9 means a careful expert would change nothing material; 7 means sound with real gaps; 5 means significant problems.';
+        assert.ok(system.content.includes(scale) && E.buildRefineEvalMessages({ question: 'q', answer: 'a', lang: 'EN', target: 9 })[0].content.includes(scale));
+        assert.match(E.buildJuryVerdictMessages({ question: 'q', thinkers: proposals, record: 'r', lang: 'EN' })[0].content, /When the ranking calls the result close, say so here/);
+        const record = (...scores) => E.juryRecord({ proposals, critiques: [], judge: null, ranking: scores.map((s, i) => ({ letter: 'AB'[i], score: s, critics: 1 })) });
+        assert.match(record(7.1, 6.7), /The result is close: Proposal A leads by less than 0\.5 points\./);
+        assert.ok(!/close/.test(record(7.1, 6.6) + record(7, null) + record(7)), 'half a point, an unscored one or a single one is not close');
     });
 
     test('a critic that writes the third letter in Greek ("Γ") still scores Proposal C', () => {
@@ -2125,7 +2182,7 @@ testAsync('change 105: after a cut-off reply the second try thinks one level low
     const state = { question: 'q', brainstorm: { ideas } };
     const map = JSON.stringify({ themes: [{ name: 'T', idea_ids: ['1-1'] }], scores: [{ id: '1-1', feasibility: 5, novelty: 5, impact: 5 }], synthesis: 's' });
     assert.equal(await run(['i18n.js', 'api.js', 'brainstorm.js'], { state }, ['{', map], c => c.converge(undefined, 'EN')), 'high,medium');
-    const scored = { question: 'q', brainstorm: { ideas, map: { scores: { '1-1': { feasibility: 5, novelty: 5, impact: 5 } } } } };
+    const scored = { question: 'q', brainstorm: { ideas, map: { themes: [], developments: {}, scores: { '1-1': { feasibility: 5, novelty: 5, impact: 5 } } } } };
     const worked = JSON.stringify({ developments: [{ id: '1-1', first_step: 'f', risk: 'r', test: 't' }] });
     let developed;
     assert.equal(await run(['i18n.js', 'api.js', 'brainstorm.js'], { state: scored }, ['{', worked], async c => { developed = await c.developShortlist(new AbortController().signal, 'EN', { developMaxTokens: 100 }); }), 'medium,low');
@@ -2176,6 +2233,18 @@ testAsync('change 116: the last call of Decide and of Brainstorm is asked once m
     assert.deepEqual(await converge('timeout', 'network'), [2, null, 'network']);
     assert.deepEqual(await converge('quota'), [1, null, 'quota']);
     assert.deepEqual(await converge('cancel'), [1, 'AbortError', undefined]);
+    // change 147: a map that leaves ideas without a score is asked for once more, and the fuller one is kept
+    const twoIdeas = async (...replies) => {
+        const { ctx, count } = await run(replies);
+        ctx.state.brainstorm.ideas = ['1-1', '2-1'].map(id => ({ id, title: 't', description: 'd' }));
+        const end = await ctx.converge(undefined, 'EN').then(m => m && Object.keys(m.scores).join(), e => e.name);
+        return [count.asked, end, ctx.state.brainstorm.mapError?.code];
+    };
+    const mapOf = (...ids) => JSON.stringify({ themes: [{ name: 'T', idea_ids: ['1-1', '2-1'] }], scores: ids.map(id => ({ id, feasibility: 5, novelty: 5, impact: 5 })), synthesis: 's' });
+    assert.deepEqual(await twoIdeas(mapOf('1-1', '2-1')), [1, '1-1,2-1', undefined]);
+    assert.deepEqual(await twoIdeas(mapOf('1-1'), mapOf('1-1', '2-1')), [2, '1-1,2-1', undefined]);
+    for (const second of [mapOf('2-1'), 'bad', 'network', 'quota']) assert.deepEqual(await twoIdeas(mapOf('1-1'), second), [2, '1-1', undefined], 'the first stands: ' + second.slice(0, 9));
+    assert.deepEqual(await twoIdeas(mapOf('1-1'), 'cancel'), [2, 'AbortError', undefined]);
 });
 // change 124: one rule for a second try in every step. The first request fails as `kind`, the second is answered.
 const stepIdeas = [{ id: '1-1', title: 't', description: 'd', thinker: 'Ada Lovelace' }];
@@ -2192,7 +2261,7 @@ const RETRY_STEPS = {
 async function runStep(name, script) {
     const jury = { lang: 'EN', sources: [], proposals: [{ letter: 'A', name: 'A', answer: 'a', approach: '', claims: [], member: { thinker: { name: 'A' } } }], critiques: [], ranking: [] };
     const { ctx, get } = loadScripts(['i18n.js', 'api.js', 'refine.js', 'critique.js', 'brainstorm.js', 'debate.js'],
-        { CONFIG, state: { question: 'q', jury, brainstorm: { ideas: stepIdeas, map: { scores: stepScores } } }, showNotice() {}, setRunStatus() {} });
+        { CONFIG, state: { question: 'q', jury, brainstorm: { ideas: stepIdeas, map: { themes: [], developments: {}, scores: stepScores } } }, showNotice() {}, setRunStatus() {} });
     const engine = get('SynnousEngine');
     ctx.SynnousEngine = { ...engine, juryRecord: () => 'r', buildJuryVerdictMessages: () => [], parseVerdict: text => { if (text !== 'good') throw new engine.VerdictFormatError('x'); return 'read'; } };
     const step = RETRY_STEPS[name], budgets = [];
@@ -2247,7 +2316,7 @@ testAsync('change 124: the verdict says so when its second reply is still cut of
 });
 testAsync('change 124: a shortlist worked out in two replies is joined', async () => {
     const ideas = ['1-1', '2-1', '3-1'].map(id => ({ id, title: id, description: 'd', thinker: 'A' }));
-    const state = { question: 'q', brainstorm: { ideas, map: { scores: Object.fromEntries(ideas.map(i => [i.id, stepScores['1-1']])) } } };
+    const state = { question: 'q', brainstorm: { ideas, map: { themes: [], developments: {}, scores: Object.fromEntries(ideas.map(i => [i.id, stepScores['1-1']])) } } };
     const worked = (...ids) => JSON.stringify({ developments: ids.map(id => ({ id, first_step: 'f', risk: 'r', test: 't' })) });
     const run = async (second) => {
         const { ctx } = loadScripts(['i18n.js', 'api.js', 'brainstorm.js'], { CONFIG, state });

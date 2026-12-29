@@ -124,15 +124,24 @@ async function* generateIdeas({ signal, plan, lang, thinkers }) {
 // state.brainstorm.mapError, change 71): the UI then lists the ideas as proposed.
 async function converge(signal, lang) {
     const ideas = state.brainstorm.ideas;
+    const scored = (map) => Object.keys(map.scores).length;
+    let best = null; // the map with the most ideas scored: one that leaves some out is asked for once more (change 147)
     try {
         return await askTwice({
             messages: SynnousEngine.buildConvergeMessages({ question: state.question, ideas, lang }),
             temperature: 0.3, effort: 'high', budget: SynnousEngine.planBrainstorm(0, lang).convergeMaxTokens, // it scores the ideas
             schema: { name: 'idea_map', schema: SynnousEngine.CONVERGE_SCHEMA },
-            parse: text => SynnousEngine.parseIdeaMap(text, ideas), rethrow: true, last: true,
-        }, { seat: { model: brainstormModel('converge') }, lang }, signal);
+            parse: text => {
+                const map = SynnousEngine.parseIdeaMap(text, ideas);
+                if (!best || scored(map) > scored(best)) best = map;
+                if (scored(best) < ideas.length) throw new SynnousEngine.IdeaMapFormatError('ideas without a score');
+                return best;
+            },
+            rethrow: true, last: true,
+        }, { seat: { model: brainstormModel('converge') }, lang }, signal) || best;
     } catch (error) {
         if (!(error instanceof ApiError)) throw error; // a cancel ends the run
+        if (best) return best;
         state.brainstorm.mapError = error;
         return null;
     }
@@ -142,7 +151,7 @@ async function converge(signal, lang) {
 // what each reply holds is joined. Without it the map still stands, so a failure (other than a cancel) is kept quiet.
 async function developShortlist(signal, lang, plan) {
     const { ideas, map } = state.brainstorm;
-    const top = SynnousEngine.topIdeas(SynnousEngine.rankIdeas(ideas, map.scores)).map(r => r.idea);
+    const top = SynnousEngine.ideaShortlist(ideas, map).map(r => r.idea);
     let developments = {};
     try {
         await askTwice({
@@ -198,7 +207,7 @@ function renderIdeaMap(lang) {
         const byId = Object.fromEntries(ideas.map(i => [i.id, i]));
         box.appendChild(el('h3', 'dimensions-title', labels.top));
         const list = el('ol', 'idea-top');
-        for (const r of SynnousEngine.topIdeas(SynnousEngine.rankIdeas(ideas, map.scores))) {
+        for (const r of SynnousEngine.ideaShortlist(ideas, map)) {
             const item = el('li', 'idea-top-item');
             item.style.setProperty('--thinker-color', thinkerColor({ id: r.idea.thinkerId }));
             item.append(el('h4', 'idea-title', r.idea.title), el('p', 'idea-text', r.idea.description),

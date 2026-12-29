@@ -278,6 +278,8 @@ function integrityRules(thinkers) {
 }
 
 const SAFETY_RULE = '- If the question concerns a medical, legal, financial or personal-crisis decision, discuss values and trade-offs only and give no specific professional instructions.';
+// The scale of every grade from 0 to 10 that one answer gets: Refine's and the jury's.
+const GRADE_SCALE = '9 means a careful expert would change nothing material; 7 means sound with real gaps; 5 means significant problems.';
 const DANGER_RULE = '- If the person may be in danger, urge them to contact emergency services or a professional.';
 
 // No angle brackets at all, so no form of a closing tag can end a <question>/<jury> fence early.
@@ -347,14 +349,14 @@ function buildJuryVerdictMessages({ question, thinkers, record, lang }) {
         ? 'Write every string value in Greek (Ελληνικά). JSON keys stay in English; proposal names stay exactly as listed.'
         : 'Write every string value in English. Proposal names stay exactly as listed.';
     const system = [
-        'You write the verdict of a jury of AI models on the user\'s question, and return one JSON object. Each model proposed an answer on its own and scored the others\' proposals without knowing who wrote them; a model is known only by the name of its proposal, so a critique under "Proposal A" is by the model that wrote Proposal A; a judge checked the key claims and rated each critic\'s reliability; the proposals were ranked by score weighted by that reliability.',
+        'You write the verdict of a jury of AI models on the user\'s question, and return one JSON object. Each model proposed an answer on its own and scored the others\' proposals without knowing who wrote them; a model is known only by the name of its proposal, so a critique under "Proposal A" is by the model that wrote Proposal A; a judge checked the key claims and rated each critic\'s reliability; the proposals were ranked by score, weighted by that reliability and corrected for how strictly each critic scores.',
         '',
         'LANGUAGE',
         language,
         '',
         'FIELDS',
         '- recommendation: the answer to the question, in two or three sentences. Follow the top-ranked proposal; take a lower one only if the claim checks show the top one rests on a wrong claim, and then say so in reasoning.',
-        '- reasoning: why, in one short paragraph.',
+        '- reasoning: why, in one short paragraph. When the ranking calls the result close, say so here, and say in would_change what would tip it.',
         '- strongest_for: the best argument for the recommendation that a model actually made in its proposal or its critique. thinker is the name of its proposal, point is the argument in one or two sentences, without that name.',
         '- strongest_against: the best argument against the recommendation that a model actually made, in the same shape. Never invent one.',
         '- disagreement: where the jury split and why: what the runner-up proposals would do instead.',
@@ -630,7 +632,7 @@ function socraticTurn(reply, answers) {
 // ============================================
 
 // One source for the idea count, the rare-idea rule and the token budgets (the shortlist size is
-// topIdeas()'s default).
+// ideaShortlist()'s).
 function planBrainstorm(n, lang) {
     const gr = lang === 'GR';
     return {
@@ -710,6 +712,7 @@ function buildIdeaMessages({ question, thinker, lang }) {
         `- Propose exactly ${plan.ideasPerThinker} distinct ideas. Each is concrete enough to act on.`,
         '- probability: how likely a typical AI assistant would be to suggest the idea for this challenge, from 0 to 1. Common ideas are high, unusual ones low.',
         `- At least ${plan.rareIdeas} idea must be unusual: probability below ${plan.rareBelow}. Unusual is not random: it must still serve the challenge.`,
+        '- Respect every limit the challenge states, such as money, time or place.',
         '- title: at most eight words. description: two or three sentences, the idea and why it could work.',
         '',
         'SHAPE (exactly these keys)',
@@ -806,8 +809,11 @@ function buildConvergeMessages({ question, ideas, lang }) {
         '',
         'FIELDS',
         '- themes: 2 to 5 themes that group the ideas. name is a few words; idea_ids lists the ids in the theme. Every id belongs to exactly one theme; near-duplicates share a theme.',
-        '- scores: one entry for every idea id, with feasibility, novelty and impact, each an integer from 0 to 10. Judge unusual ideas on their merits: novelty rewards them.',
-        '- synthesis: one short paragraph on what the strongest ideas share and how they could combine.',
+        '- scores: one entry for every idea id, with feasibility, novelty and impact, each an integer from 0 to 10. Judge unusual ideas on their merits: novelty rewards them. Use the whole range, so that ideas that differ in worth differ in score.',
+        '  - feasibility: 0 cannot be done, 5 takes real effort or money, 10 the person can do it now with what they have. An idea that breaks a limit the challenge states gets 2 at most.',
+        '  - novelty: 0 almost everyone would suggest it, 10 hardly anyone would.',
+        '  - impact: 0 changes nothing, 5 helps in part, 10 solves the challenge.',
+        '- synthesis: one short paragraph on what the strongest ideas share and how they could combine. Call an idea by its title, never by its id.',
         '',
         'SHAPE (exactly these keys; numbers are integers)',
         CONVERGE_SHAPE,
@@ -883,7 +889,7 @@ const DEVELOP_SCHEMA = {
 
 const DEVELOP_SHAPE = JSON.stringify({ developments: [{ id: 'id-1', first_step: '...', risk: '...', test: '...' }] });
 
-// The develop request: exactly the engine's shortlist (topIdeas), so every shortlisted idea
+// The develop request: exactly the engine's shortlist (ideaShortlist), so every shortlisted idea
 // can carry a first step, a risk and a test.
 function buildDevelopMessages({ question, ideas, lang }) {
     const language = lang === 'GR'
@@ -940,18 +946,27 @@ function rankIdeas(ideas, scores) {
         .sort((a, b) => b.total - a.total || b.novelty - a.novelty || a.order - b.order);
 }
 
-// The shortlist: the first `n` ranked ideas, at most one per thinker while other thinkers still
-// have ideas, so one voice cannot fill it; topped up in rank order when too few thinkers remain.
-function topIdeas(ranked, n = 3) {
+// The first `n` ranked ideas that differ: each from a new theme and a new thinker while there are such, then from a new theme,
+// then from a new thinker, then by rank. Near-duplicates share a theme, so one idea that several thinkers had cannot fill the
+// list, nor can one voice. An idea that no named theme holds is a theme of its own; without `themes` only the thinkers count.
+function topIdeas(ranked, n = 3, themes = []) {
+    const themeOf = (r) => themes.find(t => t.name && t.ids.includes(r.idea.id)) || r;
     const picked = [];
-    const thinkers = new Set();
-    for (const r of ranked) {
-        if (picked.length < n && !thinkers.has(r.idea.thinkerId)) { picked.push(r); thinkers.add(r.idea.thinkerId); }
-    }
-    for (const r of ranked) {
-        if (picked.length < n && !picked.includes(r)) picked.push(r);
+    const newTheme = (r) => !picked.some(p => themeOf(p) === themeOf(r));
+    const newThinker = (r) => !picked.some(p => p.idea.thinkerId === r.idea.thinkerId);
+    for (const fits of [r => newTheme(r) && newThinker(r), newTheme, newThinker, () => true]) {
+        for (const r of ranked) if (picked.length < n && !picked.includes(r) && fits(r)) picked.push(r);
     }
     return picked.sort((a, b) => ranked.indexOf(a) - ranked.indexOf(b));
+}
+
+// The shortlist of a map, best first. Ideas that were already developed stay on it, so a run saved under an older rule
+// opens with the ideas it was saved with.
+function ideaShortlist(ideas, map) {
+    const ranked = rankIdeas(ideas, map.scores);
+    const top = topIdeas(ranked, 3, map.themes);
+    const developed = ranked.filter(r => map.developments[r.idea.id]);
+    return [...new Set([...developed, ...top])].slice(0, 3).sort((a, b) => ranked.indexOf(a) - ranked.indexOf(b));
 }
 
 // Plain text for Copy. `labels`: { top, themes, other, first_step, risk, test, synthesis, ideas }.
@@ -960,7 +975,7 @@ function formatIdeaMapText({ ideas, map }, labels) {
     const line = (i) => `- ${i.title}: ${i.description}`;
     if (!map) return [labels.ideas, ...ideas.map(line)].join('\n');
     const byId = Object.fromEntries(ideas.map(i => [i.id, i]));
-    const top = topIdeas(rankIdeas(ideas, map.scores));
+    const top = ideaShortlist(ideas, map);
     const out = [labels.top];
     top.forEach((r, k) => {
         out.push(`${k + 1}. ${r.idea.title}: ${r.idea.description}`);
@@ -1168,7 +1183,7 @@ function refineLanguage(lang) {
 function buildRefineEvalMessages({ question, answer, earlier = [], lang, target }) {
     const system = [
         'You are a strict, sceptical evaluator of an answer to the user\'s question. List the concrete flaws first (factual errors, logical gaps, missing cases, unsupported claims, ambiguity), then give an overall score from 0 to 10.',
-        '9 means a careful expert would change nothing material; 7 means sound with real gaps; 5 means significant problems. Do not inflate: a score of 9 or more with a HIGH or MED flaw in your own list is inconsistent.',
+        GRADE_SCALE + ' Do not inflate: a score of 9 or more with a HIGH or MED flaw in your own list is inconsistent.',
         'Severity: HIGH is wrong, unsafe or misleading. MED is something missing or unclear that would change what the reader does or believes. LOW is anything else: wording, order, tone, further examples or detail.',
         ...(earlier.length ? ['The answer was revised against the earlier flaws below. Check each of them first and list again any that is still there; then look for others, as strictly as in an answer you see for the first time.'] : []),
         '', 'LANGUAGE', refineLanguage(lang),
@@ -1573,7 +1588,7 @@ function formatDelphiText({ result, dissent }, labels) {
 // ============================================
 
 function planJury() {
-    return { minProposals: 2 };
+    return { minProposals: 2, closeLead: 0.5 }; // a lead below closeLead points is a close result
 }
 
 // A CritiqueFormatError, so askTwice (the jury's requests) tries an unreadable reply once more.
@@ -1648,8 +1663,8 @@ function buildJuryCritiqueMessages({ question, proposals, lang }) {
         lang, [
             `- scores: one entry for each proposal below (${proposals.map(p => p.letter).join(', ')}), with:`,
             '  - proposal: its letter.',
-            '  - factuality, reasoning, completeness, helpfulness: each from 0 to 10.',
-            '  - confidence_penalty: from 0 to 10; above 0 only when the proposal states confident claims that are wrong or unsupported. Reward honest uncertainty.',
+            `  - factuality, reasoning, completeness, helpfulness: each from 0 to 10. ${GRADE_SCALE} Use the same measure for every proposal.`,
+            '  - confidence_penalty: from 0 to 10; above 0 only when the proposal states confident claims that are wrong or unsupported. 1 to 3 when such a claim is a side point, 4 or more when the answer rests on it. Reward honest uncertainty.',
             '  - steel_man: the strongest case for this proposal, in one sentence.',
             '- note: a notable disagreement or caveat, in one sentence, or an empty string.',
         ],
@@ -1839,31 +1854,42 @@ function juryTotal(s) {
 // its reliability (Reasoner's weighted ranking). A critic the judge left unscored weighs the mean of the scored
 // ones (1 when none is); when every critic of a proposal weighs 0 its plain mean counts. A proposal nobody
 // scored has score null and comes last; ties keep pick order. [{ letter, score (one decimal), critics }].
-function juryRanking(letters, critiques, reliability = {}) {
+// No critic scores its own proposal, so a strict one would lower its rivals only. `correct` takes that out: a critic's
+// severity is how far its totals lie from the means of the same proposals, and means and severities are worked out in turn
+// until they settle (weighted least squares). Critics that share no proposal are not compared: nothing to correct.
+function juryRanking(letters, critiques, reliability = {}, correct = true) {
     const weightOf = (c) => (typeof reliability[c.letter]?.score === 'number' ? reliability[c.letter].score : null);
     const known = critiques.map(weightOf).filter(w => w !== null);
     const fallback = known.length ? known.reduce((a, b) => a + b, 0) / known.length : 1;
-    const sums = Object.fromEntries(letters.map(l => [l, { weighted: 0, weight: 0, plain: 0, n: 0 }]));
-    for (const c of critiques) {
-        const w = weightOf(c) ?? fallback;
-        for (const s of c.scores) {
-            const t = sums[s.letter];
-            if (!t) continue;
-            const total = juryTotal(s);
-            t.weighted += total * w;
-            t.weight += w;
-            t.plain += total;
-            t.n++;
-        }
+    const totals = critiques.flatMap((c, critic) => c.scores.filter(s => letters.includes(s.letter))
+        .map(s => ({ critic, letter: s.letter, total: juryTotal(s), weight: weightOf(c) ?? fallback })));
+    const severity = critiques.map(() => 0);
+    const meanOf = (letter) => {
+        const own = totals.filter(t => t.letter === letter);
+        const weight = own.reduce((sum, t) => sum + t.weight, 0);
+        return own.reduce((sum, t) => sum + (t.total - severity[t.critic]) * (weight ? t.weight / weight : 1 / own.length), 0);
+    };
+    for (let round = 0; correct && round < 200; round++) { // far more than three critics need
+        const means = Object.fromEntries(letters.map(l => [l, meanOf(l)]));
+        critiques.forEach((c, i) => {
+            const own = totals.filter(t => t.critic === i);
+            if (own.length) severity[i] = own.reduce((sum, t) => sum + t.total - means[t.letter], 0) / own.length;
+        });
     }
     const ranked = letters.map(letter => {
-        const t = sums[letter];
+        const critics = totals.filter(t => t.letter === letter).length;
         // To six decimals: equal means that differ only in the last bits are a tie
-        const mean = !t.n ? null : Math.round((t.weight ? t.weighted / t.weight : t.plain / t.n) * 1e6) / 1e6;
-        return { letter, mean, critics: t.n };
+        return { letter, mean: critics ? Math.min(10, Math.max(0, Math.round(meanOf(letter) * 1e6) / 1e6)) : null, critics };
     });
     return ranked.sort((a, b) => (b.mean ?? -1) - (a.mean ?? -1)) // by the mean itself: 7.04 is ahead of 6.96, though both show 7
         .map(({ letter, mean, critics }) => ({ letter, score: mean === null ? null : Math.round(mean * 10) / 10, critics }));
+}
+
+// Whether the jury's ranking differs from the plain weighted means: the page then says why. False for a run saved before
+// change 148, whose ranking is those means.
+function rankingCorrected({ proposals, critiques, judge, ranking }) {
+    const plain = juryRanking(proposals.map(p => p.letter), critiques, judge?.reliability, false);
+    return ranking.some(r => r.score !== plain.find(p => p.letter === r.letter)?.score);
 }
 
 // The judge's reply without its rating of a critic from its own lab, when the jury has more than one lab: a model
@@ -1879,8 +1905,11 @@ function withoutOwnLab(judge, judgeModel, critics) {
 // approach, answer, confidence, claims }], critiques: [{ letter, name, scores, note }], judge, ranking }.
 function juryRecord({ proposals, critiques, judge, ranking, sources }) {
     const nameOf = (letter) => proposals.find(p => p.letter === letter)?.name || letter;
-    const lines = ['Ranking (mean score from 0 to 10, weighted by critic reliability):',
+    const [first, second] = ranking;
+    const close = typeof second?.score === 'number' && Math.round((first.score - second.score) * 10) < planJury().closeLead * 10;
+    const lines = ['Ranking (mean score from 0 to 10, weighted by critic reliability and corrected for how strictly each critic scores):',
         ...ranking.map((r, i) => `${i + 1}. ${nameOf(r.letter)}: ${r.score === null ? 'not scored' : `${r.score} from ${r.critics} critic${r.critics === 1 ? '' : 's'}`}`),
+        ...(close ? [`The result is close: ${nameOf(first.letter)} leads by less than ${planJury().closeLead} points.`] : []),
         '', 'Proposals:'];
     for (const p of proposals) {
         lines.push('', `${p.name}${typeof p.confidence === 'number' ? ` (stated confidence ${p.confidence})` : ''}`, `Approach: ${p.approach || 'not given'}`, p.answer);
@@ -2231,7 +2260,7 @@ const SynnousEngine = { questionLang, CHAT_MAX_QUESTIONS, buildFollowUpMessages,
     buildJuryVerdictMessages, VerdictFormatError, parseVerdict, formatVerdictText, fallbackVerdictText,
     SOCRATIC_MAX_ANSWERS, SOCRATIC_CLOSES, SOCRATIC_SCHEMA, buildSocraticMessages, parseSocraticReply, socraticTurn, fenceSafe,
     planBrainstorm, IDEAS_SCHEMA, buildIdeaMessages, IdeasFormatError, parseIdeas, CONVERGE_SCHEMA, buildConvergeMessages,
-    IdeaMapFormatError, parseIdeaMap, DEVELOP_SCHEMA, buildDevelopMessages, parseDevelopments, rankIdeas, topIdeas, formatIdeaMapText,
+    IdeaMapFormatError, parseIdeaMap, DEVELOP_SCHEMA, buildDevelopMessages, parseDevelopments, rankIdeas, topIdeas, ideaShortlist, formatIdeaMapText,
     CritiqueFormatError, planCritique, planCritiqueRelay, buildCritiqueAnswerMessages, buildCritiqueRelayMessages, parseCritiqueAnswer, parseCritiqueRelay,
     critiqueStop, critiqueSurvives, nextRoundFits, critiquePair, keyOwner, speaksOpenRouter, formatCost, formatCritiqueText,
     REFINE_SCHEMA, REFINE_FALLBACK_FLAW, refineWork, refineNext, buildRefineEvalMessages, buildRefineReviseMessages, refineScore, parseRefineEval, effectiveScore,
@@ -2242,6 +2271,6 @@ const SynnousEngine = { questionLang, CHAT_MAX_QUESTIONS, buildFollowUpMessages,
     delphiConverged, delphiOutlier, formatDelphiText,
     planJury, JuryFormatError, JURY_DIMENSIONS, JURY_LABELS, JURY_PROPOSAL_SCHEMA, JURY_CRITIQUE_SCHEMA, JURY_JUDGE_SCHEMA, JURY_JUDGE_SOURCES_SCHEMA, isHttpsUrl, normalizeSources, claimStatus, answerability, evidenceLines,
     buildJuryProposalMessages, buildJuryCritiqueMessages, buildJuryJudgeMessages, parseJuryProposal, parseJuryCritique, parseJuryJudge,
-    juryTotal, juryRanking, withoutOwnLab, juryRecord,
+    juryTotal, juryRanking, rankingCorrected, withoutOwnLab, juryRecord,
     INQUIRY_VERSION, InquiryFormatError, packInquiry, unpackInquiry, dateGroup, foldText, CRITIQUE_REASONS, REFINE_REASONS };
 if (typeof module !== 'undefined') module.exports = SynnousEngine;

@@ -8,6 +8,7 @@
 //                              requests) asks two questions, then closes with the user's conclusion
 //   mode 'juryfail'            every proposal by the model of the 2nd proposal request is not JSON (that juror drops out)
 //   mode 'jurycritiquefail'    every critique by the model of the 2nd critique request is not JSON (its scores are missing)
+//   mode 'strictcritic'        the 1st critic takes 3 points off every score (the ranking is corrected and says so)
 //   mode 'jury401late'         the 2nd critique request gets HTTP 401 (that critic drops out; the note gives the key error)
 //   mode 'juryjudgefail'       every judge reply is not JSON (the ranking weighs every critic the same)
 //   mode 'juryhighscore'       every critique gives factuality 15 (read as 10)
@@ -29,6 +30,8 @@
 //   first step, risk and test for each listed id.
 //   mode 'ideasfail'           the 2nd idea request, and that model's retry, return text that is not JSON (that thinker fails)
 //   mode 'ideasretry'          every model's first idea reply is not JSON, its retry is read 
+//   mode 'alikeideas'          the map puts every thinker's 1st idea in one theme and scores those highest (one of them makes the top three)
+//   mode 'mapgaps'             the 1st map scores only its first idea (it is asked for once more)
 //   mode 'badmap'              every converge reply is not JSON (the ideas are listed without a map)
 //   /v1/models (Settings, FreeLLMAPI and OpenRouter) lists auto and two named models from two labs.
 //   Critique (change 42): "Answer the user's question" requests get a plain answer; "Review and improve"
@@ -214,7 +217,7 @@ window.MockInquiries ??= (() => {
             if (mock.mode === 'jurycritiquefail' && body.model === mock.juryCritiqueFailModel) return 'They all look fine to me.';
             const letters = ((/one entry for each proposal below \(([A-J, ]+)\)/.exec(system) || [])[1] || 'A').split(', ');
             return JSON.stringify({ scores: letters.map(letter => {
-                const v = 9 - 'ABCDEFGHIJ'.indexOf(letter);
+                const v = 9 - 'ABCDEFGHIJ'.indexOf(letter) - (mock.mode === 'strictcritic' && nth === 1 ? 3 : 0);
                 return { proposal: letter, factuality: mock.mode === 'juryhighscore' ? 15 : v, reasoning: v, completeness: v - 1, helpfulness: v,
                     confidence_penalty: letter === 'C' ? 1 : 0, steel_man: `Mock steel man for ${letter}.` };
             }), note: nth === 1 ? 'Mock note: one proposal ignores the cost.' : '' });
@@ -391,9 +394,12 @@ window.MockInquiries ??= (() => {
         else if (kind === 'converge') {
             const ids = [...body.messages[1].content.matchAll(/^\[([^\]]+)\]/gm)].map(m => m[1]);
             const half = Math.ceil(ids.length / 2);
+            const alike = mock.mode === 'alikeideas' ? ids.filter(id => id.endsWith('-1')) : [];
+            const gaps = mock.mode === 'mapgaps' && mock.calls.filter(c => c.kind === 'converge').length === 1;
             text = mock.mode === 'badmap' ? 'IDEA MAP: not JSON.' : JSON.stringify({
-                themes: [{ name: 'Mock theme A', idea_ids: ids.slice(0, half) }, { name: 'Mock theme B', idea_ids: ids.slice(half) }],
-                scores: ids.map((id, i) => ({ id, feasibility: 9 - (i % 7), novelty: 3 + (i % 5), impact: 8 - (i % 4) })),
+                themes: [...(alike.length ? [{ name: 'Mock theme alike', idea_ids: alike }] : []), { name: 'Mock theme A', idea_ids: ids.slice(0, half) }, { name: 'Mock theme B', idea_ids: ids.slice(half) }],
+                scores: ids.slice(0, gaps ? 1 : undefined).map((id, i) => (alike.includes(id) ? { id, feasibility: 10, novelty: 9, impact: 10 }
+                    : { id, feasibility: 9 - (i % 7), novelty: 3 + (i % 5), impact: 8 - (i % 4) })),
                 synthesis: 'Mock synthesis: the strongest ideas share one thread.',
             });
         }

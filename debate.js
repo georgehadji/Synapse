@@ -240,6 +240,7 @@ function renderJuryRanking(jury) {
         list.appendChild(item);
     }
     block.appendChild(list);
+    if (SynnousEngine.rankingCorrected(jury)) block.appendChild(el('p', 'critique-note', t('jury_corrected')));
     const rated = jury.judge ? jury.critiques.filter(c => jury.judge.reliability[c.letter]) : [];
     if (!jury.judge) block.appendChild(el('p', 'critique-note', t('jury_no_judge')));
     else if (rated.length) {
