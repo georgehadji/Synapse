@@ -1,6 +1,6 @@
 ---
 status: approved   # part 1, on 2026-12-29; planned | approved | done
-commits: []
+commits: [50b8b9d]   # part 1; part 2 waits for the checks on an iPhone
 ---
 
 # Synnous on the iPhone home screen
