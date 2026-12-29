@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done  # planned | approved | done
+commits: [6ff40f7]
 ---
 
 # Refine builds on its best answer
