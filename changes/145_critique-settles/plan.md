@@ -1,6 +1,6 @@
 ---
-status: approved   # planned | approved | done
-commits: []
+status: done  # planned | approved | done
+commits: [dad25ca]
 ---
 
 # Critique stops when the answer is good
