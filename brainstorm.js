@@ -17,8 +17,8 @@
 async function startBrainstorm() {
     const run = beginRun();
     const signal = run.controller.signal;
-    const lang = currentLang;
-    const thinkers = councilSeats();
+    const { lang } = run;
+    const thinkers = councilSeats(lang);
     const plan = SynnousEngine.planBrainstorm(thinkers.length, lang);
     state.brainstorm = newBrainstorm(lang);
     const grid = document.getElementById('idea-grid');

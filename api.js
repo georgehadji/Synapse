@@ -41,11 +41,11 @@ function brainstormModel(stage, provider = getProvider()) {
 
 // The council of a mode: three seats, one lab each on OpenRouter (the tier's models), else three on the Settings Model
 // (change 84). A seat is called by the letter of its answer, never by its model or a person (changes 91, 122); the letter
-// is the seat's jury letter (DELPHI_LETTERS).
-function councilSeats(provider = getProvider()) {
+// is the seat's jury letter (DELPHI_LETTERS). `lang`: the run's.
+function councilSeats(lang = currentLang, provider = getProvider()) {
     const seats = SynnousEngine.speaksOpenRouter(provider) ? CONFIG.TIERS[getTier(provider)].council : Array(3).fill({ model: getModel(provider) });
     return seats.map(({ model, standIn }, i) => {
-        const name = SynnousEngine.proposalName('ABC'[i], currentLang);
+        const name = SynnousEngine.proposalName('ABC'[i], lang);
         return { id: i + 1, letter: 'ABC'[i], model, standIn, name, label: name };
     });
 }

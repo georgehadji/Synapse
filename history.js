@@ -242,9 +242,10 @@ function showSaved(row, inquiry) {
     const run = beginRun();
     run.status = 'done';
     Object.assign(run, { draftMode, reopened: true }); // resetApp()
+    run.lang = inquiry.lang; // what it was written in, whatever a new run would choose
     run.createdAt = inquiry.createdAt; // the PDF carries the inquiry's date (pdf.js)
     MODES[inquiry.mode].reopen(inquiry);
-    openChat(inquiry.mode, inquiry.chat, inquiry.lang);
+    openChat(inquiry.mode, inquiry.chat);
     openInquiry = inquiryEntry(inquiry.mode, { id: row.id, revision: row.revision });
     openInquiry.status = 'saved';
     showSaveStatus(inquiry.mode, savingOn === false ? 'off' : 'saved');

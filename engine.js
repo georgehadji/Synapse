@@ -2184,7 +2184,32 @@ function foldText(text) {
     return text.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/ς/g, 'σ');
 }
 
-const SynnousEngine = { CHAT_MAX_QUESTIONS, buildFollowUpMessages, questionAgain, markdownToHtml, modelParams, lowerEffort, supportsJsonSchema, withCacheControl, requestBody, localEndpoint, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, proposalName, resolveProposal, argumentText,
+// ---------- The language of a question (changes/144_answer-language) ----------
+
+// English words that settle it. Left out because other languages, or Greek in Latin letters, write them too: was, will, to, an, me, no.
+const ENGLISH_WORDS = new Set(('the is are were do does did what why how which who when where should would could can of and or with from for this that '
+    + 'these my your you we they it not have has translate summarize summarise explain rewrite').split(' '));
+
+// 'GR' or 'EN' by the words of `text`; null when they do not tell (one word, a name, a third language).
+function languageOf(text) {
+    const words = text.match(/\p{L}+/gu) || [];
+    const greek = words.filter(w => w.length > 1 && /\p{Script=Greek}/u.test(w)).length; // a lone letter is a symbol: "α in statistics"
+    if (greek && greek * 3 >= words.length) return 'GR';
+    const english = words.filter(w => ENGLISH_WORDS.has(w.toLowerCase())).length;
+    return english && english * 6 >= words.length ? 'EN' : null;
+}
+
+// The language to answer `text` in: the one it asks for in words, else that of its first part, since what follows may be
+// pasted in another language ("Summarize this: ..."), else that of the whole, else `otherwise`.
+// shortcut: a question written after a long pasted text is not found; look at the last line too if people ask that way.
+function questionLang(text, otherwise) {
+    const all = String(text ?? '').normalize('NFC').replace(/https?:\/\/\S+/g, ' ');
+    const asked = foldText(all).match(/(?:^|[.,:;!?\n])\s*(?:please )?(?:answer|reply|respond)(?: me)? in (greek|english)(?!\p{L})|απαντησ(?:ε|τε)(?: μου)? στα (ελληνικ|αγγλικ)α(?!\p{L})/u);
+    if (asked) return /greek|ελληνικ/.test(asked[1] || asked[2]) ? 'GR' : 'EN';
+    return languageOf(all.split(/[:;?\n`"«“]/)[0]) || languageOf(all) || otherwise;
+}
+
+const SynnousEngine = { questionLang, CHAT_MAX_QUESTIONS, buildFollowUpMessages, questionAgain, markdownToHtml, modelParams, lowerEffort, supportsJsonSchema, withCacheControl, requestBody, localEndpoint, providerHeaders, withoutRejectedParam, classifyHttpError, createSseDecoder, proposalName, resolveProposal, argumentText,
     eraFacts, DIMENSIONS, VERDICT_SCHEMA,
     buildJuryVerdictMessages, VerdictFormatError, parseVerdict, formatVerdictText, fallbackVerdictText,
     SOCRATIC_MAX_ANSWERS, SOCRATIC_CLOSES, SOCRATIC_SCHEMA, buildSocraticMessages, parseSocraticReply, socraticTurn, fenceSafe,

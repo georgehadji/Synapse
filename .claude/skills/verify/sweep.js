@@ -57,11 +57,29 @@ async function verifySweep(extra = []) {
         await sleep(500);
         check('leaving halfway stops the run', state.run.status === 'idle', state.run.status);
 
+        // A question in one language under menus in the other: the requests, the result and the saved row have the question's (change 144)
         const lang = currentLang;
-        setLanguage(lang === 'GR' ? 'EN' : 'GR');
-        await start('critique', 'ok', 'Να ανοίξω φούρνο;');
-        await until(ended);
-        check('the other language', state.run.status === 'done' && !/undefined|\[object/.test(shown()), state.run.status);
+        const inGreek = () => __mock.calls.map(c => /in Greek \(/.test(JSON.stringify(c.body.messages)));
+        for (const [asked, menus, question, more] of [['GR', 'EN', 'Να ανοίξω φούρνο;', 'Why is that so?'], ['EN', 'GR', 'Should I open a bakery?', 'Γιατί το λες αυτό;']]) {
+            setLanguage(menus);
+            for (const [mode, boxes] of [['critique', '#critique-result'], ['refine', '#refine-result'], ['brainstorm', '#idea-map'], ['debate', '#verdict-content, #jury-steps-body']]) {
+                const inIts = () => [...document.querySelectorAll(boxes)].every(n => n.lang === langTag(asked) && /\p{Script=Greek}/u.test(n.textContent) === (asked === 'GR'));
+                const chatLangs = () => [...document.getElementById('chat-log').children].map(n => n.lastChild.lang).join();
+                await start(mode, 'ok', question);
+                await until(ended);
+                const wrong = inGreek().filter(greek => greek !== (asked === 'GR')).length;
+                check(`${mode}: ${asked} question, ${menus} menus`, state.run.status === 'done' && !wrong && inIts() && !/undefined|\[object/.test(shown()), { wrong, status: state.run.status });
+                document.getElementById('chat-input').value = more;
+                document.getElementById('chat-form').requestSubmit();
+                await until(() => state.chat.turns.length === 2);
+                const both = `${langTag(menus)},${langTag(menus)}`;
+                check(`${mode}: a chat message in the other language`, inGreek().at(-1) === (menus === 'GR') && chatLangs() === both, chatLangs());
+                const row = SynnousEngine.packInquiry({ mode, question, chat: state.chat.turns, ...MODES[mode].saved() });
+                await home();
+                showSaved({ id: 'x', revision: 1 }, SynnousEngine.unpackInquiry({ ...row, id: 'x', revision: 1, created_at: new Date().toISOString() }));
+                check(`${mode}: opened again`, row.lang === asked && inIts() && chatLangs() === both, `${row.lang} ${chatLangs()}`);
+            }
+        }
         await home();
         setLanguage(lang);
     } finally {

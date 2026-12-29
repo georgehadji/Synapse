@@ -146,6 +146,7 @@ function beginRun() {
     resetChat();
     document.querySelectorAll('.inquiry-status').forEach(n => { n.textContent = ''; }); // the last result's "Saved"
     state.run = { id: state.run.id + 1, status: 'debating', controller: new AbortController(), cost: { usd: 0, priced: 0, unpriced: 0 },
+        lang: SynnousEngine.questionLang(state.question, currentLang), // of the prompts, the result and the chat under it (change 144)
         provider: getProvider(), tier: getTier() }; // kept to its end (api.js runSettings)
     return state.run;
 }

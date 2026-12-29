@@ -14,9 +14,9 @@
 async function startDelphi() {
     const run = beginRun();
     const signal = run.controller.signal;
-    const lang = currentLang;
+    const { lang } = run;
     const plan = SynnousEngine.planDelphi();
-    const panel = councilSeats().map(seat => {
+    const panel = councilSeats(lang).map(seat => {
         const name = tr('delphi_estimate', lang).replace('{letter}', seat.letter);
         return { ...seat, name, label: name, color: thinkerColor(seat) };
     });

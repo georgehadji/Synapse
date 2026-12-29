@@ -4235,7 +4235,7 @@ testAsync('Refine: an answer already written stands when its grading ends the ru
         const { ctx, get } = loadScripts(['i18n.js', 'api.js', 'refine.js'], { document, currentLang: 'EN', state: { question: 'q', run: {} }, AbortController,
             CONFIG: { STORAGE: {}, PROVIDERS: { openai: { name: 'OpenAI', storage: {}, model: 'm' } }, REFINE: { targetScore: 8.5, maxRounds: 4, maxDegraded: 2, timeBudgetMs: 1e6 } } });
         const shown = [], saved = [];
-        Object.assign(ctx, { beginRun: () => (ctx.state.run = { status: 'debating', controller: new AbortController() }), errorBox: () => ({}),
+        Object.assign(ctx, { beginRun: () => (ctx.state.run = { status: 'debating', lang: 'EN', controller: new AbortController() }), errorBox: () => ({}),
             clearRefinePhase() {}, renderRefineNote() {}, pendingFinal() {}, setRunStatus() {}, endRun() {}, renderRefineRound: round => round,
             renderRefineResult: r => shown.push(engine.bestRound(r.rounds).answer),
             announceInquiry: mode => saved.push(engine.packInquiry({ mode, question: 'q', refine: ctx.state.refine, target: 8.5 }).result.reason) });
@@ -4512,9 +4512,9 @@ test('inquiries: the chat is saved with its result and read back; a row without 
 function loadChat(reply) {
     const vm = require('node:vm'), page = plainDocument(), log = [], create = page.document.createElement;
     page.document.createElement = tag => Object.defineProperty(Object.assign(create(tag), { scrollIntoView() {} }), 'lastChild', { get() { return this.kids.at(-1); } });
-    const state = { question: 'Q', run: { id: 1 }, refine: { rounds: [{ answer: 'BEST', score: 9 }], lang: 'EN' } };
+    const state = { question: 'Q', run: { id: 1, lang: 'EN' }, refine: { rounds: [{ answer: 'BEST', score: 9 }], lang: 'EN' } };
     const ctx = vm.createContext({ document: page.document, state, SynnousEngine: require('../engine.js'), AbortController, ApiError: class extends Error {}, currentLang: 'EN', saved: true, MODES: { refine: { savedLine: 'refine-saved', text: () => 'Best\n\nBEST\n\nDone' } },
-        tr: k => k, langTag: () => 'en', decideModel: () => 'm', scrollBehavior: () => 'auto', matchMedia: () => ({ matches: false }), setTimeout, clearTimeout,
+        tr: (k, lang) => (lang === 'GR' ? k + '_GR' : k), langTag: lang => (lang === 'GR' ? 'el' : 'en'), decideModel: () => 'm', scrollBehavior: () => 'auto', matchMedia: () => ({ matches: false }), setTimeout, clearTimeout,
         window: { addEventListener() {} }, showNotice: t => log.push('notice ' + t), errorMessage: e => e.message, announceInquiry: m => log.push('saved ' + m), inquirySaved: () => ctx.saved, socraticInProgress: () => ctx.dialogue, dialogue: false, elements: { questionInput: { value: '' } }, sourceRows: () => [], confirm: t => { log.push('confirm ' + t); return ctx.agrees; }, resetApp: again => log.push(again),
         openaiText: async request => { ctx.sent = request; return reply(request); } });
     vm.runInContext([elSource(), functionOf('app.js', 'i18nEl'), functionOf('app.js', 'markdownBlock'), 'const trusted = { createHTML: t => SynnousEngine.markdownToHtml(t) };', require('node:fs').readFileSync(require('node:path').join(__dirname, '..', 'chat.js'), 'utf8')].join('\n'), ctx);
@@ -4976,7 +4976,7 @@ test('chat: every way out of a result asks first and empties it; its cost counts
     assert.match(functionOf('app.js', 'confirmDiscard'), /chatInProgress\(\)/);
     assert.match(functionOf('app.js', 'resetApp'), /cancelRun\(\);/, 'at once, not after the fade');
     assert.match(read('app.js'), /detail\.signal !== state\.chat\.controller\.signal/);
-    assert.match(functionOf('history.js', 'showSaved'), /openChat\(inquiry\.mode, inquiry\.chat, inquiry\.lang\)/);
+    assert.match(functionOf('history.js', 'showSaved'), /run\.lang = inquiry\.lang;[\s\S]*openChat\(inquiry\.mode, inquiry\.chat\)/, 'a saved result keeps its language');
     const { translations } = require('node:vm').runInNewContext(read('i18n.js') + '\n({ translations })', { localStorage: { getItem: () => null }, CONFIG: { STORAGE: {} } });
     const keys = lang => Object.keys(translations[lang]).filter(k => k.startsWith('chat_')).sort();
     assert.deepEqual(keys('EN'), keys('GR'));
@@ -5360,4 +5360,83 @@ test('android: the shared files load with only a localStorage stub', () => {
     const links = vm.runInContext("['https://a.example/x?y=1', 'HTTPS://a.example', 'http://a.example', 'https://', 'https://a b', 'javascript:alert(1)'].map(SynnousEngine.isHttpsUrl)", ctx);
     assert.deepEqual([...links], [true, true, false, false, false, false]);
     assert.equal(vm.runInContext("escapeHtml('<a>')", ctx), '&lt;a&gt;');
+});
+
+// ---------- The language of a question (changes/144_answer-language) ----------
+
+test('questionLang: the language of the question, or the menus\' when it does not tell (change 144)', () => {
+    const { questionLang } = require('../engine.js');
+    const english = 'The plan would not be ready for the summer, and that was what they could not agree on. '.repeat(20), greek = 'Το σχέδιο δεν θα είναι έτοιμο για το καλοκαίρι και αυτό ήταν το πρόβλημα. '.repeat(20);
+    const want = {
+        GR: ['γιατί το διάστημα είναι μαύρο;', 'ΓΙΑΤΙ ΤΟ ΔΙΑΣΤΗΜΑ ΕΙΝΑΙ ΜΑΥΡΟ', 'γιατι το διαστημα ειναι μαυρο', 'Τι είναι το OAuth refresh token rotation;', 'Kotlin vs Swift για νέα εφαρμογή;',
+            'https://example.com/the-what-is αξίζει;', 'Διάστημα', 'γιατί το διάστημα είναι μαύρο;'.normalize('NFD'), 'Να μετακομίσω; '.repeat(5000),
+            // its first words decide, not what is pasted after them
+            'Κάνε μου μια περίληψη\n\n' + english, 'Μετάφρασε αυτό: ' + english, 'Τι σημαίνει αυτό το σφάλμα; ' + english, 'Τι σημαίνει "the end of the world as we know it";',
+            'Γιατί δεν δουλεύει;\n```\nfor x in y: if x is not z or w\n```',
+            // the language it asks for in words
+            'Can you explain inflation? Answer in Greek.', 'Please reply in greek: ' + english, 'Explain inflation and tax, answer me in Greek'],
+        EN: ['What does the word λόγος mean?', 'What is α in statistics?', 'Should I move?', 'why is space black', 'WHY IS SPACE BLACK', 'Name ideas for a coffee shop', 'Suggest a birthday gift for my dad',
+            'Should I move? '.repeat(5000), 'Summarize this text for me:\n\n' + greek, 'Fix this: ' + greek, 'Translate to English: ' + greek, 'Translate "Καλημέρα σε όλους" to English',
+            'Why does this fail?\n```\nconst a = b.map(c => d.e(f.g, h.i, jj.kk, ll.mm))\n```',
+            'Εξήγησε τον πληθωρισμό. Απάντησέ μου στα αγγλικά.', 'Απαντήστε στα Αγγλικά: ' + greek,
+            'How do I say good morning in Greek?', 'How should I answer in Greek at an interview?'],
+        // One word, a name, no words at all, Greek in Latin letters, other languages
+        '': ['', '   ', '🙂', '42 + 1 = ?', '```', 'α', 'ok', 'bitcoin', 'Best laptop 2026', 'https://example.com/what-is-the', 'giati to diastima einai mavro', 'pos tha mathw na programmatizo', 'na allaxo douleia i oxi',
+            'Pourquoi le ciel est-il noir ?', 'Warum ist der Weltraum schwarz?', undefined, null],
+    };
+    for (const [lang, texts] of Object.entries(want)) for (const text of texts) for (const menus of ['EN', 'GR']) {
+        assert.equal(questionLang(text, menus), lang || menus, `${menus} menus: ${String(text).slice(0, 60)}`);
+    }
+    assert.equal(questionLang('Πώς να απαντήσω στα αγγλικά σε μια συνέντευξη;', 'EN'), 'GR', 'about answering, not an order');
+});
+
+test('a run takes its language from the question, and no mode reads the menus\' (change 144)', () => {
+    const read = f => require('node:fs').readFileSync(require('node:path').join(__dirname, '..', f), 'utf8');
+    for (const [menus, question, lang] of [['EN', 'γιατί το διάστημα είναι μαύρο;', 'GR'], ['GR', 'why is space black', 'EN'], ['GR', 'bitcoin', 'GR'], ['EN', 'bitcoin', 'EN']]) {
+        const ctx = require('node:vm').createContext({ SynnousEngine: require('../engine.js'), currentLang: menus, state: { question, run: { id: 0 } }, AbortController, document: { querySelectorAll: () => [] },
+            cancelRun() {}, resetChat() {}, getProvider: () => 'openai', getTier: () => 'standard' });
+        require('node:vm').runInContext(functionOf('app.js', 'beginRun'), ctx);
+        assert.equal(ctx.beginRun().lang, lang, `${menus} menus: ${question}`);
+    }
+    for (const f of ['critique.js', 'refine.js', 'brainstorm.js', 'delphi.js', 'chat.js']) assert.ok(!/currentLang/.test(read(f)), f);
+    assert.ok(!/currentLang/.test(functionOf('debate.js', 'startDebate') + functionOf('debate.js', 'askSocrates') + functionOf('debate.js', 'renderSocraticTurn')), 'debate.js');
+});
+
+testAsync('chat: each reply is in the language of the last message, else in the result\'s (change 144)', async () => {
+    const t = loadChat(() => 'Reply.');
+    const sent = () => [/Write in Greek/.test(t.ctx.sent.messages[0].content), t.ctx.sent.maxTokens];
+    const langs = () => t.page.get('chat-log').kids.map(item => item.kids[1].lang);
+    await t.ask('Γιατί όχι νωρίτερα;');
+    assert.deepEqual(sent(), [true, 4000], 'an English result');
+    await t.ask('ok');
+    assert.deepEqual(sent(), [false, 2500]);
+    assert.deepEqual(langs(), ['el', 'el', 'en', 'en']);
+    t.page.get('chat-log').kids.length = 0;
+    t.ctx.openChat('refine', t.state.chat.turns);
+    assert.deepEqual(langs(), ['el', 'el', 'en', 'en'], 'opened again: a short reply too');
+    t.state.run.lang = 'GR';
+    await t.ask('ok');
+    assert.deepEqual(sent(), [true, 4000], 'a Greek result');
+    await t.ask('Why is that so?');
+    assert.deepEqual(sent(), [false, 2500]);
+    t.ctx.agrees = true;
+    t.ctx.runAgain();
+    assert.match(t.log.at(-1).question, /chat_rerun_label_GR/, 'the label of a question asked again is in its language');
+});
+
+testAsync('Question the verdict: each reply is in the language of the last answer, else in the verdict\'s (change 144)', async () => {
+    const E = require('../engine.js'), sent = [], drawn = [];
+    const node = () => ({ appendChild() {}, focus() {}, remove() {} });
+    const SOCRATES = require('../personas.js');
+    const ctx = require('node:vm').createContext({ SynnousEngine: E, currentLang: 'EN', SOCRATES, document: { getElementById: node }, i18nEl: node, decideModel: () => 'm',
+        state: { question: 'q', verdict: 'v', verdictLang: 'GR', socratic: { turns: [], ended: false, maxTokens: 0, controller: new AbortController() } }, ApiError: class extends Error {}, announceInquiry() {}, showNotice: m => drawn.push(m), errorMessage: e => String(e.stack),
+        renderSocraticTurn: (turn, lang) => drawn.push(lang), openaiText: async r => { sent.push([/in Greek/.test(JSON.stringify(r.messages)), r.maxTokens]); return '{"close":"no","message":"?"}'; } });
+    require('node:vm').runInContext('async ' + functionOf('debate.js', 'askSocrates').replace(/^async /, ''), ctx);
+    await ctx.askSocrates();
+    for (const text of ['Because it is cheaper', 'ok', 'Επειδή είναι φθηνότερο']) {
+        ctx.state.socratic.turns.push({ role: 'person', text });
+        await ctx.askSocrates();
+    }
+    assert.deepEqual(drawn, ['GR', 'EN', 'GR', 'GR']);
+    assert.deepEqual(sent, [[true, 600], [false, 350], [true, 600], [true, 600]]);
 });

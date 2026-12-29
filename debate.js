@@ -20,9 +20,9 @@
 async function startDebate() {
     const run = beginRun();
     const signal = run.controller.signal;
-    const lang = currentLang;
+    const { lang } = run;
     const plan = SynnousEngine.planJury();
-    const jurors = councilSeats().map((thinker, i) => ({
+    const jurors = councilSeats(lang).map((thinker, i) => ({
         thinker, letter: SynnousEngine.DELPHI_LETTERS[i], model: thinker.model, standIn: thinker.standIn, color: thinkerColor(thinker), label: thinker.label,
     }));
     const jury = state.jury = { proposals: [], critiques: [], judge: null, ranking: [], sources: state.sources.slice(), lang };
@@ -630,7 +630,7 @@ function renderVerdict(result) {
 
 // Closing replies are boxed; only a conclusion is labelled as the user's. `lang`: what the turn is written in; its label
 // follows the page.
-function renderSocraticTurn(turn, lang = currentLang) {
+function renderSocraticTurn(turn, lang = SynnousEngine.questionLang(turn.text, state.verdictLang)) {
     const key = turn.role === 'person' ? 'socratic_you' : turn.close === 'conclusion' ? 'socratic_conclusion' : ['open', 'safety'].includes(turn.close) ? 'socratic_closing' : 'socratic_question';
     const closing = ['conclusion', 'open', 'safety'].includes(turn.close);
     const item = el('div', `socratic-turn socratic-${turn.role}${closing ? ' socratic-closing' : ''}`);
@@ -656,6 +656,7 @@ function socraticInProgress() {
 async function askSocrates() {
     const s = state.socratic;
     const controller = s.controller;
+    const lang = SynnousEngine.questionLang(s.turns.at(-1)?.text, state.verdictLang); // of the person's last answer; the opening question follows the verdict
     const form = document.getElementById('socratic-form');
     const send = document.getElementById('socratic-send');
     const pending = i18nEl('p', 'socratic-pending', 'socratic_thinking');
@@ -663,7 +664,7 @@ async function askSocrates() {
     s.busy = true;
     send.disabled = true;
     try {
-        const base = currentLang === 'GR' ? 600 : 350;
+        const base = lang === 'GR' ? 600 : 350;
         let reply = null;
         for (let attempt = 0; attempt < 2; attempt++) {
             let truncated = false;
@@ -671,7 +672,7 @@ async function askSocrates() {
                 model: decideModel('dialogue'),
                 messages: SynnousEngine.buildSocraticMessages({
                     question: state.question, verdict: state.verdict, dialogue: s.turns,
-                    thinker: SOCRATES, persona: SOCRATES.persona, lang: currentLang,
+                    thinker: SOCRATES, persona: SOCRATES.persona, lang,
                 }),
                 temperature: 0.7,
                 effort: 'low', // a chat: speed first
@@ -688,7 +689,7 @@ async function askSocrates() {
         const { turn, ended } = SynnousEngine.socraticTurn(reply, s.turns.filter(t => t.role === 'person').length);
         s.turns.push(turn);
         s.ended = ended;
-        renderSocraticTurn(turn);
+        renderSocraticTurn(turn, lang);
         announceInquiry('debate');
         return true;
     } catch (error) {
@@ -750,7 +751,7 @@ function reopenDebate({ jury, verdict, turns, ended }) {
     renderVerdict(verdict);
     Object.assign(state.socratic, { turns, ended, controller: new AbortController() });
     if (!turns.length) return;
-    turns.forEach(turn => renderSocraticTurn(turn, state.verdictLang));
+    turns.forEach((turn, i) => renderSocraticTurn(turn, SynnousEngine.questionLang((turn.role === 'person' ? turn : turns[i - 1])?.text, state.verdictLang)));
     document.getElementById('socratic-start').hidden = true;
     document.getElementById('socratic-dialogue').hidden = false;
     document.getElementById('socratic-form').hidden = ended;

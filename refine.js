@@ -28,7 +28,7 @@ async function startRefine() {
     const run = beginRun();
     const signal = run.controller.signal;
     const seat = refineSeat(), grader = refineGrader();
-    const r = state.refine = { rounds: [], reason: '', lang: currentLang, seat, grader, independent: grader.model !== seat.model };
+    const r = state.refine = { rounds: [], reason: '', lang: run.lang, seat, grader, independent: grader.model !== seat.model };
     const list = document.getElementById('refine-rounds');
     const status = document.getElementById('refine-status');
     clearRefinePhase();

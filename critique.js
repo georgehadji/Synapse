@@ -15,7 +15,7 @@ async function startCritique(pair) {
     const run = beginRun();
     const signal = run.controller.signal;
     const { proposer, critic } = critiqueSeats(getProvider());
-    const c = state.critique = { steps: [], reason: '', lang: currentLang, proposer, critic, sameLab: pair.sameLab };
+    const c = state.critique = { steps: [], reason: '', lang: run.lang, proposer, critic, sameLab: pair.sameLab };
     const list = document.getElementById('critique-rounds');
     const status = document.getElementById('critique-status');
     clearCritiquePhase();

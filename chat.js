@@ -27,10 +27,11 @@ function resetChat() {
 }
 
 // Shows the block under a finished result, with the turns of a saved one (history.js).
-function openChat(mode, turns = [], lang = currentLang) {
+function openChat(mode, turns = []) {
     Object.assign(state.chat, { mode, turns });
     chatEl(MODES[mode].savedLine).before(chatEl('chat'));
-    turns.forEach(turn => renderChatTurn(turn, lang));
+    // a reply is in the language of the message before it
+    turns.forEach((turn, i) => renderChatTurn(turn, SynnousEngine.questionLang((turn.role === 'model' ? turns[i - 1] : turn)?.text, state.run.lang)));
     chatEl('chat').hidden = false;
     paintChatForm();
 }
@@ -44,6 +45,7 @@ function paintChatForm() {
     chatEl('chat-rerun').hidden = chatEl('chat-rerun-note').hidden = !turns.length;
 }
 
+// `lang`: what the turn is written in; its label follows the page.
 function renderChatTurn({ role, text }, lang) {
     const item = el('div', `socratic-turn chat-${role}`);
     const body = role === 'person' ? el('p', 'socratic-text', text) : markdownBlock(text);
@@ -55,9 +57,10 @@ function renderChatTurn({ role, text }, lang) {
 
 async function askChat(event) {
     event.preventDefault();
-    const c = state.chat, { signal } = c.controller, lang = currentLang;
+    const c = state.chat, { signal } = c.controller;
     const input = chatEl('chat-input'), question = { role: 'person', text: input.value.trim() };
     if (!question.text || c.busy) return;
+    const lang = SynnousEngine.questionLang(question.text, state.run.lang); // the reply's too
     const asked = renderChatTurn(question, lang), answer = renderChatTurn({ role: 'model', text: '' }, lang), body = answer.lastChild;
     const pending = i18nEl('p', 'socratic-pending', 'chat_thinking');
     answer.append(pending);
@@ -113,7 +116,7 @@ function runAgain() {
     // Opened from History over a question that was being written: that one waits in the box (history.js showSaved)
     if (state.run.draftMode && (elements.questionInput.value.trim() || sourceRows().length) && !confirm(tr('confirm_replace_draft'))) return;
     const added = [...turns, { role: 'person', text: chatEl('chat-input').value.trim() }].filter(t => t.role === 'person' && t.text).map(t => t.text);
-    resetApp({ mode, question: SynnousEngine.questionAgain(state.question, added, tr('chat_rerun_label')) });
+    resetApp({ mode, question: SynnousEngine.questionAgain(state.question, added, tr('chat_rerun_label', state.run.lang)) });
 }
 
 function initChat() {
