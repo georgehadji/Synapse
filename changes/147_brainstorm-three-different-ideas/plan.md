@@ -1,6 +1,6 @@
 ---
-status: approved  # planned | approved | done
-commits: []
+status: done  # planned | approved | done
+commits: [c8510a8]
 ---
 
 # Brainstorm shows three different ideas
